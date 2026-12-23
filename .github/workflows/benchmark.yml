@@ -1,0 +1,72 @@
+name: Benchmark
+
+# One JMH run on a GitHub runner, for a file under bench/results/ (bench/record.py makes it from
+# the run's artifact). Its file is named after the CPU, and two files are compared only when they
+# name the same one. The run asks for the EPYC 7763 (PLAN.md, "Measurement"), or for an AVX-512
+# host for 512-bit vectors, and ends in seconds on any other CPU; the dispatch is then made again
+# by hand. With `any` it is kept on whatever GitHub gives.
+#
+#   gh workflow run benchmark.yml -f benchmarks=ToLocalBenchmark
+
+run-name: Benchmark ${{ inputs.benchmarks }} (${{ inputs.host }}) ${{ inputs.jvm-args }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      benchmarks:
+        description: 'JMH benchmark regex, e.g. "ToLocalBenchmark" or "Table.*Preferred"'
+        required: true
+      host:
+        description: 'The CPU to insist on; any keeps the run whatever is drawn'
+        type: choice
+        default: epyc7763
+        options: [epyc7763, xeon8573c, epyc9v45, epyc9v74, any]
+      jvm-args:
+        description: 'JVM options for the benchmark JVMs, e.g. "-XX:MaxVectorSize=16"'
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      # -foe true: a benchmark that throws fails the run. By default JMH leaves its row out and
+      # exits 0.
+      JMH_OPTIONS: -f 2 -wi 3 -w 2s -i 5 -r 2s -prof gc -foe true
+      # The body inlined, as Varka emits it. What C2 does with no such option is the question of
+      # bench/alloc-check.py, which CI runs.
+      INLINE: -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check the CPU
+        env:
+          HOST: ${{ inputs.host }}
+        run: |
+          drawn="$(bench/record.py host)"
+          echo "drawn: $drawn"
+          if [ "$HOST" != any ] && [ "$HOST" != "$drawn" ]; then
+            echo "::error::the run asks for $HOST and drew $drawn"
+            exit 1
+          fi
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: zulu
+          java-version: 25
+      - name: Run JMH
+        env:
+          BENCHMARKS: ${{ inputs.benchmarks }}
+          JVM_ARGS: ${{ inputs.jvm-args }}
+        run: |
+          set -o pipefail
+          args="$BENCHMARKS $JMH_OPTIONS -jvmArgsAppend \"${JVM_ARGS:+$JVM_ARGS }$INLINE\""
+          bench/record.py header "--jmh=$args" "--jvm-args=$JVM_ARGS" | tee bench-results.txt
+          mvn -B --no-transfer-progress -q -Pjmh test-compile exec:exec "-Djmh.args=$args" \
+            | tee -a bench-results.txt
+          echo "# Load at end: $(cut -d ' ' -f 1-3 /proc/loadavg)" >> bench-results.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-results
+          path: bench-results.txt
