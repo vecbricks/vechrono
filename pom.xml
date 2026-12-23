@@ -309,6 +309,66 @@
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.skipC4</argLine>
             </configuration>
           </execution>
+          <execution>
+            <id>fault-zone.hiMinForMax</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.hiMinForMax</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-zone.keptLoForGap</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.keptLoForGap</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-zone.gapEndLoForOverlap</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.gapEndLoForOverlap</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-zone.noClamp</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.noClamp</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-zone.offsetsStartAfter</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.offsetsStartAfter</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-zone.skipC6</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.skipC6</argLine>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
     </plugins>

@@ -41,12 +41,21 @@ public final class ZoneData {
   private static final boolean NO_PADDING = Faults.is("zone.noPadding");
   private static final boolean DELTA_IS_AFTER = Faults.is("zone.deltaIsAfter");
   private static final boolean SKIP_C4 = Faults.is("zone.skipC4");
+  private static final boolean SKIP_C6 = Faults.is("zone.skipC6");
+  private static final boolean HI_MIN_FOR_MAX = Faults.is("zone.hiMinForMax");
+  private static final boolean NO_CLAMP = Faults.is("zone.noClamp");
+  private static final boolean GAP_END_LO_FOR_OVERLAP = Faults.is("zone.gapEndLoForOverlap");
+  private static final boolean KEPT_LO_FOR_GAP = Faults.is("zone.keptLoForGap");
+  private static final boolean OFFSETS_START_AFTER = Faults.is("zone.offsetsStartAfter");
 
   /** The years after which the calendar, and so the rules, repeat. */
   private static final int CYCLE_YEARS = 400;
 
   /** 400 years in seconds: 146,097 days, a whole number of weeks. */
   public static final long CYCLE_SECONDS = (CYCLE_DAY_SHORT ? 146_096L : 146_097L) * 86_400L;
+
+  /** The most that an offset is from UTC, {@link ZoneOffset}'s bound. */
+  private static final long MAX_OFFSET = 18 * 3600;
 
   /** The count that {@link #changes} gives for any range of so many changes or more. */
   public static final int MANY = 4096;
@@ -58,11 +67,18 @@ public final class ZoneData {
    * @param ruleChanges the changes written out from the yearly rules
    * @param gaps the changes held that move the local time forward
    * @param overlaps the changes held that move it back
+   * @param closestWindowsSeconds the least local time between the gaps and overlaps of two
+   *     neighbouring changes, {@code Long.MAX_VALUE} for fewer than two changes
    * @param compared the lookups compared with {@code java.time}'s
    * @param failure why the entry is not served, or null when it is
    */
-  public record Check(
-      int stored, int ruleChanges, int gaps, int overlaps, int compared, String failure) {}
+  public record Check(int stored, int ruleChanges, int gaps, int overlaps,
+      long closestWindowsSeconds, int compared, String failure) {
+
+    private static Check none(String failure) {
+      return new Check(0, 0, 0, 0, Long.MAX_VALUE, 0, failure);
+    }
+  }
 
   private final boolean fixed;
 
@@ -99,8 +115,7 @@ public final class ZoneData {
     Objects.requireNonNull(rules, "rules");
     if (rules.isFixedOffset()) {
       int offset = rules.getOffset(Instant.EPOCH).getTotalSeconds();
-      return new ZoneData(
-          true, new long[0], new int[] {offset}, 0, 0, new Check(0, 0, 0, 0, 0, null));
+      return new ZoneData(true, new long[0], new int[] {offset}, 0, 0, Check.none(null));
     }
     try {
       return new Builder(rules).build();
@@ -112,8 +127,7 @@ public final class ZoneData {
   }
 
   private static ZoneData refused(String failure) {
-    return new ZoneData(
-        false, new long[0], new int[1], 0, 0, new Check(0, 0, 0, 0, 0, failure));
+    return new ZoneData(false, new long[0], new int[1], 0, 0, Check.none(failure));
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -188,13 +202,26 @@ public final class ZoneData {
     return offsetSeconds[first + (int) ((r - first) % block)];
   }
 
+  /** Where the window of change {@code r} starts: the first local time in its gap or overlap. */
+  long loOf(long r) {
+    return atOf(r) + Math.min(secondsOf(r), secondsOf(r + 1));
+  }
+
+  /** Where the window of change {@code r} ends: the first local time after its gap or overlap. */
+  long hiOf(long r) {
+    int before = secondsOf(r);
+    int after = secondsOf(r + 1);
+    return atOf(r) + (HI_MIN_FOR_MAX ? Math.min(before, after) : Math.max(before, after));
+  }
+
   // ---------------------------------------------------------------------------------------------
   // The instant line
 
   /**
-   * The offset in force at an instant, in seconds. It is {@code java.time}'s wherever the local time
-   * is a {@code LocalDateTime}. In the last year of {@code Instant}, past {@code LocalDateTime.MAX},
-   * {@code ZoneRules} stops applying the yearly rules, and this keeps applying them.
+   * The offset in force at an instant, in seconds. It is {@code java.time}'s wherever the local
+   * time is a {@code LocalDateTime}. In the last year of {@code Instant}, past {@code
+   * LocalDateTime.MAX}, {@code ZoneRules} stops applying the yearly rules, and this keeps applying
+   * them.
    */
   public int offsetSecondsAt(long epochSecond) {
     return secondsOf(rank(epochSecond));
@@ -227,10 +254,7 @@ public final class ZoneData {
    */
   public void toLocalArgs(long least, long greatest, int steps, long[] args, int first) {
     long count = changesBetween(least, greatest);
-    if (count > steps) {
-      throw new IllegalArgumentException(
-          "a range of " + count + " changes does not fit " + steps + " steps");
-    }
+    requireFits(count, steps);
     long r = rank(least);
     int offset = secondsOf(r);
     args[first] = offset;
@@ -244,6 +268,142 @@ public final class ZoneData {
       args[first + 1 + 2 * i] = Long.MAX_VALUE;
       args[first + 2 + 2 * i] = 0;
     }
+  }
+
+  private static void requireFits(long count, int steps) {
+    if (count > steps) {
+      throw new IllegalArgumentException(
+          "a range of " + count + " changes does not fit " + steps + " steps");
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The local line, whose values are local times as seconds from 1970-01-01T00:00. A change that
+  // moves the clock takes one window of it: the local times that name no instant, or two. No local
+  // time is in two windows, which the build checks.
+
+  /** The number of windows that end at or before {@code local}. */
+  private long localRank(long local) {
+    long r = rank(local - MAX_OFFSET);
+    long end = rank(local + MAX_OFFSET);
+    while (r < end && hiOf(r) <= local) {
+      r++;
+    }
+    return r;
+  }
+
+  /** The number of windows that start at or before {@code local}. */
+  private long localStarted(long local) {
+    long r = rank(local - MAX_OFFSET);
+    long end = rank(local + MAX_OFFSET);
+    while (r < end && loOf(r) <= local) {
+      r++;
+    }
+    return r;
+  }
+
+  /** Whether no sum for a local time of the range leaves a long. */
+  private static boolean insideClamp(long least, long greatest) {
+    return NO_CLAMP || (least >= Long.MIN_VALUE + 2 * MAX_OFFSET
+        && greatest <= Long.MAX_VALUE - 2 * MAX_OFFSET);
+  }
+
+  /**
+   * How many changes a step form needs for the local times from {@code least} to {@code greatest}:
+   * those whose gap or overlap ends after {@code least} and starts at or before {@code greatest},
+   * at most {@link #MANY}. It is {@code MANY} for a range within 36 hours of an end of a long.
+   */
+  public int localChanges(long least, long greatest) {
+    return insideClamp(least, greatest)
+        ? (int) Math.min(localChangesBetween(least, greatest), MANY) : MANY;
+  }
+
+  private long localChangesBetween(long least, long greatest) {
+    return greatest < least ? 0 : localStarted(greatest) - localRank(least);
+  }
+
+  /**
+   * Writes the numbers that turn a local time from {@code least} to {@code greatest} into its
+   * instant under {@code rule}: the offset before the first change, then for each of {@code steps}
+   * changes the thresholds of its window and the difference {@code delta} it makes. For a lane
+   * {@code x}, the instant is {@code x} less the offset and less the {@code delta} of each step
+   * that fires.
+   *
+   * <table>
+   * <caption>The numbers of one step, in order</caption>
+   * <tr><th>rule</th><th>numbers</th><th>the step fires when</th></tr>
+   * <tr><td>{@code EARLIER}</td><td>{@code hi, delta}</td><td>{@code x >= hi}</td></tr>
+   * <tr><td>{@code GAP_END}</td><td>{@code hi, lo, delta}</td><td>{@code x >= hi}, after an
+   *     {@code x} from {@code lo} to {@code hi} is made {@code hi}</td></tr>
+   * <tr><td>{@code KEPT}</td><td>{@code hi, lo, after, delta}</td><td>{@code x >= hi}, or {@code
+   *     x >= lo} and the kept offset is {@code after}</td></tr>
+   * </table>
+   *
+   * <p>{@code GAP_END} has {@code lo = hi} for an overlap, and {@code KEPT} for a gap. A step with
+   * no change left has {@code Long.MAX_VALUE} for its thresholds and 0 for the rest. Nothing is
+   * allocated.
+   *
+   * @throws IllegalArgumentException if the range holds more than {@code steps} changes, or is
+   *     within 36 hours of an end of a long
+   */
+  public void toInstantArgs(
+      Resolve rule, long least, long greatest, int steps, long[] args, int first) {
+    if (!insideClamp(least, greatest)) {
+      throw new IllegalArgumentException("a local range within 36 hours of an end of a long");
+    }
+    long count = localChangesBetween(least, greatest);
+    requireFits(count, steps);
+    long r = localRank(least);
+    int before = secondsOf(r);
+    int next = first;
+    args[next++] = before;
+    for (int i = 0; i < steps; i++, r++) {
+      boolean real = i < count;
+      long lo = real ? loOf(r) : Long.MAX_VALUE;
+      long hi = real ? hiOf(r) : Long.MAX_VALUE;
+      int after = real ? secondsOf(r + 1) : 0;
+      int delta = real ? after - before : 0;
+      args[next++] = hi;
+      switch (rule) {
+        case EARLIER -> {}
+        case GAP_END -> args[next++] = delta > 0 || GAP_END_LO_FOR_OVERLAP ? lo : hi;
+        case KEPT -> {
+          args[next++] = delta < 0 || KEPT_LO_FOR_GAP ? lo : hi;
+          args[next++] = after;
+        }
+      }
+      args[next++] = delta;
+      before = after;
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // What a table is packed from
+
+  /** The number of changes before {@code second}. */
+  private long rankBefore(long second) {
+    return second == Long.MIN_VALUE ? 0 : rank(second - 1);
+  }
+
+  private int countIn(long from, long until) {
+    return Math.toIntExact(Math.max(0, rankBefore(until) - rankBefore(from)));
+  }
+
+  /** The changes from {@code from} to before {@code until}, ascending, in a new array. */
+  public long[] changesAt(long from, long until) {
+    long first = rankBefore(from);
+    var changes = new long[countIn(from, until)];
+    Arrays.setAll(changes, i -> atOf(first + i));
+    return changes;
+  }
+
+  /** The offset before the first change of {@link #changesAt}, then the one after each. */
+  public int[] changeOffsets(long from, long until) {
+    long first = rankBefore(from);
+    var offsets = new int[countIn(from, until) + 1];
+    int wrong = OFFSETS_START_AFTER && offsets.length > 1 ? 1 : 0;
+    Arrays.setAll(offsets, i -> secondsOf(first + Math.max(i, wrong)));
+    return offsets;
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -328,10 +488,10 @@ public final class ZoneData {
         gaps += offsets[i + 1] > offsets[i] ? 1 : 0;
         overlaps += offsets[i + 1] < offsets[i] ? 1 : 0;
       }
+      ZoneData unchecked = data(null);
       String failure = chainFailure();
       int compared = 0;
       if (failure == null) {
-        ZoneData unchecked = data(null);
         long[] points = points(unchecked);
         compared = 2 * points.length;
         failure = instantFailure(unchecked, points);
@@ -339,8 +499,24 @@ public final class ZoneData {
       if (failure == null) {
         failure = cycleFailure();
       }
+      long closest = Long.MAX_VALUE;
+      if (failure == null) {
+        // With yearly rules the first change of the next cycle exists, and its window counts too.
+        for (int r = 0; r + 1 < size + (block == 0 ? 0 : 1); r++) {
+          long between = unchecked.loOf(r + 1) - unchecked.hiOf(r);
+          closest = Math.min(closest, between);
+          if (between < 0 && failure == null && !SKIP_C6) {
+            failure = "two windows share a local time at " + Instant.ofEpochSecond(at[r]);
+          }
+        }
+      }
+      if (failure == null) {
+        long[] points = localPoints(unchecked);
+        compared += 2 * points.length;
+        failure = localFailure(unchecked, points);
+      }
       return data(new Check(
-          stored.size(), size - stored.size(), gaps, overlaps, compared, failure));
+          stored.size(), size - stored.size(), gaps, overlaps, closest, compared, failure));
     }
 
     /** The changes must rise, and each must start from the offset the one before it left. */
@@ -388,6 +564,48 @@ public final class ZoneData {
         }
       }
       return null;
+    }
+
+    /** As {@link #points}, on the local line: both ends of every window, and each year's start. */
+    private long[] localPoints(ZoneData data) {
+      int years = block == 0 ? 0 : CYCLE_YEARS + 2;
+      int changes = size + (block == 0 ? 0 : 1);
+      long[] points = new long[2 * changes + years];
+      for (int r = 0; r < changes; r++) {
+        points[2 * r] = data.loOf(r);
+        points[2 * r + 1] = data.hiOf(r);
+      }
+      for (int y = 0; y < years; y++) {
+        points[2 * changes + y] =
+            LocalDateTime.of(firstYear + y, 1, 1, 0, 0).toEpochSecond(ZoneOffset.UTC);
+      }
+      return points;
+    }
+
+    private String localFailure(ZoneData data, long[] points) {
+      for (long point : points) {
+        for (long second = point - 1; second <= point; second++) {
+          LocalDateTime local = LocalDateTime.ofEpochSecond(second, 0, ZoneOffset.UTC);
+          if (!sameLocal(data, second, local)) {
+            return "java.time differs at local time " + local;
+          }
+        }
+      }
+      return null;
+    }
+
+    private boolean sameLocal(ZoneData data, long second, LocalDateTime local) {
+      List<ZoneOffset> valid = rules.getValidOffsets(local);
+      long r = data.localRank(second);
+      int before = data.secondsOf(r);
+      boolean inside = (block > 0 || r < size) && data.loOf(r) <= second;
+      int after = inside ? data.secondsOf(r + 1) : before;
+      if (after > before) {
+        return valid.isEmpty() && rules.getTransition(local).toEpochSecond() == data.atOf(r);
+      }
+      return valid.size() == (after < before ? 2 : 1)
+          && valid.getFirst().getTotalSeconds() == before
+          && valid.getLast().getTotalSeconds() == after;
     }
 
     /** What reducing an instant by whole cycles rests on. */

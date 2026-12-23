@@ -105,6 +105,15 @@ final class ZoneFixtures {
     return yearly(rule(Month.MARCH, -1, DayOfWeek.SUNDAY, 2, DOUBLE, DST), JUNE, OCTOBER);
   }
 
+  /** A gap to 03:00, and an overlap from 02:30 to 03:30 of the same day. */
+  static ZoneRules meetingWindows() {
+    ZoneOffset one = ZoneOffset.ofHours(1);
+    ZoneOffset two = ZoneOffset.ofHours(2);
+    var gap = ZoneOffsetTransition.of(LocalDateTime.of(2000, 3, 26, 2, 0), one, two);
+    var back = ZoneOffsetTransition.of(LocalDateTime.of(2000, 3, 26, 3, 30), two, one);
+    return ZoneRules.of(one, one, List.of(), List.of(gap, back), List.of());
+  }
+
   // ---------------------------------------------------------------------------------------------
 
   /** The JVM's sets of rules, and the made-up ones that are served. */

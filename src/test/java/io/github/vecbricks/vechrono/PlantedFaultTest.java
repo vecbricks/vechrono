@@ -41,6 +41,7 @@ class PlantedFaultTest {
   static {
     CATCHERS.putAll(HarnessSelfTest.faultCatchers());
     CATCHERS.putAll(ZoneDataTest.faultCatchers());
+    CATCHERS.putAll(ZoneDataLocalTest.faultCatchers());
   }
 
   /**
