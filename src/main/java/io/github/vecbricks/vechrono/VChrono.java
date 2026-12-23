@@ -29,6 +29,11 @@ public final class VChrono {
 
   private static final boolean MASKED_LANE_TOUCHED = Faults.is("toLocal.maskedLaneTouched");
 
+  private static final boolean SUM_IN_EVERY_LANE = Faults.is("plusNanos.maskedLaneTouched");
+
+  private static final long NANOS_PER_SECOND = 1_000_000_000;
+  private static final long NANOS_PER_MICRO = 1000;
+
   private VChrono() {}
 
   /**
@@ -258,6 +263,89 @@ public final class VChrono {
     long instant = zone.instantOf(
         whole ? Resolve.KEPT : Resolve.EARLIER, second, keptOffset / 1_000_000L);
     return instant * 1_000_000L + Math.floorMod(localMicro, 1_000_000L);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Adding a delta
+
+  /**
+   * The seconds of {@code instant.plusNanos(delta)}, or of a local time's. {@link #plusNanosNano}
+   * gives the other word of the sum. The delta is two words as the value is, so -1 nanosecond is
+   * {@code (-1, 999_999_999)}: {@code Math.floorDiv} and {@code Math.floorMod} by 10^9 split a
+   * count.
+   *
+   * <p>Both nanosecond words must be from 0 to 999,999,999. A sum outside the range of {@code long}
+   * wraps.
+   */
+  public static LongVector plusNanos(LongVector epochSecond, LongVector nano,
+      LongVector deltaSeconds, LongVector deltaNano) {
+    Objects.requireNonNull(epochSecond, "epochSecond");
+    return firstOfSum(epochSecond, nano, deltaSeconds, deltaNano, NANOS_PER_SECOND);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector plusNanos(LongVector epochSecond, LongVector nano,
+      LongVector deltaSeconds, LongVector deltaNano, VectorMask<Long> live) {
+    return whereLive(epochSecond, plusNanos(epochSecond, nano, deltaSeconds, deltaNano), live);
+  }
+
+  /** The nanosecond of the second of the sum that {@link #plusNanos} gives the seconds of. */
+  public static LongVector plusNanosNano(LongVector nano, LongVector deltaNano) {
+    return secondOfSum(nano, deltaNano, NANOS_PER_SECOND);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector plusNanosNano(
+      LongVector nano, LongVector deltaNano, VectorMask<Long> live) {
+    return whereLive(nano, plusNanosNano(nano, deltaNano), live);
+  }
+
+  /**
+   * As {@link #plusNanos}, for words of microseconds. The second words are the nanoseconds within
+   * the microsecond, from 0 to 999, and a count of nanoseconds is split by 1000.
+   */
+  public static LongVector plusNanosMicros(LongVector epochMicro, LongVector nano,
+      LongVector deltaMicros, LongVector deltaNano) {
+    Objects.requireNonNull(epochMicro, "epochMicro");
+    return firstOfSum(epochMicro, nano, deltaMicros, deltaNano, NANOS_PER_MICRO);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector plusNanosMicros(LongVector epochMicro, LongVector nano,
+      LongVector deltaMicros, LongVector deltaNano, VectorMask<Long> live) {
+    return whereLive(
+        epochMicro, plusNanosMicros(epochMicro, nano, deltaMicros, deltaNano), live);
+  }
+
+  /** The nanoseconds within the microsecond of the sum of {@link #plusNanosMicros}. */
+  public static LongVector plusNanosMicrosNano(LongVector nano, LongVector deltaNano) {
+    return secondOfSum(nano, deltaNano, NANOS_PER_MICRO);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector plusNanosMicrosNano(
+      LongVector nano, LongVector deltaNano, VectorMask<Long> live) {
+    return whereLive(nano, plusNanosMicrosNano(nano, deltaNano), live);
+  }
+
+  private static LongVector firstOfSum(LongVector first, LongVector nano, LongVector delta,
+      LongVector deltaNano, long unit) {
+    Objects.requireNonNull(nano, "nano");
+    Objects.requireNonNull(delta, unit == NANOS_PER_SECOND ? "deltaSeconds" : "deltaMicros");
+    Objects.requireNonNull(deltaNano, "deltaNano");
+    return PlusNanos.first(first, nano, delta, deltaNano, unit);
+  }
+
+  private static LongVector secondOfSum(LongVector nano, LongVector deltaNano, long unit) {
+    Objects.requireNonNull(nano, "nano");
+    Objects.requireNonNull(deltaNano, "deltaNano");
+    return PlusNanos.second(nano, deltaNano, unit);
+  }
+
+  private static LongVector whereLive(
+      LongVector input, LongVector result, VectorMask<Long> live) {
+    Objects.requireNonNull(live, "live");
+    return SUM_IN_EVERY_LANE ? result : keepOthers(input, result, live);
   }
 
   // ---------------------------------------------------------------------------------------------
