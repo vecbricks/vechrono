@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Licensed to the vecbricks contributors under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License. You may obtain a copy of the
+  License at http://www.apache.org/licenses/LICENSE-2.0. Software distributed under the License
+  is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+  express or implied. See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>io.github.vecbricks</groupId>
+  <artifactId>vechrono</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>jar</packaging>
+
+  <name>vechrono</name>
+  <description>Batch forms of java.time on the Java Vector API</description>
+  <url>https://github.com/vecbricks/vechrono</url>
+  <inceptionYear>2026</inceptionYear>
+
+  <licenses>
+    <license>
+      <name>Apache-2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+    </license>
+  </licenses>
+
+  <developers>
+    <developer>
+      <id>MaxGekk</id>
+      <name>Max Gekk</name>
+      <organization>vecbricks</organization>
+      <organizationUrl>https://github.com/vecbricks</organizationUrl>
+    </developer>
+  </developers>
+
+  <scm>
+    <connection>scm:git:https://github.com/vecbricks/vechrono.git</connection>
+    <developerConnection>scm:git:git@github.com:vecbricks/vechrono.git</developerConnection>
+    <url>https://github.com/vecbricks/vechrono</url>
+    <tag>HEAD</tag>
+  </scm>
+
+  <properties>
+    <!-- Java 25 and the incubating Vector API (jdk.incubator.vector), which every form's
+         lanes are written in; the module is added at compile time, in tests and in benchmarks. -->
+    <maven.compiler.release>25</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <!-- Makes the jars reproducible: the plugins that pack them stamp their entries with this
+         time and not the build's own. A release commit sets it to the release's time;
+         until the first release it is this placeholder, so the entries of a snapshot jar all
+         carry that fixed date on purpose. -->
+    <project.build.outputTimestamp>2026-12-23T00:00:00Z</project.build.outputTimestamp>
+    <junit.version>6.1.3</junit.version>
+    <jmh.version>1.37</jmh.version>
+    <maven.surefire.version>3.6.1</maven.surefire.version>
+    <vector.module>jdk.incubator.vector</vector.module>
+    <!-- Extra JVM options for the test JVM, empty by default. -Dvechrono.test.jvmArgs=
+         -XX:MaxVectorSize=32 makes an AVX-512 host behave like an AVX2 one (no 512-bit species),
+         which shows the skip path an AVX2 runner takes; =16 runs every case at 128 bits. -->
+    <vechrono.test.jvmArgs></vechrono.test.jvmArgs>
+    <!-- The phase the fault runs are bound to; the harness adds them (PLAN.md, "Testing"). -->
+    <vechrono.fault.phase>test</vechrono.fault.phase>
+    <!-- The test JVM's options, shared by the normal run and every fault run. -->
+    <vechrono.test.argLine>
+      --add-modules ${vector.module} ${vechrono.test.jvmArgs}
+    </vechrono.test.argLine>
+  </properties>
+
+  <!-- Google's mirror of Maven Central first, Central after it: Central has answered a shared CI
+       runner with 403. The mirror lags (404 for what is new), and a 404, an error or a failed
+       checksum on it goes on to Central. -->
+  <repositories>
+    <repository>
+      <id>gcs-maven-central-mirror</id>
+      <name>Google's mirror of Maven Central</name>
+      <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+      <releases>
+        <checksumPolicy>fail</checksumPolicy>
+      </releases>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
+    </repository>
+    <repository>
+      <id>central</id>
+      <url>https://repo.maven.apache.org/maven2</url>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
+    </repository>
+  </repositories>
+  <pluginRepositories>
+    <pluginRepository>
+      <id>gcs-maven-central-mirror</id>
+      <name>Google's mirror of Maven Central</name>
+      <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+      <releases>
+        <checksumPolicy>fail</checksumPolicy>
+      </releases>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
+    </pluginRepository>
+    <pluginRepository>
+      <id>central</id>
+      <url>https://repo.maven.apache.org/maven2</url>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
+    </pluginRepository>
+  </pluginRepositories>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.openjdk.jmh</groupId>
+      <artifactId>jmh-core</artifactId>
+      <version>${jmh.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.openjdk.jmh</groupId>
+      <artifactId>jmh-generator-annprocess</artifactId>
+      <version>${jmh.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <resources>
+      <!-- The licence and the notice travel with the classes, in the jar's META-INF/. Naming any
+           resource replaces Maven's default, so src/main/resources is named too: there is none
+           today, and one added later is packed. -->
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <resource>
+        <directory>${project.basedir}</directory>
+        <targetPath>META-INF</targetPath>
+        <includes>
+          <include>LICENSE</include>
+          <include>NOTICE</include>
+        </includes>
+      </resource>
+    </resources>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.16.0</version>
+        <configuration>
+          <compilerArgs>
+            <arg>--add-modules</arg>
+            <arg>${vector.module}</arg>
+            <!-- No -Werror: javac's warning that an incubating module is in use cannot be
+                 suppressed, and would fail every build. -->
+            <arg>-Xlint:all</arg>
+          </compilerArgs>
+        </configuration>
+        <executions>
+          <!-- JMH's annotation processor writes the benchmark list and harness classes. JDK 23
+               and later run no processor unless one is configured, so it is named here. -->
+          <execution>
+            <id>default-testCompile</id>
+            <configuration>
+              <annotationProcessorPaths>
+                <path>
+                  <groupId>org.openjdk.jmh</groupId>
+                  <artifactId>jmh-generator-annprocess</artifactId>
+                  <version>${jmh.version}</version>
+                </path>
+              </annotationProcessorPaths>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <!-- Benchmarks live in src/jmh/java and compile with the tests, so `verify` keeps them
+             building. -->
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <version>3.8.0</version>
+        <executions>
+          <execution>
+            <id>add-jmh-source</id>
+            <phase>generate-test-sources</phase>
+            <goals><goal>add-test-source</goal></goals>
+            <configuration>
+              <sources>
+                <source>src/jmh/java</source>
+              </sources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>${maven.surefire.version}</version>
+        <configuration>
+          <argLine>${vechrono.test.argLine}</argLine>
+          <excludes>
+            <!-- JMH's generated *_jmhTest classes are benchmarks, not tests. -->
+            <exclude>**/jmh_generated/**</exclude>
+            <!-- Surefire's own default, which a list of excludes replaces. -->
+            <exclude>**/*$*</exclude>
+          </excludes>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

@@ -1,0 +1,62 @@
+# Version updates for the workflows' actions and the build's Maven dependencies and plugins. A
+# pull request opened here is merged by a person, after its CI, like any other; nothing here
+# merges one, names a reviewer or assigns it. Titles start with the project's tag (AGENTS.md,
+# "Changes"); the body is Dependabot's own, which the pull request template does not govern.
+# The format is GitHub's "Dependabot options reference" (docs.github.com).
+version: 2
+updates:
+  # The workflows pin each action by commit, with the release's tag in a comment on the same
+  # line (`actions/checkout@<commit> # v5.1.0`). Dependabot moves the commit to the newest
+  # release and rewrites that comment. Minor and patch updates of every action come as one pull
+  # request a week; a major update comes as a pull request of its own, since a major can change
+  # what an action does. A release is considered only a week after it is published, so that a
+  # hijacked or withdrawn one is seen before a pin moves. A pull request runs ci.yml; a workflow
+  # that a pull request does not run is dispatched by hand before its update is merged.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "[VECHRONO] "
+    groups:
+      actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # pom.xml: junit-jupiter and surefire through properties, the other plugins by explicit
+  # version (the JMH versions are a property too, and left out below). Monthly and at most two
+  # open, since each update runs the whole suite. Left out, so that they move by hand, with their
+  # security fixes (an ignore silences those too):
+  #   - JMH (jmh-core and jmh-generator-annprocess): its version decides what a benchmark
+  #     measures, and every committed results file was measured under it; a new one comes with a
+  #     new measurement (AGENTS.md, "Measurements, not adjectives").
+  #   - central-publishing-maven-plugin and maven-gpg-plugin: only the owner's release runs
+  #     them (AGENTS.md, "Releases"); no CI job covers their upload or signing.
+  - package-ecosystem: "maven"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "[VECHRONO] "
+    ignore:
+      - dependency-name: "org.openjdk.jmh:jmh-core"
+      - dependency-name: "org.openjdk.jmh:jmh-generator-annprocess"
+      - dependency-name: "org.sonatype.central:central-publishing-maven-plugin"
+      - dependency-name: "org.apache.maven.plugins:maven-gpg-plugin"
+    groups:
+      maven:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"

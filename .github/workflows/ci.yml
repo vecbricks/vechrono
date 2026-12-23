@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # A dry run of the release calls this workflow as its gate, once one exists.
+  workflow_call:
+
+# A push to a pull request cancels that pull request's run still going, whose head is no longer
+# the one to merge. Any other run is a group of its own (its run id), so a run on main and a
+# called run always finish.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # x86 at whatever width the drawn runner has: an AMD EPYC 7763 is AVX2 (256 bits),
+          # and some draws are AVX-512 hosts, which prefer 512 bits.
+          - name: x86 as drawn
+            os: ubuntu-latest
+            jvm-args: ""
+          # x86 compiled as an AVX2 host whatever runner is drawn: UseAVX=2 caps vectors at
+          # 256 bits and takes AVX-512's instructions away, so an operation C2 lowers only with
+          # AVX-512 runs its Java fallback, whose lanes count too.
+          - name: x86 as AVX2
+            os: ubuntu-latest
+            jvm-args: -XX:UseAVX=2 -XX:MaxVectorSize=32
+          # x86 with vectors capped at 16 bytes: every case runs at 128 bits.
+          - name: x86 128 bits
+            os: ubuntu-latest
+            jvm-args: -XX:MaxVectorSize=16
+          # Arm: GitHub's Arm runners have 128-bit vectors.
+          - name: Arm 128 bits
+            os: ubuntu-24.04-arm
+            jvm-args: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: zulu
+          java-version: 25
+      # A cache of the Maven repository per kind of job and architecture. When the pom has
+      # changed, restore-keys start from the last cache saved for that kind, which setup-java's
+      # `cache: maven` does not. A job saves its cache only if it succeeds.
+      - name: Cache Maven's local repository (build)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: m2-${{ runner.os }}-${{ runner.arch }}-java25-build-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            m2-${{ runner.os }}-${{ runner.arch }}-java25-build-
+      # The JDK build in the log, since the answers follow its time-zone data (AGENTS.md, "The
+      # time-zone data").
+      - name: Record the JDK
+        run: java -version
+      - name: Build and test
+        run: >-
+          mvn -B --no-transfer-progress verify
+          "-Dvechrono.test.jvmArgs=${{ matrix.jvm-args }}"
