@@ -74,7 +74,7 @@ the library's own, no run-time dependency.
   (a `long` or a `LongVector`), `atZone`.
 - `LocalDateTimeVector`: `ofEpochSecond`, `ofInstant(InstantVector, ZoneId)`, `atZone`.
 - `ZonedDateTimeVector`: `ofLocal(ldt, zone, preferredOffset)`, `toInstant`,
-  `toLocalDateTime`, `getOffsetSeconds`, `withEarlierOffsetAtOverlap`,
+  `toLocalDateTime`, `getOffset` (a lane of seconds), `withEarlierOffsetAtOverlap`,
   `withLaterOffsetAtOverlap`.
 
 Each method has an overload whose last argument is a `VectorMask<Long>` of the live lanes. A
