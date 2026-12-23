@@ -75,15 +75,110 @@ public final class VChrono {
     return epochMicro + zone.offsetSecondsAt(Math.floorDiv(epochMicro, 1_000_000L)) * 1_000_000L;
   }
 
+  // ---------------------------------------------------------------------------------------------
+  // A local time to its instant
+
+  /**
+   * The instant of each local time under the rule of {@code steps}: for {@link Resolve#EARLIER} as
+   * {@code local.atZone(zone).toInstant()} gives it, and for {@link Resolve#GAP_END} a local time
+   * in a gap is the instant the gap ends. That instant is a whole second, so under {@code GAP_END}
+   * the caller sets the second word to 0 in the lanes of {@link #insideGap}.
+   *
+   * @throws IllegalArgumentException if {@code steps} is for {@link Resolve#KEPT}, or not in
+   *     seconds
+   */
+  public static LongVector toInstant(LongVector localSecond, LocalSteps steps) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    requireUnit(steps, ZoneSteps.Unit.SECONDS);
+    return resolve(localSecond, steps);
+  }
+
+  /** As {@link #toInstant(LongVector, LocalSteps)}, for the lanes set in {@code live}. */
+  public static LongVector toInstant(
+      LongVector localSecond, LocalSteps steps, VectorMask<Long> live) {
+    Objects.requireNonNull(live, "live");
+    return keepOthers(localSecond, toInstant(localSecond, steps), live);
+  }
+
+  /** As {@link #toInstant(LongVector, LocalSteps)}, for local times and steps in microseconds. */
+  public static LongVector toInstantMicros(LongVector localMicro, LocalSteps steps) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    requireUnit(steps, ZoneSteps.Unit.MICROS);
+    return resolve(localMicro, steps);
+  }
+
+  /** As {@link #toInstantMicros(LongVector, LocalSteps)}, for the lanes set in {@code live}. */
+  public static LongVector toInstantMicros(
+      LongVector localMicro, LocalSteps steps, VectorMask<Long> live) {
+    Objects.requireNonNull(live, "live");
+    return keepOthers(localMicro, toInstantMicros(localMicro, steps), live);
+  }
+
+  private static LongVector resolve(LongVector local, LocalSteps steps) {
+    return switch (steps.rule()) {
+      case EARLIER -> ToInstant.earlier(local, steps);
+      case GAP_END -> ToInstant.gapEnd(local, steps);
+      case KEPT ->
+          throw new IllegalArgumentException("toInstant takes EARLIER or GAP_END, not KEPT");
+    };
+  }
+
+  /**
+   * The lanes whose local time is in a gap, by steps for {@link Resolve#GAP_END} in the unit of
+   * {@code local}.
+   *
+   * @throws IllegalArgumentException if {@code steps} is for another rule
+   */
+  public static VectorMask<Long> insideGap(LongVector local, LocalSteps steps) {
+    Objects.requireNonNull(local, "local");
+    Objects.requireNonNull(steps, "steps");
+    if (steps.rule() != Resolve.GAP_END) {
+      throw new IllegalArgumentException("insideGap takes GAP_END steps, not " + steps.rule());
+    }
+    return ToInstant.insideGap(local, steps);
+  }
+
+  /** The instant of one local time in seconds, under {@code EARLIER} or {@code GAP_END}. */
+  public static long toInstant(long localSecond, ZoneData zone, Resolve rule) {
+    if (rule == Resolve.KEPT) {
+      throw new IllegalArgumentException("toInstant takes EARLIER or GAP_END, not KEPT");
+    }
+    return zone.instantOf(rule, localSecond, 0);
+  }
+
+  /** The instant of one local time in microseconds, under {@code EARLIER} or {@code GAP_END}. */
+  public static long toInstantMicros(long localMicro, ZoneData zone, Resolve rule) {
+    long second = Math.floorDiv(localMicro, 1_000_000L);
+    boolean toEnd = rule == Resolve.GAP_END && zone.insideGap(second);
+    return toInstant(second, zone, rule) * 1_000_000L
+        + (toEnd ? 0 : Math.floorMod(localMicro, 1_000_000L));
+  }
+
+  // ---------------------------------------------------------------------------------------------
+
   private static void requireUnit(ZoneSteps steps, ZoneSteps.Unit unit) {
     Objects.requireNonNull(steps, "steps");
-    if (steps.unit() != unit) {
-      throw new IllegalArgumentException("the steps are in " + steps.unit() + ", not " + unit);
+    requireUnit(steps.unit(), unit);
+  }
+
+  private static void requireUnit(LocalSteps steps, ZoneSteps.Unit unit) {
+    Objects.requireNonNull(steps, "steps");
+    requireUnit(steps.unit(), unit);
+  }
+
+  private static void requireUnit(ZoneSteps.Unit got, ZoneSteps.Unit unit) {
+    if (got != unit) {
+      throw new IllegalArgumentException("the steps are in " + got + ", not " + unit);
     }
   }
 
   private static LongVector addWhere(LongVector input, LongVector offset, VectorMask<Long> live) {
     Objects.requireNonNull(live, "live");
     return MASKED_LANE_TOUCHED ? input.add(offset) : input.add(offset, live);
+  }
+
+  private static LongVector keepOthers(
+      LongVector input, LongVector result, VectorMask<Long> live) {
+    return input.blend(result, live);
   }
 }

@@ -22,3 +22,5 @@ lane's value is unspecified, and nothing is checked or thrown.
 - `Zones`, which keeps one `ZoneData` for each distinct set of rules a JVM asks for.
 - `VChrono.toLocal`, the local time of each instant of a vector, and `ZoneSteps`, the few numbers it
   needs for a range of instants. `toLocalMicros` is the same for microseconds.
+- `VChrono.toInstant`, the instant of each local time of a vector, and `LocalSteps`, the numbers it
+  needs. `VChrono.insideGap` is the lanes whose local time is in a gap.

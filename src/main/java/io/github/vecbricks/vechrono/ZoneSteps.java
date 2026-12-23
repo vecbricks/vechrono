@@ -117,38 +117,50 @@ public final class ZoneSteps {
 
   /** As {@link #ofMicros(ZoneData, long, long)}, with the number of steps given: 0, 2 or 8. */
   public static ZoneSteps ofMicros(ZoneData zone, long least, long greatest, int steps) {
-    long margin = MARGIN_SECONDS * Unit.MICROS.perSecond;
-    if (least < Long.MIN_VALUE + margin || greatest > Long.MAX_VALUE - margin) {
-      throw new IllegalArgumentException("a range within 36 hours of an end of a long");
-    }
+    requireRoom(least, greatest, Unit.MICROS);
     return new ZoneSteps(Unit.MICROS, steps, least, greatest, args(zone,
         second(least, Unit.MICROS), second(greatest, Unit.MICROS), steps, Unit.MICROS));
   }
 
+  static void requireRoom(long least, long greatest, Unit unit) {
+    long margin = MARGIN_SECONDS * unit.perSecond;
+    if (least < Long.MIN_VALUE + margin || greatest > Long.MAX_VALUE - margin) {
+      throw new IllegalArgumentException("a range within 36 hours of an end of a long");
+    }
+  }
+
   /** A change is on a whole second, so a value has reached it when its second has. */
-  private static long second(long value, Unit unit) {
+  static long second(long value, Unit unit) {
     return Math.floorDiv(value, unit.perSecond);
   }
 
   private static int stepsFor(ZoneData zone, long least, long greatest) {
     requireServed(zone);
-    int changes = zone.changes(least, greatest);
+    return stepsFor(zone.changes(least, greatest));
+  }
+
+  /** The least number of steps that holds so many changes, or 8, which the fill then refuses. */
+  static int stepsFor(int changes) {
     return changes == 0 ? 0 : changes <= 2 ? 2 : 8;
   }
 
-  private static void requireServed(ZoneData zone) {
+  static void requireServed(ZoneData zone) {
     Objects.requireNonNull(zone, "zone");
     if (!zone.served()) {
       throw new IllegalArgumentException("the zone is not served: " + zone.check().failure());
     }
   }
 
-  /** The numbers of 8 steps in {@code unit}, those past {@code steps} making no difference. */
-  private static long[] args(ZoneData zone, long least, long greatest, int steps, Unit unit) {
-    requireServed(zone);
+  static void requireWritten(int steps) {
     if (steps != 0 && steps != 2 && steps != 8) {
       throw new IllegalArgumentException("steps must be 0, 2 or 8, not " + steps);
     }
+  }
+
+  /** The numbers of 8 steps in {@code unit}, those past {@code steps} making no difference. */
+  private static long[] args(ZoneData zone, long least, long greatest, int steps, Unit unit) {
+    requireServed(zone);
+    requireWritten(steps);
     long[] args = new long[17];
     zone.toLocalArgs(least, greatest, steps, args, 0);
     for (int i = 0; i < args.length; i++) {

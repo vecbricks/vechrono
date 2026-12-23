@@ -384,6 +384,29 @@ public final class ZoneData {
     }
   }
 
+  /** Whether one local time is in a gap. */
+  boolean insideGap(long local) {
+    long r = localRank(local);
+    return (block > 0 || r < at.length)
+        && loOf(r) <= local && secondsOf(r + 1) > secondsOf(r);
+  }
+
+  /** The instant of one local time under {@code rule}; {@code kept} is read by {@code KEPT}. */
+  long instantOf(Resolve rule, long local, long kept) {
+    long r = localRank(local);
+    int before = secondsOf(r);
+    if ((block > 0 || r < at.length) && loOf(r) <= local) {
+      int after = secondsOf(r + 1);
+      if (rule == Resolve.GAP_END && after > before) {
+        return atOf(r);
+      }
+      if (rule == Resolve.KEPT && after < before && kept == after) {
+        return local - after;
+      }
+    }
+    return local - before;
+  }
+
   // ---------------------------------------------------------------------------------------------
   // What a table is packed from
 

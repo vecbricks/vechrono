@@ -1,0 +1,167 @@
+/*
+ * Licensed to the vecbricks contributors under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy of the
+ * License at http://www.apache.org/licenses/LICENSE-2.0. Software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.vecbricks.vechrono;
+
+import io.github.vecbricks.vechrono.ZoneSteps.Unit;
+import java.util.Arrays;
+import java.util.Objects;
+
+/**
+ * What a loop needs to turn the local times of one range into instants under one rule: the offset
+ * at the start of the range, and for each change of the offset in it where its gap or overlap
+ * starts and ends and the offset after it. {@link
+ * VChrono#toInstant(jdk.incubator.vector.LongVector, LocalSteps)} takes it.
+ *
+ * <p>As {@link ZoneSteps}, it holds 0, 2 or 8 steps, and a range with more than 8 changes has none.
+ */
+public final class LocalSteps {
+
+  /** The numbers held for a step: where its window ends and starts, and the offset after it. */
+  private static final int WIDTH = 3;
+
+  private final Resolve rule;
+  private final Unit unit;
+  private final int count;
+  private final long least;
+  private final long greatest;
+
+  // Fields and not an array, as in ZoneSteps.
+  final long base;
+  final long hi0, hi1, hi2, hi3, hi4, hi5, hi6, hi7;
+  final long lo0, lo1, lo2, lo3, lo4, lo5, lo6, lo7;
+  final long after0, after1, after2, after3, after4, after5, after6, after7;
+
+  private LocalSteps(
+      Resolve rule, Unit unit, int count, long least, long greatest, long[] args) {
+    this.rule = rule;
+    this.unit = unit;
+    this.count = count;
+    this.least = least;
+    this.greatest = greatest;
+    this.base = args[0];
+    this.hi0 = args[1];
+    this.lo0 = args[2];
+    this.after0 = args[3];
+    this.hi1 = args[4];
+    this.lo1 = args[5];
+    this.after1 = args[6];
+    this.hi2 = args[7];
+    this.lo2 = args[8];
+    this.after2 = args[9];
+    this.hi3 = args[10];
+    this.lo3 = args[11];
+    this.after3 = args[12];
+    this.hi4 = args[13];
+    this.lo4 = args[14];
+    this.after4 = args[15];
+    this.hi5 = args[16];
+    this.lo5 = args[17];
+    this.after5 = args[18];
+    this.hi6 = args[19];
+    this.lo6 = args[20];
+    this.after6 = args[21];
+    this.hi7 = args[22];
+    this.lo7 = args[23];
+    this.after7 = args[24];
+  }
+
+  /**
+   * The steps for the local times from {@code least} to {@code greatest}, both included, in seconds
+   * from 1970-01-01T00:00.
+   *
+   * @throws IllegalArgumentException if the range meets more than 8 changes or is within 36 hours
+   *     of an end of a long, or the zone is not {@link ZoneData#served()}
+   */
+  public static LocalSteps of(ZoneData zone, Resolve rule, long least, long greatest) {
+    ZoneSteps.requireServed(zone);
+    return of(
+        zone, rule, least, greatest, ZoneSteps.stepsFor(zone.localChanges(least, greatest)));
+  }
+
+  /**
+   * As {@link #of(ZoneData, Resolve, long, long)}, with the number of steps given.
+   *
+   * @throws IllegalArgumentException also if {@code steps} is not 0, 2 or 8, or is too few
+   */
+  public static LocalSteps of(
+      ZoneData zone, Resolve rule, long least, long greatest, int steps) {
+    return make(zone, rule, least, greatest, steps, Unit.SECONDS);
+  }
+
+  /** As {@link #of(ZoneData, Resolve, long, long)}, for local times in microseconds. */
+  public static LocalSteps ofMicros(ZoneData zone, Resolve rule, long least, long greatest) {
+    ZoneSteps.requireServed(zone);
+    int changes = zone.localChanges(
+        ZoneSteps.second(least, Unit.MICROS), ZoneSteps.second(greatest, Unit.MICROS));
+    return ofMicros(zone, rule, least, greatest, ZoneSteps.stepsFor(changes));
+  }
+
+  /** As {@link #ofMicros(ZoneData, Resolve, long, long)}, with the number of steps given. */
+  public static LocalSteps ofMicros(
+      ZoneData zone, Resolve rule, long least, long greatest, int steps) {
+    return make(zone, rule, least, greatest, steps, Unit.MICROS);
+  }
+
+  private static LocalSteps make(
+      ZoneData zone, Resolve rule, long least, long greatest, int steps, Unit unit) {
+    ZoneSteps.requireServed(zone);
+    Objects.requireNonNull(rule, "rule");
+    ZoneSteps.requireWritten(steps);
+    ZoneSteps.requireRoom(least, greatest, unit);
+    int width = switch (rule) {
+      case EARLIER -> 2;
+      case GAP_END -> 3;
+      case KEPT -> 4;
+    };
+    long[] filled = new long[1 + width * steps];
+    zone.toInstantArgs(rule, ZoneSteps.second(least, unit), ZoneSteps.second(greatest, unit),
+        steps, filled, 0);
+    long[] args = new long[1 + WIDTH * 8];
+    Arrays.fill(args, Long.MAX_VALUE);
+    args[0] = filled[0] * unit.perSecond;
+    for (int i = 0; i < steps; i++) {
+      int from = 1 + width * i;
+      int to = 1 + WIDTH * i;
+      args[to] = scaled(filled[from], unit);
+      args[to + 1] = rule == Resolve.EARLIER ? Long.MAX_VALUE : scaled(filled[from + 1], unit);
+      args[to + 2] = (i == 0 ? args[0] : args[to - 1]) + scaled(filled[from + width - 1], unit);
+    }
+    return new LocalSteps(rule, unit, steps, least, greatest, args);
+  }
+
+  /** A threshold that no local time reaches stays one. */
+  private static long scaled(long seconds, Unit unit) {
+    return seconds == Long.MAX_VALUE
+        ? seconds : Math.multiplyExact(seconds, unit.perSecond);
+  }
+
+  /** The rule for a local time in a gap or an overlap. */
+  public Resolve rule() {
+    return rule;
+  }
+
+  public Unit unit() {
+    return unit;
+  }
+
+  /** The number of steps: 0, 2 or 8. */
+  public int count() {
+    return count;
+  }
+
+  /** The least local time the steps are for. */
+  public long least() {
+    return least;
+  }
+
+  /** The greatest local time the steps are for. */
+  public long greatest() {
+    return greatest;
+  }
+}
