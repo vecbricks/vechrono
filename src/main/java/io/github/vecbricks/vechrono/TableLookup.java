@@ -19,15 +19,14 @@ final class TableLookup {
 
   private TableLookup() {}
 
-  /** The form that the host compiles: C2 has no gather of two lanes, and two loads are cheap. */
+  /** Two lanes take two loads, since on x86 C2 compiles no gather of two and allocates. */
   static LongVector offset(LongVector x, ZoneTable table, int[] scratch) {
     if (x.length() == 2) {
       requireScratch(scratch, 4);
       return LongVector.broadcast(x.species(), table.offsetAt(x.lane(0)))
           .withLane(1, table.offsetAt(x.lane(1)));
     }
-    return table.unit() == ZoneSteps.Unit.NANOS
-        ? gatherNanos(x, table, scratch) : gather(x, table, scratch);
+    return gather(x, table, scratch);
   }
 
   private static void requireScratch(int[] scratch, int ints) {
@@ -38,17 +37,8 @@ final class TableLookup {
   }
 
   /**
-   * For a table in nanoseconds. Both factors fit 32 bits, so the product is one instruction where a
-   * whole multiplication of longs is several.
-   */
-  private static LongVector gatherNanos(LongVector x, ZoneTable table, int[] scratch) {
-    return gather(x, table, scratch).mul(ZoneSteps.Unit.NANOS.perSecond);
-  }
-
-  /**
    * By two gathers. A gather takes its indices from an array, and one that is allocated here would
-   * cost more than the lookup, so the caller owns {@code scratch}. For a table in nanoseconds the
-   * offset is in seconds.
+   * cost more than the lookup, so the caller owns {@code scratch}.
    */
   static LongVector gather(LongVector x, ZoneTable table, int[] scratch) {
     VectorSpecies<Integer> ints = ints(x);
@@ -61,8 +51,11 @@ final class TableLookup {
     LongVector before = offsets.lanewise(VectorOperators.LSHR, 32);
     LongVector half = ZoneTable.HALVES_SWAPPED
         ? offsets.blend(before, reached) : before.blend(offsets, reached);
-    return half.lanewise(VectorOperators.LSHL, 32)
+    LongVector offset = half.lanewise(VectorOperators.LSHL, 32)
         .lanewise(VectorOperators.ASHR, table.offsetShift);
+    // A table in nanoseconds holds its offsets in seconds.
+    return table.unit() == ZoneSteps.Unit.NANOS
+        ? offset.mul(ZoneSteps.Unit.NANOS.perSecond) : offset;
   }
 
   /** The index of the first word of each lane's bucket, in the low half of the vector. */

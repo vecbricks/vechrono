@@ -414,12 +414,13 @@ public final class ZoneData {
   private final AtomicReferenceArray<ZoneTable> tables =
       new AtomicReferenceArray<>(ZoneSteps.Unit.values().length);
 
-  /** This entry's table, which it keeps. Two threads may both build it: the two are equal. */
+  /** This entry's table, which it keeps. Of two threads that both build it one wins. */
   ZoneTable table(ZoneSteps.Unit unit) {
     ZoneTable table = tables.get(unit.ordinal());
     if (table == null) {
       table = ZoneTable.build(this, unit);
-      tables.set(unit.ordinal(), table);
+      ZoneTable first = tables.compareAndExchange(unit.ordinal(), null, table);
+      return first == null ? table : first;
     }
     return table;
   }

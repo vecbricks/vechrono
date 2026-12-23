@@ -90,9 +90,15 @@ class TableTest {
   /** Both lookups, over the first and the last value of the shape in each second. */
   private static void check(
       VectorSpecies<Long> species, ZoneId zone, Shape shape, long[] seconds) {
+    check(species, zone, shape, seconds, 0);
+  }
+
+  /** The same without the first {@code skip} values, which puts each in another lane. */
+  private static void check(
+      VectorSpecies<Long> species, ZoneId zone, Shape shape, long[] seconds, int skip) {
     ZoneTable table = table(zone, shape);
     long[] first = Arrays.stream(seconds).flatMap(s -> LongStream.of(
-        s * shape.perSecond, s * shape.perSecond + shape.perSecond - 1)).toArray();
+        s * shape.perSecond, s * shape.perSecond + shape.perSecond - 1)).skip(skip).toArray();
     Lanes in = new Lanes(shape, first, new long[first.length]).padTo(species.length());
     Lanes gathered = in.copy();
     Lanes loaded = in.copy();
@@ -106,7 +112,7 @@ class TableTest {
     var call = new Oracle.Call("toLocal by table", zone, in);
     call.check(gathered, lane -> Oracle.toLocal(zone, lane.value()));
     call.check(loaded, lane -> Oracle.toLocal(zone, lane.value()));
-    if (species.length() == 2 && shape != Shape.NANOS) { // where the public form takes no gather
+    if (species.length() == 2) { // where the public form takes no gather
       for (int i = 0; i < in.length(); i += 2) {
         var x = LongVector.fromArray(species, in.first(), i);
         x.add(TableLookup.gather(x, table, ints)).intoArray(gathered.first(), i);
@@ -146,6 +152,8 @@ class TableTest {
         }
         try {
           check(species, ZoneId.of(set.id()), shape, seconds);
+          // Every lane beside another second too: the instants of one second fill two lanes.
+          check(species, ZoneId.of(set.id()), shape, seconds, 1);
         } catch (AssertionFailedError e) {
           wrong.add(e.getMessage());
         }
@@ -290,10 +298,15 @@ class TableTest {
     assertFalse(ZoneTable.hasNanos(twice));
     refused("the zone has no table: two changes in one bucket at 2000-01-01T01:00:00Z",
         () -> ZoneTable.of(twice));
-    // The buckets of the two units do not end together.
+    // The buckets of the three units do not end together.
     ZoneData onlySeconds = ZoneData.build(rules(-2_208_988_700L, -2_208_458_700L));
     assertTrue(ZoneTable.has(onlySeconds));
     assertFalse(ZoneTable.hasMicros(onlySeconds));
+    ZoneData noNanos = ZoneData.build(rules(-2_208_988_700L, -2_208_433_800L));
+    assertTrue(ZoneTable.has(noNanos));
+    assertTrue(ZoneTable.hasMicros(noNanos));
+    assertFalse(ZoneTable.hasNanos(noNanos));
+    assertThrows(IllegalArgumentException.class, () -> ZoneTable.ofNanos(noNanos));
     ZoneData broken = ZoneData.build(ZoneFixtures.outOfYear());
     refused("the zone is not served: " + broken.check().failure(), () -> ZoneTable.has(broken));
     refused("the table is in MICROS, not SECONDS",

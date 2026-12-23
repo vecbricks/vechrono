@@ -93,8 +93,8 @@ more than 8 changes, `java.time`'s scalar answer lane by lane, so that no call t
   (`Resolve`) for a gap or an overlap.
 - `VChrono`: the forms over steps or a table, `toLocal`, `toInstant`, `toInstantKept`,
   `plusNanos`, and their `*Micros` and `*Nanos` arms.
-- `SecondTable`, `ZoneTable` and `NanoTable`: the table form in each shape, a bucket of about
-  six days from 1900 to 2100; `ZoneTable` has the layout Varka's row 686 reads.
+- `ZoneTable`: the table form, in seconds, micros (`ofMicros`) or nanos (`ofNanos`), a bucket of
+  about six days from 1900 to 2100, with the layout Varka's row 686 reads.
 
 ## 5. The contract
 
