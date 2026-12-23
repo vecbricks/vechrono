@@ -380,4 +380,25 @@ class ZoneDataLocalTest {
     System.out.println("closest windows: " + closest + " seconds of local time apart");
     assertTrue(closest > 0);
   }
+
+  @Test
+  void servesWindowsThatTouch() {
+    ZoneData data = ZoneData.build(ZoneFixtures.touchingWindows());
+    assertTrue(data.served(), data.check().failure());
+    assertEquals(0, data.check().closestWindowsSeconds());
+  }
+
+  @Test
+  void refusesARuleReadForLocalTimesAlone() {
+    ZoneData data = ZoneData.build(ZoneFixtures.ruleBeforeTheStoredChange());
+    assertFalse(data.served());
+    assertTrue(data.check().failure().startsWith("java.time differs at local time 2000-03-01"),
+        data.check().failure());
+  }
+
+  @Test
+  void localChangesIsCapped() {
+    ZoneData data = ZoneData.build(ZoneId.of("Europe/Paris").getRules());
+    assertEquals(ZoneData.MANY, data.localChanges(0, 1_000_000_000_000L));
+  }
 }

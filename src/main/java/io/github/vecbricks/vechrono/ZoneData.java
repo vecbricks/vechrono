@@ -414,6 +414,7 @@ public final class ZoneData {
 
     private final ZoneRules rules;
     private final List<ZoneOffsetTransition> stored;
+    private final List<ZoneOffsetTransitionRule> yearly;
     private final long[] at;
     private final int[] offsets;
 
@@ -431,8 +432,7 @@ public final class ZoneData {
       this.rules = rules;
       this.stored = rules.getTransitions();
       // With no stored change java.time never reads the rules, so neither is one written here.
-      List<ZoneOffsetTransitionRule> yearly =
-          stored.isEmpty() ? List.of() : rules.getTransitionRules();
+      this.yearly = stored.isEmpty() ? List.of() : rules.getTransitionRules();
       this.block = yearly.size() * CYCLE_YEARS;
       int most = stored.size() + yearly.size() + block;
       this.at = new long[most];
@@ -566,11 +566,15 @@ public final class ZoneData {
       return null;
     }
 
-    /** As {@link #points}, on the local line: both ends of every window, and each year's start. */
+    /**
+     * As {@link #points}, on the local line: both ends of every window, and each year's start. A
+     * rule's change that the entry leaves out, since it is not after the stored ones, counts too:
+     * {@code java.time} still reads it for a local time.
+     */
     private long[] localPoints(ZoneData data) {
       int years = block == 0 ? 0 : CYCLE_YEARS + 2;
       int changes = size + (block == 0 ? 0 : 1);
-      long[] points = new long[2 * changes + years];
+      long[] points = new long[2 * changes + years + 2 * yearly.size()];
       for (int r = 0; r < changes; r++) {
         points[2 * r] = data.loOf(r);
         points[2 * r + 1] = data.hiOf(r);
@@ -578,6 +582,12 @@ public final class ZoneData {
       for (int y = 0; y < years; y++) {
         points[2 * changes + y] =
             LocalDateTime.of(firstYear + y, 1, 1, 0, 0).toEpochSecond(ZoneOffset.UTC);
+      }
+      int next = 2 * changes + years;
+      for (ZoneOffsetTransitionRule rule : yearly) {
+        ZoneOffsetTransition change = rule.createTransition(firstYear);
+        points[next++] = change.getDateTimeBefore().toEpochSecond(ZoneOffset.UTC);
+        points[next++] = change.getDateTimeAfter().toEpochSecond(ZoneOffset.UTC);
       }
       return points;
     }
