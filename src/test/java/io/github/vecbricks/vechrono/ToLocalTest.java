@@ -36,8 +36,9 @@ class ToLocalTest {
 
   private static final long YEAR_2025 = 1_735_689_600L;
   private static final long YEAR = 365 * 86_400L;
+  private static final long YEAR_2200 = 7_258_118_400L;
   private static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
-  private static final List<Shape> SHAPES = List.of(Shape.SECONDS, Shape.MICROS);
+  private static final List<Shape> SHAPES = List.of(Shape.values());
 
   /** A form over whole vectors. */
   private interface Form {
@@ -66,24 +67,35 @@ class ToLocalTest {
   }
 
   private static LongVector publicForm(LongVector first, ZoneSteps steps) {
-    return steps.unit() == ZoneSteps.Unit.SECONDS
-        ? VChrono.toLocal(first, steps) : VChrono.toLocalMicros(first, steps);
+    return switch (steps.unit()) {
+      case SECONDS -> VChrono.toLocal(first, steps);
+      case MICROS -> VChrono.toLocalMicros(first, steps);
+      case NANOS -> VChrono.toLocalNanos(first, steps);
+    };
   }
 
   /** The steps of a range of seconds, both ends included, in the shape's unit. */
   private static ZoneSteps steps(ZoneData zone, Shape shape, long least, long greatest, int count) {
-    return shape == Shape.SECONDS ? ZoneSteps.of(zone, least, greatest, count)
-        : ZoneSteps.ofMicros(zone, least * shape.perSecond,
-            greatest * shape.perSecond + shape.perSecond - 1, count);
+    long from = Math.multiplyExact(least, shape.perSecond);
+    long to = Math.multiplyExact(greatest, shape.perSecond) + shape.perSecond - 1;
+    return switch (shape) {
+      case SECONDS -> ZoneSteps.of(zone, from, to, count);
+      case MICROS -> ZoneSteps.ofMicros(zone, from, to, count);
+      case NANOS -> ZoneSteps.ofNanos(zone, from, to, count);
+    };
   }
 
   private static ZoneSteps steps(ZoneData zone, Shape shape, long least, long greatest) {
-    return shape == Shape.SECONDS ? ZoneSteps.of(zone, least, greatest)
-        : ZoneSteps.ofMicros(zone, least * shape.perSecond,
-            greatest * shape.perSecond + shape.perSecond - 1);
+    long from = Math.multiplyExact(least, shape.perSecond);
+    long to = Math.multiplyExact(greatest, shape.perSecond) + shape.perSecond - 1;
+    return switch (shape) {
+      case SECONDS -> ZoneSteps.of(zone, from, to);
+      case MICROS -> ZoneSteps.ofMicros(zone, from, to);
+      case NANOS -> ZoneSteps.ofNanos(zone, from, to);
+    };
   }
 
-  /** The seconds as lanes of the shape; in microseconds also the last one before each second. */
+  /** The seconds as lanes of the shape; in a finer unit also the last one of each second. */
   private static Lanes lanes(Shape shape, long[] seconds) {
     long[] first = shape == Shape.SECONDS ? seconds
         : Arrays.stream(seconds).flatMap(s -> LongStream.of(
@@ -120,7 +132,7 @@ class ToLocalTest {
           long[] seconds = LongStream.concat(
               LongStream.of(least, at - 1, at, at + 1, greatest),
               LongStream.rangeClosed(-8, 8).map(i -> at + 900 * i)).toArray();
-          for (Shape shape : SHAPES) {
+          for (Shape shape : ZoneFixtures.shapes(least, greatest)) {
             check(species, form, zone, steps(data, shape, least, greatest), lanes(shape, seconds));
           }
         }
@@ -157,7 +169,8 @@ class ToLocalTest {
         fives += changes == 5 ? 1 : 0;
         long[] seconds = random(range[0], range[1] + 1, 256);
         for (int count : new int[] {0, 2, 8}) {
-          for (Shape shape : count < changes ? List.<Shape>of() : SHAPES) {
+          for (Shape shape : count < changes
+              ? List.<Shape>of() : ZoneFixtures.shapes(range[0], range[1])) {
             ZoneSteps steps = steps(data, shape, range[0], range[1], count);
             assertEquals(count, steps.count());
             check(species, form, zone, steps, lanes(shape, seconds));
@@ -180,7 +193,7 @@ class ToLocalTest {
   @EnumSource(VectorWidth.class)
   void everyNumberOfChanges(VectorWidth width) {
     ZoneData data = Zones.of(LOS_ANGELES.getRules());
-    int first = data.size() - 9;
+    int first = (int) data.localRank(YEAR_2025);
     for (int n = 1; n <= 8; n++) {
       long least = data.atOf(first);
       long greatest = data.atOf(first + n);
@@ -221,8 +234,11 @@ class ToLocalTest {
             new long[species.length()]);
         Lanes got = in.copy();
         var x = LongVector.fromArray(species, in.first(), 0);
-        (shape == Shape.SECONDS ? VChrono.toLocal(x, steps, live)
-            : VChrono.toLocalMicros(x, steps, live)).intoArray(got.first(), 0);
+        (switch (shape) {
+          case SECONDS -> VChrono.toLocal(x, steps, live);
+          case MICROS -> VChrono.toLocalMicros(x, steps, live);
+          case NANOS -> VChrono.toLocalNanos(x, steps, live);
+        }).intoArray(got.first(), 0);
         new Oracle.Call("toLocal", LOS_ANGELES, in).withLive(live.toArray())
             .check(got, lane -> Oracle.toLocal(LOS_ANGELES, lane.value()));
       }
@@ -244,7 +260,7 @@ class ToLocalTest {
       ZoneData data = Zones.of(set.rules());
       for (int year : data.block() == 0 ? new int[0] : new int[] {2437, 9999}) {
         long least = LocalDateTime.of(year, 1, 1, 0, 0).toEpochSecond(ZoneOffset.UTC);
-        for (Shape shape : SHAPES) {
+        for (Shape shape : List.of(Shape.SECONDS, Shape.MICROS)) {
           check(species, ToLocalTest::publicForm, ZoneId.of(set.id()),
               steps(data, shape, least, least + YEAR),
               lanes(shape, random(least, least + YEAR, 512)));
@@ -259,17 +275,19 @@ class ToLocalTest {
     var species = width.species();
     long[] ends = {LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC) + Inputs.MAX_OFFSET,
         LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC) - Inputs.MAX_OFFSET};
-    long margin = 2 * Inputs.MAX_OFFSET * Shape.MICROS.perSecond;
-    long[] microEnds = {Long.MIN_VALUE + margin, Long.MAX_VALUE - margin};
     for (ZoneId zone : Inputs.hardZones()) {
       ZoneData data = Zones.of(zone.getRules());
       for (long end : ends) {
         check(species, ToLocalTest::publicForm, zone, ZoneSteps.of(data, end, end),
             new Lanes(Shape.SECONDS, new long[] {end}, new long[1]));
       }
-      for (long end : microEnds) {
-        check(species, ToLocalTest::publicForm, zone, ZoneSteps.ofMicros(data, end, end),
-            new Lanes(Shape.MICROS, new long[] {end}, new long[1]));
+      for (Shape shape : List.of(Shape.MICROS, Shape.NANOS)) {
+        long margin = 2 * Inputs.MAX_OFFSET * shape.perSecond;
+        for (long end : new long[] {Long.MIN_VALUE + margin, Long.MAX_VALUE - margin}) {
+          check(species, ToLocalTest::publicForm, zone, shape == Shape.MICROS
+                  ? ZoneSteps.ofMicros(data, end, end) : ZoneSteps.ofNanos(data, end, end),
+              new Lanes(shape, new long[] {end}, new long[1]));
+        }
       }
     }
   }
@@ -307,6 +325,10 @@ class ToLocalTest {
         assertEquals(expected, VChrono.toLocal(second, data));
         assertEquals(expected * 1_000_000 + 999_999,
             VChrono.toLocalMicros(second * 1_000_000 + 999_999, data));
+        if (Math.abs(second) < YEAR_2200) {
+          assertEquals(expected * 1_000_000_000 + 999_999_999,
+              VChrono.toLocalNanos(second * 1_000_000_000 + 999_999_999, data));
+        }
       }
     }
   }
@@ -342,6 +364,15 @@ class ToLocalTest {
         () -> ZoneSteps.ofMicros(zone, Long.MIN_VALUE + margin - 1, 0, 8));
     refused("a range within 36 hours of an end of a long",
         () -> ZoneSteps.ofMicros(zone, 0, Long.MAX_VALUE - margin + 1, 8));
+    long nanoMargin = 2 * Inputs.MAX_OFFSET * Shape.NANOS.perSecond;
+    refused("a range within 36 hours of an end of a long",
+        () -> ZoneSteps.ofNanos(zone, Long.MIN_VALUE + nanoMargin - 1, 0, 8));
+    refused("a range within 36 hours of an end of a long",
+        () -> ZoneSteps.ofNanos(zone, 0, Long.MAX_VALUE - nanoMargin + 1, 8));
+    refused("the steps are in MICROS, not NANOS", () -> VChrono.toLocalNanos(x, micros));
+    refused("the steps are in NANOS, not MICROS",
+        () -> VChrono.toLocalMicros(x, ZoneSteps.ofNanos(zone, 0, 1)));
+    isNull("epochNano", () -> VChrono.toLocalNanos(null, ZoneSteps.ofNanos(zone, 0, 1)));
     refused("the steps are in MICROS, not SECONDS", () -> VChrono.toLocal(x, micros));
     refused("the steps are in SECONDS, not MICROS", () -> VChrono.toLocalMicros(x, seconds));
     isNull("zone", () -> ZoneSteps.of(null, 0, 1));

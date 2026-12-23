@@ -29,3 +29,5 @@ lane's value is unspecified, and nothing is checked or thrown.
   that holds more changes than `ZoneSteps` does.
 - `VChrono.plusNanos` and `plusNanosNano`, the two words of a value plus a delta, and their forms in
   microseconds.
+- The conversions and the sum for values of one long of nanoseconds: the forms of `VChrono` whose
+  names end in `Nanos`, `ZoneSteps.ofNanos` and `LocalSteps.ofNanos`.

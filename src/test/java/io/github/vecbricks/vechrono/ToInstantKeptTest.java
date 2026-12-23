@@ -35,7 +35,7 @@ class ToInstantKeptTest {
   private static final long YEAR = 365 * 86_400L;
   private static final long DAY = 86_400L;
   private static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
-  private static final List<Shape> SHAPES = List.of(Shape.SECONDS, Shape.MICROS);
+  private static final List<Shape> SHAPES = List.of(Shape.values());
 
   static Map<String, Executable> faultCatchers() {
     return Map.of("toInstant.keptIgnored", () -> PlantedFaultTest.assertCaught(
@@ -45,14 +45,7 @@ class ToInstantKeptTest {
   /** The steps of a range of local seconds, both ends included; a count of -1 is the least. */
   private static LocalSteps steps(
       ZoneData zone, Shape shape, long least, long greatest, int count) {
-    long from = least * shape.perSecond;
-    long to = greatest * shape.perSecond + shape.perSecond - 1;
-    if (shape == Shape.SECONDS) {
-      return count < 0 ? LocalSteps.of(zone, Resolve.KEPT, from, to)
-          : LocalSteps.of(zone, Resolve.KEPT, from, to, count);
-    }
-    return count < 0 ? LocalSteps.ofMicros(zone, Resolve.KEPT, from, to)
-        : LocalSteps.ofMicros(zone, Resolve.KEPT, from, to, count);
+    return ZoneFixtures.localSteps(zone, shape, Resolve.KEPT, least, greatest, count);
   }
 
   /** Every local second with every kept value, which is in the shape's unit. */
@@ -86,13 +79,14 @@ class ToInstantKeptTest {
 
   private static LongVector form(
       LongVector x, LongVector kept, LocalSteps steps, VectorMask<Long> live) {
-    boolean seconds = steps.unit() == ZoneSteps.Unit.SECONDS;
-    if (live == null) {
-      return seconds ? VChrono.toInstantKept(x, kept, steps)
-          : VChrono.toInstantKeptMicros(x, kept, steps);
-    }
-    return seconds ? VChrono.toInstantKept(x, kept, steps, live)
-        : VChrono.toInstantKeptMicros(x, kept, steps, live);
+    return switch (steps.unit()) {
+      case SECONDS -> live == null ? VChrono.toInstantKept(x, kept, steps)
+          : VChrono.toInstantKept(x, kept, steps, live);
+      case MICROS -> live == null ? VChrono.toInstantKeptMicros(x, kept, steps)
+          : VChrono.toInstantKeptMicros(x, kept, steps, live);
+      case NANOS -> live == null ? VChrono.toInstantKeptNanos(x, kept, steps)
+          : VChrono.toInstantKeptNanos(x, kept, steps, live);
+    };
   }
 
   /** Both offsets of a change, one an hour away, and three values that are no offset. */
@@ -116,7 +110,7 @@ class ToInstantKeptTest {
           long lo = data.loOf(r);
           long hi = data.hiOf(r);
           long[] seconds = {lo - 1, lo, lo + 1, (lo + hi) / 2, hi - 1, hi, hi + 1};
-          for (Shape shape : SHAPES) {
+          for (Shape shape : ZoneFixtures.shapes(lo, hi)) {
             check(species, ZoneId.of(set.id()), steps(data, shape, lo - DAY, hi + DAY, -1), shape,
                 seconds, offsets(shape, data.secondsOf(r), data.secondsOf(r + 1)), null);
           }
@@ -179,7 +173,8 @@ class ToInstantKeptTest {
         }
         long[] at = seconds.build().toArray();
         for (int count : new int[] {0, 2, 8}) {
-          for (Shape shape : count < changes ? List.<Shape>of() : SHAPES) {
+          for (Shape shape : count < changes
+              ? List.<Shape>of() : ZoneFixtures.shapes(range[0], range[1])) {
             LocalSteps steps = steps(data, shape, range[0], range[1], count);
             assertEquals(count, steps.count());
             check(width.species(), zone, steps, shape, at,
@@ -196,7 +191,7 @@ class ToInstantKeptTest {
   @EnumSource(VectorWidth.class)
   void everyNumberOfChanges(VectorWidth width) {
     ZoneData data = Zones.of(LOS_ANGELES.getRules());
-    int first = data.size() - 9;
+    int first = (int) data.localRank(YEAR_2025);
     for (int n = 1; n <= 8; n++) {
       long least = data.hiOf(first) + 1;
       long greatest = data.hiOf(first + n);
@@ -238,7 +233,7 @@ class ToInstantKeptTest {
         for (long r = data.localRank(least); data.hiOf(r) <= greatest; r++) {
           long lo = data.loOf(r);
           long hi = data.hiOf(r);
-          for (Shape shape : SHAPES) {
+          for (Shape shape : List.of(Shape.SECONDS, Shape.MICROS)) {
             check(width.species(), ZoneId.of(set.id()), steps(data, shape, least, greatest, -1),
                 shape, new long[] {lo - 1, lo, (lo + hi) / 2, hi - 1, hi},
                 offsets(shape, data.secondsOf(r), data.secondsOf(r + 1)), null);
@@ -255,13 +250,16 @@ class ToInstantKeptTest {
       for (int r = 0; r < data.size(); r++) {
         for (long local : new long[] {data.loOf(r) - 1, data.loOf(r), data.hiOf(r) - 1,
             data.hiOf(r)}) {
-          for (Shape shape : SHAPES) {
+          for (Shape shape : ZoneFixtures.shapes(local, local)) {
             long value = local * shape.perSecond + shape.perSecond - 1;
-            var pair = new Pair(local, shape == Shape.SECONDS ? 0 : 999_999_000);
+            var pair = shape.pair(value, 0);
             for (long kept : offsets(shape, data.secondsOf(r), data.secondsOf(r + 1))) {
               assertEquals(shape.first(Oracle.toInstantKept(zone, pair, shape.offset(kept))),
-                  shape == Shape.SECONDS ? VChrono.toInstantKept(value, kept, data)
-                      : VChrono.toInstantKeptMicros(value, kept, data));
+                  switch (shape) {
+                    case SECONDS -> VChrono.toInstantKept(value, kept, data);
+                    case MICROS -> VChrono.toInstantKeptMicros(value, kept, data);
+                    case NANOS -> VChrono.toInstantKeptNanos(value, kept, data);
+                  });
             }
           }
         }

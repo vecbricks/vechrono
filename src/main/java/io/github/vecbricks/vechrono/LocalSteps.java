@@ -108,6 +108,20 @@ public final class LocalSteps {
     return make(zone, rule, least, greatest, steps, Unit.MICROS);
   }
 
+  /** As {@link #of(ZoneData, Resolve, long, long)}, for local times in nanoseconds. */
+  public static LocalSteps ofNanos(ZoneData zone, Resolve rule, long least, long greatest) {
+    ZoneSteps.requireServed(zone);
+    int changes = zone.localChanges(
+        ZoneSteps.second(least, Unit.NANOS), ZoneSteps.second(greatest, Unit.NANOS));
+    return ofNanos(zone, rule, least, greatest, ZoneSteps.stepsFor(changes));
+  }
+
+  /** As {@link #ofNanos(ZoneData, Resolve, long, long)}, with the number of steps given. */
+  public static LocalSteps ofNanos(
+      ZoneData zone, Resolve rule, long least, long greatest, int steps) {
+    return make(zone, rule, least, greatest, steps, Unit.NANOS);
+  }
+
   private static LocalSteps make(
       ZoneData zone, Resolve rule, long least, long greatest, int steps, Unit unit) {
     ZoneSteps.requireServed(zone);
