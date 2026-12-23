@@ -9,12 +9,13 @@
 package io.github.vecbricks.vechrono;
 
 import jdk.incubator.vector.LongVector;
-import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorOperators;
 
 /**
  * The sum of a value and a delta, each of two words. The second words, both from 0 to one less than
  * a unit, add up to less than two units, so at most one unit is carried into the first word.
+ *
+ * <p>The carry comes from a sign and not from a mask: on x86, C2 compiles no mask of two lanes.
  */
 final class PlusNanos {
 
@@ -27,16 +28,21 @@ final class PlusNanos {
   static LongVector first(
       LongVector first, LongVector second, LongVector delta, LongVector deltaSecond, long unit) {
     LongVector sum = first.add(delta);
-    return NO_CARRY ? sum : sum.blend(sum.add(1), carries(second.add(deltaSecond), unit));
+    return NO_CARRY ? sum : sum.add(1).add(borrow(overUnit(second, deltaSecond, unit)));
   }
 
   /** The second word of the sum. */
   static LongVector second(LongVector second, LongVector deltaSecond, long unit) {
-    LongVector sum = second.add(deltaSecond);
-    return sum.blend(sum.sub(unit), carries(sum, unit));
+    LongVector over = overUnit(second, deltaSecond, unit);
+    return over.add(borrow(over).and(unit));
   }
 
-  private static VectorMask<Long> carries(LongVector sum, long unit) {
-    return sum.compare(CARRY_ABOVE_UNIT ? VectorOperators.GT : VectorOperators.GE, unit);
+  private static LongVector overUnit(LongVector second, LongVector deltaSecond, long unit) {
+    return second.add(deltaSecond).sub(unit);
+  }
+
+  /** -1 where the sum is below a unit, which it does not carry, and 0 where it is not. */
+  private static LongVector borrow(LongVector over) {
+    return (CARRY_ABOVE_UNIT ? over.sub(1) : over).lanewise(VectorOperators.ASHR, 63);
   }
 }

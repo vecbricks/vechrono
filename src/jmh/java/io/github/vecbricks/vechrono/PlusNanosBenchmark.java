@@ -145,18 +145,18 @@ public class PlusNanosBenchmark {
     return out;
   }
 
-  /** With no mask: the sign of what is left of the unit is 0 or -1. */
   @Benchmark
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(SIZE)
-  public long[] signPreferred() {
+  public long[] blendPreferred() {
     for (int i = 0; i < SIZE; i += PREFERRED.length()) {
-      var over = LongVector.fromArray(PREFERRED, inNano, i)
-          .add(LongVector.fromArray(PREFERRED, deltaNano, i)).sub(UNIT);
-      var borrow = over.lanewise(VectorOperators.ASHR, 63);
-      LongVector.fromArray(PREFERRED, in, i).add(LongVector.fromArray(PREFERRED, delta, i))
-          .add(1).add(borrow).intoArray(out, i);
-      over.add(borrow.and(UNIT)).intoArray(outNano, i);
+      var sum = LongVector.fromArray(PREFERRED, inNano, i)
+          .add(LongVector.fromArray(PREFERRED, deltaNano, i));
+      var carries = sum.compare(VectorOperators.GE, UNIT);
+      var first = LongVector.fromArray(PREFERRED, in, i)
+          .add(LongVector.fromArray(PREFERRED, delta, i));
+      first.blend(first.add(1), carries).intoArray(out, i);
+      sum.blend(sum.sub(UNIT), carries).intoArray(outNano, i);
     }
     return out;
   }

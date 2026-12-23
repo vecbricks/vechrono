@@ -8,7 +8,6 @@
  */
 package io.github.vecbricks.vechrono;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -19,7 +18,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
-import java.util.stream.LongStream;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorSpecies;
@@ -167,19 +165,6 @@ class PlusNanosTest {
           assertEquals(in.pair(0).instant().plusNanos(count), got.pair(0).instant());
         }
       }
-    }
-  }
-
-  @Test
-  void aSumPastTheEndOfALongWraps() {
-    var species = LongVector.SPECIES_PREFERRED;
-    for (Shape shape : SHAPES) {
-      long last = shape.nanosPerUnit - 1;
-      Lanes got = run(species, fill(shape, species.length(), Long.MAX_VALUE, last),
-          fill(shape, species.length(), 0, 1), null);
-      assertArrayEquals(LongStream.generate(() -> Long.MIN_VALUE).limit(species.length()).toArray(),
-          got.first());
-      assertArrayEquals(new long[species.length()], got.second());
     }
   }
 

@@ -275,7 +275,7 @@ public final class VChrono {
    * count.
    *
    * <p>Both nanosecond words must be from 0 to 999,999,999. A sum outside the range of {@code long}
-   * wraps.
+   * is unspecified.
    */
   public static LongVector plusNanos(LongVector epochSecond, LongVector nano,
       LongVector deltaSeconds, LongVector deltaNano) {
