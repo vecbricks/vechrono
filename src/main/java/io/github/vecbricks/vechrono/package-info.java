@@ -8,16 +8,17 @@
  */
 
 /**
- * Batch forms of {@code java.time} on the Java Vector API.
+ * The {@code java.time} API on the Java Vector API.
  *
  * <p>The contract, which no version changes: for a zone's rules read on the running JVM, each
- * live lane of each function equals the result of the function's {@code java.time} definition
- * on that lane's argument, with that JVM's rules, to the nanosecond, for every lane inside the
- * domain of the steps or the table it was given. A value is two words, a lane of microseconds
- * since the epoch and a lane of the nanoseconds within the microsecond (0 to 999); the
- * one-long arm of a form gives the same value as {@code micros * 1000 + nanos}. A lane that is
- * not live holds the first argument's bits. The library holds no time-zone data of its own: it
- * reads the rules of the JVM it runs in, so its answers move with that JVM's tzdb exactly as
- * {@code java.time}'s do.
+ * live lane of each method equals the result of the {@code java.time} method of the same name on
+ * that lane's value, with that JVM's rules, to the nanosecond, and a call throws the exception
+ * {@code java.time} throws when any live lane would. A value is {@code java.time}'s: the seconds
+ * since the epoch and the nanosecond of the second, each a lane of a {@code LongVector}. The
+ * layer below the API, the forms over steps and tables, holds the same inside the domain it was
+ * given, and its micros and one-long arms equal it through their conversions. A lane that is not
+ * live holds the first argument's bits. The library holds no time-zone data of its own: it reads
+ * the rules of the JVM it runs in, so its answers move with that JVM's tzdb exactly as {@code
+ * java.time}'s do.
  */
 package io.github.vecbricks.vechrono;

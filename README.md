@@ -1,8 +1,20 @@
 # vechrono
 
-Batch forms of `java.time` on the Java Vector API: functions over `LongVector` lanes whose every
-live lane equals what `java.time` returns on the running JVM, to the nanosecond. It converts an
-instant to a local time and back in a named time zone, a vector of rows at a time.
+The `java.time` API on the Java Vector API. `InstantVector`, `LocalDateTimeVector` and
+`ZonedDateTimeVector` hold a vector of values each, and their methods carry `java.time`'s names
+and meaning, so scalar code ports line for line:
+
+```java
+// java.time, one value at a time
+LocalDateTime ldt = LocalDateTime.ofInstant(instant, zone);
+Instant back = ldt.atZone(zone).toInstant();
+
+// vechrono, a vector of values at a time
+LocalDateTimeVector ldt = LocalDateTimeVector.ofInstant(instant, zone);   // an InstantVector
+InstantVector back = ldt.atZone(zone).toInstant();
+```
+
+Every live lane equals what `java.time` returns on the running JVM, to the nanosecond.
 
 It is written for [Varka](https://github.com/vecbricks/varka), a vectorized expression compiler
 for Apache Spark, as the reference and the test oracle of its datetime kernels, the way
@@ -16,20 +28,19 @@ pull request at a time (`PLAN.md`, "Scope, in order").
 
 ## The contract
 
-For a zone's rules read on the running JVM, each live lane of each function equals the result of
-the function's `java.time` definition on that lane's argument, with that JVM's rules, to the
-nanosecond, for every lane inside the domain of the steps or the table it was given.
+For a zone's rules read on the running JVM, each live lane of each method equals the result of
+the `java.time` method of the same name on that lane's value, with that JVM's rules, to the
+nanosecond. A call throws the exception `java.time` throws when any live lane would. A lane
+that is not live holds the first argument's bits.
 
-A value is two words: a lane of microseconds since the epoch and a lane of the nanoseconds within
-the microsecond, 0 to 999. Each form also has a one-long arm, `micros * 1000 + nanos`, for the
-years 1677 to 2262. A lane that is not live holds the first argument's bits.
+A value is `java.time`'s: the seconds since the epoch and the nanosecond of the second, 0 to
+999,999,999, as `Instant.getEpochSecond()` and `getNano()` hold them, over `java.time`'s whole
+range. Both are `LongVector` lanes of one species.
 
-| function | its `java.time` definition |
-| :--- | :--- |
-| `toLocal` | `LocalDateTime.ofInstant(instant, zone)` |
-| `toInstant` | `LocalDateTime.atZone(zone).toInstant()`, or the gap's end under that rule |
-| `toInstantKept` | `ZonedDateTime.ofLocal(local, zone, kept).toInstant()` |
-| `plusNanos` | `Instant.plusNanos(delta)` |
+Below that API is a layer for callers who know their range, such as
+[Varka](https://github.com/vecbricks/varka)'s kernels: the forms over steps and tables, with
+two named arms, Spark's (microseconds and the nanoseconds within them) and one long of
+nanoseconds (the years 1677 to 2262).
 
 **Time-zone data.** The library ships none. It reads the rules of the JVM it runs in, so its
 answers move with that JVM's tzdb exactly as `java.time`'s do: two JVMs with two tzdb versions

@@ -1,7 +1,8 @@
 # Working in vechrono, for agents and people alike
 
-vechrono holds batch forms of `java.time` on the Java Vector API: each live lane equals what
-`java.time` returns on the running JVM, to the nanosecond. `PLAN.md` is the plan and the rules;
+vechrono is `java.time`'s API over the Java Vector API: the same names and the same meaning,
+lane by lane, so scalar code ports line for line, and each live lane equals what `java.time`
+returns on the running JVM, to the nanosecond. `PLAN.md` is the plan and the rules;
 read it before changing anything. The full plan, with every part's sheet, is Varka's row 679
 (`sql/varka/plans/m9/VARKA-679.md` in `vecbricks/varka`).
 
@@ -12,19 +13,25 @@ read it before changing anything. The full plan, with every part's sheet, is Var
   `java.time` through its Javadoc and its behaviour alone; call it from tests as the oracle. A
   fact about what `java.time` does is held by a test through the public API, never by a citation
   of its source.
-- **The contract.** Each live lane of each function equals the result of the function's
-  `java.time` definition on that lane's argument, with the running JVM's rules, to the
-  nanosecond, inside the domain of the steps or the table it was given (`PLAN.md`, "The
-  contract"). A lane that differs is a bug and a fix, never a breaking change.
+- **The contract.** Each live lane of each method of the API equals the result of the
+  `java.time` method of the same name on that lane's value, with the running JVM's rules, to the
+  nanosecond, and a call throws what `java.time` throws when any live lane would (`PLAN.md`,
+  "The contract"). The layer below holds the same inside the domain it was given. A lane that
+  differs is a bug and a fix, never a breaking change.
+- **`java.time`'s names.** A method of the API takes the name, the argument order and the
+  meaning of the `java.time` method it mirrors; a new form does too. A name with no `java.time`
+  counterpart belongs to the layer below.
 - **The time-zone data.** The library ships no zone data: it reads the rules of the JVM it runs
   in. So no committed file holds an expected result (a hard-case file holds inputs only), no test
   asserts a count of the JDK's zones, rules or changes, and every test run, nightly run and
   results file names its JDK build and its tzdb version
   (`ZoneRulesProvider.getVersions("UTC").lastKey()`). A hard-case zone the running JVM does not
   have is skipped and counted; a file with more than a quarter of its lines skipped fails.
-- **Nanoseconds first.** A value is two words, microseconds and the nanoseconds within the
-  microsecond (0 to 999), both `LongVector`s of one species; each form also has a one-long arm,
-  `micros * 1000 + nanos`, over the years 1677 to 2262. Every test of a form compares both words.
+- **The value is `java.time`'s:** the seconds since the epoch and the nanosecond of the second,
+  both `LongVector`s of one species, over `java.time`'s whole range. Each form also has a micros
+  arm (Spark's microseconds and the nanoseconds within them) and a one-long arm (nanoseconds,
+  the years 1677 to 2262), each equal to the contract through its conversion. Every test of a
+  form compares both words.
 - **Not here:** no `java.time` object in a vector loop, no dependency but JUnit and JMH (both
   test scope), no Spark and no Varka class.
 
