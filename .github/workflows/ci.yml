@@ -65,3 +65,38 @@ jobs:
         run: >-
           mvn -B --no-transfer-progress verify
           "-Dvechrono.test.jvmArgs=${{ matrix.jvm-args }}"
+
+  # A vector body that boxes gives the right lanes, so only its allocation shows it.
+  alloc:
+    name: alloc (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: x86 as drawn
+            jvm-args: ""
+          - name: x86 as AVX2
+            jvm-args: -XX:UseAVX=2 -XX:MaxVectorSize=32
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: zulu
+          java-version: 25
+      # A cache of the Maven repository per kind of job and architecture. When the pom has
+      # changed, restore-keys start from the last cache saved for that kind, which setup-java's
+      # `cache: maven` does not. A job saves its cache only if it succeeds.
+      - name: Cache Maven's local repository (jmh)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: m2-${{ runner.os }}-${{ runner.arch }}-java25-jmh-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            m2-${{ runner.os }}-${{ runner.arch }}-java25-jmh-
+      # The JDK build in the log, since the answers follow its time-zone data (AGENTS.md, "The
+      # time-zone data").
+      - name: Record the JDK
+        run: java -version
+      - name: No vector body allocates
+        run: bench/alloc-check.py "--jvm-args=${{ matrix.jvm-args }}"
