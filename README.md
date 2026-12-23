@@ -28,10 +28,12 @@ pull request at a time (`PLAN.md`, "Scope, in order").
 
 ## The contract
 
-For a zone's rules read on the running JVM, each live lane of each method equals the result of
-the `java.time` method of the same name on that lane's value, with that JVM's rules, to the
-nanosecond. A call throws the exception `java.time` throws when any live lane would. A lane
-that is not live holds the first argument's bits.
+For a zone's rules read on the running JVM, each live lane of each method equals the result of the
+`java.time` method of the same name on that lane's value, with that JVM's rules, to the nanosecond.
+A call throws the exception `java.time` throws when any live lane would. The layer below the API is
+exact inside the domain of the steps or the table it was given; outside it a lane's value is
+unspecified, and nothing is checked or thrown. A lane that is not live holds the first argument's
+bits.
 
 A value is `java.time`'s: the seconds since the epoch and the nanosecond of the second, 0 to
 999,999,999, as `Instant.getEpochSecond()` and `getNano()` hold them, over `java.time`'s whole

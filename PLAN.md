@@ -54,14 +54,12 @@ An arm equals the contract through its conversion, on every lane of its domain.
 2. The layer below the API: instant to local as steps and as a table, and local to instant
    under the three rules, each with its micros arm and its one-long arm; `plusNanos`.
 3. The API: `InstantVector`, `LocalDateTimeVector` and `ZonedDateTimeVector` with
-   `ofEpochSecond`, `getEpochSecond`, `getNano`, `plusSeconds`, `plusNanos`,
-   `LocalDateTimeVector.ofInstant`, `atZone(..).toInstant()`, `ZonedDateTimeVector.ofLocal`
-   and the two overlap methods, and a benchmark that holds them to no allocation.
+   the methods of section 4, and a benchmark that holds them to no allocation.
 
 **After 0.1.0**, the forms come as their Varka rows do: the clock fields and the cast to a day,
 the calendar fields, the casts, truncation and the constructors, the sums and the difference,
 under `java.time`'s names (`getYear`, `truncatedTo`, `until`, ...),
-the table of the local line, and the forms that read the second word. Each comes in both shapes.
+the table of the local line, and the forms that read the second word. Each comes in the contract's shape and both arms.
 
 **Never here:** no parsing, no formatting, no `java.time` object in a lane, no time-zone data of
 the library's own, no run-time dependency.
@@ -72,14 +70,19 @@ the library's own, no run-time dependency.
 
 - `InstantVector`: `ofEpochSecond`, `getEpochSecond`, `getNano`, `plusSeconds` and `plusNanos`
   (a `long` or a `LongVector`), `atZone`.
-- `LocalDateTimeVector`: `ofEpochSecond`, `ofInstant(InstantVector, ZoneId)`, `atZone`.
+- `LocalDateTimeVector`: `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, with the offset a
+  `ZoneOffset` or a `LongVector` of seconds, throwing `DateTimeException` for a nano outside 0
+  to 999,999,999; `toEpochSecond(offset)`, `getNano`, `ofInstant(InstantVector, ZoneId)`,
+  `atZone`.
 - `ZonedDateTimeVector`: `ofLocal(ldt, zone, preferredOffset)`, `toInstant`,
   `toLocalDateTime`, `getOffset` (a lane of seconds), `withEarlierOffsetAtOverlap`,
   `withLaterOffsetAtOverlap`.
 
 Each method has an overload whose last argument is a `VectorMask<Long>` of the live lanes. A
 `ZoneOffset` is a lane of seconds. The API reduces the live lanes to their range and picks the
-form below by itself.
+form below by itself: the table where it covers the range, else steps, else, for a range of
+more than 8 changes, `java.time`'s scalar answer lane by lane, so that no call throws where
+`java.time` does not. Its arrays live in a per-thread workspace, so no call allocates.
 
 **The layer below**, for a caller that knows its range (Varka's kernels mirror it):
 
@@ -112,7 +115,7 @@ For a lane `(s, n)`, `instantOf(s, n)` is `Instant.ofEpochSecond(s, n)` and `loc
 | `toInstant`, earlier offset | `localOf(s, n).atZone(zone).toInstant()` |
 | `toInstant`, a gap's end | the gap's instant when `localOf(s, n)` is in a gap, else as above |
 | `toInstantKept` | `ZonedDateTime.ofLocal(localOf(s, n), zone, kept).toInstant()` |
-| `plusNanos` | `instantOf(s, n).plusNanos(delta)` |
+| `plusNanos` | `instantOf(s, n).plusSeconds(ds).plusNanos(dn)`, for a delta of two words `(ds, dn)` |
 
 The gap's end is a rule of Spark's, not a `java.time` method, so it is in the layer below only.
 
