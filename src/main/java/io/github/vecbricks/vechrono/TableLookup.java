@@ -14,31 +14,52 @@ import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorOperators;
 import jdk.incubator.vector.VectorSpecies;
 
-/** The offset of each lane from a {@link ZoneTable}. */
+/** The offset of each lane from a {@link ZoneTable}, in the table's unit. */
 final class TableLookup {
-
-  private static final boolean UNCLAMPED_INDEX = Faults.is("table.unclampedIndex");
-  private static final boolean HALVES_SWAPPED = Faults.is("table.halvesSwapped");
 
   private TableLookup() {}
 
+  /** The form that the host compiles: C2 has no gather of two lanes, and two loads are cheap. */
+  static LongVector offset(LongVector x, ZoneTable table, int[] scratch) {
+    if (x.length() == 2) {
+      requireScratch(scratch, 4);
+      return LongVector.broadcast(x.species(), table.offsetAt(x.lane(0)))
+          .withLane(1, table.offsetAt(x.lane(1)));
+    }
+    return table.unit() == ZoneSteps.Unit.NANOS
+        ? gatherNanos(x, table, scratch) : gather(x, table, scratch);
+  }
+
+  private static void requireScratch(int[] scratch, int ints) {
+    if (scratch.length < ints) {
+      throw new IllegalArgumentException(
+          "scratch holds " + scratch.length + " ints, the species needs " + ints);
+    }
+  }
+
+  /**
+   * For a table in nanoseconds. Both factors fit 32 bits, so the product is one instruction where a
+   * whole multiplication of longs is several.
+   */
+  private static LongVector gatherNanos(LongVector x, ZoneTable table, int[] scratch) {
+    return gather(x, table, scratch).mul(ZoneSteps.Unit.NANOS.perSecond);
+  }
+
   /**
    * By two gathers. A gather takes its indices from an array, and one that is allocated here would
-   * cost more than the lookup, so the caller owns {@code scratch}.
+   * cost more than the lookup, so the caller owns {@code scratch}. For a table in nanoseconds the
+   * offset is in seconds.
    */
   static LongVector gather(LongVector x, ZoneTable table, int[] scratch) {
     VectorSpecies<Integer> ints = ints(x);
-    if (scratch.length < ints.length()) {
-      throw new IllegalArgumentException(
-          "scratch holds " + scratch.length + " ints, the species needs " + ints.length());
-    }
+    requireScratch(scratch, ints.length());
     words(x, table, ints).intoArray(scratch, 0);
     VectorSpecies<Long> longs = x.species();
     var change = LongVector.fromArray(longs, table.words, 0, scratch, 0);
     var offsets = LongVector.fromArray(longs, table.words, 1, scratch, 0);
     VectorMask<Long> reached = x.compare(VectorOperators.GE, change);
     LongVector before = offsets.lanewise(VectorOperators.LSHR, 32);
-    LongVector half = HALVES_SWAPPED
+    LongVector half = ZoneTable.HALVES_SWAPPED
         ? offsets.blend(before, reached) : before.blend(offsets, reached);
     return half.lanewise(VectorOperators.LSHL, 32)
         .lanewise(VectorOperators.ASHR, table.offsetShift);
@@ -48,7 +69,7 @@ final class TableLookup {
   private static IntVector words(LongVector x, ZoneTable table, VectorSpecies<Integer> ints) {
     LongVector bucket = x.sub(table.origin).lanewise(VectorOperators.LSHR, table.bucketShift);
     // A lane that is not live may hold any long. Clamped, it reads some bucket and not past them.
-    LongVector inside = UNCLAMPED_INDEX ? bucket : bucket.min(table.lastBucket);
+    LongVector inside = ZoneTable.UNCLAMPED_INDEX ? bucket : bucket.min(table.lastBucket);
     return (IntVector) inside.lanewise(VectorOperators.LSHL, 1)
         .convertShape(VectorOperators.L2I, ints, 0);
   }

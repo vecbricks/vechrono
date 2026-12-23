@@ -22,6 +22,9 @@ import java.time.Instant;
  */
 public final class ZoneTable {
 
+  static final boolean UNCLAMPED_INDEX = Faults.is("table.unclampedIndex");
+  static final boolean HALVES_SWAPPED = Faults.is("table.halvesSwapped");
+
   /** 1900-01-01T00:00:00Z. */
   private static final long ORIGIN_SECOND = -2_208_988_800L;
 
@@ -42,16 +45,24 @@ public final class ZoneTable {
   /** The greatest bucket, one past those of the range: any lane out of the range may read it. */
   final int lastBucket;
 
-  /** Half a word at the top of a long, shifted right by this, is an offset in the unit. */
+  /**
+   * Half a word at the top of a long, shifted right by this, is an offset: in seconds for a table
+   * in nanoseconds, and in the table's unit for the others.
+   */
   final int offsetShift;
 
   private ZoneTable(ZoneData zone, Unit unit) {
     this.unit = unit;
     this.origin = ORIGIN_SECOND * unit.perSecond;
-    boolean seconds = unit == Unit.SECONDS;
-    this.bucketShift = seconds ? 19 : 39;
-    // Microseconds of an offset do not fit half a word, so it holds units of 64 of them.
-    this.offsetShift = seconds ? 32 : 26;
+    this.bucketShift = switch (unit) {
+      case SECONDS -> 19;
+      case MICROS -> 39;
+      case NANOS -> 49;
+    };
+    // Half a word holds no offset in microseconds or nanoseconds. It holds units of 64
+    // microseconds, which a shift undoes, and for nanoseconds the seconds, which the lookup
+    // multiplies.
+    this.offsetShift = unit == Unit.MICROS ? 26 : 32;
     long limit = LIMIT_SECOND * unit.perSecond;
     this.lastBucket = (int) ((limit - 1 - origin) >>> bucketShift) + 1;
     this.words = new long[2 * (lastBucket + 1)];
@@ -78,7 +89,7 @@ public final class ZoneTable {
   }
 
   private long word(int before, int after) {
-    long half = unit.perSecond >> (32 - offsetShift);
+    long half = unit == Unit.MICROS ? unit.perSecond >> 32 - offsetShift : 1;
     return before * half << 32 | after * half & 0xFFFF_FFFFL;
   }
 
@@ -116,6 +127,17 @@ public final class ZoneTable {
     return existing(zone, Unit.MICROS);
   }
 
+  /** Whether {@code zone} has a table for instants of one long of nanoseconds. */
+  public static boolean hasNanos(ZoneData zone) {
+    ZoneSteps.requireServed(zone);
+    return zone.table(Unit.NANOS).clash == null;
+  }
+
+  /** As {@link #of}, for instants of one long of nanoseconds. */
+  public static ZoneTable ofNanos(ZoneData zone) {
+    return existing(zone, Unit.NANOS);
+  }
+
   private static ZoneTable existing(ZoneData zone, Unit unit) {
     ZoneSteps.requireServed(zone);
     ZoneTable table = zone.table(unit);
@@ -137,13 +159,16 @@ public final class ZoneTable {
 
   /** The bucket of an instant; one out of the range has any bucket of the table. */
   private int bucketOf(long instant) {
-    return (int) Math.min((instant - origin) >>> bucketShift, lastBucket);
+    long bucket = (instant - origin) >>> bucketShift;
+    return (int) (UNCLAMPED_INDEX ? bucket : Math.min(bucket, lastBucket));
   }
 
   /** The offset of one instant of the range, in the unit. */
   long offsetAt(long instant) {
     int bucket = bucketOf(instant);
     long word = words[2 * bucket + 1];
-    return (instant >= words[2 * bucket] ? word : word >>> 32) << 32 >> offsetShift;
+    boolean reached = instant >= words[2 * bucket] ^ HALVES_SWAPPED;
+    long offset = (reached ? word : word >>> 32) << 32 >> offsetShift;
+    return unit == Unit.NANOS ? offset * unit.perSecond : offset;
   }
 }
