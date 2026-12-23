@@ -56,10 +56,10 @@ An arm equals the contract through its conversion, on every lane of its domain.
 3. The API: `InstantVector`, `LocalDateTimeVector` and `ZonedDateTimeVector` with
    the methods of section 4, and a benchmark that holds them to no allocation.
 
-**After 0.1.0**, the forms come as their Varka rows do: the clock fields and the cast to a day,
-the calendar fields, the casts, truncation and the constructors, the sums and the difference,
-under `java.time`'s names (`getYear`, `truncatedTo`, `until`, ...),
-the table of the local line, and the forms that read the second word. Each comes in the contract's shape and both arms.
+**After 0.1.0**, the forms come as their Varka rows do: the clock fields and the cast to a day, the
+calendar fields, the casts, truncation and the constructors, the sums and the difference, under
+`java.time`'s names (`getYear`, `truncatedTo`, `until`, ...), the table of the local line, and the
+forms that read the second word. Each comes in the contract's shape and both arms.
 
 **Never here:** no parsing, no formatting, no `java.time` object in a lane, no time-zone data of
 the library's own, no run-time dependency.
