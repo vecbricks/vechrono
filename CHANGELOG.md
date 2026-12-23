@@ -12,3 +12,7 @@ below the API is exact inside the domain of the steps or the table it was given;
 lane's value is unspecified, and nothing is checked or thrown.
 
 ## [Unreleased]
+
+### Added
+
+- `Resolve`, the three rules that turn a local time in a gap or an overlap into an instant.
