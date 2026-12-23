@@ -1,0 +1,137 @@
+/*
+ * Licensed to the vecbricks contributors under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy of the
+ * License at http://www.apache.org/licenses/LICENSE-2.0. Software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.vecbricks.vechrono;
+
+import static org.junit.jupiter.api.Assertions.fail;
+
+import io.github.vecbricks.vechrono.Inputs.RuleSet;
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.Month;
+import java.time.ZoneOffset;
+import java.time.zone.ZoneOffsetTransition;
+import java.time.zone.ZoneOffsetTransitionRule;
+import java.time.zone.ZoneOffsetTransitionRule.TimeDefinition;
+import java.time.zone.ZoneRules;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.function.BiConsumer;
+
+/** The zone tests' rules: the running JVM's, and made-up ones for what no JDK's data holds. */
+final class ZoneFixtures {
+
+  /** The seed of every random draw; a failure prints it. */
+  static final long SEED = Long.getLong("vechrono.zone.seed", 678L);
+
+  private static final ZoneOffset STD = ZoneOffset.ofHoursMinutes(5, 45);
+  private static final ZoneOffset DST = ZoneOffset.ofHoursMinutes(6, 45);
+  private static final ZoneOffset DOUBLE = ZoneOffset.ofHoursMinutes(7, 45);
+
+  private static final ZoneOffsetTransitionRule MARCH =
+      rule(Month.MARCH, -1, DayOfWeek.SUNDAY, 2, STD, DST);
+  private static final ZoneOffsetTransitionRule JUNE =
+      rule(Month.JUNE, 1, DayOfWeek.SUNDAY, 2, DST, DOUBLE);
+  private static final ZoneOffsetTransitionRule OCTOBER =
+      rule(Month.OCTOBER, -1, DayOfWeek.SUNDAY, 3, DOUBLE, STD);
+
+  private ZoneFixtures() {}
+
+  private static ZoneOffsetTransitionRule rule(Month month, int day, DayOfWeek dayOfWeek,
+      int hour, ZoneOffset before, ZoneOffset after) {
+    return ZoneOffsetTransitionRule.of(month, day, dayOfWeek, LocalTime.of(hour, 0), false,
+        TimeDefinition.WALL, STD, before, after);
+  }
+
+  private static ZoneRules yearly(ZoneOffsetTransitionRule... rules) {
+    var stored = ZoneOffsetTransition.of(LocalDateTime.of(1990, 10, 28, 3, 0), DST, STD);
+    return ZoneRules.of(STD, DST, List.of(), List.of(stored), List.of(rules));
+  }
+
+  // Rules the layout holds.
+
+  /** Three changes a year, by day of week. */
+  static ZoneRules threeRules() {
+    return yearly(MARCH, JUNE, OCTOBER);
+  }
+
+  /** The standard offset changes and the wall offset does not: not fixed, and no change. */
+  static ZoneRules standardOnly() {
+    ZoneOffset two = ZoneOffset.ofHours(2);
+    var standard =
+        ZoneOffsetTransition.of(LocalDateTime.of(2000, 1, 1, 0, 0), two, ZoneOffset.ofHours(3));
+    return ZoneRules.of(two, two, List.of(standard), List.of(), List.of());
+  }
+
+  /** Yearly rules and no stored change, which java.time answers with the base offset alone. */
+  static ZoneRules rulesOnly() {
+    return ZoneRules.of(STD, STD, List.of(), List.of(), List.of(MARCH, JUNE, OCTOBER));
+  }
+
+  /** One change in the year 900,000, past a long of microseconds. */
+  static ZoneRules farChange() {
+    var far = ZoneOffsetTransition.of(LocalDateTime.of(900_000, 1, 1, 0, 0), STD, DST);
+    return ZoneRules.of(STD, STD, List.of(), List.of(far), List.of());
+  }
+
+  // Rules the layout must refuse.
+
+  /** A change at UTC midnight of a year that java.time reads in the year before. */
+  static ZoneRules outOfYear() {
+    ZoneOffset std = ZoneOffset.ofHours(-1);
+    ZoneOffset dst = ZoneOffset.UTC;
+    var stored = ZoneOffsetTransition.of(LocalDateTime.of(2000, 7, 1, 0, 0), dst, std);
+    return ZoneRules.of(std, dst, List.of(), List.of(stored), List.of(
+        ZoneOffsetTransitionRule.of(Month.JANUARY, 1, null, LocalTime.MIDNIGHT, false,
+            TimeDefinition.UTC, std, std, dst),
+        ZoneOffsetTransitionRule.of(Month.JULY, 1, null, LocalTime.MIDNIGHT, false,
+            TimeDefinition.UTC, std, dst, std)));
+  }
+
+  static ZoneRules outOfOrder() {
+    return yearly(OCTOBER, JUNE, MARCH);
+  }
+
+  /** A rule that starts from another offset than the one before it left. */
+  static ZoneRules brokenChain() {
+    return yearly(rule(Month.MARCH, -1, DayOfWeek.SUNDAY, 2, DOUBLE, DST), JUNE, OCTOBER);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+
+  /** The JVM's sets of rules, and the made-up ones that are served. */
+  static List<RuleSet> sets() {
+    var sets = new ArrayList<>(Inputs.sets());
+    sets.add(new RuleSet(sets.size(), "made-up/three-rules", threeRules(), List.of()));
+    sets.add(new RuleSet(sets.size(), "made-up/standard-only", standardOnly(), List.of()));
+    sets.add(new RuleSet(sets.size(), "made-up/far-change", farChange(), List.of()));
+    return sets;
+  }
+
+  static int javaOffset(ZoneRules rules, long epochSecond) {
+    return rules.getOffset(Instant.ofEpochSecond(epochSecond)).getTotalSeconds();
+  }
+
+  /** Runs {@code body} over the sets in parallel; it adds a line for each wrong answer. */
+  static void eachSet(List<RuleSet> sets, BiConsumer<RuleSet, List<String>> body) {
+    List<String> wrong = Collections.synchronizedList(new ArrayList<>());
+    sets.parallelStream().forEach(set -> {
+      var lines = new ArrayList<String>();
+      body.accept(set, lines);
+      lines.stream().limit(3).forEach(line -> wrong.add(set.id() + ": " + line));
+    });
+    if (!wrong.isEmpty()) {
+      fail(wrong.size() + " wrong answers with tzdb " + Inputs.tzdb()
+          + " and -Dvechrono.zone.seed=" + SEED + ", the first of them:\n"
+          + String.join("\n", wrong.subList(0, Math.min(10, wrong.size()))));
+    }
+  }
+}

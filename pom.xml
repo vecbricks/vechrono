@@ -249,6 +249,66 @@
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=selftest.notLiveLane</argLine>
             </configuration>
           </execution>
+          <execution>
+            <id>fault-zone.cycleDayShort</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.cycleDayShort</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-zone.rankLtForLe</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.rankLtForLe</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-zone.changesCountsLeast</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.changesCountsLeast</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-zone.noPadding</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.noPadding</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-zone.deltaIsAfter</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.deltaIsAfter</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-zone.skipC4</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.skipC4</argLine>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
     </plugins>
