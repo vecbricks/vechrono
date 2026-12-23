@@ -17,9 +17,10 @@ import jdk.incubator.vector.VectorMask;
  * range its values are in. Each live lane equals {@code java.time}'s answer for that lane.
  *
  * <p>A value is two words, the seconds since 1970-01-01T00:00 and the nanosecond of the second. An
- * offset is a whole number of seconds, so a conversion changes the first word alone: these methods
- * take that word, and the caller keeps the second as it is. A method whose name ends in {@code
- * Micros} takes a first word of microseconds.
+ * offset is a whole number of seconds, so a conversion changes the first word alone: its methods
+ * take that word, and the caller keeps the second as it is. A sum changes both words, and has a
+ * method for each. A method with {@code Micros} in its name is for values of microseconds and the
+ * nanoseconds within the microsecond.
  *
  * <p>A vector of any species of 128 bits or more is taken, and one of the same species returned.
  * A lane outside the range that its steps were made for has an unspecified value; nothing is

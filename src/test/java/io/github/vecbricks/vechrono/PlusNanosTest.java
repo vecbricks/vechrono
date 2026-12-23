@@ -179,16 +179,20 @@ class PlusNanosTest {
   void refusals() {
     LongVector x = LongVector.zero(LongVector.SPECIES_PREFERRED);
     isNull("epochSecond", () -> VChrono.plusNanos(null, x, x, x));
-    isNull("epochMicro", () -> VChrono.plusNanosMicros(null, x, x, x));
     isNull("nano", () -> VChrono.plusNanos(x, null, x, x));
     isNull("deltaSeconds", () -> VChrono.plusNanos(x, x, null, x));
-    isNull("deltaMicros", () -> VChrono.plusNanosMicros(x, x, null, x));
     isNull("deltaNano", () -> VChrono.plusNanos(x, x, x, null));
-    isNull("nano", () -> VChrono.plusNanosNano(null, x));
-    isNull("deltaNano", () -> VChrono.plusNanosMicrosNano(x, null));
     isNull("live", () -> VChrono.plusNanos(x, x, x, x, null));
+    isNull("nano", () -> VChrono.plusNanosNano(null, x));
+    isNull("deltaNano", () -> VChrono.plusNanosNano(x, null));
     isNull("live", () -> VChrono.plusNanosNano(x, x, null));
+    isNull("epochMicro", () -> VChrono.plusNanosMicros(null, x, x, x));
+    isNull("nano", () -> VChrono.plusNanosMicros(x, null, x, x));
+    isNull("deltaMicros", () -> VChrono.plusNanosMicros(x, x, null, x));
+    isNull("deltaNano", () -> VChrono.plusNanosMicros(x, x, x, null));
     isNull("live", () -> VChrono.plusNanosMicros(x, x, x, x, null));
+    isNull("nano", () -> VChrono.plusNanosMicrosNano(null, x));
+    isNull("deltaNano", () -> VChrono.plusNanosMicrosNano(x, null));
     isNull("live", () -> VChrono.plusNanosMicrosNano(x, x, null));
   }
 

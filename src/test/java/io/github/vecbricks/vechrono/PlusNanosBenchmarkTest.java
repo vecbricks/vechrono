@@ -15,6 +15,7 @@ import java.lang.reflect.Method;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.openjdk.jmh.annotations.Benchmark;
 
@@ -30,6 +31,15 @@ class PlusNanosBenchmarkTest {
       var benchmark = new PlusNanosBenchmark();
       benchmark.inputs = inputs;
       benchmark.setUp();
+      long carries = IntStream.range(0, PlusNanosBenchmark.SIZE)
+          .filter(i -> benchmark.inNano[i] + benchmark.deltaNano[i] >= 1_000_000_000).count();
+      assertEquals(inputs.equals("none") ? 0 : PlusNanosBenchmark.SIZE / 2.0, carries,
+          PlusNanosBenchmark.SIZE / 10.0);
+      // The two sums on either side of a carry, which random words do not reach.
+      benchmark.inNano[0] = 1;
+      benchmark.deltaNano[0] = 999_999_999;
+      benchmark.inNano[1] = 1;
+      benchmark.deltaNano[1] = 999_999_998;
       var in = new Lanes(Shape.SECONDS, benchmark.in, benchmark.inNano);
       var delta = new Lanes(Shape.SECONDS, benchmark.delta, benchmark.deltaNano);
       for (Method row : rows) {
