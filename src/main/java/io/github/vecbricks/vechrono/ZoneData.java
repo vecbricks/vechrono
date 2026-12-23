@@ -47,6 +47,10 @@ public final class ZoneData {
   private static final boolean GAP_END_LO_FOR_OVERLAP = Faults.is("zone.gapEndLoForOverlap");
   private static final boolean KEPT_LO_FOR_GAP = Faults.is("zone.keptLoForGap");
   private static final boolean OFFSETS_START_AFTER = Faults.is("zone.offsetsStartAfter");
+  private static final boolean FILL_ALLOCATES = Faults.is("zone.fillAllocates");
+
+  /** Holds what the planted fault allocates, so that the JIT cannot remove it. */
+  private static long[] sink;
 
   /** The years after which the calendar, and so the rules, repeat. */
   private static final int CYCLE_YEARS = 400;
@@ -255,6 +259,9 @@ public final class ZoneData {
   public void toLocalArgs(long least, long greatest, int steps, long[] args, int first) {
     long count = changesBetween(least, greatest);
     requireFits(count, steps);
+    if (FILL_ALLOCATES) {
+      sink = new long[steps + 1];
+    }
     long r = rank(least);
     int offset = secondsOf(r);
     args[first] = offset;

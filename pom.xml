@@ -369,6 +369,36 @@
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.skipC6</argLine>
             </configuration>
           </execution>
+          <execution>
+            <id>fault-zones.noMap</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zones.noMap</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-zones.keepsFixed</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zones.keepsFixed</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-zone.fillAllocates</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.fillAllocates</argLine>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
     </plugins>
