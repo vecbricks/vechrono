@@ -399,6 +399,46 @@
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.fillAllocates</argLine>
             </configuration>
           </execution>
+          <execution>
+            <id>fault-toLocal.gtForGe</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=toLocal.gtForGe</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-toLocal.deltaSign</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=toLocal.deltaSign</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-toLocal.noMaskOffByOne</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=toLocal.noMaskOffByOne</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-toLocal.maskedLaneTouched</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=toLocal.maskedLaneTouched</argLine>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
     </plugins>

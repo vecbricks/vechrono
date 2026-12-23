@@ -1,0 +1,305 @@
+/*
+ * Licensed to the vecbricks contributors under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy of the
+ * License at http://www.apache.org/licenses/LICENSE-2.0. Software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.vecbricks.vechrono;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.SplittableRandom;
+import java.util.stream.LongStream;
+import jdk.incubator.vector.LongVector;
+import jdk.incubator.vector.VectorMask;
+import jdk.incubator.vector.VectorSpecies;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.opentest4j.AssertionFailedError;
+
+/** {@link VChrono#toLocal} by steps, in seconds and in microseconds, against {@code java.time}. */
+class ToLocalTest {
+
+  private static final long YEAR_2025 = 1_735_689_600L;
+  private static final long YEAR = 365 * 86_400L;
+  private static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
+  private static final List<Shape> SHAPES = List.of(Shape.SECONDS, Shape.MICROS);
+
+  /** A form over whole vectors. */
+  private interface Form {
+    LongVector apply(LongVector first, ZoneSteps steps);
+  }
+
+  static Map<String, Executable> faultCatchers() {
+    var species = LongVector.SPECIES_PREFERRED;
+    var bodies = new LinkedHashMap<String, Executable>();
+    bodies.put("toLocal.gtForGe", () -> atEveryChange(species, ToLocal::masked));
+    bodies.put("toLocal.deltaSign", () -> everyCountBody(species, ToLocal::masked));
+    bodies.put("toLocal.noMaskOffByOne", () -> atEveryChange(species, ToLocal::noMask));
+    bodies.put("toLocal.maskedLaneTouched", () -> maskedLanesBody(species));
+    var catchers = new LinkedHashMap<String, Executable>();
+    bodies.forEach((name, body) ->
+        catchers.put(name, () -> PlantedFaultTest.assertCaught(name, body)));
+    return catchers;
+  }
+
+  private static LongVector publicForm(LongVector first, ZoneSteps steps) {
+    return steps.unit() == ZoneSteps.Unit.SECONDS
+        ? VChrono.toLocal(first, steps) : VChrono.toLocalMicros(first, steps);
+  }
+
+  /** The steps of a range of seconds, both ends included, in the shape's unit. */
+  private static ZoneSteps steps(ZoneData zone, Shape shape, long least, long greatest, int count) {
+    return shape == Shape.SECONDS ? ZoneSteps.of(zone, least, greatest, count)
+        : ZoneSteps.ofMicros(zone, least * shape.perSecond,
+            greatest * shape.perSecond + shape.perSecond - 1, count);
+  }
+
+  private static ZoneSteps steps(ZoneData zone, Shape shape, long least, long greatest) {
+    return shape == Shape.SECONDS ? ZoneSteps.of(zone, least, greatest)
+        : ZoneSteps.ofMicros(zone, least * shape.perSecond,
+            greatest * shape.perSecond + shape.perSecond - 1);
+  }
+
+  /** The seconds as lanes of the shape; in microseconds also the last one before each second. */
+  private static Lanes lanes(Shape shape, long[] seconds) {
+    long[] first = shape == Shape.SECONDS ? seconds
+        : Arrays.stream(seconds).flatMap(s -> LongStream.of(
+            s * shape.perSecond, s * shape.perSecond + shape.perSecond - 1)).toArray();
+    return new Lanes(shape, first, new long[first.length]);
+  }
+
+  private static void check(VectorSpecies<Long> species, Form form, ZoneId zone, ZoneSteps steps,
+      Lanes lanes) {
+    Lanes in = lanes.padTo(species.length());
+    Lanes got = in.copy();
+    for (int i = 0; i < in.length(); i += species.length()) {
+      form.apply(LongVector.fromArray(species, in.first(), i), steps).intoArray(got.first(), i);
+    }
+    new Oracle.Call("toLocal", zone, in).check(got, lane -> Oracle.toLocal(zone, lane.value()));
+  }
+
+  private static long[] random(long from, long until, int n) {
+    return Inputs.random(new SplittableRandom(ZoneFixtures.SEED), from, until, n);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+
+  /** Around each change of each zone, in a range that starts at the change before it. */
+  private static void atEveryChange(VectorSpecies<Long> species, Form form) {
+    ZoneFixtures.eachSet(Inputs.sets(), (set, wrong) -> {
+      ZoneData data = Zones.of(set.rules());
+      ZoneId zone = ZoneId.of(set.id());
+      try {
+        for (int r = 0; r < data.size(); r++) {
+          long at = data.atOf(r);
+          long least = r == 0 ? at - 7200 : data.atOf(r - 1);
+          long greatest = r + 1 == data.size() ? at + 7200 : data.atOf(r + 1);
+          long[] seconds = LongStream.concat(
+              LongStream.of(least, at - 1, at, at + 1, greatest),
+              LongStream.rangeClosed(-8, 8).map(i -> at + 900 * i)).toArray();
+          for (Shape shape : SHAPES) {
+            check(species, form, zone, steps(data, shape, least, greatest), lanes(shape, seconds));
+          }
+        }
+      } catch (AssertionFailedError e) {
+        wrong.add(e.getMessage());
+      }
+    });
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void atEveryChange(VectorWidth width) {
+    atEveryChange(width.species(), ToLocalTest::publicForm);
+  }
+
+  /** Each arm by itself, whichever one the host takes. */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void eachArmAtEveryChange(VectorWidth width) {
+    atEveryChange(width.species(), ToLocal::masked);
+    atEveryChange(width.species(), ToLocal::noMask);
+  }
+
+  /** The same lanes under every number of steps that holds the range's changes. */
+  private static void everyCountBody(VectorSpecies<Long> species, Form form) {
+    int fives = 0;
+    for (ZoneId zone : Inputs.hardZones()) {
+      ZoneData data = Zones.of(zone.getRules());
+      int last = data.size() - 1;
+      long[][] ranges = {{YEAR_2025, YEAR_2025 + 7 * 86_400}, {YEAR_2025, YEAR_2025 + YEAR},
+          last < 5 ? new long[] {0, 0} : new long[] {data.atOf(last - 5), data.atOf(last)}};
+      for (long[] range : ranges) {
+        int changes = data.changes(range[0], range[1]);
+        fives += changes == 5 ? 1 : 0;
+        long[] seconds = random(range[0], range[1] + 1, 256);
+        for (int count : new int[] {0, 2, 8}) {
+          for (Shape shape : count < changes ? List.<Shape>of() : SHAPES) {
+            ZoneSteps steps = steps(data, shape, range[0], range[1], count);
+            assertEquals(count, steps.count());
+            check(species, form, zone, steps, lanes(shape, seconds));
+          }
+        }
+      }
+    }
+    assertTrue(fives > 0, "no range of 5 changes");
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void everyCount(VectorWidth width) {
+    everyCountBody(width.species(), ToLocal::masked);
+    everyCountBody(width.species(), ToLocal::noMask);
+  }
+
+  /** The caller keeps the second word: the whole value is then java.time's, to the nanosecond. */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void secondWordIsLeftAlone(VectorWidth width) {
+    var species = width.species();
+    for (ZoneId zone : Inputs.hardZones()) {
+      for (Shape shape : SHAPES) {
+        ZoneSteps steps =
+            steps(Zones.of(zone.getRules()), shape, YEAR_2025, YEAR_2025 + YEAR);
+        long[] first = lanes(shape, random(YEAR_2025, YEAR_2025 + YEAR, 256)).first();
+        check(species, ToLocalTest::publicForm, zone, steps,
+            Lanes.cross(shape, first, Inputs.secondWords(shape)));
+      }
+    }
+  }
+
+  private static void maskedLanesBody(VectorSpecies<Long> species) {
+    ZoneData data = Zones.of(LOS_ANGELES.getRules());
+    for (Shape shape : SHAPES) {
+      ZoneSteps steps = steps(data, shape, YEAR_2025, YEAR_2025 + YEAR);
+      for (VectorMask<Long> live : Inputs.masks(species, ZoneFixtures.SEED)) {
+        long[] first = lanes(shape, random(YEAR_2025, YEAR_2025 + YEAR, species.length())).first();
+        var in = new Lanes(shape, Arrays.copyOf(first, species.length()),
+            new long[species.length()]);
+        Lanes got = in.copy();
+        var x = LongVector.fromArray(species, in.first(), 0);
+        (shape == Shape.SECONDS ? VChrono.toLocal(x, steps, live)
+            : VChrono.toLocalMicros(x, steps, live)).intoArray(got.first(), 0);
+        new Oracle.Call("toLocal", LOS_ANGELES, in).withLive(live.toArray())
+            .check(got, lane -> Oracle.toLocal(LOS_ANGELES, lane.value()));
+      }
+    }
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void maskedLanes(VectorWidth width) {
+    maskedLanesBody(width.species());
+  }
+
+  /** Years that only the yearly rules answer: one inside the cycle held, one far past it. */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void yearsPastTheStoredChanges(VectorWidth width) {
+    var species = width.species();
+    for (var set : Inputs.sets()) {
+      ZoneData data = Zones.of(set.rules());
+      for (int year : data.block() == 0 ? new int[0] : new int[] {2437, 9999}) {
+        long least = LocalDateTime.of(year, 1, 1, 0, 0).toEpochSecond(ZoneOffset.UTC);
+        for (Shape shape : SHAPES) {
+          check(species, ToLocalTest::publicForm, ZoneId.of(set.id()),
+              steps(data, shape, least, least + YEAR),
+              lanes(shape, random(least, least + YEAR, 512)));
+        }
+      }
+    }
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void endsOfTheRange(VectorWidth width) {
+    var species = width.species();
+    long[] ends = {LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC) + Inputs.MAX_OFFSET,
+        LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC) - Inputs.MAX_OFFSET};
+    long margin = 2 * Inputs.MAX_OFFSET * Shape.MICROS.perSecond;
+    long[] microEnds = {Long.MIN_VALUE + margin, Long.MAX_VALUE - margin};
+    for (ZoneId zone : Inputs.hardZones()) {
+      ZoneData data = Zones.of(zone.getRules());
+      for (long end : ends) {
+        check(species, ToLocalTest::publicForm, zone, ZoneSteps.of(data, end, end),
+            new Lanes(Shape.SECONDS, new long[] {end}, new long[1]));
+      }
+      for (long end : microEnds) {
+        check(species, ToLocalTest::publicForm, zone, ZoneSteps.ofMicros(data, end, end),
+            new Lanes(Shape.MICROS, new long[] {end}, new long[1]));
+      }
+    }
+  }
+
+  /** A range whose width is no long, where the arm with no mask may not be taken. */
+  @Test
+  void aRangeWiderThanALong() {
+    ZoneData data = ZoneData.build(ZoneOffset.ofHours(1).getRules());
+    assertFalse(ZoneSteps.of(data, Long.MIN_VALUE, Long.MAX_VALUE).noMaskExact());
+    assertFalse(ZoneSteps.of(data, -2, Long.MAX_VALUE).noMaskExact());
+    assertTrue(ZoneSteps.of(data, -1, Long.MAX_VALUE - 1).noMaskExact());
+    assertFalse(ZoneSteps.of(data, 1, 0).noMaskExact());
+  }
+
+  @Test
+  void scalarTwins() {
+    for (ZoneId zone : Inputs.hardZones()) {
+      ZoneData data = Zones.of(zone.getRules());
+      for (long second : random(-2 * YEAR_2025, 8 * YEAR_2025, 1000)) {
+        long expected = Oracle.toLocal(zone, new Pair(second, 0)).seconds();
+        assertEquals(expected, VChrono.toLocal(second, data));
+        assertEquals(expected * 1_000_000 + 999_999,
+            VChrono.toLocalMicros(second * 1_000_000 + 999_999, data));
+      }
+    }
+  }
+
+  @Test
+  void refusals() {
+    ZoneData zone = Zones.of(LOS_ANGELES.getRules());
+    LongVector x = LongVector.zero(LongVector.SPECIES_PREFERRED);
+    ZoneSteps seconds = ZoneSteps.of(zone, 0, 1);
+    ZoneSteps micros = ZoneSteps.ofMicros(zone, 0, 1);
+    refused("steps must be 0, 2 or 8, not 3", () -> ZoneSteps.of(zone, 0, 1, 3));
+    refused("a range of " + zone.changes(0, 10 * YEAR) + " changes does not fit 8 steps",
+        () -> ZoneSteps.of(zone, 0, 10 * YEAR));
+    ZoneData broken = ZoneData.build(ZoneFixtures.outOfYear());
+    refused("the zone is not served: " + broken.check().failure(),
+        () -> ZoneSteps.of(broken, 0, 1));
+    long margin = 2 * Inputs.MAX_OFFSET * Shape.MICROS.perSecond;
+    refused("a range within 36 hours of an end of a long",
+        () -> ZoneSteps.ofMicros(zone, Long.MIN_VALUE + margin - 1, 0, 8));
+    refused("a range within 36 hours of an end of a long",
+        () -> ZoneSteps.ofMicros(zone, 0, Long.MAX_VALUE - margin + 1, 8));
+    refused("the steps are in MICROS, not SECONDS", () -> VChrono.toLocal(x, micros));
+    refused("the steps are in SECONDS, not MICROS", () -> VChrono.toLocalMicros(x, seconds));
+    isNull("zone", () -> ZoneSteps.of(null, 0, 1));
+    isNull("epochSecond", () -> VChrono.toLocal(null, seconds));
+    isNull("epochMicro", () -> VChrono.toLocalMicros(null, micros));
+    isNull("steps", () -> VChrono.toLocal(x, null));
+    isNull("live", () -> VChrono.toLocal(x, seconds, null));
+  }
+
+  private static void refused(String message, Executable call) {
+    assertEquals(message, assertThrows(IllegalArgumentException.class, call).getMessage());
+  }
+
+  private static void isNull(String name, Executable call) {
+    assertEquals(name, assertThrows(NullPointerException.class, call).getMessage());
+  }
+}
