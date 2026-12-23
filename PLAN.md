@@ -9,8 +9,9 @@ wins until this file is corrected.
 
 Spark answers every datetime expression by calling `java.time` once a row. Varka's kernels answer
 a batch at a time, and each kernel must give `java.time`'s answer in every lane. `vechrono` holds
-those batch forms outside Spark: functions over `LongVector` lanes whose every lane equals what
-`java.time` returns on the running JVM, at nanosecond precision. It is to Varka's datetime
+those batch forms outside Spark, as `java.time`'s API over vectors: its names and its meaning,
+lane by lane, so that scalar `java.time` code ports to it line for line, and every lane equals
+what `java.time` returns on the running JVM, at nanosecond precision. It is to Varka's datetime
 kernels what [vfdlibm](https://github.com/vecbricks/vfdlibm) is to its math kernels. A form is
 written and tested here first, where a build takes seconds and needs no Spark. Varka then emits
 the same operations as its own IR nodes, and Varka's tests hold the emitted kernel to the
@@ -34,62 +35,89 @@ One form a pull request, each paired with the Varka row that lowers it:
 
 ## 3. Scope, in order
 
-**The unit is the nanosecond, from the first release.** A value has two shapes:
+**The unit is the nanosecond, from the first release.** A value is `java.time`'s: the seconds
+since the epoch and the nanosecond of the second, 0 to 999,999,999, over `java.time`'s whole
+range. Both words are `LongVector`s of one species. Each form has two named arms beside it:
 
-1. **The two words**, the contract and the reference over the whole range: a lane of
-   microseconds since the epoch and a lane of the nanoseconds within the microsecond, 0 to 999
-   (Spark's `TimestampNanosVal`). Both words are `LongVector`s of one species. A microsecond
-   timestamp is the same value with a zero second word.
-2. **One long of nanoseconds**, `micros * 1000 + nanos`, an arm of each form over the years 1677
-   to 2262: a measured fast path.
+1. **The micros arm**, Spark's `TimestampNanosVal`: a lane of microseconds since the epoch and
+   a lane of the nanoseconds within the microsecond, 0 to 999. Varka's kernels compute this
+   shape and are compared with it.
+2. **The one-long arm**, one long of nanoseconds, over the years 1677 to 2262: a measured fast
+   path.
+
+An arm equals the contract through its conversion, on every lane of its domain.
 
 **Release 0.1.0** holds, in this order:
 
-1. `ZoneData` and `Zones`, the zone database, on the instant line and on the local line, ported
-   from Varka's merged zone classes.
-2. Instant to local, `VChrono.toLocal`, as one offset and as steps, masked and with no mask.
-3. The table form of instant to local.
-4. Local to instant under the three rules: `VChrono.toInstant` and `VChrono.toInstantKept`.
-5. The one-long arm of each of those.
-6. `plusNanos` in both shapes, the smallest form that reads and writes both words.
+1. `ZoneData` and `Zones`, the zone database in seconds, on the instant line and on the local
+   line, ported from Varka's merged zone classes with the unit changed.
+2. The layer below the API: instant to local as steps and as a table, and local to instant
+   under the three rules, each with its micros arm and its one-long arm; `plusNanos`.
+3. The API: `InstantVector`, `LocalDateTimeVector` and `ZonedDateTimeVector` with
+   the methods of section 4, and a benchmark that holds them to no allocation.
 
-**After 0.1.0**, the forms come as their Varka rows do: the clock fields and the cast to a day,
-the calendar fields, the casts, truncation and the constructors, the sums and the difference,
-the table of the local line, and the forms that read the second word. Each comes in both shapes.
+**After 0.1.0**, the forms come as their Varka rows do: the clock fields and the cast to a day, the
+calendar fields, the casts, truncation and the constructors, the sums and the difference, under
+`java.time`'s names (`getYear`, `truncatedTo`, `until`, ...), the table of the local line, and the
+forms that read the second word. Each comes in the contract's shape and both arms.
 
 **Never here:** no parsing, no formatting, no `java.time` object in a lane, no time-zone data of
 the library's own, no run-time dependency.
 
 ## 4. The API's shape
 
-- `ZoneData`: one zone's offset changes, built at run time from the running JVM's `ZoneRules`,
-  on the instant line and on the local line. `Zones`: the cache of `ZoneData` by rules.
-- `ZoneSteps` and `LocalSteps`: the scalars of the step form for a range of instants or of local
-  times, with 0, 2 or 8 steps; `LocalSteps` carries the rule (`Resolve`) for a gap or an overlap.
-- `VChrono`: the public vector forms and their scalar twins. Each form takes its argument lanes,
-  the steps or a table, and optionally a mask of live lanes.
-- `ZoneTable`: the table form, a bucket of 2^39 microseconds from 1900 to 2100, in the layout
-  Varka's row 686 reads.
+**The API** is `java.time`'s, over vectors: three carriers of `LongVector` words.
+
+- `InstantVector`: `ofEpochSecond`, `getEpochSecond`, `getNano`, `plusSeconds` and `plusNanos`
+  (a `long` or a `LongVector`), `atZone`.
+- `LocalDateTimeVector`: `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, with the offset a
+  `ZoneOffset` or a `LongVector` of seconds, throwing `DateTimeException` for a nano outside 0
+  to 999,999,999; `toEpochSecond(offset)`, `getNano`, `ofInstant(InstantVector, ZoneId)`,
+  `atZone`.
+- `ZonedDateTimeVector`: `ofLocal(ldt, zone, preferredOffset)`, `toInstant`,
+  `toLocalDateTime`, `getOffset` (a lane of seconds), `withEarlierOffsetAtOverlap`,
+  `withLaterOffsetAtOverlap`.
+
+Each method has an overload whose last argument is a `VectorMask<Long>` of the live lanes. A
+`ZoneOffset` is a lane of seconds. The API reduces the live lanes to their range and picks the
+form below by itself: the table where it covers the range, else steps, else, for a range of
+more than 8 changes, `java.time`'s scalar answer lane by lane, so that no call throws where
+`java.time` does not. Its arrays live in a per-thread workspace, so no call allocates.
+
+**The layer below**, for a caller that knows its range (Varka's kernels mirror it):
+
+- `ZoneData`: one zone's offset changes in seconds, built at run time from the running JVM's
+  `ZoneRules`, on the instant line and on the local line. `Zones`: the cache of `ZoneData`.
+- `ZoneSteps` and `LocalSteps`: the scalars of the step form for a range, with 0, 2 or 8 steps,
+  in seconds, micros (`ofMicros`) or nanos (`ofNanos`); `LocalSteps` carries the rule
+  (`Resolve`) for a gap or an overlap.
+- `VChrono`: the forms over steps or a table, `toLocal`, `toInstant`, `toInstantKept`,
+  `plusNanos`, and their `*Micros` and `*Nanos` arms.
+- `SecondTable`, `ZoneTable` and `NanoTable`: the table form in each shape, a bucket of about
+  six days from 1900 to 2100; `ZoneTable` has the layout Varka's row 686 reads.
 
 ## 5. The contract
 
-For a `ZoneData` built from a zone's rules on the running JVM, each live lane of each function
-equals the result of the function's `java.time` definition on that lane's argument, with that
-JVM's rules, to the nanosecond, for every lane inside the domain of the steps or the table it was
-given. The one-long arm gives the same value as `micros * 1000 + nanos`. A lane that is not live
-holds the first argument's bits. A live lane outside the domain has an unspecified value: the
-caller gives the range, as a Varka kernel's runner does.
+For a zone's rules read on the running JVM, each live lane of each method of the API equals the
+result of the `java.time` method of the same name on that lane's value, with that JVM's rules,
+to the nanosecond, and a call throws the exception `java.time` throws when any live lane would.
+In the layer below, each live lane equals the form's `java.time` definition inside the domain
+of the steps or the table it was given; a live lane outside it has an unspecified value, and
+nothing is checked. An arm equals the contract through its conversion. A lane that is not live
+holds the first argument's bits.
 
-| function | its `java.time` definition, for a lane `(m, n)` | the second word |
-| :--- | :--- | :--- |
-| `toLocal` | `LocalDateTime.ofInstant(instantOf(m, n), zone)` | untouched |
-| `toInstant`, earlier offset | `localOf(m, n).atZone(zone).toInstant()` | untouched |
-| `toInstant`, a gap's end | the gap's instant when `localOf(m, n)` is in a gap, else as above | 0 in a gap |
-| `toInstantKept` | `ZonedDateTime.ofLocal(localOf(m, n), zone, kept).toInstant()` | untouched |
-| `plusNanos` | `instantOf(m, n).plusNanos(dm * 1000 + dn)` | read and written |
+For a lane `(s, n)`, `instantOf(s, n)` is `Instant.ofEpochSecond(s, n)` and `localOf(s, n)` is
+`LocalDateTime.ofEpochSecond(s, n, ZoneOffset.UTC)`:
 
-`instantOf(m, n)` is `Instant.ofEpochSecond(floorDiv(m, 1_000_000), floorMod(m, 1_000_000) *
-1000 + n)`, and `localOf(m, n)` the same second and nanosecond as a `LocalDateTime` at UTC.
+| form below the API | its `java.time` definition, for a lane `(s, n)` |
+| :--- | :--- |
+| `toLocal` | `LocalDateTime.ofInstant(instantOf(s, n), zone)` |
+| `toInstant`, earlier offset | `localOf(s, n).atZone(zone).toInstant()` |
+| `toInstant`, a gap's end | the gap's instant when `localOf(s, n)` is in a gap, else as above |
+| `toInstantKept` | `ZonedDateTime.ofLocal(localOf(s, n), zone, kept).toInstant()` |
+| `plusNanos` | `instantOf(s, n).plusSeconds(ds).plusNanos(dn)`, for a delta of two words `(ds, dn)` |
+
+The gap's end is a rule of Spark's, not a `java.time` method, so it is in the layer below only.
 
 ## 6. Testing
 
