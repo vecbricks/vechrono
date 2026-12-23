@@ -24,7 +24,7 @@ class ToInstantBenchmarkTest {
   void everyRowAnswersAsJavaTime() throws Exception {
     List<Method> rows = Arrays.stream(ToInstantBenchmark.class.getDeclaredMethods())
         .filter(method -> method.isAnnotationPresent(Benchmark.class)).toList();
-    assertEquals(7, rows.size());
+    assertEquals(10, rows.size());
     for (String inputs : List.of("week", "year", "fouryears")) {
       var benchmark = new ToInstantBenchmark();
       benchmark.inputs = inputs;

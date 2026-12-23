@@ -290,7 +290,7 @@ public final class ZoneData {
   // time is in two windows, which the build checks.
 
   /** The number of windows that end at or before {@code local}. */
-  private long localRank(long local) {
+  long localRank(long local) {
     long r = rank(local - MAX_OFFSET);
     long end = rank(local + MAX_OFFSET);
     while (r < end && hiOf(r) <= local) {
