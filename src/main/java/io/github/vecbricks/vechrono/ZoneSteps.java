@@ -49,6 +49,9 @@ public final class ZoneSteps {
   final long at0, at1, at2, at3, at4, at5, at6, at7;
   final long d0, d1, d2, d3, d4, d5, d6, d7;
 
+  /** The offset once a step's change is reached: the base and every difference up to it. */
+  final long after0, after1, after2, after3, after4, after5, after6, after7;
+
   private ZoneSteps(Unit unit, int count, long least, long greatest, long[] args) {
     this.unit = unit;
     this.count = count;
@@ -71,6 +74,14 @@ public final class ZoneSteps {
     this.d6 = args[14];
     this.at7 = args[15];
     this.d7 = args[16];
+    this.after0 = base + d0;
+    this.after1 = after0 + d1;
+    this.after2 = after1 + d2;
+    this.after3 = after2 + d3;
+    this.after4 = after3 + d4;
+    this.after5 = after4 + d5;
+    this.after6 = after5 + d6;
+    this.after7 = after6 + d7;
   }
 
   /**

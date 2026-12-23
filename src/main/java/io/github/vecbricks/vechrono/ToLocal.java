@@ -24,43 +24,51 @@ final class ToLocal {
 
   private ToLocal() {}
 
+  // C2 inlines a method of at most 325 bytes of code into a hot loop, and stops inlining when a
+  // loop's graph is too large. A caller's vector is an object past either limit, so each method
+  // here is small and has as few operations a step as it can.
+
   /**
-   * The faster arm of this host. C2 has no instructions for a mask of two long lanes on x86 and
-   * makes each an object there, so two lanes take the arm with no mask where it is exact.
+   * The offset of each lane, by the faster arm of this host. C2 has no instructions for a mask of
+   * two long lanes on x86 and makes each an object there, so two lanes take the arm with no mask
+   * where it is exact.
    */
-  static LongVector dispatch(LongVector x, ZoneSteps s) {
-    return X86 && x.length() == 2 && s.noMaskExact() ? noMask(x, s) : masked(x, s);
+  static LongVector offset(LongVector x, ZoneSteps s) {
+    return X86 && x.length() == 2 && s.noMaskExact() ? noMaskOffset(x, s) : maskedOffset(x, s);
   }
 
-  /** The offset grows by a step's difference in the lanes that have reached its change. */
-  static LongVector masked(LongVector x, ZoneSteps s) {
+  /**
+   * Each step puts the offset after its change into the lanes that have reached it, the changes
+   * rising. A masked add of the difference gives the same lanes and is slower.
+   */
+  static LongVector maskedOffset(LongVector x, ZoneSteps s) {
     LongVector offset = x.broadcast(s.base);
     if (s.count() > 0) {
-      offset = maskedStep(offset, x, s.at0, s.d0);
-      offset = maskedStep(offset, x, s.at1, s.d1);
+      offset = maskedStep(offset, x, s.at0, s.after0);
+      offset = maskedStep(offset, x, s.at1, s.after1);
     }
     if (s.count() == 8) {
-      offset = maskedStep(offset, x, s.at2, s.d2);
-      offset = maskedStep(offset, x, s.at3, s.d3);
-      offset = maskedStep(offset, x, s.at4, s.d4);
-      offset = maskedStep(offset, x, s.at5, s.d5);
-      offset = maskedStep(offset, x, s.at6, s.d6);
-      offset = maskedStep(offset, x, s.at7, s.d7);
+      offset = maskedStep(offset, x, s.at2, s.after2);
+      offset = maskedStep(offset, x, s.at3, s.after3);
+      offset = maskedStep(offset, x, s.at4, s.after4);
+      offset = maskedStep(offset, x, s.at5, s.after5);
+      offset = maskedStep(offset, x, s.at6, s.after6);
+      offset = maskedStep(offset, x, s.at7, s.after7);
     }
-    return x.add(offset);
+    return offset;
   }
 
-  private static LongVector maskedStep(LongVector offset, LongVector x, long at, long delta) {
+  private static LongVector maskedStep(LongVector offset, LongVector x, long at, long after) {
     var reached = x.compare(GT_FOR_GE ? VectorOperators.GT : VectorOperators.GE, at);
-    return offset.add(DELTA_SIGN ? -delta : delta, reached);
+    return offset.blend(after, reached);
   }
 
   /**
-   * As {@link #masked}, with the sign of {@code at - 1 - x} for the mask. That difference must be a
-   * long, which {@link ZoneSteps#noMaskExact()} says. A step that stands for no change adds 0
-   * whatever the sign.
+   * The offset grows by a step's difference under the sign of {@code at - 1 - x}, with no mask.
+   * That difference must be a long, which {@link ZoneSteps#noMaskExact()} says. A step that
+   * stands for no change adds 0 whatever the sign.
    */
-  static LongVector noMask(LongVector x, ZoneSteps s) {
+  static LongVector noMaskOffset(LongVector x, ZoneSteps s) {
     LongVector offset = x.broadcast(s.base);
     if (s.count() > 0) {
       offset = noMaskStep(offset, x, s.at0, s.d0);
@@ -74,12 +82,12 @@ final class ToLocal {
       offset = noMaskStep(offset, x, s.at6, s.d6);
       offset = noMaskStep(offset, x, s.at7, s.d7);
     }
-    return x.add(offset);
+    return offset;
   }
 
   private static LongVector noMaskStep(LongVector offset, LongVector x, long at, long delta) {
     LongVector sign = x.broadcast(NO_MASK_OFF_BY_ONE ? at : at - 1).sub(x)
         .lanewise(VectorOperators.ASHR, Long.SIZE - 1);
-    return offset.add(sign.and(delta));
+    return offset.add(sign.and(DELTA_SIGN ? -delta : delta));
   }
 }

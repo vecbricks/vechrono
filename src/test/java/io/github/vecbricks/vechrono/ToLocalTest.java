@@ -47,14 +47,22 @@ class ToLocalTest {
   static Map<String, Executable> faultCatchers() {
     var species = LongVector.SPECIES_PREFERRED;
     var bodies = new LinkedHashMap<String, Executable>();
-    bodies.put("toLocal.gtForGe", () -> atEveryChange(species, ToLocal::masked));
-    bodies.put("toLocal.deltaSign", () -> everyCountBody(species, ToLocal::masked));
-    bodies.put("toLocal.noMaskOffByOne", () -> atEveryChange(species, ToLocal::noMask));
+    bodies.put("toLocal.gtForGe", () -> atEveryChange(species, ToLocalTest::masked));
+    bodies.put("toLocal.deltaSign", () -> everyCountBody(species, ToLocalTest::noMask));
+    bodies.put("toLocal.noMaskOffByOne", () -> atEveryChange(species, ToLocalTest::noMask));
     bodies.put("toLocal.maskedLaneTouched", () -> maskedLanesBody(species));
     var catchers = new LinkedHashMap<String, Executable>();
     bodies.forEach((name, body) ->
         catchers.put(name, () -> PlantedFaultTest.assertCaught(name, body)));
     return catchers;
+  }
+
+  private static LongVector masked(LongVector x, ZoneSteps steps) {
+    return x.add(ToLocal.maskedOffset(x, steps));
+  }
+
+  private static LongVector noMask(LongVector x, ZoneSteps steps) {
+    return x.add(ToLocal.noMaskOffset(x, steps));
   }
 
   private static LongVector publicForm(LongVector first, ZoneSteps steps) {
@@ -132,8 +140,8 @@ class ToLocalTest {
   @ParameterizedTest
   @EnumSource(VectorWidth.class)
   void eachArmAtEveryChange(VectorWidth width) {
-    atEveryChange(width.species(), ToLocal::masked);
-    atEveryChange(width.species(), ToLocal::noMask);
+    atEveryChange(width.species(), ToLocalTest::masked);
+    atEveryChange(width.species(), ToLocalTest::noMask);
   }
 
   /** The same lanes under every number of steps that holds the range's changes. */
@@ -163,8 +171,28 @@ class ToLocalTest {
   @ParameterizedTest
   @EnumSource(VectorWidth.class)
   void everyCount(VectorWidth width) {
-    everyCountBody(width.species(), ToLocal::masked);
-    everyCountBody(width.species(), ToLocal::noMask);
+    everyCountBody(width.species(), ToLocalTest::masked);
+    everyCountBody(width.species(), ToLocalTest::noMask);
+  }
+
+  /** Every number of changes that 8 steps hold, on both sides of each change. */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void everyNumberOfChanges(VectorWidth width) {
+    ZoneData data = Zones.of(LOS_ANGELES.getRules());
+    int first = data.size() - 9;
+    for (int n = 1; n <= 8; n++) {
+      long least = data.atOf(first);
+      long greatest = data.atOf(first + n);
+      assertEquals(n, data.changes(least, greatest));
+      long[] seconds = LongStream.rangeClosed(first + 1, first + n).map(data::atOf)
+          .flatMap(at -> LongStream.of(at - 1, at)).toArray();
+      for (Shape shape : SHAPES) {
+        ZoneSteps steps = steps(data, shape, least, greatest, 8);
+        check(width.species(), ToLocalTest::masked, LOS_ANGELES, steps, lanes(shape, seconds));
+        check(width.species(), ToLocalTest::noMask, LOS_ANGELES, steps, lanes(shape, seconds));
+      }
+    }
   }
 
   /** The caller keeps the second word: the whole value is then java.time's, to the nanosecond. */
@@ -256,6 +284,20 @@ class ToLocalTest {
     assertFalse(ZoneSteps.of(data, 1, 0).noMaskExact());
   }
 
+  /** The widest range of a zone with a change: the arm with no mask is wrong at its end. */
+  @Test
+  void theArmWithNoMaskIsNotTakenWhereItIsWrong() {
+    ZoneId zone = ZoneId.of("Africa/Addis_Ababa");
+    long margin = 2 * Inputs.MAX_OFFSET * Shape.MICROS.perSecond;
+    long end = Long.MAX_VALUE - margin;
+    ZoneSteps steps = ZoneSteps.ofMicros(Zones.of(zone.getRules()), Long.MIN_VALUE + margin, end);
+    var in = new Lanes(Shape.MICROS, new long[] {end}, new long[1]);
+    check(LongVector.SPECIES_128, ToLocalTest::publicForm, zone, steps, in);
+    check(LongVector.SPECIES_PREFERRED, ToLocalTest::publicForm, zone, steps, in);
+    assertThrows(AssertionFailedError.class,
+        () -> check(LongVector.SPECIES_128, ToLocalTest::noMask, zone, steps, in));
+  }
+
   @Test
   void scalarTwins() {
     for (ZoneId zone : Inputs.hardZones()) {
@@ -267,6 +309,20 @@ class ToLocalTest {
             VChrono.toLocalMicros(second * 1_000_000 + 999_999, data));
       }
     }
+  }
+
+  /** The microsecond before a change of 1883 belongs to the second before it, not after it. */
+  @Test
+  void theMicrosecondBeforeAChangeBefore1970() {
+    ZoneData data = Zones.of(LOS_ANGELES.getRules());
+    long at = data.atOf(0);
+    assertTrue(at < 0);
+    var in = new Lanes(Shape.MICROS, new long[] {at * 1_000_000 - 1}, new long[1]);
+    long expected = Shape.MICROS.first(Oracle.toLocal(LOS_ANGELES, in.pair(0)));
+    assertEquals(expected, VChrono.toLocalMicros(in.first()[0], data));
+    ZoneSteps steps = ZoneSteps.ofMicros(data, in.first()[0], at * 1_000_000);
+    assertEquals(2, steps.count());
+    check(LongVector.SPECIES_PREFERRED, ToLocalTest::publicForm, LOS_ANGELES, steps, in);
   }
 
   @Test

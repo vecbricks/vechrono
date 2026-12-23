@@ -39,28 +39,30 @@ public final class VChrono {
   public static LongVector toLocal(LongVector epochSecond, ZoneSteps steps) {
     Objects.requireNonNull(epochSecond, "epochSecond");
     requireUnit(steps, ZoneSteps.Unit.SECONDS);
-    return ToLocal.dispatch(epochSecond, steps);
+    return epochSecond.add(ToLocal.offset(epochSecond, steps));
   }
 
   /** As {@link #toLocal(LongVector, ZoneSteps)}, for the lanes set in {@code live}. */
   public static LongVector toLocal(
       LongVector epochSecond, ZoneSteps steps, VectorMask<Long> live) {
-    Objects.requireNonNull(live, "live");
-    return keepOthers(epochSecond, toLocal(epochSecond, steps), live);
+    Objects.requireNonNull(epochSecond, "epochSecond");
+    requireUnit(steps, ZoneSteps.Unit.SECONDS);
+    return addWhere(epochSecond, ToLocal.offset(epochSecond, steps), live);
   }
 
   /** As {@link #toLocal(LongVector, ZoneSteps)}, for instants and steps in microseconds. */
   public static LongVector toLocalMicros(LongVector epochMicro, ZoneSteps steps) {
     Objects.requireNonNull(epochMicro, "epochMicro");
     requireUnit(steps, ZoneSteps.Unit.MICROS);
-    return ToLocal.dispatch(epochMicro, steps);
+    return epochMicro.add(ToLocal.offset(epochMicro, steps));
   }
 
   /** As {@link #toLocalMicros(LongVector, ZoneSteps)}, for the lanes set in {@code live}. */
   public static LongVector toLocalMicros(
       LongVector epochMicro, ZoneSteps steps, VectorMask<Long> live) {
-    Objects.requireNonNull(live, "live");
-    return keepOthers(epochMicro, toLocalMicros(epochMicro, steps), live);
+    Objects.requireNonNull(epochMicro, "epochMicro");
+    requireUnit(steps, ZoneSteps.Unit.MICROS);
+    return addWhere(epochMicro, ToLocal.offset(epochMicro, steps), live);
   }
 
   /** The local time of one instant in seconds, for the values left after a loop over vectors. */
@@ -80,8 +82,8 @@ public final class VChrono {
     }
   }
 
-  private static LongVector keepOthers(
-      LongVector input, LongVector result, VectorMask<Long> live) {
-    return MASKED_LANE_TOUCHED ? result : input.blend(result, live);
+  private static LongVector addWhere(LongVector input, LongVector offset, VectorMask<Long> live) {
+    Objects.requireNonNull(live, "live");
+    return MASKED_LANE_TOUCHED ? input.add(offset) : input.add(offset, live);
   }
 }
