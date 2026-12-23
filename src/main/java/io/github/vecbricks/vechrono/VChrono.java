@@ -411,16 +411,16 @@ public final class VChrono {
    * The sum of values and deltas of one long of nanoseconds each. A sum outside the range of {@code
    * long} is unspecified.
    */
-  public static LongVector plusNanosNanos(LongVector epochNano, LongVector deltaNanos) {
+  public static LongVector plusNanosOneLong(LongVector epochNano, LongVector deltaNanos) {
     Objects.requireNonNull(epochNano, "epochNano");
     Objects.requireNonNull(deltaNanos, "deltaNanos");
     return epochNano.add(deltaNanos);
   }
 
   /** As the form for every lane, for the lanes set in {@code live}. */
-  public static LongVector plusNanosNanos(
+  public static LongVector plusNanosOneLong(
       LongVector epochNano, LongVector deltaNanos, VectorMask<Long> live) {
-    return whereLive(epochNano, plusNanosNanos(epochNano, deltaNanos), live);
+    return whereLive(epochNano, plusNanosOneLong(epochNano, deltaNanos), live);
   }
 
   private static LongVector firstOfSum(LongVector first, LongVector nano, LongVector delta,

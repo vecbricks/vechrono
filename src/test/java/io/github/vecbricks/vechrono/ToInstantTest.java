@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigInteger;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -34,6 +35,7 @@ import org.opentest4j.AssertionFailedError;
 class ToInstantTest {
 
   private static final long YEAR_2025 = 1_735_689_600L;
+  private static final long NANOS = 1_000_000_000L;
   private static final long YEAR = 365 * 86_400L;
   private static final long DAY = 86_400L;
   private static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
@@ -141,7 +143,8 @@ class ToInstantTest {
     int fives = 0;
     for (ZoneId zone : Inputs.hardZones()) {
       ZoneData data = Zones.of(zone.getRules());
-      int last = data.size() - 1;
+      // Around 2025, which every shape holds.
+      int last = (int) Math.min(data.size() - 1, data.localRank(YEAR_2025));
       long[][] ranges = {{YEAR_2025, YEAR_2025 + 7 * DAY}, {YEAR_2025, YEAR_2025 + YEAR},
           last < 5 ? new long[] {0, 0} : new long[] {data.hiOf(last - 5), data.hiOf(last)}};
       for (long[] range : ranges) {
@@ -245,6 +248,16 @@ class ToInstantTest {
           }
         }
       }
+      for (long local : new long[] {Long.MIN_VALUE, Long.MIN_VALUE + 1, Long.MAX_VALUE}) {
+        Pair in = Shape.NANOS.pair(local, 0);
+        for (Resolve rule : RULES) {
+          long offset = in.seconds() - Oracle.toInstant(zone, in, rule).seconds();
+          var exact = BigInteger.valueOf(local).subtract(BigInteger.valueOf(offset * NANOS));
+          if (exact.bitLength() < Long.SIZE) {
+            assertEquals(exact.longValue(), VChrono.toInstantNanos(local, data, rule));
+          }
+        }
+      }
     }
   }
 
@@ -270,12 +283,18 @@ class ToInstantTest {
     refused(room, () -> LocalSteps.of(zone, Resolve.EARLIER, end, end + 1));
     long microEnd = Long.MIN_VALUE + margin * 1_000_000;
     refused(room, () -> LocalSteps.ofMicros(zone, Resolve.EARLIER, microEnd - 1, microEnd));
+    long nanoEnd = Long.MAX_VALUE - margin * NANOS;
+    refused(room, () -> LocalSteps.ofNanos(zone, Resolve.EARLIER, nanoEnd, nanoEnd + 1));
     String notKept = "toInstant takes EARLIER or GAP_END, not KEPT";
     refused(notKept, () -> VChrono.toInstant(x, kept));
     refused(notKept, () -> VChrono.toInstant(0, zone, Resolve.KEPT));
     refused("insideGap takes GAP_END steps, not EARLIER", () -> VChrono.insideGap(x, earlier));
     refused("the steps are in MICROS, not SECONDS", () -> VChrono.toInstant(x, micros));
     refused("the steps are in SECONDS, not MICROS", () -> VChrono.toInstantMicros(x, earlier));
+    LocalSteps nanos = LocalSteps.ofNanos(zone, Resolve.EARLIER, 0, 1);
+    refused("the steps are in NANOS, not SECONDS", () -> VChrono.toInstant(x, nanos));
+    refused("the steps are in MICROS, not NANOS", () -> VChrono.toInstantNanos(x, micros));
+    refused("the steps are in SECONDS, not NANOS", () -> VChrono.toInstantKeptNanos(x, x, kept));
     isNull("zone", () -> LocalSteps.of(null, Resolve.EARLIER, 0, 1));
     isNull("rule", () -> LocalSteps.of(zone, null, 0, 1));
     isNull("localSecond", () -> VChrono.toInstant(null, earlier));

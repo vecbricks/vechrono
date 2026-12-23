@@ -157,7 +157,8 @@ class ToInstantKeptTest {
     int eights = 0;
     for (ZoneId zone : Inputs.hardZones()) {
       ZoneData data = Zones.of(zone.getRules());
-      int last = data.size() - 1;
+      // Around 2025, which every shape holds.
+      int last = (int) Math.min(data.size() - 1, data.localRank(YEAR_2025));
       if (last < 5) {
         continue;
       }

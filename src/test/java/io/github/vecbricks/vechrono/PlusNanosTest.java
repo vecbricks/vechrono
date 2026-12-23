@@ -49,8 +49,8 @@ class PlusNanosTest {
           : VChrono.plusNanos(x, n, d, dn, live);
       case MICROS -> live == null ? VChrono.plusNanosMicros(x, n, d, dn)
           : VChrono.plusNanosMicros(x, n, d, dn, live);
-      case NANOS -> live == null ? VChrono.plusNanosNanos(x, d)
-          : VChrono.plusNanosNanos(x, d, live);
+      case NANOS -> live == null ? VChrono.plusNanosOneLong(x, d)
+          : VChrono.plusNanosOneLong(x, d, live);
     };
   }
 
@@ -191,9 +191,9 @@ class PlusNanosTest {
     isNull("nano", () -> VChrono.plusNanosNano(null, x));
     isNull("deltaNano", () -> VChrono.plusNanosNano(x, null));
     isNull("live", () -> VChrono.plusNanosNano(x, x, null));
-    isNull("epochNano", () -> VChrono.plusNanosNanos(null, x));
-    isNull("deltaNanos", () -> VChrono.plusNanosNanos(x, null));
-    isNull("live", () -> VChrono.plusNanosNanos(x, x, null));
+    isNull("epochNano", () -> VChrono.plusNanosOneLong(null, x));
+    isNull("deltaNanos", () -> VChrono.plusNanosOneLong(x, null));
+    isNull("live", () -> VChrono.plusNanosOneLong(x, x, null));
     isNull("epochMicro", () -> VChrono.plusNanosMicros(null, x, x, x));
     isNull("nano", () -> VChrono.plusNanosMicros(x, null, x, x));
     isNull("deltaMicros", () -> VChrono.plusNanosMicros(x, x, null, x));

@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigInteger;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -161,7 +162,8 @@ class ToLocalTest {
     int fives = 0;
     for (ZoneId zone : Inputs.hardZones()) {
       ZoneData data = Zones.of(zone.getRules());
-      int last = data.size() - 1;
+      // Around 2025, which every shape holds.
+      int last = (int) Math.min(data.size() - 1, data.rank(YEAR_2025));
       long[][] ranges = {{YEAR_2025, YEAR_2025 + 7 * 86_400}, {YEAR_2025, YEAR_2025 + YEAR},
           last < 5 ? new long[] {0, 0} : new long[] {data.atOf(last - 5), data.atOf(last)}};
       for (long[] range : ranges) {
@@ -328,6 +330,14 @@ class ToLocalTest {
         if (Math.abs(second) < YEAR_2200) {
           assertEquals(expected * 1_000_000_000 + 999_999_999,
               VChrono.toLocalNanos(second * 1_000_000_000 + 999_999_999, data));
+        }
+      }
+      for (long instant : new long[] {Long.MIN_VALUE, Long.MIN_VALUE + 1, Long.MAX_VALUE}) {
+        Pair in = Shape.NANOS.pair(instant, 0);
+        long offset = Oracle.toLocal(zone, in).seconds() - in.seconds();
+        var exact = BigInteger.valueOf(instant).add(BigInteger.valueOf(offset * 1_000_000_000));
+        if (exact.bitLength() < Long.SIZE) {
+          assertEquals(exact.longValue(), VChrono.toLocalNanos(instant, data));
         }
       }
     }
