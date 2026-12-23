@@ -298,6 +298,15 @@ class ZoneDataTest {
     }
   }
 
+  /** The cap of {@code changes} must not hide changes that do not fit. */
+  @Test
+  void argsRefuseMoreChangesThanMany() {
+    ZoneData data = ZoneData.build(ZoneId.of("America/New_York").getRules());
+    assertEquals(ZoneData.MANY, data.changes(0, YEAR_2500 * 6));
+    assertThrows(IllegalArgumentException.class, () -> data.toLocalArgs(
+        0, YEAR_2500 * 6, ZoneData.MANY, new long[1 + 2 * ZoneData.MANY], 0));
+  }
+
   @Test
   void argsGiveTheLocalTime() {
     argsGiveTheLocalTimeBody();

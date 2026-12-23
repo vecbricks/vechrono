@@ -191,7 +191,11 @@ public final class ZoneData {
   // ---------------------------------------------------------------------------------------------
   // The instant line
 
-  /** The offset in force at an instant, in seconds. */
+  /**
+   * The offset in force at an instant, in seconds. It is {@code java.time}'s wherever the local time
+   * is a {@code LocalDateTime}. In the last year of {@code Instant}, past {@code LocalDateTime.MAX},
+   * {@code ZoneRules} stops applying the yearly rules, and this keeps applying them.
+   */
   public int offsetSecondsAt(long epochSecond) {
     return secondsOf(rank(epochSecond));
   }
@@ -201,11 +205,12 @@ public final class ZoneData {
    * those after {@code least} and at or before {@code greatest}, at most {@link #MANY}.
    */
   public int changes(long least, long greatest) {
-    if (greatest <= least) {
-      return 0;
-    }
-    long before = rank(CHANGES_COUNTS_LEAST ? least - 1 : least);
-    return (int) Math.min(rank(greatest) - before, MANY);
+    return (int) Math.min(changesBetween(least, greatest), MANY);
+  }
+
+  private long changesBetween(long least, long greatest) {
+    return greatest <= least
+        ? 0 : rank(greatest) - rank(CHANGES_COUNTS_LEAST ? least - 1 : least);
   }
 
   /**
@@ -221,7 +226,7 @@ public final class ZoneData {
    * @throws IllegalArgumentException if the range holds more than {@code steps} changes
    */
   public void toLocalArgs(long least, long greatest, int steps, long[] args, int first) {
-    int count = changes(least, greatest);
+    long count = changesBetween(least, greatest);
     if (count > steps) {
       throw new IllegalArgumentException(
           "a range of " + count + " changes does not fit " + steps + " steps");
@@ -235,7 +240,7 @@ public final class ZoneData {
       args[first + 2 + 2 * i] = DELTA_IS_AFTER ? after : after - offset;
       offset = after;
     }
-    for (int i = count; i < steps && !NO_PADDING; i++) {
+    for (int i = (int) count; i < steps && !NO_PADDING; i++) {
       args[first + 1 + 2 * i] = Long.MAX_VALUE;
       args[first + 2 + 2 * i] = 0;
     }
