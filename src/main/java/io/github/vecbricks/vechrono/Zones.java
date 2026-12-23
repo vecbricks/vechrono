@@ -17,9 +17,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * for. Zones with equal rules, such as {@code Asia/Kolkata} and {@code Asia/Calcutta}, share an
  * entry.
  *
- * <p>Entries are kept until the JVM ends. Their number is bounded by the JVM's zone data, since a
- * fixed offset, of which there are many, is built at each call and not kept. An entry that is not
- * {@link ZoneData#served()} is kept too, so its rules are compared with {@code java.time} once.
+ * <p>Entries are kept until the JVM ends. For the rules of the JVM's own zones their number is
+ * bounded by its zone data, since a fixed offset, of which there are many, is built at each call
+ * and not kept. A caller that makes its own rules calls {@link ZoneData#build} instead: here each
+ * distinct set would stay. An entry that is not {@link ZoneData#served()} is kept too, so its rules
+ * are compared with {@code java.time} once.
  * Any number of threads may call.
  */
 public final class Zones {
