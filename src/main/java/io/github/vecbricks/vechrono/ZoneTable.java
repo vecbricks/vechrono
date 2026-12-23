@@ -1,0 +1,149 @@
+/*
+ * Licensed to the vecbricks contributors under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy of the
+ * License at http://www.apache.org/licenses/LICENSE-2.0. Software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.vecbricks.vechrono;
+
+import io.github.vecbricks.vechrono.ZoneSteps.Unit;
+import java.time.Instant;
+
+/**
+ * The offsets of a zone from 1900 to 2100 as a table, for a batch of instants that holds more
+ * changes than {@link ZoneSteps} does. {@link
+ * VChrono#toLocal(jdk.incubator.vector.LongVector, ZoneTable, int[])} takes it.
+ *
+ * <p>The range is cut into buckets of about six days, each with at most one change of the offset. A
+ * bucket is two longs. The first is the instant of its change, or {@code Long.MAX_VALUE}. The
+ * second holds the offset before the change in its high half and the one after it in its low half.
+ */
+public final class ZoneTable {
+
+  /** 1900-01-01T00:00:00Z. */
+  private static final long ORIGIN_SECOND = -2_208_988_800L;
+
+  /** 2100-01-01T00:00:00Z. */
+  private static final long LIMIT_SECOND = 4_102_444_800L;
+
+  private final Unit unit;
+
+  /** The second of two changes in one bucket, for which there is no table, or {@code null}. */
+  private final Instant clash;
+
+  final long[] words;
+  final long origin;
+
+  /** An instant's bucket is its distance from the origin, shifted right by this. */
+  final int bucketShift;
+
+  /** The greatest bucket, one past those of the range: any lane out of the range may read it. */
+  final int lastBucket;
+
+  /** Half a word at the top of a long, shifted right by this, is an offset in the unit. */
+  final int offsetShift;
+
+  private ZoneTable(ZoneData zone, Unit unit) {
+    this.unit = unit;
+    this.origin = ORIGIN_SECOND * unit.perSecond;
+    boolean seconds = unit == Unit.SECONDS;
+    this.bucketShift = seconds ? 19 : 39;
+    // Microseconds of an offset do not fit half a word, so it holds units of 64 of them.
+    this.offsetShift = seconds ? 32 : 26;
+    long limit = LIMIT_SECOND * unit.perSecond;
+    this.lastBucket = (int) ((limit - 1 - origin) >>> bucketShift) + 1;
+    this.words = new long[2 * (lastBucket + 1)];
+    this.clash = fill(zone.changesAt(ORIGIN_SECOND, LIMIT_SECOND),
+        zone.changeOffsets(ORIGIN_SECOND, LIMIT_SECOND));
+  }
+
+  private Instant fill(long[] changes, int[] offsets) {
+    int next = 0;
+    for (int bucket = 0; bucket <= lastBucket; bucket++) {
+      boolean change = inBucket(changes, next, bucket);
+      words[2 * bucket] = change ? changes[next] * unit.perSecond : Long.MAX_VALUE;
+      words[2 * bucket + 1] = word(offsets[next], offsets[change ? next + 1 : next]);
+      next += change ? 1 : 0;
+      if (inBucket(changes, next, bucket)) {
+        return Instant.ofEpochSecond(changes[next]);
+      }
+    }
+    return null;
+  }
+
+  private boolean inBucket(long[] changes, int next, int bucket) {
+    return next < changes.length && bucketOf(changes[next] * unit.perSecond) == bucket;
+  }
+
+  private long word(int before, int after) {
+    long half = unit.perSecond >> (32 - offsetShift);
+    return before * half << 32 | after * half & 0xFFFF_FFFFL;
+  }
+
+  /** The table of {@code zone}, built or not: {@link ZoneData} keeps it. */
+  static ZoneTable build(ZoneData zone, Unit unit) {
+    return new ZoneTable(zone, unit);
+  }
+
+  /** Whether {@code zone} has a table for instants in seconds. */
+  public static boolean has(ZoneData zone) {
+    ZoneSteps.requireServed(zone);
+    return zone.table(Unit.SECONDS).clash == null;
+  }
+
+  /** Whether {@code zone} has a table for instants in microseconds. */
+  public static boolean hasMicros(ZoneData zone) {
+    ZoneSteps.requireServed(zone);
+    return zone.table(Unit.MICROS).clash == null;
+  }
+
+  /**
+   * The table for instants in seconds. The first call for an entry builds it, about 190 kB that
+   * stays with the entry; a later one returns it. {@link Zones} keeps no entry of a fixed offset,
+   * so each entry it gives for one builds a table of its own.
+   *
+   * @throws IllegalArgumentException if two changes are in one bucket, or the zone is not {@link
+   *     ZoneData#served()}
+   */
+  public static ZoneTable of(ZoneData zone) {
+    return existing(zone, Unit.SECONDS);
+  }
+
+  /** As {@link #of}, for instants in microseconds. */
+  public static ZoneTable ofMicros(ZoneData zone) {
+    return existing(zone, Unit.MICROS);
+  }
+
+  private static ZoneTable existing(ZoneData zone, Unit unit) {
+    ZoneSteps.requireServed(zone);
+    ZoneTable table = zone.table(unit);
+    if (table.clash != null) {
+      throw new IllegalArgumentException(
+          "the zone has no table: two changes in one bucket at " + table.clash);
+    }
+    return table;
+  }
+
+  public Unit unit() {
+    return unit;
+  }
+
+  /** Whether the table answers every instant from {@code least} to {@code greatest}. */
+  public boolean covers(long least, long greatest) {
+    return least >= origin && greatest < LIMIT_SECOND * unit.perSecond;
+  }
+
+  /** The bucket of an instant; one out of the range has any bucket of the table. */
+  private int bucketOf(long instant) {
+    return (int) Math.min((instant - origin) >>> bucketShift, lastBucket);
+  }
+
+  /** The offset of one instant of the range, in the unit. */
+  long offsetAt(long instant) {
+    int bucket = bucketOf(instant);
+    long word = words[2 * bucket + 1];
+    return (instant >= words[2 * bucket] ? word : word >>> 32) << 32 >> offsetShift;
+  }
+}

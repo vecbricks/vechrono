@@ -65,6 +65,51 @@ public final class VChrono {
     return addWhere(epochMicro, ToLocal.offset(epochMicro, steps), live);
   }
 
+  /**
+   * As {@link #toLocal(LongVector, ZoneSteps)}, by the zone's table, for instants that {@link
+   * ZoneTable#covers}.
+   *
+   * @param scratch an array of the caller's, at least twice as long as the vector: its contents are
+   *     lost
+   * @throws IllegalArgumentException if {@code table} is not in seconds, or {@code scratch} is too
+   *     short
+   */
+  public static LongVector toLocal(LongVector epochSecond, ZoneTable table, int[] scratch) {
+    Objects.requireNonNull(epochSecond, "epochSecond");
+    return epochSecond.add(offset(epochSecond, table, scratch, ZoneSteps.Unit.SECONDS));
+  }
+
+  /** As {@link #toLocal(LongVector, ZoneTable, int[])}, for the lanes set in {@code live}. */
+  public static LongVector toLocal(
+      LongVector epochSecond, ZoneTable table, int[] scratch, VectorMask<Long> live) {
+    Objects.requireNonNull(epochSecond, "epochSecond");
+    return addWhere(
+        epochSecond, offset(epochSecond, table, scratch, ZoneSteps.Unit.SECONDS), live);
+  }
+
+  /** As {@link #toLocal(LongVector, ZoneTable, int[])}, in microseconds. */
+  public static LongVector toLocalMicros(LongVector epochMicro, ZoneTable table, int[] scratch) {
+    Objects.requireNonNull(epochMicro, "epochMicro");
+    return epochMicro.add(offset(epochMicro, table, scratch, ZoneSteps.Unit.MICROS));
+  }
+
+  /** As {@link #toLocalMicros(LongVector, ZoneTable, int[])}, for the lanes set in {@code live}. */
+  public static LongVector toLocalMicros(
+      LongVector epochMicro, ZoneTable table, int[] scratch, VectorMask<Long> live) {
+    Objects.requireNonNull(epochMicro, "epochMicro");
+    return addWhere(epochMicro, offset(epochMicro, table, scratch, ZoneSteps.Unit.MICROS), live);
+  }
+
+  private static LongVector offset(
+      LongVector x, ZoneTable table, int[] scratch, ZoneSteps.Unit unit) {
+    Objects.requireNonNull(table, "table");
+    Objects.requireNonNull(scratch, "scratch");
+    if (table.unit() != unit) {
+      throw new IllegalArgumentException("the table is in " + table.unit() + ", not " + unit);
+    }
+    return TableLookup.gather(x, table, scratch);
+  }
+
   /** The local time of one instant in seconds, for the values left after a loop over vectors. */
   public static long toLocal(long epochSecond, ZoneData zone) {
     return epochSecond + zone.offsetSecondsAt(epochSecond);
