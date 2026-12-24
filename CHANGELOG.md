@@ -20,3 +20,5 @@ lane's value is unspecified, and nothing is checked or thrown.
   seconds, and the numbers a loop over lanes needs to turn an instant into a local time, or a
   local time into an instant under one of the three rules.
 - `Zones`, which keeps one `ZoneData` for each distinct set of rules a JVM asks for.
+- `VChrono.toLocal`, the local time of each instant of a vector, and `ZoneSteps`, the few numbers it
+  needs for a range of instants. `toLocalMicros` is the same for microseconds.
