@@ -1,0 +1,17 @@
+# Zones whose rules are hard for a form, one id a line. Inputs only: java.time gives the answers.
+UTC                  # no change
++01:00               # a fixed offset, no id of the JDK's list
+America/Los_Angeles  # two changes a year, stored and then by rule
+Europe/Dublin        # negative daylight saving
+Australia/Lord_Howe  # a change of half an hour
+Asia/Kathmandu       # an offset of 45 minutes
+Africa/Monrovia      # an offset that is no whole minute
+Pacific/Apia         # a skipped day
+Pacific/Kiritimati   # the largest offset, and a skipped day
+America/Havana       # a midnight that repeats
+America/Toronto      # a midnight in a gap, 1919
+Africa/Casablanca    # 5 changes in 365 days
+America/Boa_Vista    # the closest two changes
+America/Goose_Bay    # 8 distinct offsets
+Asia/Qostanay        # many changes of the standard offset
+Antarctica/Troll     # a change of two hours

@@ -8,10 +8,21 @@
  */
 package io.github.vecbricks.vechrono;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.zone.ZoneRules;
 import java.time.zone.ZoneRulesProvider;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.SplittableRandom;
 import java.util.stream.IntStream;
@@ -20,8 +31,8 @@ import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorSpecies;
 
 /**
- * The tests' inputs: values at the ends of each shape, random ones, and masks. No expected result
- * is here.
+ * The tests' inputs: the zones of the running JVM, the zones known to be hard, and the values at
+ * the ends of each shape. No expected result is here, and no count of the JDK's data.
  */
 final class Inputs {
 
@@ -33,6 +44,61 @@ final class Inputs {
   /** The version of the time-zone data the running JVM answers from. */
   static String tzdb() {
     return ZoneRulesProvider.getVersions("UTC").lastKey();
+  }
+
+  /** The zone ids that share one set of rules; {@code id} is the first of them. */
+  record RuleSet(int index, String id, ZoneRules rules, List<String> ids) {}
+
+  private static final List<RuleSet> SETS = readSets();
+
+  /** Every distinct set of rules of the running JVM, in the order of its first id. */
+  static List<RuleSet> sets() {
+    return SETS;
+  }
+
+  private static List<RuleSet> readSets() {
+    var byRules = new LinkedHashMap<ZoneRules, List<String>>();
+    ZoneId.getAvailableZoneIds().stream().sorted().forEach(id ->
+        byRules.computeIfAbsent(ZoneId.of(id).getRules(), rules -> new ArrayList<>()).add(id));
+    var sets = new ArrayList<RuleSet>();
+    byRules.forEach((rules, ids) ->
+        sets.add(new RuleSet(sets.size(), ids.getFirst(), rules, List.copyOf(ids))));
+    return List.copyOf(sets);
+  }
+
+  /** The zones of {@code hard-cases/zones.txt} that the running JVM has. */
+  static List<ZoneId> hardZones() {
+    try (InputStream in = Inputs.class.getResourceAsStream("hard-cases/zones.txt")) {
+      return hardZones(new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList());
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  /**
+   * The zones of a hard-case file's lines, each an id and, after a {@code #}, why it is hard. An
+   * id the running JVM does not have is skipped; more than a quarter skipped is a failure, since
+   * the file then tests little.
+   */
+  static List<ZoneId> hardZones(List<String> lines) {
+    var zones = new ArrayList<ZoneId>();
+    var skipped = new ArrayList<String>();
+    for (String line : lines) {
+      String id = line.replaceFirst("#.*", "").strip();
+      if (id.isEmpty()) {
+        continue;
+      }
+      try {
+        zones.add(ZoneId.of(id));
+      } catch (DateTimeException e) {
+        skipped.add(id);
+      }
+    }
+    int ids = zones.size() + skipped.size();
+    assertTrue(ids > 0, "a hard-case file with no zone");
+    assertTrue(skipped.size() * 4 <= ids, () -> "more than a quarter skipped: tzdb " + tzdb()
+        + " has none of " + skipped + ", of " + ids + " ids");
+    return List.copyOf(zones);
   }
 
   /** First words at the ends of a shape's range and at the calendar's turning points. */
