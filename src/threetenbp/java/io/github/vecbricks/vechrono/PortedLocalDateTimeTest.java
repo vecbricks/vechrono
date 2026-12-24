@@ -118,6 +118,15 @@ class PortedLocalDateTimeTest {
 
   @ParameterizedTest
   @EnumSource(VectorWidth.class)
+  void test_plus_adjuster(VectorWidth width) {
+    var sums = new PortedSums(width);
+    add(sums, BASE, Duration.ofSeconds(62, 3),
+        LocalDateTime.of(2007, 7, 15, 12, 31, 42, 987_654_324));
+    sums.check(1, 1, 1);
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
   void test_plusSeconds_one(VectorWidth width) {
     var sums = new PortedSums(width);
     for (int i = 0; i < 3700; i++) {

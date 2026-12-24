@@ -144,7 +144,8 @@ class PortedZonedDateTimeTest {
       cases.localAt(Instant.ofEpochSecond(i * 24 * 60 * 60), expected);
       expected = expected.plusDays(1);
     }
-    cases.check(146_097, 0, Shape.MICROS); // The cycle ends in 2370, past the nanoseconds.
+    // A long of nanoseconds holds the days before April 2262.
+    cases.checkToLocal(146_097, 146_097, 106_750);
   }
 
   /** The first midnight and the last second of {@code java.time}, which only seconds hold. */
@@ -156,7 +157,7 @@ class PortedZonedDateTimeTest {
     var cases = new PortedCases(width, offset);
     cases.localAt(Instant.ofEpochSecond(second - offset.getTotalSeconds()),
         last ? LocalDateTime.of(year, 12, 31, 23, 59, 59) : LocalDateTime.of(year, 1, 1, 0, 0));
-    cases.check(1, 0, Shape.SECONDS);
+    cases.checkToLocal(1, 0, 0);
   }
 
   @ParameterizedTest
@@ -391,7 +392,34 @@ class PortedZonedDateTimeTest {
     cases.check(0, 100_000);
   }
 
-  // plusSeconds and plusNanos: to the instant, a sum, and back to the local time
+  // plusSeconds, plusNanos and plus(Duration): to the instant, a sum, and back to the local time
+
+  /** One sum on a {@code ZonedDateTime}, a step at a time. */
+  private static void plus(VectorWidth width, ZoneId zone, LocalDateTime local, ZoneOffset offset,
+      Duration delta, LocalDateTime expected, ZoneOffset after) {
+    Instant start = local.toInstant(offset);
+    Instant sum = expected.toInstant(after);
+    kept(width, zone, local, offset, offset);
+    var sums = new PortedSums(width);
+    sums.add(Pair.of(start), new Pair(delta.getSeconds(), delta.getNano()), Pair.of(sum),
+        ZonedDateTime.ofStrict(local, offset, zone).plus(delta).toInstant());
+    sums.check(1, 1, 1);
+    ofInstant(width, zone, sum, expected, after);
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void test_plus_adjuster_Duration(VectorWidth width) {
+    plus(width, PONE, LocalDateTime.of(2008, 6, 1, 12, 30, 59, 500), PONE,
+        Duration.ofSeconds(4 * 60 * 60 + 5 * 60 + 6),
+        LocalDateTime.of(2008, 6, 1, 16, 36, 5, 500), PONE);
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void test_plus_adjuster_Duration_zero(VectorWidth width) {
+    plus(width, PONE, LOCAL, PONE, Duration.ZERO, LOCAL, PONE);
+  }
 
   /** Each row: the local time and its offset, the hours to add, and what the source expects. */
   private static final Object[][] PLUS_TIME = {
@@ -426,28 +454,9 @@ class PortedZonedDateTimeTest {
   @ParameterizedTest
   @EnumSource(VectorWidth.class)
   void test_plusSeconds(VectorWidth width) {
-    for (ZoneId zone : new ZoneId[] {PONE, PARIS}) {
-      var there = new PortedCases(width, zone);
-      var sums = new PortedSums(width);
-      var back = new PortedCases(width, zone);
-      int rows = 0;
-      for (Object[] r : PLUS_TIME) {
-        if (r[5].equals(zone)) {
-          var local = (LocalDateTime) r[0];
-          var offset = (ZoneOffset) r[1];
-          var expected = (LocalDateTime) r[3];
-          Duration delta = Duration.ofHours((int) r[2]);
-          Instant sum = expected.toInstant((ZoneOffset) r[4]);
-          there.keptAt(local, offset, local.toInstant(offset));
-          sums.add(Pair.of(local.toInstant(offset)), new Pair(delta.getSeconds(), 0),
-              Pair.of(sum), ZonedDateTime.ofStrict(local, offset, zone).plus(delta).toInstant());
-          back.localAt(sum, expected);
-          rows++;
-        }
-      }
-      there.checkKept(rows);
-      sums.check(rows, rows, rows);
-      back.check(rows, 0);
+    for (Object[] r : PLUS_TIME) {
+      plus(width, (ZoneId) r[5], (LocalDateTime) r[0], (ZoneOffset) r[1],
+          Duration.ofHours((int) r[2]), (LocalDateTime) r[3], (ZoneOffset) r[4]);
     }
   }
 }
