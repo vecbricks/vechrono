@@ -9,6 +9,7 @@
 package io.github.vecbricks.vechrono;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
@@ -24,9 +25,11 @@ import java.util.function.Function;
 import java.util.function.LongUnaryOperator;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
+import java.util.stream.Stream;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorSpecies;
+import org.opentest4j.AssertionFailedError;
 
 /**
  * Runs a ported test's cases, whose expected values come from its source, in one zone.
@@ -36,6 +39,9 @@ import jdk.incubator.vector.VectorSpecies;
  * forms of its method, in every shape, with each case in each lane, live and not live.
  */
 final class PortedCases {
+
+  private static final long YEAR_1900 = -2_208_988_800L;
+  private static final long YEAR_2100 = 4_102_444_800L;
 
   /** One case; {@code kept} counts under {@link Resolve#KEPT} alone, null for no preference. */
   private record Case(Pair in, ZoneOffset kept, Pair expected, boolean insideGap) {}
@@ -58,6 +64,25 @@ final class PortedCases {
     toLocal.add(new Case(Pair.of(instant), null,
         Pair.of(LocalDateTime.ofEpochSecond(
             instant.getEpochSecond(), instant.getNano(), expected)), false));
+  }
+
+  /** The local time of an instant, as {@code ofInstant} is tested. */
+  void localAt(Instant instant, LocalDateTime expected) {
+    LocalDateTime java = LocalDateTime.ofInstant(instant, zone);
+    if (!expected.equals(java)) {
+      throw new AssertionFailedError("java.time at " + instant + where(), expected, java);
+    }
+    toLocal.add(new Case(Pair.of(instant), null, Pair.of(expected), false));
+  }
+
+  /** The instant of a local time, as {@code atZone} is tested. */
+  void instantOf(LocalDateTime local, Instant expected) {
+    resolve(Resolve.EARLIER, local, null, expected, false);
+  }
+
+  /** The instant of a local time that an offset is kept for. */
+  void keptAt(LocalDateTime local, ZoneOffset kept, Instant expected) {
+    resolve(Resolve.KEPT, local, kept, expected, false);
   }
 
   /** A local time with one offset, which every rule takes, whatever offset is kept. */
@@ -109,7 +134,10 @@ final class PortedCases {
     Pair in = Pair.of(local);
     Pair java = rule == Resolve.KEPT ? Oracle.toInstantKept(zone, in, kept)
         : Oracle.toInstant(zone, in, rule);
-    assertEquals(Pair.of(expected), java, "java.time at " + local + " " + rule + where());
+    if (!Pair.of(expected).equals(java)) {
+      throw new AssertionFailedError(
+          "java.time at " + local + " " + rule + where(), Pair.of(expected), java);
+    }
     toInstant.computeIfAbsent(rule, r -> new ArrayList<>())
         .add(new Case(in, kept, Pair.of(expected), insideGap));
   }
@@ -120,13 +148,32 @@ final class PortedCases {
 
   // ---------------------------------------------------------------------------------------------
 
+  /** Checks cases of {@link #keptAt} alone. */
+  void checkKept(int cases) {
+    assertEquals(cases, toInstant.get(Resolve.KEPT).size(), "cases of toInstantKept");
+    for (Shape shape : Shape.values()) {
+      checkToInstant(shape, Resolve.KEPT, toInstant.get(Resolve.KEPT));
+    }
+  }
+
   /** Checks the cases, which the caller counts so that none is lost on the way. */
   void check(int toLocalCases, int toInstantCases) {
+    check(toLocalCases, toInstantCases, Shape.NANOS);
+  }
+
+  /** As {@link #check(int, int)}, where a long holds no shape finer than {@code finest}. */
+  void check(int toLocalCases, int toInstantCases, Shape finest) {
     assertEquals(toLocalCases, toLocal.size(), "cases of toLocal");
     assertEquals(toInstantCases,
         toInstant.getOrDefault(Resolve.EARLIER, List.of()).size(), "cases of toInstant");
     assertTrue(toLocalCases + toInstantCases > 0);
     for (Shape shape : Shape.values()) {
+      if (shape.compareTo(finest) > 0) {
+        List<Case> all = Stream.concat(
+            toLocal.stream(), toInstant.values().stream().flatMap(List::stream)).toList();
+        assertThrows(ArithmeticException.class, () -> words(shape, all, Case::in));
+        continue;
+      }
       if (!toLocal.isEmpty()) {
         checkToLocal(shape);
       }
@@ -159,13 +206,17 @@ final class PortedCases {
     if (shape != Shape.NANOS) {
       boolean seconds = shape == Shape.SECONDS;
       ZoneTable table = seconds ? ZoneTable.of(data) : ZoneTable.ofMicros(data);
-      if (!table.covers(least, greatest)) {
-        // The table starts in 1900.
-        assertTrue(toLocal.stream().allMatch(c -> c.in().local().getYear() < 1900));
+      // The table holds the years 1900 to 2099, and no form of its own takes the others.
+      int[] held = IntStream.range(0, in.length)
+          .filter(i -> table.covers(in[i], in[i])).toArray();
+      assertEquals(toLocal.stream().mapToLong(c -> c.in().seconds())
+          .filter(s -> s >= YEAR_1900 && s < YEAR_2100).count(), held.length, "cases of the table");
+      if (held.length == 0) {
         return;
       }
       int[] scratch = new int[2 * species.length()];
-      lanes("toLocal by table, " + shape, in, null, expected, (x, kept, live) ->
+      lanes("toLocal by table, " + shape, IntStream.of(held).mapToLong(i -> in[i]).toArray(), null,
+          IntStream.of(held).mapToLong(i -> expected[i]).toArray(), (x, kept, live) ->
           seconds ? live == null ? VChrono.toLocal(x, table, scratch)
                   : VChrono.toLocal(x, table, scratch, live)
               : live == null ? VChrono.toLocalMicros(x, table, scratch)
@@ -256,9 +307,11 @@ final class PortedCases {
           long[] got = call.apply(first, second, live).toArray();
           for (int lane = 0; lane < width; lane++) {
             boolean isLive = live == null || live.laneIsSet(lane);
-            assertEquals(isLive ? expected[cases[i + lane]] : x[i + lane], got[lane],
-                form + (isLive ? "" : ", not live") + ", lane " + lane + " of " + width
-                    + ", input " + x[i + lane] + where());
+            long want = isLive ? expected[cases[i + lane]] : x[i + lane];
+            if (got[lane] != want) {
+              throw new AssertionFailedError(form + (isLive ? "" : ", not live") + ", lane " + lane
+                  + " of " + width + ", input " + x[i + lane] + where(), want, got[lane]);
+            }
           }
         }
       }
@@ -267,8 +320,11 @@ final class PortedCases {
 
   private void scalar(String form, long[] in, long[] expected, LongUnaryOperator call) {
     for (int i = 0; i < in.length; i++) {
-      assertEquals(expected[i], call.applyAsLong(in[i]),
-          form + " scalar, input " + in[i] + where());
+      long got = call.applyAsLong(in[i]);
+      if (got != expected[i]) {
+        throw new AssertionFailedError(
+            form + " scalar, input " + in[i] + where(), expected[i], got);
+      }
     }
   }
 }
