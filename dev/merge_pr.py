@@ -25,7 +25,8 @@ main takes no direct push. The message is the title, the description, and these 
 It refuses a pull request that is closed, a draft, based on a branch other than main, in conflict,
 or without green checks. A merge commit is the default, since a squash gives a stack's next pull
 request a base that does not hold its first commits. After a merge it offers to point at main the
-pull requests that were based on the merged branch. It needs `gh`, logged in, and Python 3.9.
+pull requests that were based on the merged branch; run on a merged pull request, it does only
+that. It needs `gh`, logged in, and Python 3.9.
 """
 
 import argparse
@@ -175,8 +176,18 @@ def config(key):
         return ""
 
 
+def untested(sha):
+    """The titles of main's commits that the head lacks; a merge commit only joins others."""
+    ahead = api(f"compare/{sha}...main")["commits"]
+    return [c["commit"]["message"].split("\n")[0] for c in ahead if len(c["parents"]) < 2]
+
+
 def merge(number, squash=False, dry_run=False):
     pr = read(number)
+    if pr["merged"] and not dry_run:
+        print(f"#{number} is merged already.")
+        retarget(pr, len(api(f"commits/{pr['merge_commit_sha']}")["parents"]) < 2)
+        return
     title, body = message(
         pr, api(f"pulls/{number}/commits"), config("user.name"), config("user.email")
     )
@@ -191,6 +202,11 @@ def merge(number, squash=False, dry_run=False):
     ]
     if red:
         print("Warning: main itself is red: " + ", ".join(sorted(set(red))))
+    # A pull request that was pointed at main keeps the checks it had on its old base.
+    missing = untested(pr["head"]["sha"])
+    if missing:
+        print("Warning: the checks may have run without these commits of main:")
+        print("\n".join("  " + m for m in missing))
     method = "squash" if squash else "merge"
     how = "as one squashed commit" if squash else "with a merge commit"
     if dry_run:
@@ -205,29 +221,48 @@ def merge(number, squash=False, dry_run=False):
         "merge_method": method,
         "sha": pr["head"]["sha"],
     }
+    unknown = f"#{number} may have merged: look at https://github.com/{REPO}/pull/{number}"
     try:
         done = api(f"pulls/{number}/merge", "PUT", payload)
+    except KeyboardInterrupt:
+        raise Refused("stopped during the merge. " + unknown) from None
     except Refused as e:
         # An answer that was lost does not say that nothing happened.
-        if not api(f"pulls/{number}")["merged"]:
+        try:
+            merged = api(f"pulls/{number}")["merged"]
+        except Refused:
+            raise Refused(f"{e}\n{unknown}") from e
+        if not merged:
             raise
         print(f"Merged, though the call failed: {e}")
     else:
         print(f"Merged as {done['sha'][:7]}: https://github.com/{REPO}/commit/{done['sha']}")
-    retarget(pr["head"]["ref"], squash)
+    retarget(pr, squash)
 
 
-def retarget(branch, squash):
+def retarget(pr, squash):
     """Offer to point at main the pull requests that were stacked on the merged branch."""
-    for above in api("pulls?state=open&per_page=100"):
-        if above["base"]["ref"] != branch:
-            continue
-        name = f"#{above['number']} {above['title']}"
-        if yes(f"{name}\nwas stacked on this branch. Point it at main?"):
-            api(f"pulls/{above['number']}", "PATCH", {"base": "main"})
-            print(f"#{above['number']} is based on main now")
-            if squash:
-                print("Merge main into it: it holds the commits that the squash replaced.")
+    # A fork's branch may have the name of a branch here, and nothing is stacked on it.
+    if (pr["head"]["repo"] or {}).get("full_name") != REPO or pr["head"]["ref"] == "main":
+        return
+    again = f"run dev/merge_pr.py {pr['number']} again to point the ones stacked on it at main"
+    try:
+        stacked = [
+            p
+            for p in api("pulls?state=open&per_page=100")
+            if p["base"]["ref"] == pr["head"]["ref"] and p["base"]["repo"]["full_name"] == REPO
+        ]
+        for above in stacked:
+            name = f"#{above['number']} {above['title']}"
+            if yes(f"{name}\nwas stacked on this branch. Point it at main?"):
+                api(f"pulls/{above['number']}", "PATCH", {"base": "main"})
+                print(f"#{above['number']} is based on main now")
+                if squash:
+                    print("Merge main into it: it holds the commits that the squash replaced.")
+    except KeyboardInterrupt:
+        raise Refused(f"#{pr['number']} is merged; {again}") from None
+    except Refused as e:
+        raise Refused(f"{e}\n#{pr['number']} is merged; {again}") from e
 
 
 def self_test():
@@ -246,7 +281,13 @@ def self_test():
             "merged": False,
             "draft": False,
             "base": {"ref": "main"},
-            "head": {"ref": "work", "label": "vecbricks:work", "sha": "a" * 40},
+            "head": {
+                "ref": "work",
+                "label": "vecbricks:work",
+                "sha": "a" * 40,
+                "repo": {"full_name": REPO},
+            },
+            "merge_commit_sha": "c" * 40,
             "mergeable_state": "clean",
         }
         return {**pr, **changes}
@@ -317,23 +358,32 @@ def self_test():
                     self.assertIn(why, found[0])
             self.assertEqual(refusals(pull(), [check("failure", id=1), check(id=2)]), [])
 
-        def merged(self, answers, pr=None, lost=False, **options):
+        def merged(self, answers, pr=None, lost=False, fails=(), **options):
             """What a merge wrote to GitHub, with these answers to its questions."""
             pr, wrote = pr or pull(), []
+            here = {"full_name": REPO}
 
             def fake_api(path, method="GET", payload=None):
+                if any(path.startswith(f) and (wrote or pr["merged"]) for f in fails):
+                    raise Refused("no network")
                 if method != "GET":
                     wrote.append((method, path, payload))
+                    if lost == "stopped":
+                        raise KeyboardInterrupt
                     if lost:
                         pr["merged"] = lost == "but merged"
                         raise Refused("no answer")
                     return {"sha": "b" * 40}
                 if path.endswith("/commits"):
                     return [ann]
+                if path.startswith("commits/"):
+                    return {"parents": [{}, {}]}
+                if path.startswith("compare/"):
+                    return {"commits": []}
                 if path.startswith("pulls?"):
                     return [
-                        {"number": 8, "title": "next", "base": {"ref": "work"}},
-                        {"number": 9, "title": "far", "base": {"ref": "next"}},
+                        {"number": 8, "title": "next", "base": {"ref": "work", "repo": here}},
+                        {"number": 9, "title": "far", "base": {"ref": "next", "repo": here}},
                     ]
                 return pr
 
@@ -376,6 +426,30 @@ def self_test():
             self.assertEqual(self.merged(["y"], lost="and not merged")[1:], ["no answer"])
             wrote = self.merged(["y", "n"], lost="but merged")
             self.assertEqual(len(wrote), 1, wrote)
+            # Nothing says whether it merged, and the message must not say that it did not.
+            unknown = "#7 may have merged"
+            self.assertIn(unknown, self.merged(["y"], lost="x", fails=["pulls/7"])[-1])
+            self.assertIn(unknown, self.merged(["y"], lost="stopped")[-1])
+
+        def test_stack_after_a_failure(self):
+            for fails in ("pulls?", "pulls/8"):
+                wrote = self.merged(["y", "y"], fails=[fails])
+                self.assertIn("#7 is merged; run dev/merge_pr.py 7 again", wrote[-1])
+            again = self.merged(["y"], pr=pull(state="closed", merged=True))
+            self.assertEqual(again, [("PATCH", "pulls/8", {"base": "main"})])
+
+        def test_fork(self):
+            for repo in ({"full_name": "ann/vechrono"}, None):
+                head = {**pull()["head"], "repo": repo}
+                self.assertEqual(len(self.merged(["y"], pr=pull(head=head))), 1)
+
+        def test_untested(self):
+            def said(name, parents):
+                return {**commit("Z", "z@x.org", parents), "commit": {"message": name + "\n\nx"}}
+
+            ahead = {"commits": [said("Merged", 2), said("New", 1)]}
+            with patch.dict(globals(), api=lambda path: ahead):
+                self.assertEqual(untested("a"), ["New"])
 
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(Tests)
     return 0 if unittest.TextTestRunner().run(suite).wasSuccessful() else 1
