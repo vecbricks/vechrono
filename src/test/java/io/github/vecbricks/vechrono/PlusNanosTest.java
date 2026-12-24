@@ -29,7 +29,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 /** {@link VChrono#plusNanos} and its other word, in both units, against {@code Instant}. */
 class PlusNanosTest {
 
-  private static final List<Shape> SHAPES = List.of(Shape.SECONDS, Shape.MICROS);
+  private static final List<Shape> SHAPES = List.of(Shape.values());
 
   static Map<String, Executable> faultCatchers() {
     var species = LongVector.SPECIES_PREFERRED;
@@ -44,20 +44,25 @@ class PlusNanosTest {
 
   private static LongVector first(Shape shape, LongVector x, LongVector n, LongVector d,
       LongVector dn, VectorMask<Long> live) {
-    if (shape == Shape.SECONDS) {
-      return live == null ? VChrono.plusNanos(x, n, d, dn) : VChrono.plusNanos(x, n, d, dn, live);
-    }
-    return live == null ? VChrono.plusNanosMicros(x, n, d, dn)
-        : VChrono.plusNanosMicros(x, n, d, dn, live);
+    return switch (shape) {
+      case SECONDS -> live == null ? VChrono.plusNanos(x, n, d, dn)
+          : VChrono.plusNanos(x, n, d, dn, live);
+      case MICROS -> live == null ? VChrono.plusNanosMicros(x, n, d, dn)
+          : VChrono.plusNanosMicros(x, n, d, dn, live);
+      case NANOS -> live == null ? VChrono.plusNanosOneLong(x, d)
+          : VChrono.plusNanosOneLong(x, d, live);
+    };
   }
 
   private static LongVector second(
       Shape shape, LongVector n, LongVector dn, VectorMask<Long> live) {
-    if (shape == Shape.SECONDS) {
-      return live == null ? VChrono.plusNanosNano(n, dn) : VChrono.plusNanosNano(n, dn, live);
-    }
-    return live == null ? VChrono.plusNanosMicrosNano(n, dn)
-        : VChrono.plusNanosMicrosNano(n, dn, live);
+    return switch (shape) {
+      case SECONDS -> live == null ? VChrono.plusNanosNano(n, dn)
+          : VChrono.plusNanosNano(n, dn, live);
+      case MICROS -> live == null ? VChrono.plusNanosMicrosNano(n, dn)
+          : VChrono.plusNanosMicrosNano(n, dn, live);
+      case NANOS -> n; // there is no second word
+    };
   }
 
   private static Lanes run(
@@ -83,7 +88,7 @@ class PlusNanosTest {
 
   /** Second words that add up to one below a unit, to a unit and to the most two can. */
   private static void edgesBody(VectorSpecies<Long> species) {
-    for (Shape shape : SHAPES) {
+    for (Shape shape : List.of(Shape.SECONDS, Shape.MICROS)) {
       long unit = shape.nanosPerUnit;
       long[] seconds = {0, 1, unit / 2 - 1, unit / 2, unit - 2, unit - 1};
       Lanes values = Lanes.cross(shape, new long[] {0, -1, 1_767_225_599L}, seconds);
@@ -186,6 +191,9 @@ class PlusNanosTest {
     isNull("nano", () -> VChrono.plusNanosNano(null, x));
     isNull("deltaNano", () -> VChrono.plusNanosNano(x, null));
     isNull("live", () -> VChrono.plusNanosNano(x, x, null));
+    isNull("epochNano", () -> VChrono.plusNanosOneLong(null, x));
+    isNull("deltaNanos", () -> VChrono.plusNanosOneLong(x, null));
+    isNull("live", () -> VChrono.plusNanosOneLong(x, x, null));
     isNull("epochMicro", () -> VChrono.plusNanosMicros(null, x, x, x));
     isNull("nano", () -> VChrono.plusNanosMicros(x, null, x, x));
     isNull("deltaMicros", () -> VChrono.plusNanosMicros(x, x, null, x));
