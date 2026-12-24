@@ -19,8 +19,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -57,14 +59,40 @@ class SweepTest {
     }, "--form", "toLocal", "--shard", "0/64", "--step", "900", "--out", out.toString());
     assertEquals("1 mismatches", lines.getLast());
     List<String> written = Files.readAllLines(out);
-    assertEquals(1, written.size());
-    assertTrue(written.getFirst().startsWith("toLocal (steps"), written.getFirst());
+    assertEquals(2, written.size());
+    assertTrue(written.getFirst().startsWith("toLocal (2 steps"), written.getFirst());
+    assertEquals("1 mismatches", written.getLast());
+  }
+
+  @Test
+  void oneZoneDoesNotFillTheFile() throws IOException {
+    List<String> lines = run(1, results -> results[0]++,
+        "--form", "toLocal", "--shard", "0/64", "--step", "900");
+    Map<String, Long> ofOne = lines.stream().filter(line -> line.startsWith("toLocal ("))
+        .collect(Collectors.groupingBy(line -> line.split(": ")[0], Collectors.counting()));
+    assertTrue(ofOne.size() > 20, ofOne::toString);
+    ofOne.forEach((armAndZone, n) -> assertTrue(n <= 3, armAndZone));
+  }
+
+  /** The zones that do not throw are still swept. */
+  @Test
+  void aFailureIsAMismatch() throws IOException {
+    var thrown = new AtomicBoolean();
+    List<String> lines = run(1, results -> {
+      if (!thrown.getAndSet(true)) {
+        throw new ArithmeticException("planted");
+      }
+    }, "--form", "table", "--shard", "0/64", "--step", "900");
+    assertEquals("1 mismatches", lines.getLast());
+    assertTrue(lines.stream().anyMatch(line -> line.startsWith("table (a failure) ")
+        && line.contains("ArithmeticException: planted")), lines::toString);
   }
 
   @Test
   void refusals() throws IOException {
     for (String[] args : new String[][] {{}, {"--form", "both"}, {"--from", "kept"}, {"--form"},
-        {"--form", "kept", "--shard", "1/1"}, {"--form", "kept", "--step", "0"}}) {
+        {"--form", "kept", "--shard", "1/1"}, {"--form", "kept", "--step", "0"},
+        {"--form", "kept", "--shard", "3"}, {"--form", "kept", "--species", "64"}}) {
       assertThrows(IllegalArgumentException.class,
           () -> Sweep.run(System.out, results -> {}, args));
     }
