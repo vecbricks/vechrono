@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.zone.ZoneOffsetTransition;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -73,8 +74,13 @@ final class PortedCases {
     }
   }
 
-  /** A local time in the gap that starts at {@code change}, for which no offset is valid. */
-  void gap(LocalDateTime local, ZoneOffset before, Instant change, ZoneOffset... notValid) {
+  /** A local time in the gap at {@code change}, for which no offset is valid. */
+  void gap(LocalDateTime local, ZoneOffset before, ZoneOffset after, Instant change,
+      ZoneOffset... notValid) {
+    assertEquals(List.of(), zone.getRules().getValidOffsets(local), "java.time at " + local
+        + where());
+    assertEquals(ZoneOffsetTransition.of(LocalDateTime.ofInstant(change, before), before, after),
+        zone.getRules().getTransition(local), "java.time at " + local + where());
     Instant earlier = local.toInstant(before);
     resolve(Resolve.EARLIER, local, null, earlier, true);
     resolve(Resolve.GAP_END, local, null, change, true);
@@ -86,6 +92,8 @@ final class PortedCases {
   /** A local time with two offsets, for which those in {@code notValid} are not kept. */
   void overlap(
       LocalDateTime local, ZoneOffset before, ZoneOffset after, ZoneOffset... notValid) {
+    assertEquals(List.of(before, after), zone.getRules().getValidOffsets(local),
+        "java.time at " + local + where());
     Instant earlier = local.toInstant(before);
     resolve(Resolve.EARLIER, local, null, earlier, false);
     resolve(Resolve.GAP_END, local, null, earlier, false);

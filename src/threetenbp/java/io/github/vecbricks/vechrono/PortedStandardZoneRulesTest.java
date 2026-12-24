@@ -268,7 +268,7 @@ class PortedStandardZoneRulesTest {
 
   private static void getOffsetInfoGap(VectorWidth width, ZoneId zone) {
     var cases = new PortedCases(width, zone);
-    cases.gap(at(3, 30, 1, 0), UTC, at(3, 30, 1, 0).toInstant(UTC), UTC, PONE, PTWO);
+    cases.gap(at(3, 30, 1, 0), UTC, PONE, at(3, 30, 1, 0).toInstant(UTC), UTC, PONE, PTWO);
     cases.check(0, 1);
   }
 
@@ -350,7 +350,7 @@ class PortedStandardZoneRulesTest {
   @EnumSource(VectorWidth.class)
   void test_Paris_getOffsetInfo_gap(VectorWidth width) {
     var cases = new PortedCases(width, PARIS);
-    cases.gap(at(3, 30, 2, 0), PONE, at(3, 30, 1, 0).toInstant(UTC), UTC, PONE, PTWO);
+    cases.gap(at(3, 30, 2, 0), PONE, PTWO, at(3, 30, 1, 0).toInstant(UTC), UTC, PONE, PTWO);
     cases.check(0, 1);
   }
 
@@ -434,7 +434,8 @@ class PortedStandardZoneRulesTest {
   @EnumSource(VectorWidth.class)
   void test_NewYork_getOffsetInfo_gap(VectorWidth width) {
     var cases = new PortedCases(width, NEW_YORK);
-    cases.gap(at(3, 9, 2, 0), MFIVE, at(3, 9, 2, 0).toInstant(MFIVE), PTWO, MFIVE, MFOUR);
+    cases.gap(
+        at(3, 9, 2, 0), MFIVE, MFOUR, at(3, 9, 2, 0).toInstant(MFIVE), PTWO, MFIVE, MFOUR);
     cases.check(0, 1);
   }
 
