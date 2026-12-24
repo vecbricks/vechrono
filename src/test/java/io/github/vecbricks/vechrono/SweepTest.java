@@ -64,6 +64,22 @@ class SweepTest {
     assertEquals("1 mismatches", written.getLast());
   }
 
+  /** Compiled code throws an exception with no trace once it has thrown it often. */
+  @Test
+  void aFailureWithNoTraceIsAMismatch() throws IOException {
+    var thrown = new AtomicBoolean();
+    List<String> lines = run(1, results -> {
+      if (!thrown.getAndSet(true)) {
+        var failure = new ArrayIndexOutOfBoundsException("planted");
+        failure.setStackTrace(new StackTraceElement[0]);
+        throw failure;
+      }
+    }, "--form", "toLocal", "--shard", "0/64", "--step", "900");
+    assertEquals("1 mismatches", lines.getLast());
+    assertTrue(lines.stream().anyMatch(line -> line.endsWith("planted, with no trace")),
+        lines::toString);
+  }
+
   @Test
   void oneZoneDoesNotFillTheFile() throws IOException {
     List<String> lines = run(1, results -> results[0]++,
