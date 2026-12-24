@@ -192,12 +192,14 @@
         <version>3.9.0</version>
         <executions>
           <execution>
-            <id>add-jmh-source</id>
+            <id>add-test-sources</id>
             <phase>generate-test-sources</phase>
             <goals><goal>add-test-source</goal></goals>
             <configuration>
               <sources>
                 <source>src/jmh/java</source>
+                <!-- Tests ported from threetenbp, under its own licence (LICENSE.txt there). -->
+                <source>src/threetenbp/java</source>
               </sources>
             </configuration>
           </execution>
