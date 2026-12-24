@@ -34,7 +34,7 @@ final class ToInstant {
   }
 
   static LongVector earlier(LongVector x, LocalSteps s, boolean noMask) {
-    return x.sub(earlierOffset(x, s, noMask));
+    return x.sub(noMask ? earlierOffsetNoMask(x, s) : earlierOffset(x, s));
   }
 
   /**
@@ -47,12 +47,13 @@ final class ToInstant {
 
   static LongVector gapEnd(LongVector x, LocalSteps s, boolean noMask) {
     return GAP_END_AS_EARLIER ? earlier(x, s, noMask)
-        : x.max(end(x, s, noMask)).sub(laterOffset(x, s, noMask));
+        : noMask ? x.max(endNoMask(x, s)).sub(laterOffsetNoMask(x, s))
+        : x.max(end(x, s)).sub(laterOffset(x, s));
   }
 
   /** The lanes in a gap: those before the end of the last window they have reached. */
   static VectorMask<Long> insideGap(LongVector x, LocalSteps s) {
-    return x.compare(VectorOperators.LT, end(x, s, noMask(x, s)));
+    return x.compare(VectorOperators.LT, noMask(x, s) ? endNoMask(x, s) : end(x, s));
   }
 
   /**
@@ -64,10 +65,13 @@ final class ToInstant {
   }
 
   static LongVector kept(LongVector x, LongVector kept, LocalSteps s, boolean noMask) {
-    LongVector offset = earlierOffset(x, s, noMask);
-    LongVector later = laterOffset(x, s, noMask);
+    if (noMask) {
+      LongVector offset = earlierOffsetNoMask(x, s);
+      return x.sub(KEPT_IGNORED ? offset : laterIfKept(offset, laterOffsetNoMask(x, s), kept));
+    }
+    LongVector offset = earlierOffset(x, s);
+    LongVector later = laterOffset(x, s);
     return x.sub(KEPT_IGNORED ? offset
-        : noMask ? laterIfKept(offset, later, kept)
         : offset.blend(later, later.compare(VectorOperators.EQ, kept)));
   }
 
@@ -75,55 +79,55 @@ final class ToInstant {
   // lo = hi for an overlap, and those of KEPT for a gap.
 
   /** The offset after the last window a lane is past. */
-  private static LongVector earlierOffset(LongVector x, LocalSteps s, boolean noMask) {
+  private static LongVector earlierOffset(LongVector x, LocalSteps s) {
     LongVector offset = x.broadcast(s.base);
     if (s.count() > 0) {
-      offset = from(offset, x, s.hi0, s.base, s.after0, noMask);
-      offset = from(offset, x, s.hi1, s.after0, s.after1, noMask);
+      offset = from(offset, x, s.hi0, s.after0);
+      offset = from(offset, x, s.hi1, s.after1);
     }
     if (s.count() == 8) {
-      offset = from(offset, x, s.hi2, s.after1, s.after2, noMask);
-      offset = from(offset, x, s.hi3, s.after2, s.after3, noMask);
-      offset = from(offset, x, s.hi4, s.after3, s.after4, noMask);
-      offset = from(offset, x, s.hi5, s.after4, s.after5, noMask);
-      offset = from(offset, x, s.hi6, s.after5, s.after6, noMask);
-      offset = from(offset, x, s.hi7, s.after6, s.after7, noMask);
+      offset = from(offset, x, s.hi2, s.after2);
+      offset = from(offset, x, s.hi3, s.after3);
+      offset = from(offset, x, s.hi4, s.after4);
+      offset = from(offset, x, s.hi5, s.after5);
+      offset = from(offset, x, s.hi6, s.after6);
+      offset = from(offset, x, s.hi7, s.after7);
     }
     return offset;
   }
 
   /** The offset after the last window a lane has reached. */
-  private static LongVector laterOffset(LongVector x, LocalSteps s, boolean noMask) {
+  private static LongVector laterOffset(LongVector x, LocalSteps s) {
     LongVector offset = x.broadcast(s.base);
     if (s.count() > 0) {
-      offset = from(offset, x, s.lo0, s.base, s.after0, noMask);
-      offset = from(offset, x, s.lo1, s.after0, s.after1, noMask);
+      offset = from(offset, x, s.lo0, s.after0);
+      offset = from(offset, x, s.lo1, s.after1);
     }
     if (s.count() == 8) {
-      offset = from(offset, x, s.lo2, s.after1, s.after2, noMask);
-      offset = from(offset, x, s.lo3, s.after2, s.after3, noMask);
-      offset = from(offset, x, s.lo4, s.after3, s.after4, noMask);
-      offset = from(offset, x, s.lo5, s.after4, s.after5, noMask);
-      offset = from(offset, x, s.lo6, s.after5, s.after6, noMask);
-      offset = from(offset, x, s.lo7, s.after6, s.after7, noMask);
+      offset = from(offset, x, s.lo2, s.after2);
+      offset = from(offset, x, s.lo3, s.after3);
+      offset = from(offset, x, s.lo4, s.after4);
+      offset = from(offset, x, s.lo5, s.after5);
+      offset = from(offset, x, s.lo6, s.after6);
+      offset = from(offset, x, s.lo7, s.after7);
     }
     return offset;
   }
 
   /** The end of the last window a lane has reached, or the least long. */
-  private static LongVector end(LongVector x, LocalSteps s, boolean noMask) {
+  private static LongVector end(LongVector x, LocalSteps s) {
     LongVector end = x.broadcast(Long.MIN_VALUE);
     if (s.count() > 0) {
-      end = from(end, x, s.lo0, Long.MIN_VALUE, s.hi0, noMask);
-      end = from(end, x, s.lo1, s.hi0, s.hi1, noMask);
+      end = from(end, x, s.lo0, s.hi0);
+      end = from(end, x, s.lo1, s.hi1);
     }
     if (s.count() == 8) {
-      end = from(end, x, s.lo2, s.hi1, s.hi2, noMask);
-      end = from(end, x, s.lo3, s.hi2, s.hi3, noMask);
-      end = from(end, x, s.lo4, s.hi3, s.hi4, noMask);
-      end = from(end, x, s.lo5, s.hi4, s.hi5, noMask);
-      end = from(end, x, s.lo6, s.hi5, s.hi6, noMask);
-      end = from(end, x, s.lo7, s.hi6, s.hi7, noMask);
+      end = from(end, x, s.lo2, s.hi2);
+      end = from(end, x, s.lo3, s.hi3);
+      end = from(end, x, s.lo4, s.hi4);
+      end = from(end, x, s.lo5, s.hi5);
+      end = from(end, x, s.lo6, s.hi6);
+      end = from(end, x, s.lo7, s.hi7);
     }
     return end;
   }
@@ -132,14 +136,72 @@ final class ToInstant {
     return ToLocal.X86 && x.length() == 2 && s.noMaskExact;
   }
 
+  /** {@code value} in the lanes that are at {@code threshold} or past it. */
+  private static LongVector from(LongVector so, LongVector x, long threshold, long value) {
+    return so.blend(value, x.compare(VectorOperators.GE, threshold));
+  }
+
+  // The arm with no mask. Its steps are written out again, since the numbers that a shared method
+  // would read for this arm alone count against C2's limit in the other.
+
+  private static LongVector earlierOffsetNoMask(LongVector x, LocalSteps s) {
+    LongVector offset = x.broadcast(s.base);
+    if (s.count() > 0) {
+      offset = add(offset, x, s.hi0, s.base, s.after0);
+      offset = add(offset, x, s.hi1, s.after0, s.after1);
+    }
+    if (s.count() == 8) {
+      offset = add(offset, x, s.hi2, s.after1, s.after2);
+      offset = add(offset, x, s.hi3, s.after2, s.after3);
+      offset = add(offset, x, s.hi4, s.after3, s.after4);
+      offset = add(offset, x, s.hi5, s.after4, s.after5);
+      offset = add(offset, x, s.hi6, s.after5, s.after6);
+      offset = add(offset, x, s.hi7, s.after6, s.after7);
+    }
+    return offset;
+  }
+
+  private static LongVector laterOffsetNoMask(LongVector x, LocalSteps s) {
+    LongVector offset = x.broadcast(s.base);
+    if (s.count() > 0) {
+      offset = add(offset, x, s.lo0, s.base, s.after0);
+      offset = add(offset, x, s.lo1, s.after0, s.after1);
+    }
+    if (s.count() == 8) {
+      offset = add(offset, x, s.lo2, s.after1, s.after2);
+      offset = add(offset, x, s.lo3, s.after2, s.after3);
+      offset = add(offset, x, s.lo4, s.after3, s.after4);
+      offset = add(offset, x, s.lo5, s.after4, s.after5);
+      offset = add(offset, x, s.lo6, s.after5, s.after6);
+      offset = add(offset, x, s.lo7, s.after6, s.after7);
+    }
+    return offset;
+  }
+
+  private static LongVector endNoMask(LongVector x, LocalSteps s) {
+    LongVector end = x.broadcast(Long.MIN_VALUE);
+    if (s.count() > 0) {
+      end = add(end, x, s.lo0, Long.MIN_VALUE, s.hi0);
+      end = add(end, x, s.lo1, s.hi0, s.hi1);
+    }
+    if (s.count() == 8) {
+      end = add(end, x, s.lo2, s.hi1, s.hi2);
+      end = add(end, x, s.lo3, s.hi2, s.hi3);
+      end = add(end, x, s.lo4, s.hi3, s.hi4);
+      end = add(end, x, s.lo5, s.hi4, s.hi5);
+      end = add(end, x, s.lo6, s.hi5, s.hi6);
+      end = add(end, x, s.lo7, s.hi6, s.hi7);
+    }
+    return end;
+  }
+
   /**
    * {@code value} in the lanes that are at {@code threshold} or past it, all of which hold {@code
-   * before}. With no mask, they grow by the difference under the sign of {@code threshold - 1 - x}.
+   * before}: they grow by the difference, under the sign of {@code threshold - 1 - x}.
    */
-  private static LongVector from(
-      LongVector so, LongVector x, long threshold, long before, long value, boolean noMask) {
-    return noMask ? so.add(sign(x, threshold).and(value - before))
-        : so.blend(value, x.compare(VectorOperators.GE, threshold));
+  private static LongVector add(
+      LongVector so, LongVector x, long threshold, long before, long value) {
+    return so.add(sign(x, threshold).and(value - before));
   }
 
   private static LongVector sign(LongVector x, long threshold) {
