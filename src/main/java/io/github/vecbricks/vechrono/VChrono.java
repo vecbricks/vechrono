@@ -154,6 +154,67 @@ public final class VChrono {
         + (toEnd ? 0 : Math.floorMod(localMicro, 1_000_000L));
   }
 
+  /**
+   * The instant of each local time, as {@code ZonedDateTime.ofLocal(local, zone, kept)} gives it:
+   * in an overlap, an offset that is one of its two is kept, and any other value is no preference.
+   * The local time changes by an offset alone, so the caller's second word stays as it is.
+   *
+   * @param keptOffset the offset each lane had, in seconds: its local time less its instant
+   * @throws IllegalArgumentException if {@code steps} is not for {@link Resolve#KEPT}, or not in
+   *     seconds
+   */
+  public static LongVector toInstantKept(
+      LongVector localSecond, LongVector keptOffset, LocalSteps steps) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    requireUnit(steps, ZoneSteps.Unit.SECONDS);
+    return resolveKept(localSecond, keptOffset, steps);
+  }
+
+  /** As the form with no mask, for the lanes set in {@code live}. */
+  public static LongVector toInstantKept(
+      LongVector localSecond, LongVector keptOffset, LocalSteps steps, VectorMask<Long> live) {
+    Objects.requireNonNull(live, "live");
+    return keepOthers(localSecond, toInstantKept(localSecond, keptOffset, steps), live);
+  }
+
+  /** As {@code toInstantKept}, with local times, offsets and steps in microseconds. */
+  public static LongVector toInstantKeptMicros(
+      LongVector localMicro, LongVector keptOffset, LocalSteps steps) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    requireUnit(steps, ZoneSteps.Unit.MICROS);
+    return resolveKept(localMicro, keptOffset, steps);
+  }
+
+  /** As the form with no mask, for the lanes set in {@code live}. */
+  public static LongVector toInstantKeptMicros(
+      LongVector localMicro, LongVector keptOffset, LocalSteps steps, VectorMask<Long> live) {
+    Objects.requireNonNull(live, "live");
+    return keepOthers(localMicro, toInstantKeptMicros(localMicro, keptOffset, steps), live);
+  }
+
+  private static LongVector resolveKept(
+      LongVector local, LongVector keptOffset, LocalSteps steps) {
+    Objects.requireNonNull(keptOffset, "keptOffset");
+    if (steps.rule() != Resolve.KEPT) {
+      throw new IllegalArgumentException("toInstantKept takes KEPT, not " + steps.rule());
+    }
+    return ToInstant.kept(local, keptOffset, steps);
+  }
+
+  /** The instant of one local time in seconds that had the offset {@code keptOffset}. */
+  public static long toInstantKept(long localSecond, long keptOffset, ZoneData zone) {
+    return zone.instantOf(Resolve.KEPT, localSecond, keptOffset);
+  }
+
+  /** As {@link #toInstantKept(long, long, ZoneData)}, with both values in microseconds. */
+  public static long toInstantKeptMicros(long localMicro, long keptOffset, ZoneData zone) {
+    long second = Math.floorDiv(localMicro, 1_000_000L);
+    boolean whole = keptOffset % 1_000_000L == 0;
+    long instant = zone.instantOf(
+        whole ? Resolve.KEPT : Resolve.EARLIER, second, keptOffset / 1_000_000L);
+    return instant * 1_000_000L + Math.floorMod(localMicro, 1_000_000L);
+  }
+
   // ---------------------------------------------------------------------------------------------
 
   private static void requireUnit(ZoneSteps steps, ZoneSteps.Unit unit) {

@@ -46,6 +46,8 @@ public class ToInstantBenchmark {
   private ZoneData data;
   private LocalSteps earlier;
   private LocalSteps gapEnd;
+  private LocalSteps keptSteps;
+  private long[] kept;
 
   /** The local times are drawn as the instants of {@link ToLocalBenchmark} are. */
   @Setup
@@ -59,6 +61,9 @@ public class ToInstantBenchmark {
     data = Zones.of(ToLocalBenchmark.ZONE.getRules());
     earlier = steps(Resolve.EARLIER);
     gapEnd = steps(Resolve.GAP_END);
+    keptSteps = steps(Resolve.KEPT);
+    kept = new long[SIZE];
+    Arrays.setAll(kept, i -> in[i] - VChrono.toInstant(in[i], data, Resolve.EARLIER));
   }
 
   private LocalSteps steps(Resolve rule) {
@@ -135,5 +140,40 @@ public class ToInstantBenchmark {
   @OperationsPerInvocation(SIZE)
   public long[] maskedGapEndPreferred() {
     return maskedForm(gapEnd);
+  }
+
+  @CompilerControl(CompilerControl.Mode.INLINE)
+  private long[] keptForm(VectorSpecies<Long> species) {
+    for (int i = 0; i < SIZE; i += species.length()) {
+      VChrono.toInstantKept(LongVector.fromArray(species, in, i),
+          LongVector.fromArray(species, kept, i), keptSteps).intoArray(out, i);
+    }
+    return out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long[] kept256() {
+    return keptForm(S256);
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long[] keptPreferred() {
+    return keptForm(PREFERRED);
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long[] maskedKeptPreferred() {
+    for (int i = 0; i < SIZE; i += PREFERRED.length()) {
+      VectorMask<Long> mask = VectorMask.fromArray(PREFERRED, live, i);
+      VChrono.toInstantKept(LongVector.fromArray(PREFERRED, in, i),
+          LongVector.fromArray(PREFERRED, kept, i), keptSteps, mask).intoArray(out, i);
+    }
+    return out;
   }
 }

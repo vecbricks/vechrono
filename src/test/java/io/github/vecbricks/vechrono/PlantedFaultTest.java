@@ -45,6 +45,7 @@ class PlantedFaultTest {
     CATCHERS.putAll(ZonesTest.faultCatchers());
     CATCHERS.putAll(ToLocalTest.faultCatchers());
     CATCHERS.putAll(ToInstantTest.faultCatchers());
+    CATCHERS.putAll(ToInstantKeptTest.faultCatchers());
   }
 
   /**

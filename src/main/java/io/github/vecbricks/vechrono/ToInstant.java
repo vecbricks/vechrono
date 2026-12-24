@@ -16,6 +16,7 @@ import jdk.incubator.vector.VectorOperators;
 final class ToInstant {
 
   private static final boolean GAP_END_AS_EARLIER = Faults.is("toInstant.gapEndAsEarlier");
+  private static final boolean KEPT_IGNORED = Faults.is("toInstant.keptIgnored");
 
   private ToInstant() {}
 
@@ -38,6 +39,17 @@ final class ToInstant {
   /** The lanes in a gap: those before the end of the last window they have reached. */
   static VectorMask<Long> insideGap(LongVector x, LocalSteps s) {
     return x.compare(VectorOperators.LT, end(x, s));
+  }
+
+  /**
+   * As {@link #earlier}, and a local time in an overlap takes the later offset if it is the one
+   * kept. Past the last window a lane has reached, the two offsets are equal.
+   */
+  static LongVector kept(LongVector x, LongVector kept, LocalSteps s) {
+    LongVector offset = earlierOffset(x, s);
+    LongVector later = laterOffset(x, s);
+    return x.sub(KEPT_IGNORED ? offset
+        : offset.blend(later, later.compare(VectorOperators.EQ, kept)));
   }
 
   // A lane has reached a window at its lo and is past it at its hi. The steps of GAP_END have
