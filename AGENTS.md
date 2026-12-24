@@ -12,7 +12,8 @@ read it before changing anything. The full plan, with every part's sheet, is Var
   cctz, and never open those sources, a local copy of the JDK's source included. Read
   `java.time` through its Javadoc and its behaviour alone; call it from tests as the oracle. A
   fact about what `java.time` does is held by a test through the public API, never by a citation
-  of its source.
+  of its source. The one exception is the test files of ThreeTen's `threetenbp` (BSD 3-clause):
+  they may be ported, with their notice (`PLAN.md`, "The rules"). The JDK's tests may not.
 - **The contract.** Each live lane of each method of the API equals the result of the
   `java.time` method of the same name on that lane's value, with the running JVM's rules, to the
   nanosecond, and a call throws what `java.time` throws when any live lane would (`PLAN.md`,
@@ -22,7 +23,8 @@ read it before changing anything. The full plan, with every part's sheet, is Var
   meaning of the `java.time` method it mirrors; a new form does too. A name with no `java.time`
   counterpart belongs to the layer below.
 - **The time-zone data.** The library ships no zone data: it reads the rules of the JVM it runs
-  in. So no committed file holds an expected result (a hard-case file holds inputs only), no test
+  in. So no committed file holds an expected result (a hard-case file holds inputs only; the
+  ported tests are the exception, and compare theirs with `java.time` first), no test
   asserts a count of the JDK's zones, rules or changes, and every test run, nightly run and
   results file names its JDK build and its tzdb version
   (`ZoneRulesProvider.getVersions("UTC").lastKey()`). A hard-case zone the running JVM does not

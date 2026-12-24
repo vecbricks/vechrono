@@ -56,6 +56,8 @@ An arm equals the contract through its conversion, on every lane of its domain.
    under the three rules, each with its micros arm and its one-long arm; `plusNanos`.
 3. The API: `InstantVector`, `LocalDateTimeVector` and `ZonedDateTimeVector` with
    the methods of section 4, and a benchmark that holds them to no allocation.
+4. The checks of section 6: the night's sweep and fuzz, the mutation run, and the ported tests of
+   every method the release has.
 
 **After 0.1.0**, the forms come as their Varka rows do: the clock fields and the cast to a day, the
 calendar fields, the casts, truncation and the constructors, the sums and the difference, under
@@ -132,6 +134,21 @@ value with `java.time`.
 - **Planted faults.** Each fault is a one-line change named by `-Dvechrono.fault=<name>`, run in
   a JVM of its own by a surefire execution `fault-<name>`, and must make one named test case fail
   by an assertion. A test that does not fail under its fault proves nothing.
+- **Mutants (#36).** Planted faults are the bugs somebody thought of. Two runs make the others. PIT
+  changes the scalar classes: the zone database, the steps, the table and the cache. A vector body
+  has no branch and little for PIT to change, so a survey changes it by hand, one step at a time:
+  a threshold one second off, `GE` for `GT`, the sign of a delta. A mutant that no test catches
+  gets a test, or a written reason why no input shows it.
+- **Coverage (#36)** of the scalar classes, by JaCoCo, says which code no test runs. It is a list of
+  gaps and no measure of the tests: a vector body reads as covered after one lane. Both tools run
+  from scripts and are no part of the pom.
+- **Fuzzing, every night (#37).** Beside the sweep, a seeded program draws made-up rules, ranges,
+  masks and second words, with a fresh seed each night that the log prints.
+- **The tests of `java.time` itself (#38),** ported from ThreeTen's backport, `threetenbp` (BSD
+  3-clause); section 8 has the terms. Each method that the library has takes the tests of its
+  `java.time` twin, run in every lane at every width, and a class of the API arrives with its own.
+  These files alone hold expected values. A case is compared with `java.time` first: where the
+  running JVM's rules have moved from the value, it is skipped and counted.
 - **Every zone, every night.** A sweep runs every second around every offset change of every
   zone the JDK names, under each rule, at each width; a mismatch becomes a hard-case line.
 - **No count of the JDK's zones, rules or changes is asserted.** Tests iterate
@@ -148,7 +165,10 @@ is run again and compared by minimums. The laptop's numbers are never quoted.
 
 - **The licence.** Never copy or translate a line of OpenJDK's `java.time`, ThreeTen,
   Joda-Time or cctz, and never open those sources. `java.time` is read through its Javadoc and
-  its behaviour alone, and called from tests as the oracle.
+  its behaviour alone, and called from tests as the oracle. One exception: the test files of
+  `threetenbp` may be read and ported, into a test directory of their own, with its copyright
+  notice and licence. Its main sources stay closed, and so do the JDK's tests, which are under
+  GPL v2.
 - **The time-zone data.** The library reads the rules of the JVM it runs in, so its answers move
   with that JVM's tzdb exactly as `java.time`'s do. That is the contract, not a defect.
 - **Changes** go through pull requests on branches; the founding commit and the owner's release
