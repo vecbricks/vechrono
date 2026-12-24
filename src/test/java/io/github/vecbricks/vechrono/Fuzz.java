@@ -55,26 +55,31 @@ import jdk.incubator.vector.VectorSpecies;
  *
  * <p>The options are {@code --seed}, {@code --seconds} or {@code --cases} (when to stop),
  * {@code --case} (that one case alone), {@code --species} (128, 256, 512 or max) and {@code --out}
- * (a file for the mismatches). A case is drawn from the seed and its number alone, so a line of a
- * mismatch, which has both, replays it on a JDK with the same time-zone data. The last line and
- * the exit status are as those of {@link Sweep}.
+ * (a file for the mismatches). A case is drawn from the seed and its number alone, so the options
+ * that a mismatch's line starts with replay it, on a JDK with the time-zone data that the file's
+ * first line names. Alone, a case also prints the rules of a zone made up. The last line and the
+ * exit status are as those of {@link Sweep}.
  */
 final class Fuzz {
 
   /** A run in which everything is wrong still tells what is. */
   private static final int MOST_LINES = 1000;
 
+  private static final String MADE_UP = "a zone made up";
+
   private static final int LANES = 64;
   private static final int RANGES = 4;
   private static final long DAY = 86_400L;
 
-  /** The years 1700 to 2240, which a long of nanoseconds holds. */
-  private static final long NEAR = 8_520_000_000L;
+  /** Two days inside the seconds that a {@code LocalDateTime} holds. */
+  private static final long FAR = LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC) - 2 * DAY;
 
-  /** Two days inside the seconds that an {@code Instant} and a {@code LocalDateTime} hold. */
-  private static final long FAR = Instant.MAX.getEpochSecond() - 2 * DAY;
+  /** The last seconds of the ranges that each shape can have. */
+  private static final long[] ENDS =
+      {FAR, Long.MAX_VALUE / 1_000_000 - 5 * DAY, Long.MAX_VALUE / 1_000_000_000 - 5 * DAY};
 
   private final long seed;
+  private final boolean alone;
   private final VectorSpecies<Long> species;
   private final Consumer<long[]> tamper;
   private final PrintStream log;
@@ -86,9 +91,10 @@ final class Fuzz {
   private final LongAdder mismatches = new LongAdder();
   private int lines;
 
-  private Fuzz(long seed, VectorSpecies<Long> species, Consumer<long[]> tamper, PrintStream log,
-      Writer out) {
+  private Fuzz(long seed, boolean alone, VectorSpecies<Long> species, Consumer<long[]> tamper,
+      PrintStream log, Writer out) {
     this.seed = seed;
+    this.alone = alone;
     this.species = species;
     this.tamper = tamper;
     this.log = log;
@@ -128,9 +134,10 @@ final class Fuzz {
       Writer out) throws IOException {
     long seed = Long.parseLong(options.get("--seed"));
     var species = Sweep.species(options.getOrDefault("--species", "max"));
-    var fuzz = new Fuzz(seed, species, tamper, log, out);
-    log.println("JDK " + Runtime.version() + ", tzdb " + Inputs.tzdb() + ", " + species
-        + ", seed " + seed);
+    var fuzz = new Fuzz(seed, options.containsKey("--case"), species, tamper, log, out);
+    String host = "JDK " + Runtime.version() + ", tzdb " + Inputs.tzdb() + ", " + species;
+    log.println(host + ", seed " + seed);
+    out.write(host + "\n");
     var next = new AtomicLong();
     if (options.containsKey("--case")) {
       fuzz.caseOrFailure(Long.parseLong(options.get("--case")));
@@ -167,7 +174,8 @@ final class Fuzz {
     if (lines++ >= MOST_LINES) {
       return;
     }
-    String line = "--seed " + seed + " --case " + n + ": " + what;
+    String line = "--seed " + seed + " --species " + species.vectorBitSize() + " --case " + n + ": "
+        + what;
     log.println(line);
     try {
       out.write(line + "\n");
@@ -184,8 +192,16 @@ final class Fuzz {
   private static final class Mismatch extends RuntimeException {
     private static final long serialVersionUID = 1;
 
-    Mismatch(String message) {
+    final int lane;
+
+    Mismatch(String message, int lane) {
       super(message, null, false, false);
+      this.lane = lane;
+    }
+
+    /** This one, with more of what the lane was given. */
+    Mismatch with(String more) {
+      return new Mismatch(getMessage() + ", " + more, lane);
     }
   }
 
@@ -214,10 +230,10 @@ final class Fuzz {
       rules = set.rules();
       data = Zones.of(rules);
       if (!data.served()) {
-        throw new Mismatch(name + " is refused: " + data.check());
+        throw new Mismatch(name + " is refused: " + data.check(), 0);
       }
     } else {
-      name = "a zone made up";
+      name = MADE_UP;
       rules = madeUp(random);
       // Not through Zones, which would keep every one of them.
       data = ZoneData.build(rules);
@@ -227,6 +243,19 @@ final class Fuzz {
         return;
       }
     }
+    try {
+      ranges(random, name, rules, data);
+    } catch (Mismatch e) {
+      // Long, so only for the case alone.
+      throw alone && name.equals(MADE_UP) ? e.with(rules.getTransitions() + ", then "
+          + rules.getTransitionRules()) : e;
+    }
+    for (Shape shape : Shape.values()) {
+      plusNanos(random, shape);
+    }
+  }
+
+  private void ranges(SplittableRandom random, String name, ZoneRules rules, ZoneData data) {
     for (int i = 0; i < RANGES; i++) {
       long[] range = range(random, data);
       for (Shape shape : ZoneFixtures.shapes(range[0], range[1])) {
@@ -235,9 +264,6 @@ final class Fuzz {
           toInstant(random, name, rules, data, shape, range, rule);
         }
       }
-    }
-    for (Shape shape : Shape.values()) {
-      plusNanos(random, shape);
     }
   }
 
@@ -299,11 +325,28 @@ final class Fuzz {
 
   /** A range of seconds with at most 8 changes, on the line of instants and on the local one. */
   private static long[] range(SplittableRandom random, ZoneData data) {
-    long most = random.nextInt(8) == 0 ? FAR : NEAR;
-    long middle = random.nextInt(4) == 0 || data.size() == 0 ? random.nextLong(-most, most)
-        : data.atOf(random.nextInt(data.size()));
     long width = span(random, 60, 100 * 365 * DAY);
+    int kind = random.nextInt(16);
+    if (kind == 0) {
+      // Up to an end of a shape's range, or from one.
+      long end = ENDS[random.nextInt(ENDS.length)];
+      return random.nextBoolean() ? shortened(data, end - width, width, end)
+          : shortened(data, -end, width, -end);
+    }
+    long middle;
+    if (kind < 5 || data.size() == 0) {
+      // Each size of number as likely as the next: drawn evenly, nearly all would be of years in
+      // the millions, where only seconds fit.
+      middle = span(random, DAY, FAR) * (random.nextBoolean() ? 1 : -1);
+    } else {
+      middle = data.atOf(random.nextInt(data.size()));
+    }
     long least = Math.clamp(middle - random.nextLong(width + 1), -FAR, FAR - width);
+    return shortened(data, least, width, middle);
+  }
+
+  /** The range, or a part of it that holds {@code middle} and at most 8 changes. */
+  private static long[] shortened(ZoneData data, long least, long width, long middle) {
     while (data.changes(least, least + width) > 8 || data.localChanges(least, least + width) > 8) {
       width /= 2;
       least = Math.max(least, Math.min(middle, least + width));
@@ -439,28 +482,12 @@ final class Fuzz {
     LocalSteps steps = ZoneFixtures.localSteps(
         data, shape, rule, range[0], range[1], random.nextBoolean() ? 8 : -1);
     String form = "toInstant " + rule + ", " + steps.count() + " steps, " + shape + ", " + name;
-    boolean[] both = steps.noMaskExact ? new boolean[] {false, true} : new boolean[1];
     if (rule == Resolve.KEPT) {
-      check(random, form, in, null, expected, (x, i, live) -> {
-        var k = LongVector.fromArray(species, kept, i);
-        return switch (shape) {
-          case SECONDS -> live == null ? VChrono.toInstantKept(x, k, steps)
-              : VChrono.toInstantKept(x, k, steps, live);
-          case MICROS -> live == null ? VChrono.toInstantKeptMicros(x, k, steps)
-              : VChrono.toInstantKeptMicros(x, k, steps, live);
-          case NANOS -> live == null ? VChrono.toInstantKeptNanos(x, k, steps)
-              : VChrono.toInstantKeptNanos(x, k, steps, live);
-        };
-      });
-      for (boolean noMask : both) {
-        arm(form + (noMask ? ", signs" : ", compares"), in, expected, (x, i, live) ->
-            ToInstant.kept(x, LongVector.fromArray(species, kept, i), steps, noMask));
+      try {
+        kept(random, form, in, expected, data, steps, kept);
+      } catch (Mismatch e) {
+        throw e.with("kept " + kept[e.lane]);
       }
-      scalar(form, in, expected, i -> switch (shape) {
-        case SECONDS -> VChrono.toInstantKept(in.first()[i], kept[i], data);
-        case MICROS -> VChrono.toInstantKeptMicros(in.first()[i], kept[i], data);
-        case NANOS -> VChrono.toInstantKeptNanos(in.first()[i], kept[i], data);
-      });
       return;
     }
     Body second = rule == Resolve.EARLIER ? null : (x, i, live) -> {
@@ -476,7 +503,7 @@ final class Fuzz {
       case NANOS -> live == null
           ? VChrono.toInstantNanos(x, steps) : VChrono.toInstantNanos(x, steps, live);
     });
-    for (boolean noMask : both) {
+    for (boolean noMask : arms(steps)) {
       arm(form + (noMask ? ", signs" : ", compares"), in, expected, (x, i, live) ->
           rule == Resolve.EARLIER ? ToInstant.earlier(x, steps, noMask)
               : ToInstant.gapEnd(x, steps, noMask));
@@ -486,6 +513,36 @@ final class Fuzz {
       case MICROS -> VChrono.toInstantMicros(in.first()[i], data, rule);
       case NANOS -> VChrono.toInstantNanos(in.first()[i], data, rule);
     });
+  }
+
+  private void kept(SplittableRandom random, String form, Lanes in,
+      Function<Integer, Pair> expected, ZoneData data, LocalSteps steps, long[] kept) {
+    Shape shape = in.shape();
+    check(random, form, in, null, expected, (x, i, live) -> {
+      var k = LongVector.fromArray(species, kept, i);
+      return switch (shape) {
+        case SECONDS -> live == null ? VChrono.toInstantKept(x, k, steps)
+            : VChrono.toInstantKept(x, k, steps, live);
+        case MICROS -> live == null ? VChrono.toInstantKeptMicros(x, k, steps)
+            : VChrono.toInstantKeptMicros(x, k, steps, live);
+        case NANOS -> live == null ? VChrono.toInstantKeptNanos(x, k, steps)
+            : VChrono.toInstantKeptNanos(x, k, steps, live);
+      };
+    });
+    for (boolean noMask : arms(steps)) {
+      arm(form + (noMask ? ", signs" : ", compares"), in, expected, (x, i, live) ->
+          ToInstant.kept(x, LongVector.fromArray(species, kept, i), steps, noMask));
+    }
+    scalar(form, in, expected, i -> switch (shape) {
+      case SECONDS -> VChrono.toInstantKept(in.first()[i], kept[i], data);
+      case MICROS -> VChrono.toInstantKeptMicros(in.first()[i], kept[i], data);
+      case NANOS -> VChrono.toInstantKeptNanos(in.first()[i], kept[i], data);
+    });
+  }
+
+  /** The arm with compares, and the one with signs where the steps can run it. */
+  private static boolean[] arms(LocalSteps steps) {
+    return steps.noMaskExact ? new boolean[] {false, true} : new boolean[1];
   }
 
   /** {@link Oracle}'s definitions on rules that have no zone id. */
@@ -512,17 +569,21 @@ final class Fuzz {
         lanes.second()[i] = second(random, shape);
       }
     }
-    check(random, "plusNanos, " + shape, in,
-        (x, i, live) -> {
-          var n = LongVector.fromArray(species, in.second(), i);
-          var d = LongVector.fromArray(species, delta.second(), i);
-          return PlusNanosTest.second(shape, n, d, live);
-        },
-        i -> Oracle.plusNanos(in.pair(i), delta.pair(i)),
-        (x, i, live) -> PlusNanosTest.first(shape, x,
-            LongVector.fromArray(species, in.second(), i),
-            LongVector.fromArray(species, delta.first(), i),
-            LongVector.fromArray(species, delta.second(), i), live));
+    try {
+      check(random, "plusNanos, " + shape, in,
+          (x, i, live) -> {
+            var n = LongVector.fromArray(species, in.second(), i);
+            var d = LongVector.fromArray(species, delta.second(), i);
+            return PlusNanosTest.second(shape, n, d, live);
+          },
+          i -> Oracle.plusNanos(in.pair(i), delta.pair(i)),
+          (x, i, live) -> PlusNanosTest.first(shape, x,
+              LongVector.fromArray(species, in.second(), i),
+              LongVector.fromArray(species, delta.first(), i),
+              LongVector.fromArray(species, delta.second(), i), live));
+    } catch (Mismatch e) {
+      throw e.with("plus " + delta.first()[e.lane] + " " + delta.second()[e.lane]);
+    }
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -590,7 +651,7 @@ final class Fuzz {
       if (firsts[i] != first || seconds != null && seconds[i] != second) {
         throw new Mismatch(form + ", lane " + i % species.length() + (isLive ? "" : ", not live")
             + ": input " + in.first()[i] + " " + in.second()[i] + " expected " + first + " "
-            + second + " got " + firsts[i] + (seconds == null ? "" : " " + seconds[i]));
+            + second + " got " + firsts[i] + (seconds == null ? "" : " " + seconds[i]), i);
       }
     }
     lanes.add(LANES);

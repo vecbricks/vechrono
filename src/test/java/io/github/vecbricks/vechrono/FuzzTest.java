@@ -59,19 +59,26 @@ class FuzzTest {
     }, "--seed", "1", "--cases", "50", "--out", out.toString());
     assertEquals("1 mismatches", lines.getLast());
     List<String> written = Files.readAllLines(out);
-    assertEquals(2, written.size());
-    assertTrue(written.getFirst().startsWith("--seed 1 --case "), written.getFirst());
+    assertEquals(3, written.size());
+    assertTrue(written.getFirst().contains(", tzdb "), written.getFirst());
+    assertTrue(written.get(1).startsWith("--seed 1 --species "), written.get(1));
     assertEquals("1 mismatches", written.getLast());
   }
 
-  /** The seed and the case in a mismatch's line are enough to see it again. */
+  /** The options that a mismatch's line starts with are enough to see it again. */
   @Test
   void aCaseIsReplayed() throws IOException {
     Consumer<long[]> wrong = results -> results[7]++;
-    List<String> lines = run(1, wrong, "--seed", "-5", "--cases", "20");
-    String line = lines.stream().filter(l -> l.startsWith("--seed -5 --case 13: "))
-        .findFirst().orElseThrow();
-    assertTrue(run(1, wrong, "--seed", "-5", "--case", "13").contains(line));
+    List<String> lines = run(1, wrong, "--seed", "-5", "--cases", "20", "--species", "128");
+    var found = lines.stream().filter(line -> line.startsWith("--seed")).toList();
+    assertEquals(20, found.size());
+    boolean rules = false;
+    for (String line : found) {
+      List<String> again = run(1, wrong, line.substring(0, line.indexOf(':')).split(" "));
+      assertTrue(again.get(1).startsWith(line), () -> again.get(1) + "\n" + line);
+      rules |= again.get(1).contains(", then [");
+    }
+    assertTrue(rules, "no rules of a zone made up");
   }
 
   /** A case that throws is a mismatch, and the others are still checked. */
