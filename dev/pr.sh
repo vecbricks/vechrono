@@ -10,19 +10,20 @@
 # Opens and updates pull requests, and refuses a head that no high review covers. Adapted from
 # vecbricks/varka's dev/varka_ops (mark-reviewed.sh, review-covers.sh, open-pr.sh, push-ci.sh).
 #
-#   dev/pr.sh reviewed high '<what it found and what became of it>'
-#   dev/pr.sh covers                            does a review cover HEAD?
+#   dev/pr.sh reviewed high <base> '<what it found and what became of it>'
+#   dev/pr.sh covers <base>                     does a review cover the branch?
 #   dev/pr.sh check <base> <title> <body file>  the title, the description and the size
 #   dev/pr.sh open  <base> <title> <body file>  every check, then push and open
 #   dev/pr.sh push                              push the fixes of an open pull request
 #   dev/pr.sh self-test                         show each check failing
 #
-# <base> is main, or the branch below in a stack. Run it on the branch, with nothing uncommitted.
+# <base> is main, or the branch below in a stack: the review read what the branch adds to it. Run
+# the script on the branch, with nothing uncommitted.
 #
-# A review covers HEAD if it was recorded on HEAD, or if only merges came after it and each is
-# the merge git makes by itself. So a fix after the review needs a new one: record the review on
-# the head that its one round of fixes made. The records are in the clone's .git/vechrono-reviews,
-# shared by its worktrees and never pushed.
+# A review covers the branch if every commit that the branch adds to <base> was read, or is a later
+# merge that git makes by itself. A commit that came in by a merge counts as any other. So a fix
+# after the review needs a new one: record the review on the head that its one round of fixes made.
+# The records are in the clone's .git/vechrono-reviews, shared by its worktrees and never pushed.
 set -euo pipefail
 
 SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
@@ -42,53 +43,72 @@ record() {
 
 clean() { [ -z "$(git status --porcelain)" ] || no "the worktree has uncommitted files"; }
 
+base_of() { git rev-parse -q --verify "origin/$1^{commit}" || no "no such base: origin/$1"; }
+
 reviewed() {
-  local level=${1:-} note=${2:-}
+  local level=${1:-} base=${2:-} note=${3:-} from
   case $level in high|xhigh|max) ;; *) no "the level must be high, xhigh or max" ;; esac
-  [ -n "$note" ] || no "say what the review found and what became of it"
+  [ -n "$note" ] || no "name the base, and say what the review found and what became of it"
   clean
-  echo "$(git rev-parse HEAD) $level $(date +%F) $note" >> "$(record)"
-  echo "recorded: $level on $(git rev-parse --short HEAD) of $(branch)"
+  from=$(git merge-base "$(base_of "$base")" HEAD)
+  # One line a record.
+  echo "$(git rev-parse HEAD) $from $level $(date +%F) ${note//[$'\r\n']/ }" >> "$(record)"
+  echo "recorded: $level on $(git rev-parse --short HEAD) of $(branch), over $base"
 }
 
 covers() {
-  local file at merge auto
+  local base file at from rest commit auto
+  base=$(base_of "${1:?base}")
   file=$(record)
   [ -s "$file" ] || no "no review of $(branch) is recorded; run /code-review high, then" \
-    "dev/pr.sh reviewed high '<findings>'"
-  at=$(tail -n 1 "$file" | cut -d ' ' -f 1)
+    "dev/pr.sh reviewed high <base> '<findings>'"
+  read -r at from rest < <(tail -n 1 "$file")
+  [[ $at$from =~ ^[0-9a-f]{80}$ ]] || no "the last line of $file is no record: $at $from $rest"
   git merge-base --is-ancestor "$at" HEAD || no "the reviewed ${at:0:7} is not below HEAD"
-  [ -z "$(git rev-list --first-parent --no-merges "$at..HEAD")" ] \
-    || no "commits after the reviewed ${at:0:7} need a review:" \
-      "$(git log --first-parent --no-merges --format=%h "$at..HEAD" | xargs)"
-  for merge in $(git rev-list --first-parent --merges "$at..HEAD"); do
-    auto=$(git merge-tree --write-tree "$merge^1" "$merge^2" 2>/dev/null | head -n 1) || true
-    [ "$auto" = "$(git rev-parse "$merge^{tree}")" ] \
-      || no "the merge ${merge:0:7} was changed by hand and needs a review"
+  [ -z "$(git rev-list "$base..$from")" ] || no "the review began at ${from:0:7}, and" \
+    "$(git rev-list --count "$base..$from") commits below it are not in origin/$1"
+  for commit in $(git rev-list "$base..HEAD" "^$at"); do
+    git rev-parse -q --verify "$commit^2" > /dev/null \
+      || no "${commit:0:7} came after the reviewed ${at:0:7} and needs a review"
+    # merge-tree fails on a conflict, and then the merge was somebody's decision.
+    auto=$(git merge-tree --write-tree "$commit^1" "$commit^2" 2>/dev/null) \
+      && [ "$auto" = "$(git rev-parse "$commit^{tree}")" ] \
+      || no "the merge ${commit:0:7} was changed by hand and needs a review"
   done
 }
 
+# The rules that a later push could break too.
+commits() {
+  local base size
+  base=$(base_of "${1:?base}")
+  [ -z "$(git log --format=%B "$base..HEAD" | grep -i '^Co-Authored-By:' || true)" ] \
+    || no "a commit message holds a Co-Authored-By line"
+  size=$(git diff --numstat "$base...HEAD" -- ':(top)' ':(top,exclude)bench/results' \
+    | awk '{ n += $1 + $2 } END { print n + 0 }')
+  [ "$size" -gt 0 ] || no "nothing differs from origin/$1"
+  [ "$size" -lt "$CAP" ] || no "$size changed lines; a change is under $CAP"
+  echo "$size changed lines"
+}
+
 check() {
-  local base=${1:?base} title=${2:?title} body=${3:?body file} section size
+  local base=${1:?base} title=${2:?title} body=${3:?body file} section
   [ -f "$body" ] || no "no such file: $body"
   [[ $title =~ ^\[VECHRONO(-[0-9]+)?\]\ [^\ ] ]] \
     || no "the title must start with [VECHRONO-<issue>] or [VECHRONO]"
   [ ${#title} -lt 80 ] || no "the title has ${#title} characters; it must have under 80"
   while read -r section; do
     grep -qxF "$section" "$body" || no "the description lacks the line: $section"
-    # The lines of the section up to the next heading, less comments and blanks.
-    awk -v s="$section" '$0 == s { on = 1; next } /^### / { on = 0 } on && NF && !/^<!--/' "$body" \
-      | grep -q . || no "the description says nothing under: $section"
+    # The section up to the next heading, less the template's comments and the blank lines.
+    awk -v s="$section" '
+      /^<!--/ { comment = 1 }
+      comment { if (/-->[ \t]*$/) comment = 0; next }
+      $0 == s { on = 1; next }
+      /^### / { on = 0 }
+      on && NF { said = 1 }
+      END { exit !said }' "$body" || no "the description says nothing under: $section"
   done < <(grep '^### ' "$ROOT/.github/PULL_REQUEST_TEMPLATE")
   ! grep -qi '^Co-Authored-By:' "$body" || no "the description holds a Co-Authored-By line"
-  git rev-parse -q --verify "origin/$base" > /dev/null || no "no such base: origin/$base"
-  [ -z "$(git log --format=%B "origin/$base..HEAD" | grep -i '^Co-Authored-By:' || true)" ] \
-    || no "a commit message holds a Co-Authored-By line"
-  size=$(git diff --numstat "origin/$base...HEAD" -- . ':!bench/results' \
-    | awk '{ n += $1 + $2 } END { print n + 0 }')
-  [ "$size" -gt 0 ] || no "nothing differs from origin/$base"
-  [ "$size" -lt "$CAP" ] || no "$size changed lines; a change is under $CAP"
-  echo "title, description and size ($size lines) are in order"
+  commits "$base"
 }
 
 # CI should test the change on the base that it will merge into.
@@ -102,7 +122,7 @@ open() {
   git fetch -q origin
   check "$base" "$title" "$body"
   holds "$base"
-  covers
+  covers "$base"
   git push -q -u origin "HEAD:refs/heads/$(branch)"
   gh pr create -R vecbricks/vechrono --base "$base" --head "$(branch)" --title "$title" \
     --body-file "$body"
@@ -115,8 +135,9 @@ push() {
   base=$(gh pr view "$(branch)" -R vecbricks/vechrono --json state,baseRefName \
     --jq 'select(.state == "OPEN").baseRefName') || no "no pull request of $(branch)"
   [ -n "$base" ] || no "the pull request of $(branch) is not open"
+  commits "$base"
   holds "$base"
-  covers
+  covers "$base"
   git push -q origin "HEAD:refs/heads/$(branch)"
   echo "pushed $(git rev-parse --short HEAD) to $(branch)"
 }
@@ -159,33 +180,57 @@ self_test() {
   { cat "$body"; echo 'Co-Authored-By: x'; } > "$dir/by"
   fails 'description holds a Co-Authored-By' check main "$good" "$dir/by"
   fails 'no such base' check other "$good" "$body"
-  fails 'no review of work' covers
-  fails 'the level must be' reviewed medium x
-  fails 'say what the review found' reviewed high
+  fails 'says nothing under: ### What' check main "$good" "$ROOT/.github/PULL_REQUEST_TEMPLATE"
+  fails 'no review of work' covers main
+  fails 'the level must be' reviewed medium main x
+  fails 'say what the review found' reviewed high main
+  fails 'no such base' reviewed high other x
   echo x > a
-  fails 'uncommitted' reviewed high clean
+  fails 'uncommitted' reviewed high main clean
   git checkout -q a
-  passes reviewed high clean
-  passes covers
-  git switch -q main; commit c 1; git switch -q work
-  git merge -q --no-edit main
-  passes covers
+  passes reviewed high main $'two findings:\nboth fixed'
+  passes covers main
+
+  # Later merges: of the base, of a branch nobody read, and two decided by hand.
+  git switch -q main; commit c 1; commit shared 1; git update-ref refs/remotes/origin/main HEAD
+  git switch -q work; git merge -q --no-edit main
+  passes covers main
   commit b 2
-  fails 'need a review' covers
-  passes reviewed high 'one finding, fixed'
-  git switch -q main; commit d 1; git switch -q work
-  git merge -q --no-commit --no-ff main; echo more >> d; git add -A; git commit -q -m m
-  fails 'changed by hand' covers
+  fails 'needs a review' covers main
+  passes reviewed high main 'one finding, fixed'
+  git switch -q -c other; commit o 1; git switch -q work; git merge -q --no-ff --no-edit other
+  fails 'needs a review' covers main
+  passes reviewed high main clean
+  git switch -q main; commit d 1; git update-ref refs/remotes/origin/main HEAD; git switch -q work
+  git merge -q --no-commit --no-ff main > /dev/null; echo more >> d; git add -A
+  git commit -q -m m
+  fails 'changed by hand' covers main
+  commit shared 2
+  passes reviewed high main clean
+  git switch -q main; git rm -q shared; git commit -q -m c
+  git update-ref refs/remotes/origin/main HEAD; git switch -q work
+  ! git merge -q main > /dev/null 2>&1 || { echo "no conflict to resolve"; failed=1; }
+  git add shared; git commit -q -m m
+  fails 'changed by hand' covers main
+
+  # A stack: a review of the top alone does not cover the branch below it.
+  passes reviewed high main clean
+  git update-ref refs/remotes/origin/work HEAD
+  git switch -q -c top; commit t 1
+  passes reviewed high work clean
+  passes covers work
+  fails 'are not in origin/main' covers main
+
   git switch -q -c by; git commit -q --allow-empty -m $'x\n\nCo-Authored-By: x'
-  fails 'commit message holds' check main "$good" "$body"
-  git switch -q work; seq 1000 > long; commit long 1
-  fails 'a change is under' check main "$good" "$body"
+  fails 'commit message holds' commits main
+  git switch -q work; seq 1000 > long; commit long 1; mkdir sub; cd sub
+  fails 'a change is under' commits main
   [ "$failed" = 0 ] && echo "self-test: every check passes and fails as it should"
   return "$failed"
 }
 
 case ${1:-} in
-  reviewed|covers|check|open|push) "$@" ;;
+  reviewed|covers|commits|check|open|push) "$@" ;;
   self-test) self_test ;;
-  *) sed -n '10,26s/^# \{0,1\}//p' "$SELF"; exit 2 ;;
+  *) sed -n '10,29s/^# \{0,1\}//p' "$SELF"; exit 2 ;;
 esac

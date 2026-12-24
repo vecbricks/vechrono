@@ -63,12 +63,12 @@ read it before changing anything. The full plan, with every part's sheet, is Var
 - **Every pull request has a `/code-review high` before it opens**, however small, and so do the
   fixes of an open one. Name the clone, the branch and the branch below it in the stack: run bare,
   the review takes another directory's checkout and finds nothing. Another reader, or a review at
-  another level, adds to it and does not replace it: of the first nineteen pull requests, sixteen
-  had only such a reader, and the high review then found three defects in them.
-- One round of fixes follows, then `dev/pr.sh reviewed high '<findings>'` on the head it made, and
-  `dev/pr.sh open <base> '<title>' <body file>`. The script refuses a head with a commit no
-  review covers, a base that moved on, and a title, a description or a size out of the rules
-  below. `dev/pr.sh push` updates an open pull request under the same rule. Do not push by hand.
+  another level, adds to it and does not replace it: of the first nineteen pull requests, fifteen
+  had only such a reader and two had none, and the high review then found three defects in them.
+- One round of fixes follows, then `dev/pr.sh reviewed high <base> '<findings>'` on the head it
+  made, and `dev/pr.sh open <base> '<title>' <body file>`. The script refuses a branch with a
+  commit no review read, a base that moved on, and a title, a description or a size out of the
+  rules below. `dev/pr.sh push` updates an open pull request under the same rule. Do not push by hand.
 - Beside what the review reads in the diff, look at the oracle (does it reach every branch of the
   form?), at the planted fault (is it caught by an assertion, and for its own reason?), and at a
   refused or empty input of each public method, the scalar forms included.
