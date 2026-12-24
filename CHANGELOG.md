@@ -16,3 +16,5 @@ lane's value is unspecified, and nothing is checked or thrown.
 ### Added
 
 - `Resolve`, the three rules that turn a local time in a gap or an overlap into an instant.
+- `ZoneData`, one set of zone rules laid out for vector code: the changes of its offset in
+  seconds, and the numbers a loop over lanes needs to turn an instant into a local time.
