@@ -358,6 +358,16 @@ class ToLocalTest {
   }
 
   @Test
+  void stepsNameTheirRange() {
+    ZoneData zone = Zones.of(LOS_ANGELES.getRules());
+    for (ZoneSteps s : List.of(ZoneSteps.of(zone, -7, 5), ZoneSteps.ofMicros(zone, -7, 5),
+        ZoneSteps.ofNanos(zone, -7, 5))) {
+      assertEquals(-7, s.least());
+      assertEquals(5, s.greatest());
+    }
+  }
+
+  @Test
   void refusals() {
     ZoneData zone = Zones.of(LOS_ANGELES.getRules());
     LongVector x = LongVector.zero(LongVector.SPECIES_PREFERRED);
