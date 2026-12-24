@@ -19,7 +19,7 @@ final class ToLocal {
   private static final boolean DELTA_SIGN = Faults.is("toLocal.deltaSign");
   private static final boolean NO_MASK_OFF_BY_ONE = Faults.is("toLocal.noMaskOffByOne");
 
-  private static final boolean X86 =
+  static final boolean X86 =
       Set.of("amd64", "x86_64").contains(System.getProperty("os.arch"));
 
   private ToLocal() {}
