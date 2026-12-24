@@ -27,3 +27,5 @@ lane's value is unspecified, and nothing is checked or thrown.
 - `VChrono.toInstantKept`, the same with the offset each value had, which wins in an overlap.
 - `ZoneTable`, the offsets of a zone from 1900 to 2100, and `VChrono.toLocal` over it, for a batch
   that holds more changes than `ZoneSteps` does.
+- `VChrono.plusNanos` and `plusNanosNano`, the two words of a value plus a delta, and their forms in
+  microseconds.
