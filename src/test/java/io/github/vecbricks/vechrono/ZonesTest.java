@@ -135,6 +135,27 @@ class ZonesTest {
         assertThrows(NullPointerException.class, () -> Zones.of(null)).getMessage());
   }
 
+  /** A refused entry has no offsets to answer from, so no form for one value may read it. */
+  @Test
+  void noFormForOneValueTakesARefusedEntry() {
+    ZoneData entry = Zones.of(ZoneFixtures.outOfYear());
+    var forms = List.<Executable>of(
+        () -> VChrono.toLocal(0, entry),
+        () -> VChrono.toLocalMicros(0, entry),
+        () -> VChrono.toLocalNanos(0, entry),
+        () -> VChrono.toInstant(0, entry, Resolve.EARLIER),
+        () -> VChrono.toInstantMicros(0, entry, Resolve.GAP_END),
+        () -> VChrono.toInstantNanos(0, entry, Resolve.GAP_END),
+        () -> VChrono.toInstantKept(0, 0, entry),
+        () -> VChrono.toInstantKeptMicros(0, 0, entry),
+        () -> VChrono.toInstantKeptNanos(0, 0, entry));
+    for (int i = 0; i < forms.size(); i++) {
+      String message =
+          assertThrows(IllegalArgumentException.class, forms.get(i), "form " + i).getMessage();
+      assertTrue(message.startsWith("the zone is not served: "), message);
+    }
+  }
+
   @Test
   void sizes() {
     var entries = new HashSet<>(changing().stream().map(set -> Zones.of(set.rules())).toList());

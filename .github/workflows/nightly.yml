@@ -158,8 +158,13 @@ jobs:
                 *) count='cut short, so there may be more' ;;
               esac
               found=1
+              # GitHub refuses a body of more than 65,536 characters.
+              if [ "$(wc -c < body.md)" -gt 50000 ]; then
+                printf '\n%s: %s' "${f#nightly/}" "$count"
+                continue
+              fi
               printf '\n### %s: %s\n\n```\n' "${f#nightly/}" "$count"
-              grep -v '^[0-9]* mismatches$' "$f" | head -n 10
+              grep -v '^[0-9]* mismatches$' "$f" | head -n 10 | cut -c 1-500
               echo '```'
             done
             if [ "$found" = 0 ]; then

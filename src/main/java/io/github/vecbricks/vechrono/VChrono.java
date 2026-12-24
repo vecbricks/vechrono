@@ -28,6 +28,9 @@ import jdk.incubator.vector.VectorMask;
  * <p>A vector of any species of 128 bits or more is taken, and one of the same species returned.
  * A lane outside the range that its steps were made for has an unspecified value; nothing is
  * checked. A lane that is not set in {@code live} keeps its input.
+ *
+ * <p>A method for one value throws {@code IllegalArgumentException} for a zone that is not {@link
+ * ZoneData#served}, as making its steps or its table does.
  */
 public final class VChrono {
 
@@ -149,6 +152,7 @@ public final class VChrono {
 
   /** The local time of one instant in seconds, for the values left after a loop over vectors. */
   public static long toLocal(long epochSecond, ZoneData zone) {
+    ZoneSteps.requireServed(zone);
     return epochSecond + zone.offsetSecondsAt(epochSecond);
   }
 
@@ -163,6 +167,7 @@ public final class VChrono {
   }
 
   private static long toLocal(long instant, ZoneData zone, ZoneSteps.Unit unit) {
+    ZoneSteps.requireServed(zone);
     return instant + zone.offsetSecondsAt(ZoneSteps.second(instant, unit)) * unit.perSecond;
   }
 
@@ -248,6 +253,7 @@ public final class VChrono {
     if (rule == Resolve.KEPT) {
       throw new IllegalArgumentException("toInstant takes EARLIER or GAP_END, not KEPT");
     }
+    ZoneSteps.requireServed(zone);
     return zone.instantOf(rule, localSecond, 0);
   }
 
@@ -262,6 +268,7 @@ public final class VChrono {
   }
 
   private static long toInstant(long local, ZoneData zone, Resolve rule, ZoneSteps.Unit unit) {
+    ZoneSteps.requireServed(zone);
     long second = ZoneSteps.second(local, unit);
     boolean toEnd = rule == Resolve.GAP_END && zone.insideGap(second);
     return inUnit(toInstant(second, zone, rule), toEnd ? 0 : local, unit);
@@ -336,6 +343,7 @@ public final class VChrono {
 
   /** The instant of one local time in seconds that had the offset {@code keptOffset}. */
   public static long toInstantKept(long localSecond, long keptOffset, ZoneData zone) {
+    ZoneSteps.requireServed(zone);
     return zone.instantOf(Resolve.KEPT, localSecond, keptOffset);
   }
 
@@ -351,6 +359,7 @@ public final class VChrono {
 
   private static long toInstantKept(
       long local, long keptOffset, ZoneData zone, ZoneSteps.Unit unit) {
+    ZoneSteps.requireServed(zone);
     Resolve rule = keptOffset % unit.perSecond == 0 ? Resolve.KEPT : Resolve.EARLIER;
     long second =
         zone.instantOf(rule, ZoneSteps.second(local, unit), keptOffset / unit.perSecond);
