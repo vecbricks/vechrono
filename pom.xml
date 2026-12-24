@@ -456,5 +456,30 @@
         <vechrono.fault.phase>none</vechrono.fault.phase>
       </properties>
     </profile>
+    <!-- Benchmarks: `mvn -B -Pjmh test-compile exec:exec` runs every JMH benchmark, and
+         -Djmh.args="..." passes JMH's own options (a name regex, -p, -f, -wi, -i). -->
+    <profile>
+      <id>jmh</id>
+      <properties>
+        <jmh.args></jmh.args>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <version>3.7.0</version>
+            <configuration>
+              <executable>${java.home}/bin/java</executable>
+              <classpathScope>test</classpathScope>
+              <commandlineArgs>
+                --add-modules ${vector.module} -classpath %classpath
+                org.openjdk.jmh.Main ${jmh.args}
+              </commandlineArgs>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
   </profiles>
 </project>
