@@ -1,8 +1,12 @@
 name: Nightly
 
 # Every form against java.time on every second around every change of every zone (Sweep.java), with
-# the time-zone data of the JDK that the runner gets that night. One job a host setting runs the
-# five forms one after another, so a night holds four of the organization's runners.
+# the time-zone data of the JDK that the runner gets that night. Three jobs a host setting, each a
+# third of the zones, run the five forms one after another.
+#
+# Beside it, random zones, ranges and values (Fuzz.java) for a fixed time, in one job a setting. The
+# seed is the run's number, so each night has its own; the log and each mismatch's line hold it. A
+# night holds sixteen of the organization's runners.
 #
 # When a job fails, the job `alert` opens an issue labelled nightly-failure, or comments on the open
 # one, with the mismatches. A dispatch with a planted fault shows that it does, under a label of its
@@ -25,6 +29,12 @@ on:
         default: '1'
       fault:
         description: 'A fault to plant (Faults.java), for a test of the alert; else blank'
+        default: ''
+      fuzz-seconds:
+        description: 'Seconds to fuzz'
+        default: '1200'
+      seed:
+        description: 'The seed of the fuzz; blank for the number of the run'
         default: ''
 
 permissions:
@@ -112,9 +122,66 @@ jobs:
           path: nightly/
           if-no-files-found: ignore
 
+  fuzz:
+    name: fuzz (${{ matrix.setting.name }})
+    if: github.event_name != 'schedule' || github.repository == 'vecbricks/vechrono'
+    runs-on: ${{ matrix.setting.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        # The settings of ci.yml.
+        setting:
+          - name: x86 as drawn
+            id: drawn
+            os: ubuntu-latest
+            jvm-args: ""
+          - name: x86 as AVX2
+            id: avx2
+            os: ubuntu-latest
+            jvm-args: -XX:UseAVX=2 -XX:MaxVectorSize=32
+          - name: x86 128 bits
+            id: x86-128
+            os: ubuntu-latest
+            jvm-args: -XX:MaxVectorSize=16
+          - name: Arm 128 bits
+            id: arm-128
+            os: ubuntu-24.04-arm
+            jvm-args: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: zulu
+          java-version: 25
+      - name: Build
+        run: |
+          java -version
+          mvn -B -q --no-transfer-progress test-compile
+      - name: Fuzz
+        env:
+          SEED: ${{ inputs.seed || github.run_id }}
+          SECONDS_EACH: ${{ inputs.fuzz-seconds || '1200' }}
+          FAULT: ${{ inputs.fault }}
+          JVM_ARGS: ${{ matrix.setting.jvm-args }}
+          SETTING: ${{ matrix.setting.id }}
+        run: |
+          # shellcheck disable=SC2086 # the options are words
+          java --add-modules jdk.incubator.vector $JVM_ARGS ${FAULT:+"-Dvechrono.fault=$FAULT"} \
+            -cp target/classes:target/test-classes io.github.vecbricks.vechrono.Fuzz \
+            --seed "$SEED" --seconds "$SECONDS_EACH" --out "nightly/$SETTING-fuzz/fuzz.txt"
+      - name: Keep the mismatches
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mismatches-${{ matrix.setting.id }}-fuzz
+          path: nightly/
+          if-no-files-found: ignore
+
   alert:
-    needs: sweep
-    if: always() && (needs.sweep.result == 'failure' || needs.sweep.result == 'cancelled')
+    needs: [sweep, fuzz]
+    if: >-
+      always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -141,8 +208,8 @@ jobs:
             echo "A test of the alert, not a failure: the fault \`$FAULT\` was planted." > body.md
           else
             label=nightly-failure
-            title="Nightly sweep failed"
-            echo "The nightly sweep failed." > body.md
+            title="Nightly run failed"
+            echo "The nightly run failed." > body.md
           fi
           {
             echo
@@ -165,7 +232,7 @@ jobs:
             if [ "$found" = 0 ]; then
               printf '\nNo mismatch was kept. See the log of the job that failed.\n'
             else
-              printf '\nThe first ten of each; the artifacts hold up to 1000, three a zone and arm.\n'
+              printf '\nThe first ten of each; the artifacts hold up to 1000.\n'
             fi
           } >> body.md
           open="$(gh issue list --label "$label" --state open --limit 1 \

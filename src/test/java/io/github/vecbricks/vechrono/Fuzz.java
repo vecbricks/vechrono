@@ -1,0 +1,598 @@
+/*
+ * Licensed to the vecbricks contributors under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy of the
+ * License at http://www.apache.org/licenses/LICENSE-2.0. Software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.vecbricks.vechrono;
+
+import java.io.IOException;
+import java.io.PrintStream;
+import java.io.UncheckedIOException;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.Month;
+import java.time.ZoneOffset;
+import java.time.zone.ZoneOffsetTransition;
+import java.time.zone.ZoneOffsetTransitionRule;
+import java.time.zone.ZoneOffsetTransitionRule.TimeDefinition;
+import java.time.zone.ZoneRules;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.SplittableRandom;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.LongAdder;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.IntStream;
+import jdk.incubator.vector.LongVector;
+import jdk.incubator.vector.VectorMask;
+import jdk.incubator.vector.VectorSpecies;
+
+/**
+ * Compares every form with {@code java.time} on random zones, ranges, values, masks and offsets.
+ * {@link Sweep} takes every second around the changes that the JDK's zones have; this takes what
+ * they do not have. Half of the zones are made up: changes at random times between random offsets,
+ * with or without rules for every later year. Each is put to all the forms over a few ranges, and
+ * {@code plusNanos} gets random sums. By hand:
+ *
+ * <pre>
+ *   mvn -q test-compile
+ *   java --add-modules jdk.incubator.vector -cp target/classes:target/test-classes \
+ *       io.github.vecbricks.vechrono.Fuzz --seed 1 --seconds 60
+ * </pre>
+ *
+ * <p>The options are {@code --seed}, {@code --seconds} or {@code --cases} (when to stop),
+ * {@code --case} (that one case alone), {@code --species} (128, 256, 512 or max) and {@code --out}
+ * (a file for the mismatches). A case is drawn from the seed and its number alone, so a line of a
+ * mismatch, which has both, replays it on a JDK with the same time-zone data. The last line and
+ * the exit status are as those of {@link Sweep}.
+ */
+final class Fuzz {
+
+  /** A run in which everything is wrong still tells what is. */
+  private static final int MOST_LINES = 1000;
+
+  private static final int LANES = 64;
+  private static final int RANGES = 4;
+  private static final long DAY = 86_400L;
+
+  /** The years 1700 to 2240, which a long of nanoseconds holds. */
+  private static final long NEAR = 8_520_000_000L;
+
+  /** Two days inside the seconds that an {@code Instant} and a {@code LocalDateTime} hold. */
+  private static final long FAR = Instant.MAX.getEpochSecond() - 2 * DAY;
+
+  private final long seed;
+  private final VectorSpecies<Long> species;
+  private final Consumer<long[]> tamper;
+  private final PrintStream log;
+  private final Writer out;
+
+  private final LongAdder made = new LongAdder();
+  private final LongAdder refused = new LongAdder();
+  private final LongAdder lanes = new LongAdder();
+  private final LongAdder mismatches = new LongAdder();
+  private int lines;
+
+  private Fuzz(long seed, VectorSpecies<Long> species, Consumer<long[]> tamper, PrintStream log,
+      Writer out) {
+    this.seed = seed;
+    this.species = species;
+    this.tamper = tamper;
+    this.log = log;
+    this.out = out;
+  }
+
+  public static void main(String[] args) throws IOException {
+    System.exit(run(System.out, results -> {}, args));
+  }
+
+  /** Runs the cases and returns the exit status; {@code tamper} is as for {@link Sweep#run}. */
+  static int run(PrintStream log, Consumer<long[]> tamper, String... args) throws IOException {
+    var known = Set.of("--seed", "--seconds", "--cases", "--case", "--species", "--out");
+    var options = new HashMap<String, String>();
+    for (int i = 0; i < args.length; i += 2) {
+      if (!known.contains(args[i]) || i + 1 == args.length) {
+        throw new IllegalArgumentException("no such option, or no value for it: " + args[i]);
+      }
+      options.put(args[i], args[i + 1]);
+    }
+    if (!options.containsKey("--seed")
+        || !options.containsKey("--seconds") && !options.containsKey("--cases")
+            && !options.containsKey("--case")) {
+      throw new IllegalArgumentException("--seed is needed, and --seconds, --cases or --case");
+    }
+    if (!options.containsKey("--out")) {
+      return run(log, tamper, options, Writer.nullWriter());
+    }
+    Path path = Path.of(options.get("--out"));
+    Files.createDirectories(path.toAbsolutePath().getParent());
+    try (Writer writer = Files.newBufferedWriter(path)) {
+      return run(log, tamper, options, writer);
+    }
+  }
+
+  private static int run(PrintStream log, Consumer<long[]> tamper, Map<String, String> options,
+      Writer out) throws IOException {
+    long seed = Long.parseLong(options.get("--seed"));
+    var species = Sweep.species(options.getOrDefault("--species", "max"));
+    var fuzz = new Fuzz(seed, species, tamper, log, out);
+    log.println("JDK " + Runtime.version() + ", tzdb " + Inputs.tzdb() + ", " + species
+        + ", seed " + seed);
+    var next = new AtomicLong();
+    if (options.containsKey("--case")) {
+      fuzz.caseOrFailure(Long.parseLong(options.get("--case")));
+      next.set(1);
+    } else {
+      long cases = Long.parseLong(options.getOrDefault("--cases", "" + Long.MAX_VALUE));
+      long seconds = Long.parseLong(options.getOrDefault("--seconds", "1000000"));
+      long end = System.nanoTime() + seconds * 1_000_000_000L;
+      IntStream.range(0, Runtime.getRuntime().availableProcessors()).parallel().forEach(t -> {
+        while (System.nanoTime() < end) {
+          long n = next.getAndIncrement();
+          if (n >= cases) {
+            next.decrementAndGet();
+            return;
+          }
+          fuzz.caseOrFailure(n);
+        }
+      });
+    }
+    log.println(next + " cases, " + fuzz.made + " zones made up, " + fuzz.refused
+        + " of them refused, " + fuzz.lanes + " lanes");
+    if (fuzz.lanes.sum() == 0 && !options.containsKey("--case")) {
+      log.println("nothing was checked");
+      return 1;
+    }
+    String last = fuzz.mismatches + " mismatches";
+    out.write(last + "\n");
+    log.println(last);
+    return fuzz.mismatches.sum() == 0 ? 0 : 1;
+  }
+
+  private synchronized void wrong(long n, String what) {
+    mismatches.increment();
+    if (lines++ >= MOST_LINES) {
+      return;
+    }
+    String line = "--seed " + seed + " --case " + n + ": " + what;
+    log.println(line);
+    try {
+      out.write(line + "\n");
+      out.flush();
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // A case
+
+  /** A lane that differs from {@code java.time}. */
+  private static final class Mismatch extends RuntimeException {
+    private static final long serialVersionUID = 1;
+
+    Mismatch(String message) {
+      super(message, null, false, false);
+    }
+  }
+
+  private void caseOrFailure(long n) {
+    try {
+      // Not a step of SplittableRandom's own, so that two cases do not share their draws.
+      oneCase(new SplittableRandom(seed + n * 0xD1B54A32D192ED03L));
+    } catch (Mismatch e) {
+      wrong(n, e.getMessage());
+    } catch (RuntimeException e) {
+      // The frames of this library: the first is often a check of the JDK's.
+      wrong(n, "a failure: " + e + " at " + Arrays.stream(e.getStackTrace())
+          .filter(frame -> frame.getClassName().startsWith(Fuzz.class.getPackageName()))
+          .limit(3).toList());
+    }
+  }
+
+  private void oneCase(SplittableRandom random) {
+    ZoneRules rules;
+    ZoneData data;
+    String name;
+    if (random.nextBoolean()) {
+      var sets = Inputs.sets();
+      var set = sets.get(random.nextInt(sets.size()));
+      name = set.id();
+      rules = set.rules();
+      data = Zones.of(rules);
+      if (!data.served()) {
+        throw new Mismatch(name + " is refused: " + data.check());
+      }
+    } else {
+      name = "a zone made up";
+      rules = madeUp(random);
+      // Not through Zones, which would keep every one of them.
+      data = ZoneData.build(rules);
+      made.increment();
+      if (!data.served()) {
+        refused.increment();
+        return;
+      }
+    }
+    for (int i = 0; i < RANGES; i++) {
+      long[] range = range(random, data);
+      for (Shape shape : ZoneFixtures.shapes(range[0], range[1])) {
+        toLocal(random, name, rules, data, shape, range);
+        for (Resolve rule : Resolve.values()) {
+          toInstant(random, name, rules, data, shape, range, rule);
+        }
+      }
+    }
+    for (Shape shape : Shape.values()) {
+      plusNanos(random, shape);
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // What is drawn
+
+  private static ZoneOffset offset(SplittableRandom random) {
+    return ZoneOffset.ofTotalSeconds(random.nextInt(4) == 0 ? random.nextInt(-64_800, 64_801)
+        : 900 * random.nextInt(-56, 57));
+  }
+
+  private static ZoneOffset otherOffset(SplittableRandom random, ZoneOffset than) {
+    // Most changes of the JDK's zones are of an hour or less.
+    int seconds = than.getTotalSeconds() + 900 * random.nextInt(-8, 9);
+    var other = random.nextInt(4) == 0 || Math.abs(seconds) > 64_800 ? offset(random)
+        : ZoneOffset.ofTotalSeconds(seconds);
+    return other.equals(than) ? otherOffset(random, than) : other;
+  }
+
+  /** From minutes to centuries, each size as likely as the next. */
+  private static long span(SplittableRandom random, long least, long most) {
+    return (long) (least * Math.pow((double) most / least, random.nextDouble()));
+  }
+
+  private static ZoneRules madeUp(SplittableRandom random) {
+    ZoneOffset base = offset(random);
+    ZoneOffset wall = base;
+    var changes = new ArrayList<ZoneOffsetTransition>();
+    long at = random.nextLong(-5_000_000_000L, 2_000_000_000L);
+    for (int n = random.nextInt(13); n > 0 && at < 4_000_000_000L; n--) {
+      ZoneOffset next = otherOffset(random, wall);
+      long second = random.nextInt(4) == 0 ? at : Math.floorDiv(at, 900) * 900;
+      changes.add(
+          ZoneOffsetTransition.of(LocalDateTime.ofEpochSecond(second, 0, wall), wall, next));
+      wall = next;
+      at = second + span(random, 3600, 40 * 365 * DAY);
+    }
+    var yearly = new ArrayList<ZoneOffsetTransitionRule>();
+    int rules = changes.isEmpty() || random.nextInt(3) == 0 ? 0 : 1 + random.nextInt(4);
+    if (rules > 1) {
+      int month = 1 + random.nextInt(3);
+      ZoneOffset first = wall;
+      for (int i = 1; i <= rules; i++) {
+        ZoneOffset next = i == rules ? first : otherOffset(random, wall);
+        if (next.equals(wall)) {
+          break; // The last rule has nothing to change; the data are refused, or served as is.
+        }
+        int day = random.nextBoolean() ? random.nextInt(1, 29) : -random.nextInt(1, 29);
+        var weekday = random.nextInt(4) == 0 ? null : DayOfWeek.of(random.nextInt(1, 8));
+        yearly.add(ZoneOffsetTransitionRule.of(Month.of(month), day, weekday,
+            LocalTime.ofSecondOfDay(900 * random.nextInt(96)), false,
+            TimeDefinition.values()[random.nextInt(3)], base, wall, next));
+        wall = next;
+        month += random.nextInt(1, 3);
+      }
+    }
+    return ZoneRules.of(base, base, List.of(), changes, yearly);
+  }
+
+  /** A range of seconds with at most 8 changes, on the line of instants and on the local one. */
+  private static long[] range(SplittableRandom random, ZoneData data) {
+    long most = random.nextInt(8) == 0 ? FAR : NEAR;
+    long middle = random.nextInt(4) == 0 || data.size() == 0 ? random.nextLong(-most, most)
+        : data.atOf(random.nextInt(data.size()));
+    long width = span(random, 60, 100 * 365 * DAY);
+    long least = Math.clamp(middle - random.nextLong(width + 1), -FAR, FAR - width);
+    while (data.changes(least, least + width) > 8 || data.localChanges(least, least + width) > 8) {
+      width /= 2;
+      least = Math.max(least, Math.min(middle, least + width));
+    }
+    return new long[] {least, least + width};
+  }
+
+  /** Values of the range: at its ends, close to a change, and anywhere. */
+  private Lanes values(
+      SplittableRandom random, ZoneData data, Shape shape, long[] range, boolean local) {
+    long from = range[0] * shape.perSecond;
+    long to = range[1] * shape.perSecond + shape.perSecond - 1;
+    long rank = local ? data.localRank(range[0]) : data.rank(range[0]);
+    int changes =
+        local ? data.localChanges(range[0], range[1]) : data.changes(range[0], range[1]);
+    Lanes lanes = Lanes.empty(shape, LANES);
+    for (int i = 0; i < LANES; i++) {
+      long value = random.nextLong(from, to + 1);
+      int kind = random.nextInt(8);
+      if (kind == 0) {
+        value = random.nextBoolean() ? from : to;
+      } else if (kind < 5 && changes > 0) {
+        long r = rank + random.nextInt(changes);
+        long edge = !local ? data.atOf(r) : random.nextBoolean() ? data.loOf(r) : data.hiOf(r);
+        value = edge * shape.perSecond + (random.nextBoolean() ? random.nextInt(-2, 3)
+            : random.nextLong(-7200 * shape.perSecond, 7200 * shape.perSecond));
+      }
+      lanes.first()[i] = Math.clamp(value, from, to);
+      lanes.second()[i] = second(random, shape);
+    }
+    return lanes;
+  }
+
+  private static long second(SplittableRandom random, Shape shape) {
+    return !shape.hasSecondWord() ? 0 : switch (random.nextInt(4)) {
+      case 0 -> 0;
+      case 1 -> shape.nanosPerUnit - 1;
+      default -> random.nextLong(shape.nanosPerUnit);
+    };
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The forms, each against java.time's rules
+
+  /** One vector of a form: its lanes, where in the arrays it is, and the lanes wanted or null. */
+  private interface Body {
+    LongVector apply(LongVector x, int i, VectorMask<Long> live);
+  }
+
+  private void toLocal(SplittableRandom random, String name, ZoneRules rules, ZoneData data,
+      Shape shape, long[] range) {
+    Lanes in = values(random, data, shape, range, false);
+    Function<Integer, Pair> expected = i -> {
+      Pair p = in.pair(i);
+      return Pair.of(LocalDateTime.ofEpochSecond(
+          p.seconds(), (int) p.nanos(), rules.getOffset(p.instant())));
+    };
+    ZoneSteps steps =
+        ZoneFixtures.zoneSteps(data, shape, range[0], range[1], random.nextBoolean() ? 8 : -1);
+    String form = "toLocal, " + steps.count() + " steps, " + shape + ", " + name;
+    check(random, form, in, null, expected, (x, i, live) -> switch (shape) {
+      case SECONDS -> live == null ? VChrono.toLocal(x, steps) : VChrono.toLocal(x, steps, live);
+      case MICROS -> live == null
+          ? VChrono.toLocalMicros(x, steps) : VChrono.toLocalMicros(x, steps, live);
+      case NANOS -> live == null
+          ? VChrono.toLocalNanos(x, steps) : VChrono.toLocalNanos(x, steps, live);
+    });
+    arm(form + ", compares", in, expected, (x, i, live) ->
+        x.add(ToLocal.maskedOffset(x, steps)));
+    if (steps.noMaskExact()) {
+      arm(form + ", signs", in, expected, (x, i, live) ->
+          x.add(ToLocal.noMaskOffset(x, steps)));
+    }
+    scalar(form, in, expected, i -> switch (shape) {
+      case SECONDS -> VChrono.toLocal(in.first()[i], data);
+      case MICROS -> VChrono.toLocalMicros(in.first()[i], data);
+      case NANOS -> VChrono.toLocalNanos(in.first()[i], data);
+    });
+    table(random, name, data, in, expected);
+  }
+
+  private void table(SplittableRandom random, String name, ZoneData data, Lanes in,
+      Function<Integer, Pair> expected) {
+    Shape shape = in.shape();
+    boolean has = switch (shape) {
+      case SECONDS -> ZoneTable.has(data);
+      case MICROS -> ZoneTable.hasMicros(data);
+      case NANOS -> ZoneTable.hasNanos(data);
+    };
+    if (!has) {
+      return; // Two changes in one bucket: the made-up zones have some.
+    }
+    ZoneTable table = switch (shape) {
+      case SECONDS -> ZoneTable.of(data);
+      case MICROS -> ZoneTable.ofMicros(data);
+      case NANOS -> ZoneTable.ofNanos(data);
+    };
+    for (long x : in.first()) {
+      if (!table.covers(x, x)) {
+        return;
+      }
+    }
+    int[] ints = new int[2 * species.length()];
+    long[] longs = new long[species.length()];
+    String form = "toLocal, table, " + shape + ", " + name;
+    check(random, form, in, null, expected, (x, i, live) -> switch (shape) {
+      case SECONDS -> live == null
+          ? VChrono.toLocal(x, table, ints) : VChrono.toLocal(x, table, ints, live);
+      case MICROS -> live == null
+          ? VChrono.toLocalMicros(x, table, ints) : VChrono.toLocalMicros(x, table, ints, live);
+      case NANOS -> live == null
+          ? VChrono.toLocalNanos(x, table, ints) : VChrono.toLocalNanos(x, table, ints, live);
+    });
+    arm(form + ", loads", in, expected, (x, i, live) ->
+        x.add(TableLookup.scalarLoads(x, table, longs)));
+  }
+
+  private void toInstant(SplittableRandom random, String name, ZoneRules rules, ZoneData data,
+      Shape shape, long[] range, Resolve rule) {
+    Lanes in = values(random, data, shape, range, true);
+    long[] kept = new long[LANES];
+    for (int i = 0; i < LANES; i++) {
+      List<ZoneOffset> valid = rules.getValidOffsets(in.pair(i).local());
+      kept[i] = switch (random.nextInt(4)) {
+        case 0 -> random.nextLong();
+        case 1 -> offset(random).getTotalSeconds() * shape.perSecond;
+        default -> valid.isEmpty() ? 0
+            : valid.get(random.nextInt(valid.size())).getTotalSeconds() * shape.perSecond;
+      };
+    }
+    Function<Integer, Pair> expected =
+        i -> resolve(rules, in.pair(i), rule, shape.offset(kept[i]));
+    LocalSteps steps = ZoneFixtures.localSteps(
+        data, shape, rule, range[0], range[1], random.nextBoolean() ? 8 : -1);
+    String form = "toInstant " + rule + ", " + steps.count() + " steps, " + shape + ", " + name;
+    boolean[] both = steps.noMaskExact ? new boolean[] {false, true} : new boolean[1];
+    if (rule == Resolve.KEPT) {
+      check(random, form, in, null, expected, (x, i, live) -> {
+        var k = LongVector.fromArray(species, kept, i);
+        return switch (shape) {
+          case SECONDS -> live == null ? VChrono.toInstantKept(x, k, steps)
+              : VChrono.toInstantKept(x, k, steps, live);
+          case MICROS -> live == null ? VChrono.toInstantKeptMicros(x, k, steps)
+              : VChrono.toInstantKeptMicros(x, k, steps, live);
+          case NANOS -> live == null ? VChrono.toInstantKeptNanos(x, k, steps)
+              : VChrono.toInstantKeptNanos(x, k, steps, live);
+        };
+      });
+      for (boolean noMask : both) {
+        arm(form + (noMask ? ", signs" : ", compares"), in, expected, (x, i, live) ->
+            ToInstant.kept(x, LongVector.fromArray(species, kept, i), steps, noMask));
+      }
+      scalar(form, in, expected, i -> switch (shape) {
+        case SECONDS -> VChrono.toInstantKept(in.first()[i], kept[i], data);
+        case MICROS -> VChrono.toInstantKeptMicros(in.first()[i], kept[i], data);
+        case NANOS -> VChrono.toInstantKeptNanos(in.first()[i], kept[i], data);
+      });
+      return;
+    }
+    Body second = rule == Resolve.EARLIER ? null : (x, i, live) -> {
+      VectorMask<Long> gap = VChrono.insideGap(x, steps);
+      return LongVector.fromArray(species, in.second(), i)
+          .blend(0, live == null ? gap : gap.and(live));
+    };
+    check(random, form, in, second, expected, (x, i, live) -> switch (shape) {
+      case SECONDS -> live == null
+          ? VChrono.toInstant(x, steps) : VChrono.toInstant(x, steps, live);
+      case MICROS -> live == null
+          ? VChrono.toInstantMicros(x, steps) : VChrono.toInstantMicros(x, steps, live);
+      case NANOS -> live == null
+          ? VChrono.toInstantNanos(x, steps) : VChrono.toInstantNanos(x, steps, live);
+    });
+    for (boolean noMask : both) {
+      arm(form + (noMask ? ", signs" : ", compares"), in, expected, (x, i, live) ->
+          rule == Resolve.EARLIER ? ToInstant.earlier(x, steps, noMask)
+              : ToInstant.gapEnd(x, steps, noMask));
+    }
+    scalar(form, in, expected, i -> switch (shape) {
+      case SECONDS -> VChrono.toInstant(in.first()[i], data, rule);
+      case MICROS -> VChrono.toInstantMicros(in.first()[i], data, rule);
+      case NANOS -> VChrono.toInstantNanos(in.first()[i], data, rule);
+    });
+  }
+
+  /** {@link Oracle}'s definitions on rules that have no zone id. */
+  static Pair resolve(ZoneRules rules, Pair value, Resolve rule, ZoneOffset kept) {
+    LocalDateTime local = value.local();
+    List<ZoneOffset> valid = rules.getValidOffsets(local);
+    if (valid.isEmpty()) {
+      ZoneOffsetTransition gap = rules.getTransition(local);
+      return Pair.of(rule == Resolve.GAP_END ? gap.getInstant()
+          : local.toInstant(gap.getOffsetBefore()));
+    }
+    return Pair.of(local.toInstant(
+        rule == Resolve.KEPT && kept != null && valid.contains(kept) ? kept : valid.getFirst()));
+  }
+
+  private void plusNanos(SplittableRandom random, Shape shape) {
+    long most = shape == Shape.SECONDS ? Instant.MAX.getEpochSecond() / 2 : Long.MAX_VALUE / 2;
+    Lanes in = Lanes.empty(shape, LANES);
+    Lanes delta = Lanes.empty(shape, LANES);
+    for (int i = 0; i < LANES; i++) {
+      for (Lanes lanes : List.of(in, delta)) {
+        long bound = span(random, 2, most);
+        lanes.first()[i] = random.nextLong(-bound, bound);
+        lanes.second()[i] = second(random, shape);
+      }
+    }
+    check(random, "plusNanos, " + shape, in,
+        (x, i, live) -> {
+          var n = LongVector.fromArray(species, in.second(), i);
+          var d = LongVector.fromArray(species, delta.second(), i);
+          return PlusNanosTest.second(shape, n, d, live);
+        },
+        i -> Oracle.plusNanos(in.pair(i), delta.pair(i)),
+        (x, i, live) -> PlusNanosTest.first(shape, x,
+            LongVector.fromArray(species, in.second(), i),
+            LongVector.fromArray(species, delta.first(), i),
+            LongVector.fromArray(species, delta.second(), i), live));
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The comparison
+
+  /** The form for every lane, and for the lanes of a random mask. */
+  private void check(SplittableRandom random, String form, Lanes in, Body second,
+      Function<Integer, Pair> expected, Body first) {
+    vectors(form, in, second, expected, first, null);
+    boolean[] live = new boolean[LANES];
+    long[] input = in.first().clone();
+    for (int i = 0; i < LANES; i++) {
+      live[i] = random.nextBoolean();
+      if (!live[i]) {
+        input[i] = random.nextLong(); // Such a lane may hold any long, and keeps it.
+      }
+    }
+    vectors(form + ", a mask", new Lanes(in.shape(), input, in.second()), second, expected,
+        first, live);
+  }
+
+  /** An arm alone, without the lanes of a gap's end, whose second word the public form gives. */
+  private void arm(String form, Lanes in, Function<Integer, Pair> expected, Body first) {
+    vectors(form, in, null, expected, first, null);
+  }
+
+  private void scalar(
+      String form, Lanes in, Function<Integer, Pair> expected, Function<Integer, Long> result) {
+    long[] first = new long[LANES];
+    for (int i = 0; i < LANES; i++) {
+      first[i] = result.apply(i);
+    }
+    hold(form + ", scalar", in, first, null, expected, null);
+  }
+
+  private void vectors(String form, Lanes in, Body second, Function<Integer, Pair> expected,
+      Body first, boolean[] live) {
+    long[] firsts = new long[LANES];
+    long[] seconds = second == null ? null : new long[LANES];
+    for (int i = 0; i < LANES; i += species.length()) {
+      var x = LongVector.fromArray(species, in.first(), i);
+      VectorMask<Long> mask = live == null ? null : VectorMask.fromArray(species, live, i);
+      first.apply(x, i, mask).intoArray(firsts, i);
+      if (second != null) {
+        second.apply(x, i, mask).intoArray(seconds, i);
+      }
+    }
+    hold(form, in, firsts, seconds, expected, live);
+  }
+
+  /** Throws at the first lane that differs; null second words are not looked at. */
+  private void hold(String form, Lanes in, long[] firsts, long[] seconds,
+      Function<Integer, Pair> expected, boolean[] live) {
+    Shape shape = in.shape();
+    tamper.accept(firsts);
+    for (int i = 0; i < LANES; i++) {
+      boolean isLive = live == null || live[i];
+      long first = in.first()[i];
+      long second = in.second()[i];
+      if (isLive) {
+        Pair p = expected.apply(i);
+        first = shape.first(p);
+        second = shape.second(p);
+      }
+      if (firsts[i] != first || seconds != null && seconds[i] != second) {
+        throw new Mismatch(form + ", lane " + i % species.length() + (isLive ? "" : ", not live")
+            + ": input " + in.first()[i] + " " + in.second()[i] + " expected " + first + " "
+            + second + " got " + firsts[i] + (seconds == null ? "" : " " + seconds[i]));
+      }
+    }
+    lanes.add(LANES);
+  }
+}

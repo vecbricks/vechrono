@@ -157,7 +157,7 @@ final class Sweep {
     return sweep.mismatches.sum() == 0 ? 0 : 1;
   }
 
-  private static VectorSpecies<Long> species(String bits) {
+  static VectorSpecies<Long> species(String bits) {
     VectorSpecies<Long> species = switch (bits) {
       case "max" -> LongVector.SPECIES_MAX;
       case "128" -> LongVector.SPECIES_128;
