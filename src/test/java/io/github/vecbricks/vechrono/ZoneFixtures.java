@@ -22,6 +22,7 @@ import java.time.zone.ZoneOffsetTransitionRule;
 import java.time.zone.ZoneOffsetTransitionRule.TimeDefinition;
 import java.time.zone.ZoneRules;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -165,5 +166,29 @@ final class ZoneFixtures {
           + " and -Dvechrono.zone.seed=" + SEED + ", the first of them:\n"
           + String.join("\n", wrong.subList(0, Math.min(10, wrong.size()))));
     }
+  }
+
+  /** The shapes that hold every second from {@code least} to {@code greatest}, with room. */
+  static List<Shape> shapes(long least, long greatest) {
+    long room = 4 * 86_400;
+    return Arrays.stream(Shape.values())
+        .filter(shape -> least - room > Long.MIN_VALUE / shape.perSecond
+            && greatest + room < Long.MAX_VALUE / shape.perSecond)
+        .toList();
+  }
+
+  /** The steps of a range of local seconds, both ends included; a count of -1 is the least. */
+  static LocalSteps localSteps(
+      ZoneData zone, Shape shape, Resolve rule, long least, long greatest, int count) {
+    long from = Math.multiplyExact(least, shape.perSecond);
+    long to = Math.multiplyExact(greatest, shape.perSecond) + shape.perSecond - 1;
+    return switch (shape) {
+      case SECONDS -> count < 0 ? LocalSteps.of(zone, rule, from, to)
+          : LocalSteps.of(zone, rule, from, to, count);
+      case MICROS -> count < 0 ? LocalSteps.ofMicros(zone, rule, from, to)
+          : LocalSteps.ofMicros(zone, rule, from, to, count);
+      case NANOS -> count < 0 ? LocalSteps.ofNanos(zone, rule, from, to)
+          : LocalSteps.ofNanos(zone, rule, from, to, count);
+    };
   }
 }

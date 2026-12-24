@@ -26,7 +26,9 @@ public final class ZoneSteps {
     /** Seconds, as {@code java.time} counts. */
     SECONDS(1),
     /** Microseconds, as Apache Spark counts. */
-    MICROS(1_000_000);
+    MICROS(1_000_000),
+    /** Nanoseconds in one long, which holds the years 1677 to 2262. The value has one word. */
+    NANOS(1_000_000_000);
 
     final long perSecond;
 
@@ -35,7 +37,7 @@ public final class ZoneSteps {
     }
   }
 
-  /** A gap this wide at both ends of a long keeps every sum of the micros arm inside it. */
+  /** A gap this wide at both ends of a long keeps every sum of the finer units inside it. */
   private static final long MARGIN_SECONDS = 36 * 3600;
 
   private final Unit unit;
@@ -120,6 +122,19 @@ public final class ZoneSteps {
     requireRoom(least, greatest, Unit.MICROS);
     return new ZoneSteps(Unit.MICROS, steps, least, greatest, args(zone,
         second(least, Unit.MICROS), second(greatest, Unit.MICROS), steps, Unit.MICROS));
+  }
+
+  /** As {@link #ofMicros(ZoneData, long, long)}, for instants of one long of nanoseconds. */
+  public static ZoneSteps ofNanos(ZoneData zone, long least, long greatest) {
+    return ofNanos(zone, least, greatest,
+        stepsFor(zone, second(least, Unit.NANOS), second(greatest, Unit.NANOS)));
+  }
+
+  /** As {@link #ofNanos(ZoneData, long, long)}, with the number of steps given: 0, 2 or 8. */
+  public static ZoneSteps ofNanos(ZoneData zone, long least, long greatest, int steps) {
+    requireRoom(least, greatest, Unit.NANOS);
+    return new ZoneSteps(Unit.NANOS, steps, least, greatest, args(zone,
+        second(least, Unit.NANOS), second(greatest, Unit.NANOS), steps, Unit.NANOS));
   }
 
   static void requireRoom(long least, long greatest, Unit unit) {
