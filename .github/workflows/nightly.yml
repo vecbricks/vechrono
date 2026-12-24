@@ -36,16 +36,17 @@ concurrency:
 
 jobs:
   sweep:
-    name: sweep (${{ matrix.name }})
+    name: sweep (${{ matrix.setting.name }}, shard ${{ matrix.shard }} of 0 to 2)
     # Scheduled runs only in the main repository; a fork may still dispatch it.
     if: github.event_name != 'schedule' || github.repository == 'vecbricks/vechrono'
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.setting.os }}
     timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
+        shard: [0, 1, 2]
         # The settings of ci.yml.
-        include:
+        setting:
           - name: x86 as drawn
             id: drawn
             os: ubuntu-latest
@@ -77,8 +78,9 @@ jobs:
           FORMS: ${{ inputs.forms || 'toLocal table earlier gapEnd kept' }}
           STEP: ${{ inputs.step || '1' }}
           FAULT: ${{ inputs.fault }}
-          JVM_ARGS: ${{ matrix.jvm-args }}
-          SETTING: ${{ matrix.id }}
+          JVM_ARGS: ${{ matrix.setting.jvm-args }}
+          SETTING: ${{ matrix.setting.id }}-${{ matrix.shard }}
+          SHARD: ${{ matrix.shard }}/3
         run: |
           ran=0
           failed=0
@@ -87,7 +89,8 @@ jobs:
             # shellcheck disable=SC2086 # the options are words
             java --add-modules jdk.incubator.vector $JVM_ARGS ${FAULT:+"-Dvechrono.fault=$FAULT"} \
               -cp target/classes:target/test-classes io.github.vecbricks.vechrono.Sweep \
-              --form "$form" --step "$STEP" --out "nightly/$SETTING/$form.txt" || failed=1
+              --form "$form" --shard "$SHARD" --step "$STEP" \
+              --out "nightly/$SETTING/$form.txt" || failed=1
             ran=1
             echo "::endgroup::"
           done
@@ -105,7 +108,7 @@ jobs:
         if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mismatches-${{ matrix.id }}
+          name: mismatches-${{ matrix.setting.id }}-${{ matrix.shard }}
           path: nightly/
           if-no-files-found: ignore
 

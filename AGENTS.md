@@ -48,9 +48,9 @@ read it before changing anything. The full plan, with every part's sheet, is Var
   that requires one named test case to fail by an assertion. The property and the fault names
   are no part of the API.
 - **The night.** `nightly.yml` runs `Sweep` over every form in the four settings of CI's rows, on
-  every second around every change of every zone, about an hour and a half in the longest job (the
-  Javadoc of `Sweep` has the command for one form by hand). A failure opens an issue labelled
-  `nightly-failure` that counts the mismatches and shows the first. Each line names the form, the zone and the input:
+  every second around every change of every zone, in three shards a setting (the Javadoc of `Sweep`
+  has the command for one form by hand). A failure opens an issue labelled `nightly-failure` that
+  counts the mismatches and shows the first ones. Each line names the form, the zone and the input:
   add the input to that form's test before fixing the form.
 - `vfdlibm`'s `SKILLS.md` is the place to read about JMH, C2 and the Vector API (how to tell a
   boxed body from a vector one, which conversions lower at which width). Nothing of it is copied
