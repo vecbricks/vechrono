@@ -82,6 +82,16 @@ final class ZoneFixtures {
     return ZoneRules.of(STD, STD, List.of(), List.of(far), List.of());
   }
 
+  /** A gap from 02:00 to 03:00, and an overlap from 03:00 to 04:00 of the same day. */
+  static ZoneRules touchingWindows() {
+    ZoneOffset one = ZoneOffset.ofHours(1);
+    var gap =
+        ZoneOffsetTransition.of(LocalDateTime.of(2000, 3, 26, 2, 0), ZoneOffset.UTC, one);
+    var back =
+        ZoneOffsetTransition.of(LocalDateTime.of(2000, 3, 26, 4, 0), one, ZoneOffset.UTC);
+    return ZoneRules.of(ZoneOffset.UTC, ZoneOffset.UTC, List.of(), List.of(gap, back), List.of());
+  }
+
   // Rules the layout must refuse.
 
   /** A change at UTC midnight of a year that java.time reads in the year before. */
@@ -103,6 +113,28 @@ final class ZoneFixtures {
   /** A rule that starts from another offset than the one before it left. */
   static ZoneRules brokenChain() {
     return yearly(rule(Month.MARCH, -1, DayOfWeek.SUNDAY, 2, DOUBLE, DST), JUNE, OCTOBER);
+  }
+
+  /** A gap to 03:00, and an overlap from 02:30 to 03:30 of the same day. */
+  static ZoneRules meetingWindows() {
+    ZoneOffset one = ZoneOffset.ofHours(1);
+    ZoneOffset two = ZoneOffset.ofHours(2);
+    var gap = ZoneOffsetTransition.of(LocalDateTime.of(2000, 3, 26, 2, 0), one, two);
+    var back = ZoneOffsetTransition.of(LocalDateTime.of(2000, 3, 26, 3, 30), two, one);
+    return ZoneRules.of(one, one, List.of(), List.of(gap, back), List.of());
+  }
+
+  /** A rule's change four hours after the stored one on the local line, and before it in time. */
+  static ZoneRules ruleBeforeTheStoredChange() {
+    ZoneOffset one = ZoneOffset.ofHours(1);
+    ZoneOffset five = ZoneOffset.ofHours(5);
+    var stored =
+        ZoneOffsetTransition.of(LocalDateTime.of(2000, 3, 1, 8, 0), one, ZoneOffset.UTC);
+    return ZoneRules.of(ZoneOffset.UTC, one, List.of(), List.of(stored), List.of(
+        ZoneOffsetTransitionRule.of(Month.MARCH, 1, null, LocalTime.NOON, false,
+            TimeDefinition.WALL, ZoneOffset.UTC, five, ZoneOffset.UTC),
+        ZoneOffsetTransitionRule.of(Month.OCTOBER, 1, null, LocalTime.NOON, false,
+            TimeDefinition.WALL, ZoneOffset.UTC, ZoneOffset.UTC, five)));
   }
 
   // ---------------------------------------------------------------------------------------------
