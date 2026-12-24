@@ -21,13 +21,16 @@ cd "$(dirname "$0")/.."
 VERSION=0.8.16
 ASM=9.11.1  # the one that this JaCoCo's pom names
 TOOLS=target/coverage
+JARS=()
 AGENT=$TOOLS/org.jacoco.agent-$VERSION-runtime.jar
 
 for jar in "org.jacoco:org.jacoco.agent:$VERSION:jar:runtime" \
     "org.jacoco:org.jacoco.core:$VERSION" "org.ow2.asm:asm:$ASM" "org.ow2.asm:asm-tree:$ASM" \
     "org.ow2.asm:asm-commons:$ASM"; do
   IFS=: read -r _ name version _ kind <<< "$jar"
-  [ -f "$TOOLS/$name-$version${kind:+-$kind}.jar" ] || mvn -B -q --no-transfer-progress \
+  file=$TOOLS/$name-$version${kind:+-$kind}.jar
+  JARS+=("$file")
+  [ -f "$file" ] || mvn -B -q --no-transfer-progress \
     org.apache.maven.plugins:maven-dependency-plugin:3.9.0:copy "-Dartifact=$jar" \
     "-DoutputDirectory=$TOOLS"
 done
@@ -39,5 +42,6 @@ if [ "${1:-}" != --report ]; then
   mvn -B -q --no-transfer-progress test -Dvechrono.fault.phase=none \
     "-Dvechrono.test.jvmArgs=$agent,includes=io.github.vecbricks.*,excludes=${vectors%:}"
 fi
-java -cp "$TOOLS/*" dev/Coverage.java "$TOOLS/jacoco.exec" target/classes src/main/java \
+java -cp "$(IFS=:; echo "${JARS[*]}")" dev/Coverage.java \
+  "$TOOLS/jacoco.exec" target/classes src/main/java \
   ToLocal ToInstant TableLookup PlusNanos Faults

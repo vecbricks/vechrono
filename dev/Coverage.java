@@ -35,6 +35,11 @@ final class Coverage {
     }
     var classes = new CoverageBuilder();
     new Analyzer(run.getExecutionDataStore(), classes).analyzeAll(new File(args[1]));
+    // JaCoCo counts a class that was built again since the run as one that never ran.
+    if (!classes.getNoMatchClasses().isEmpty()) {
+      throw new IOException("built again since the run, which has to be repeated: "
+          + classes.getNoMatchClasses().stream().map(c -> c.getName()).sorted().toList());
+    }
     List<String> left = Arrays.asList(args).subList(3, args.length);
     int gaps = 0;
     var files = classes.getSourceFiles().stream()
@@ -58,11 +63,12 @@ final class Coverage {
       String text = lines.get(n - 1).strip();
       boolean never = code.getTotalCount() > 0 && code.getCoveredCount() == 0;
       boolean fault = faults.stream().anyMatch(f -> text.matches(".*\\b" + f + "\\b.*"));
-      if (fault || !never && branches.getMissedCount() == 0) {
+      if (fault || code.getMissedCount() == 0 && branches.getMissedCount() == 0) {
         continue;
       }
       gaps++;
       System.out.printf("%s:%d  %s  %s%n", file.getName(), n, never ? "never run"
+          : branches.getMissedCount() == 0 ? "partly run"
           : branches.getCoveredCount() + " of " + branches.getTotalCount() + " branches", text);
     }
     return gaps;
