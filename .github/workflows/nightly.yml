@@ -78,19 +78,31 @@ jobs:
           STEP: ${{ inputs.step || '1' }}
           FAULT: ${{ inputs.fault }}
           JVM_ARGS: ${{ matrix.jvm-args }}
+          SETTING: ${{ matrix.id }}
         run: |
+          ran=0
           failed=0
           for form in $FORMS; do
             echo "::group::$form"
             # shellcheck disable=SC2086 # the options are words
             java --add-modules jdk.incubator.vector $JVM_ARGS ${FAULT:+"-Dvechrono.fault=$FAULT"} \
               -cp target/classes:target/test-classes io.github.vecbricks.vechrono.Sweep \
-              --form "$form" --step "$STEP" --out "nightly/$form.txt" || failed=1
+              --form "$form" --step "$STEP" --out "nightly/$SETTING/$form.txt" || failed=1
+            ran=1
             echo "::endgroup::"
           done
+          if [ "$ran" = 0 ]; then
+            echo "::error::no form was named"
+            exit 1
+          fi
+          if [ -n "$FAULT" ] && [ "$failed" = 0 ]; then
+            echo "::error::no form found the fault $FAULT, or there is none of that name"
+            exit 1
+          fi
           exit "$failed"
       - name: Keep the mismatches
-        if: failure()
+        # A job that ran out of time is cancelled, and has what it found so far.
+        if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mismatches-${{ matrix.id }}
@@ -111,6 +123,8 @@ jobs:
         with:
           pattern: mismatches-*
           path: nightly
+          # Each artifact has a folder of its setting's name.
+          merge-multiple: true
       - name: Open or update the issue
         env:
           GH_TOKEN: ${{ github.token }}
@@ -132,14 +146,23 @@ jobs:
             echo "The run: $RUN, at $GITHUB_SHA."
             found=0
             for f in nightly/*/*.txt; do
-              [ -s "$f" ] || continue
+              [ -e "$f" ] || continue
+              # The last line is the count, unless the run was cut short.
+              count="$(tail -n 1 "$f")"
+              case "$count" in
+                '0 mismatches') continue ;;
+                *' mismatches') ;;
+                *) count='cut short, so there may be more' ;;
+              esac
               found=1
-              printf '\n### %s, %s lines\n\n```\n' "${f#nightly/}" "$(wc -l < "$f")"
-              head -n 10 "$f"
+              printf '\n### %s: %s\n\n```\n' "${f#nightly/}" "$count"
+              grep -v '^[0-9]* mismatches$' "$f" | head -n 10
               echo '```'
             done
             if [ "$found" = 0 ]; then
-              printf '\nNo file holds a mismatch: a job failed for another reason. See its log.\n'
+              printf '\nNo mismatch was kept. See the log of the job that failed.\n'
+            else
+              printf '\nThe first ten of each; the artifacts hold up to 1000, three a zone and arm.\n'
             fi
           } >> body.md
           open="$(gh issue list --label "$label" --state open --limit 1 \
