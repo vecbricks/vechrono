@@ -63,7 +63,7 @@
          -XX:MaxVectorSize=32 makes an AVX-512 host behave like an AVX2 one (no 512-bit species),
          which shows the skip path an AVX2 runner takes; =16 runs every case at 128 bits. -->
     <vechrono.test.jvmArgs></vechrono.test.jvmArgs>
-    <!-- The phase the fault runs are bound to; the harness adds them (PLAN.md, "Testing"). -->
+    <!-- The phase the fault runs are bound to; the profile one-test sets it to none. -->
     <vechrono.fault.phase>test</vechrono.fault.phase>
     <!-- The test JVM's options, shared by the normal run and every fault run. -->
     <vechrono.test.argLine>
@@ -216,7 +216,55 @@
             <exclude>**/*$*</exclude>
           </excludes>
         </configuration>
+        <executions>
+          <!-- The normal suite, with no fault planted. -->
+          <execution>
+            <id>default-test</id>
+            <configuration>
+              <excludedGroups>fault</excludedGroups>
+            </configuration>
+          </execution>
+          <!-- The fault runs (PLAN.md, "Testing"): one forked JVM per planted fault, running only
+               the tests tagged `fault`, which require the fault's check to fail. A fault is listed
+               in PlantedFaultTest.CATCHERS and gets an execution here, and PlantedFaultTest checks
+               that both hold. A fault run that runs no test fails, so a lost tag cannot drop the
+               check silently. -->
+          <execution>
+            <id>fault-selftest.offByOne</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=selftest.offByOne</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-selftest.notLiveLane</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=selftest.notLiveLane</argLine>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!-- One test: `mvn test -Dtest=HarnessSelfTest`. The fault runs are skipped, since a -Dtest
+         filter leaves them no test and they fail on that. -->
+    <profile>
+      <id>one-test</id>
+      <activation>
+        <property><name>test</name></property>
+      </activation>
+      <properties>
+        <vechrono.fault.phase>none</vechrono.fault.phase>
+      </properties>
+    </profile>
+  </profiles>
 </project>

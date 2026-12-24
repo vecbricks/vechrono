@@ -1,0 +1,35 @@
+/*
+ * Licensed to the vecbricks contributors under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy of the
+ * License at http://www.apache.org/licenses/LICENSE-2.0. Software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.vecbricks.vechrono;
+
+/**
+ * How a form resolves a local time that a zone's rules skip (a gap) or give twice (an overlap).
+ * Every other local time has one offset, and the three rules agree on it.
+ */
+public enum Resolve {
+
+  /**
+   * The offset before the change, for a gap and for an overlap, as {@code
+   * LocalDateTime.atZone(zone)} takes it: a local time in a gap moves later by the gap's length.
+   */
+  EARLIER,
+
+  /**
+   * A local time in a gap becomes the instant the gap ends, as {@code
+   * LocalDate.atStartOfDay(zone)} does for a midnight in a gap. An overlap is resolved as {@link
+   * #EARLIER} resolves it.
+   */
+  GAP_END,
+
+  /**
+   * In an overlap, the offset the caller gives where it is one of the two valid ones, as {@code
+   * ZonedDateTime.ofLocal(local, zone, preferredOffset)} takes it. Otherwise as {@link #EARLIER}.
+   */
+  KEPT
+}
