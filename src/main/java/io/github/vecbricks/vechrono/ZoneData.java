@@ -157,7 +157,7 @@ public final class ZoneData {
     return at.length;
   }
 
-  /** The size of the entry's arrays in bytes. */
+  /** The size of the entry's arrays in bytes, without its {@link ZoneTable}s. */
   public long bytes() {
     return (long) at.length * Long.BYTES + (long) offsetSeconds.length * Integer.BYTES;
   }
@@ -408,7 +408,24 @@ public final class ZoneData {
   }
 
   // ---------------------------------------------------------------------------------------------
-  // What a table is packed from
+  // The tables, and what they are packed from
+
+  private volatile ZoneTable secondTable;
+  private volatile ZoneTable microTable;
+
+  /** This entry's table, which it keeps. Two threads may both build it: the two are equal. */
+  ZoneTable table(ZoneSteps.Unit unit) {
+    ZoneTable table = unit == ZoneSteps.Unit.SECONDS ? secondTable : microTable;
+    if (table == null) {
+      table = ZoneTable.build(this, unit);
+      if (unit == ZoneSteps.Unit.SECONDS) {
+        secondTable = table;
+      } else {
+        microTable = table;
+      }
+    }
+    return table;
+  }
 
   /** The number of changes before {@code second}. */
   private long rankBefore(long second) {

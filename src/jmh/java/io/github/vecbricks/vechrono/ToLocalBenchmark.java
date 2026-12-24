@@ -65,6 +65,9 @@ public class ToLocalBenchmark {
   private ZoneData data;
   private ZoneSteps steps;
   private ZoneSteps stepsOf8;
+  private ZoneTable table;
+  private int[] ints;
+  private long[] longs;
 
   @Setup
   public void setUp() {
@@ -85,6 +88,9 @@ public class ToLocalBenchmark {
     rules = ZONE.getRules();
     data = Zones.of(rules);
     steps = ZoneSteps.of(data, least, until - 1);
+    table = ZoneTable.of(data);
+    ints = new int[2 * Math.max(S256.length(), MAX.length())];
+    longs = new long[MAX.length()];
     stepsOf8 = ZoneSteps.of(data, least, until - 1, 8);
     System.out.println("# tzdb " + ZoneRulesProvider.getVersions(ZONE.getId()).lastEntry().getKey()
         + ", " + inputs + ": " + data.changes(least, until - 1) + " changes, "
@@ -170,8 +176,41 @@ public class ToLocalBenchmark {
     return out;
   }
 
+  @CompilerControl(CompilerControl.Mode.INLINE)
+  private long[] tableForm(VectorSpecies<Long> species) {
+    for (int i = 0; i < SIZE; i += species.length()) {
+      VChrono.toLocal(LongVector.fromArray(species, in, i), table, ints).intoArray(out, i);
+    }
+    return out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long[] table256() {
+    return tableForm(S256);
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long[] tablePreferred() {
+    return tableForm(PREFERRED);
+  }
+
   // ---------------------------------------------------------------------------------------------
   // The arms the public form is judged against
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long[] tableByScalarLoadsPreferred() {
+    for (int i = 0; i < SIZE; i += PREFERRED.length()) {
+      var x = LongVector.fromArray(PREFERRED, in, i);
+      x.add(TableLookup.scalarLoads(x, table, longs)).intoArray(out, i);
+    }
+    return out;
+  }
 
   /** The arm with no mask, on every host. */
   @Benchmark

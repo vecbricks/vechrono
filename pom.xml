@@ -459,6 +459,26 @@
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=toInstant.keptIgnored</argLine>
             </configuration>
           </execution>
+          <execution>
+            <id>fault-table.unclampedIndex</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=table.unclampedIndex</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-table.halvesSwapped</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=table.halvesSwapped</argLine>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
     </plugins>

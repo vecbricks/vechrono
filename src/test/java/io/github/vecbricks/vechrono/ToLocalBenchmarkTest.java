@@ -24,7 +24,7 @@ class ToLocalBenchmarkTest {
   void everyRowAnswersAsJavaTime() throws Exception {
     List<Method> rows = Arrays.stream(ToLocalBenchmark.class.getDeclaredMethods())
         .filter(method -> method.isAnnotationPresent(Benchmark.class)).toList();
-    assertEquals(10, rows.size());
+    assertEquals(13, rows.size());
     for (String inputs : List.of("week", "year", "fouryears")) {
       var benchmark = new ToLocalBenchmark();
       benchmark.inputs = inputs;
