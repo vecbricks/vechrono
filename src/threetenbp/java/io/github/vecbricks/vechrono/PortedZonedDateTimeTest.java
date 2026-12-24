@@ -447,10 +447,7 @@ class PortedZonedDateTimeTest {
           LocalDateTime.of(2008, 10, 26, 3, 30), PONE, PARIS},
   };
 
-  /**
-   * Also the same rows added as hours, minutes, nanoseconds, a {@code Duration} or a unit: all of
-   * them are one delta of two words here.
-   */
+  /** Also the same rows added as hours, minutes, nanoseconds or a unit: one delta here. */
   @ParameterizedTest
   @EnumSource(VectorWidth.class)
   void test_plusSeconds(VectorWidth width) {

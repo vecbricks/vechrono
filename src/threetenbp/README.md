@@ -31,8 +31,7 @@ finer shapes take the cases that a long of theirs holds, and each test names how
 - A `ZonedDateTime` is a local time with an offset kept, so each test that ends in one becomes a
   case of `toInstantKept`: `ofStrict` with a valid offset, `with*OffsetAtOverlap`,
   `withZoneSameLocal` and `with(TemporalAdjuster)`, whose adjusted local time is the input.
-- A sum on a `ZonedDateTime` is three steps, each with its own cases: to the instant, `plusNanos`,
-  and back.
+- A sum on a `ZonedDateTime` is three steps: to the instant, `plusNanos`, and back.
 
 ## What is left out
 
@@ -88,7 +87,7 @@ From `TestLocalDateTime`:
   `test_with*`, `test_from_*`, `test_query*`), a period or a larger unit (`test_plus_Period_*`,
   `test_plus_longPeriodUnit_*`, `test_plusYears_*`, `test_plusMonths_*`, `test_plusWeeks_*`,
   `test_plusDays_*`, `test_plusHours_*`, `test_plusMinutes_*`), `test_minus*`, `test_until*`,
-  `now*`, text (`test_parse*`, `factory_parse_*`, `test_format_*`, `test_toString`) and the comparisons
+  `now*`, text (`test_parse*`, `factory_parse_*`, `test_format_*`, `test_toString`) and comparisons
   (`test_comparisons`, `test_compareTo_*`, `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
 - They test the object: `test_equals*`, `test_hashCode`, `test_immutable`, `test_serialization*`.
 
@@ -100,7 +99,7 @@ From `TestZonedDateTime`, besides the same kinds of test as from `TestLocalDateT
   `test_plusMinutes`, `test_plusNanos`.
 - Ported in the test of the same data: `test_toEpochSecond_UTC`, `test_toEpochSecond_P0100`,
   `test_toEpochSecond_M0100`, `test_withLaterOffsetAtOverlap_atOverlap_noChange`.
-- They hold a case that others here hold, at a fixed offset or away from a change:
+- Their case is among the others here, at a fixed offset or away from a change:
   `test_withLaterOffsetAtOverlap_notAtOverlap`, `test_withZoneSameLocal`,
   `test_withZoneSameLocal_noChange`, `test_withZoneLocked`, `test_with_WithAdjuster_Year`,
   `test_plusMinutes_minutes`, `test_plusSeconds_seconds`, `test_plusNanos_nanos`.
