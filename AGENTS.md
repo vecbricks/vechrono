@@ -59,6 +59,8 @@ read it before changing anything. The full plan, with every part's sheet, is Var
   the run, the JDK build and its tzdb version, the CPU and its flags, the vector flags, the
   kernel, the load at start and end, the JMH options and the command, then JMH's output. The
   laptop's numbers are never quoted.
+- `gh workflow run benchmark.yml -f benchmarks=<regex>` makes the run and `bench/record.py save`
+  the file, which is named after the CPU. Two files are compared only when they name the same one.
 - A ratio under 1.3 is run again and compared by minimums, and both files are kept.
 
 ## Changes
