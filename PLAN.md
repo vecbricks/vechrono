@@ -3,7 +3,9 @@
 The full plan, with every part's sheet, is row 679 of Varka's milestone 9:
 [`sql/varka/plans/m9/VARKA-679.md`](https://github.com/vecbricks/varka/blob/master/sql/varka/plans/m9/VARKA-679.md)
 in `vecbricks/varka`. This file is its summary for working here; where the two differ, that plan
-wins until this file is corrected.
+wins until this file is corrected. The owner decided the tests of section 6, their place in 0.1.0
+(section 3, item 4) and the exception in section 8 on 25 December 2026: there this file wins until
+that plan is amended.
 
 ## 1. The goal
 
@@ -125,8 +127,8 @@ The gap's end is a rule of Spark's, not a `java.time` method, so it is in the la
 ## 6. Testing
 
 The method is differential: every form is compared with `java.time`, called once a lane on the
-same JVM, with that JVM's rules. **No expected value is committed.** A hard-case file holds
-inputs only (a zone id and an instant or a local time), and each test computes the expected
+same JVM, with that JVM's rules. **No expected value is committed**, but in the ported tests
+below. A hard-case file holds inputs only (a zone id and an instant or a local time), and each test computes the expected
 value with `java.time`.
 
 - **The harness** (`Oracle`, `Inputs`, the checks) compares both words at nanosecond precision,
@@ -135,20 +137,26 @@ value with `java.time`.
   a JVM of its own by a surefire execution `fault-<name>`, and must make one named test case fail
   by an assertion. A test that does not fail under its fault proves nothing.
 - **Mutants (#36).** Planted faults are the bugs somebody thought of. Two runs make the others. PIT
-  changes the scalar classes: the zone database, the steps, the table and the cache. A vector body
-  has no branch and little for PIT to change, so a survey changes it by hand, one step at a time:
-  a threshold one second off, `GE` for `GT`, the sign of a delta. A mutant that no test catches
-  gets a test, or a written reason why no input shows it.
-- **Coverage (#36)** of the scalar classes, by JaCoCo, says which code no test runs. It is a list of
+  changes the scalar code: the zone database, the steps, the table's build, the cache, and the
+  checks, the choice by rule and the scalar twins of `VChrono`. In a vector body there is little for
+  PIT to change, so a survey changes those by hand, one step at a time: a threshold one second off,
+  `GE` for `GT`, the sign of a delta, and each choice of an arm or of a number of steps. A mutant
+  that no test catches gets a test, or a written reason why no input shows it.
+- **Coverage (#36)** of the same scalar code, by JaCoCo, says what no test runs. It is a list of
   gaps and no measure of the tests: a vector body reads as covered after one lane. Both tools run
   from scripts and are no part of the pom.
 - **Fuzzing, every night (#37).** Beside the sweep, a seeded program draws made-up rules, ranges,
-  masks and second words, with a fresh seed each night that the log prints.
+  masks and second words, with a fresh seed each night. The log and the failure's issue print the
+  seed, which replays the failure. A mismatch on a zone of the JDK becomes a hard-case line; one on
+  made-up rules, which have no zone id, becomes a named test that builds the rules.
 - **The tests of `java.time` itself (#38),** ported from ThreeTen's backport, `threetenbp` (BSD
-  3-clause); section 8 has the terms. Each method that the library has takes the tests of its
-  `java.time` twin, run in every lane at every width, and a class of the API arrives with its own.
-  These files alone hold expected values. A case is compared with `java.time` first: where the
-  running JVM's rules have moved from the value, it is skipped and counted.
+  3-clause); section 8 has the terms. A method takes the tests of its `java.time` definition
+  (section 5), on inputs inside its domain, in every lane and at every width; a class of the API
+  arrives with its own. A list names every test left out and why: a method the library does not
+  have, an input outside the domain, or a rule with no `java.time` twin, such as a gap's end.
+  These files alone hold expected values, and each value is compared with `java.time` too. If the
+  two differ, the test fails, with one exception: a case on a named region whose rules have changed
+  since, which is listed by name with the tzdb version that changed it.
 - **Every zone, every night.** A sweep runs every second around every offset change of every
   zone the JDK names, under each rule, at each width; a mismatch becomes a hard-case line.
 - **No count of the JDK's zones, rules or changes is asserted.** Tests iterate

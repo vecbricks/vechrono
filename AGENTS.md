@@ -24,7 +24,7 @@ read it before changing anything. The full plan, with every part's sheet, is Var
   counterpart belongs to the layer below.
 - **The time-zone data.** The library ships no zone data: it reads the rules of the JVM it runs
   in. So no committed file holds an expected result (a hard-case file holds inputs only; the
-  ported tests are the exception, and compare theirs with `java.time` first), no test
+  ported tests are the exception, `PLAN.md`, "Testing"), no test
   asserts a count of the JDK's zones, rules or changes, and every test run, nightly run and
   results file names its JDK build and its tzdb version
   (`ZoneRulesProvider.getVersions("UTC").lastKey()`). A hard-case zone the running JVM does not
