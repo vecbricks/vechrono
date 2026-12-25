@@ -108,13 +108,7 @@ final class ZoneInstants {
   void atZone(long[] second, long[] nano, long[] valid, long[] toSecond, long[] toNano,
       long[] toOffset, Rows.Workspace w) {
     if (form == Form.ROWS) {
-      for (int i = 0; i < second.length; i++) {
-        if (Rows.isValid(valid, i)) {
-          long local = second[i];
-          toOffset[i] = offsetOf(local, nano[i]);
-          toSecond[i] = instantOf(local, nano[i]);
-        }
-      }
+      rows(second, nano, null, valid, toSecond, toOffset);
       Rows.copy(nano, toNano);
       return;
     }
@@ -187,15 +181,7 @@ final class ZoneInstants {
   void ofLocal(long[] second, long[] nano, long[] preferred, long[] valid, long[] toSecond,
       long[] toNano, long[] toOffset, Rows.Workspace w) {
     if (form == Form.ROWS) {
-      for (int i = 0; i < second.length; i++) {
-        if (Rows.isValid(valid, i)) {
-          long local = second[i];
-          long offset = preferred[i];
-          boolean later = isLaterOffset(local, nano[i], offset);
-          toOffset[i] = later ? offset : offsetOf(local, nano[i]);
-          toSecond[i] = later ? local - offset : instantOf(local, nano[i]);
-        }
-      }
+      rows(second, nano, preferred, valid, toSecond, toOffset);
     } else {
       int rows;
       // Not by BLOCK, which would take from past the greatest int near the end of a longest array.
@@ -228,37 +214,38 @@ final class ZoneInstants {
     }
   }
 
-  /** Whether {@code offset} is the later one of an overlap that {@code local} is in. */
-  private boolean isLaterOffset(long local, long nano, long offset) {
-    if (zone.served()) {
-      return zone.instantOf(Resolve.KEPT, local, offset)
-          != zone.instantOf(Resolve.EARLIER, local, 0);
+  /**
+   * The answer a row at a time, for {@code atZone} if {@code preferred} is null. One search finds
+   * the offsets on both sides of the gap or the overlap that a local time is in, and they are equal
+   * outside of one. The instant has the offset before it, but in an overlap the later offset if it
+   * is the one preferred. In a gap the local time moves, and has the offset after.
+   */
+  private void rows(long[] second, long[] nano, long[] preferred, long[] valid, long[] toSecond,
+      long[] toOffset) {
+    boolean served = zone.served();
+    for (int i = 0; i < second.length; i++) {
+      if (!Rows.isValid(valid, i)) {
+        continue;
+      }
+      long local = second[i];
+      long before;
+      long after;
+      if (served) {
+        long r = zone.localRank(local);
+        before = zone.secondsOf(r);
+        after = zone.secondsAfterWindow(r, local);
+      } else {
+        // The nanosecond counts here: where the windows of two changes overlap, ZoneRules compares
+        // a local time with the end of the first before it looks at the second.
+        LocalDateTime at = LocalDateTime.ofEpochSecond(local, (int) nano[i], ZoneOffset.UTC);
+        ZoneOffsetTransition change = rules.getTransition(at);
+        before = rules.getOffset(at).getTotalSeconds();
+        after = change == null ? before : change.getOffsetAfter().getTotalSeconds();
+      }
+      boolean later = preferred != null && after < before && preferred[i] == after;
+      toOffset[i] = later ? after : Math.max(before, after);
+      toSecond[i] = local - (later ? after : before);
     }
-    ZoneOffsetTransition change =
-        rules.getTransition(LocalDateTime.ofEpochSecond(local, (int) nano, ZoneOffset.UTC));
-    return change != null && change.isOverlap()
-        && change.getOffsetAfter().getTotalSeconds() == offset;
-  }
-
-  // The nanosecond counts for rules that are not served: where the windows of two changes overlap,
-  // ZoneRules compares a local time with the end of the first before it looks at the second.
-
-  private long offsetOf(long local, long nano) {
-    if (zone.served()) {
-      return zone.offsetOf(local);
-    }
-    LocalDateTime at = LocalDateTime.ofEpochSecond(local, (int) nano, ZoneOffset.UTC);
-    ZoneOffsetTransition change = rules.getTransition(at);
-    ZoneOffset offset =
-        change != null && change.isGap() ? change.getOffsetAfter() : rules.getOffset(at);
-    return offset.getTotalSeconds();
-  }
-
-  /** {@code ZoneRules.getOffset} of a local time is the offset before the change in both cases. */
-  private long instantOf(long local, long nano) {
-    return zone.served() ? zone.instantOf(Resolve.EARLIER, local, 0)
-        : local - rules.getOffset(LocalDateTime.ofEpochSecond(local, (int) nano, ZoneOffset.UTC))
-            .getTotalSeconds();
   }
 
   // The loops over whole vectors, as in InstantVector. They are for one rule, since C2 stops

@@ -395,10 +395,12 @@ public final class ZoneData {
         && loOf(r) <= local && secondsOf(r + 1) > secondsOf(r);
   }
 
-  /** The offset that one local time has once it is moved out of a gap. */
-  int offsetOf(long local) {
-    long r = localRank(local);
-    return secondsOf(insideGap(local) ? r + 1 : r);
+  /**
+   * The offset after the change whose gap or overlap {@code local} is in, or the one in force if it
+   * is in neither; {@code r} is its {@link #localRank}.
+   */
+  int secondsAfterWindow(long r, long local) {
+    return secondsOf((block > 0 || r < at.length) && loOf(r) <= local ? r + 1 : r);
   }
 
   /**
