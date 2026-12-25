@@ -51,8 +51,9 @@ the release commit is one too. On a branch from `origin/main`:
 2. `CHANGELOG.md`: the lines under `Unreleased` move under `## [0.1.0] - <date>`, an empty
    `Unreleased` stays above, and the file ends with
    `[0.1.0]: https://github.com/vecbricks/vechrono/releases/tag/v0.1.0`.
-3. `README.md`: the version of the dependency, the table of methods, and the results. Nothing may
-   be left open: `grep -n '\[\[' README.md` finds nothing.
+3. `README.md`: the version of the dependency and the table of methods. For 0.1.0, take out the
+   paragraph that says it is not released, and add a section "Speed", whose numbers link to their
+   files under `bench/results/`. `grep -n 'not released' README.md` then finds nothing.
 
 Build what a release builds, unsigned, and check it as a consumer has it:
 

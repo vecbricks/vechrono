@@ -59,6 +59,9 @@ nano[i] = Math.floorMod(micros[i], 1_000_000L) * 1_000L;
 
 ## Using it
 
+**0.1.0 is not released yet**, so Maven Central does not have it. Until then, build it from source
+(below).
+
 ```xml
 <dependency>
   <groupId>io.github.vecbricks</groupId>
@@ -105,10 +108,6 @@ value. They also have forms for microseconds, and for one long of nanoseconds.
   `until`. They come in later releases; `PLAN.md`, "Scope, in order", has the order.
 - **Other types:** no arrays of `LocalDate`, `LocalTime`, `OffsetDateTime` or `Duration`.
 - **Parsing and formatting** are not planned.
-
-## Speed
-
-[[RESULTS]]
 
 ## The contract
 
