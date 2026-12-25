@@ -48,6 +48,7 @@ class PlantedFaultTest {
     CATCHERS.putAll(ToInstantKeptTest.faultCatchers());
     CATCHERS.putAll(TableTest.faultCatchers());
     CATCHERS.putAll(PlusNanosTest.faultCatchers());
+    CATCHERS.putAll(SplitNanosTest.faultCatchers());
   }
 
   /**

@@ -445,6 +445,26 @@ public final class VChrono {
     return whereLive(epochNano, plusNanosOneLong(epochNano, deltaNanos), live);
   }
 
+  /**
+   * The whole seconds of a count of nanoseconds, {@code Math.floorDiv(nanos, 1_000_000_000L)}, over
+   * every long. With {@link #splitNanosNano} it makes the two words of a delta, or of a value, from
+   * a count.
+   */
+  public static LongVector splitNanos(LongVector nanos) {
+    Objects.requireNonNull(nanos, "nanos");
+    return SplitNanos.second(nanos);
+  }
+
+  /**
+   * The nanosecond of the second, {@code Math.floorMod(nanos, 1_000_000_000L)}, given the seconds
+   * that {@link #splitNanos} makes of the same count.
+   */
+  public static LongVector splitNanosNano(LongVector nanos, LongVector second) {
+    Objects.requireNonNull(nanos, "nanos");
+    Objects.requireNonNull(second, "second");
+    return SplitNanos.nano(nanos, second);
+  }
+
   private static LongVector firstOfSum(LongVector first, LongVector nano, LongVector delta,
       LongVector deltaNano, long unit) {
     Objects.requireNonNull(nano, "nano");
