@@ -95,7 +95,9 @@ class LocalDateTimeVectorTest {
     }
     assertSame(to, LocalDateTimeVector.ofEpochSecond(second, nano, offset, valid, to));
     holds(want, to);
-    back(second, want, to.toEpochSecond(offset, valid));
+    if (valid == null) {
+      back(second, want, to.toEpochSecond(offset));
+    }
     back(second, want, to.toEpochSecond(offset, valid, new long[length]));
     // Into its own words.
     back(second, want, to.toEpochSecond(offset, valid, to.secondArray()));
@@ -190,7 +192,7 @@ class LocalDateTimeVectorTest {
       refused("row 1, 0 s and 0 ns, offset " + bad + " s: ", e,
           () -> LocalDateTimeVector.ofEpochSecond(new long[2], new long[2], offset));
       refused("row 1, offset " + bad + " s: ", e, () -> made(2).toEpochSecond(offset));
-      made(2).toEpochSecond(offset, new long[] {1});
+      made(2).toEpochSecond(offset, new long[] {1}, new long[2]);
       LocalDateTimeVector.wrap(new long[2], new long[2], new long[] {1}).toEpochSecond(offset);
     }
     for (long bad : new long[] {-1, 1_000_000_000, 1L << 32, Long.MIN_VALUE}) {
@@ -242,6 +244,6 @@ class LocalDateTimeVectorTest {
     refused("a bitmap of 1", e, () -> LocalDateTimeVector.wrap(many, many, one));
     refused("a bitmap of 1", e, () -> LocalDateTimeVector.ofEpochSecond(many, many, utc, one));
     refused("a bitmap of 1", e, () -> LocalDateTimeVector.ofEpochSecond(many, many, many, one));
-    refused("a bitmap of 1", e, () -> made(65).toEpochSecond(many, one));
+    refused("a bitmap of 1", e, () -> made(65).toEpochSecond(many, one, many));
   }
 }

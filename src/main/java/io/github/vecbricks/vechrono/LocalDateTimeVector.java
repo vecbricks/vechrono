@@ -201,15 +201,14 @@ public final class LocalDateTimeVector {
 
   /** {@code LocalDateTime.toEpochSecond} of each row, with an offset of its own. */
   public long[] toEpochSecond(long[] offset) {
-    return toEpochSecond(offset, null);
+    return toEpochSecond(offset, null, new long[length()]);
   }
 
-  /** As {@link #toEpochSecond(long[])}, where {@code valid} is the bitmap of {@code offset}. */
-  public long[] toEpochSecond(long[] offset, long[] valid) {
-    return toEpochSecond(offset, valid, new long[length()]);
-  }
-
-  /** As {@link #toEpochSecond(long[], long[])}, into {@code result}; {@code valid} may be null. */
+  /**
+   * As {@link #toEpochSecond(long[])}, into {@code result}, where {@code valid} is the bitmap of
+   * {@code offset}, or null when each is valid. There is no form with two arrays, since the second
+   * could be read as either.
+   */
   public long[] toEpochSecond(long[] offset, long[] valid, long[] result) {
     Rows.requireLength("offset", offset.length, length());
     Rows.requireValid(valid, length());
