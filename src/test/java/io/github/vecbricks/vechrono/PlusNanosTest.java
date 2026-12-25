@@ -42,7 +42,7 @@ class PlusNanosTest {
     return catchers;
   }
 
-  private static LongVector first(Shape shape, LongVector x, LongVector n, LongVector d,
+  static LongVector first(Shape shape, LongVector x, LongVector n, LongVector d,
       LongVector dn, VectorMask<Long> live) {
     return switch (shape) {
       case SECONDS -> live == null ? VChrono.plusNanos(x, n, d, dn)
@@ -54,7 +54,7 @@ class PlusNanosTest {
     };
   }
 
-  private static LongVector second(
+  static LongVector second(
       Shape shape, LongVector n, LongVector dn, VectorMask<Long> live) {
     return switch (shape) {
       case SECONDS -> live == null ? VChrono.plusNanosNano(n, dn)
