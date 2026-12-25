@@ -194,8 +194,9 @@ class OffsetAtOverlapTest {
   }
 
   /** What the Javadoc of both methods says, and of a gap what {@code asJavaTime} shows. */
-  private static long expected(ZoneRules rules, Resolve rule, long local, long held) {
-    var change = rules.getTransition(LocalDateTime.ofEpochSecond(local, 0, ZoneOffset.UTC));
+  private static long expected(ZoneRules rules, Resolve rule, long local, long nano, long held) {
+    var change =
+        rules.getTransition(LocalDateTime.ofEpochSecond(local, (int) nano, ZoneOffset.UTC));
     if (change == null || change.isGap() && rule == Resolve.EARLIER) {
       return held;
     }
@@ -208,7 +209,8 @@ class OffsetAtOverlapTest {
       var got = in.atOverlap(rule, rules, new ZonedDateTimeVector(in.length()));
       for (int i = 0; i < in.length(); i++) {
         long local = in.secondArray()[i] + in.offsetArray()[i];
-        long offset = expected(rules, rule, local, in.offsetArray()[i]);
+        long offset =
+            expected(rules, rule, local, in.nanoArray()[i], in.offsetArray()[i]);
         assertEquals(offset, got.offsetArray()[i], rule + ", row " + i);
         assertEquals(local - offset, got.secondArray()[i], rule + ", row " + i);
       }
@@ -235,6 +237,22 @@ class OffsetAtOverlapTest {
                 .toInstant(ZoneOffset.UTC))))).toArray());
     checkRules(new ZonedDateTimeVector(in.length()).set(in, null, rules), rules);
     assertEquals(Form.ROWS, Rows.workspace().instants.form());
+  }
+
+  @Test
+  void theNanosecondCountsWhereWindowsOverlap() {
+    ZoneRules rules = LocalAtZoneTest.windowsOverlap(LocalTime.of(20, 0));
+    assertFalse(Zones.of(rules).served());
+    long end = LocalDateTime.of(2020, 12, 11, 19, 15, 49).toEpochSecond(ZoneOffset.UTC);
+    var in = new ZonedDateTimeVector(4);
+    for (int i = 0; i < 4; i++) {
+      in.offsetArray()[i] = i < 2 ? 21_600 : 14_400;
+      in.secondArray()[i] = end - in.offsetArray()[i];
+      in.nanoArray()[i] = i % 2;
+    }
+    checkRules(in, rules);
+    var later = in.atOverlap(Resolve.LATER, rules, new ZonedDateTimeVector(4));
+    assertArrayEquals(new long[] {21_600, 14_400, 14_400, 14_400}, later.offsetArray());
   }
 
   @Test

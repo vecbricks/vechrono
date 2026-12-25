@@ -118,7 +118,7 @@ final class ZoneInstants {
         if (Rows.isValid(valid, i)) {
           long local = second[i] + offset[i];
           long to = zone.served() ? zone.offsetAtOverlap(rule, local, offset[i])
-              : offsetAtOverlap(rule, local, offset[i]);
+              : offsetAtOverlap(rule, local, nano[i], offset[i]);
           toOffset[i] = to;
           toSecond[i] = local - to;
         }
@@ -137,9 +137,9 @@ final class ZoneInstants {
   }
 
   /** As {@link ZoneData#offsetAtOverlap}, from the rules of a zone that is not served. */
-  private long offsetAtOverlap(Resolve rule, long local, long held) {
+  private long offsetAtOverlap(Resolve rule, long local, long nano, long held) {
     ZoneOffsetTransition change =
-        rules.getTransition(LocalDateTime.ofEpochSecond(local, 0, ZoneOffset.UTC));
+        rules.getTransition(LocalDateTime.ofEpochSecond(local, (int) nano, ZoneOffset.UTC));
     if (change == null || change.isGap() && rule == Resolve.EARLIER) {
       return held;
     }
