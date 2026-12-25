@@ -98,13 +98,17 @@ public final class ZoneTable {
     return new ZoneTable(zone, unit);
   }
 
-  /** Whether {@code zone} has a table for instants in seconds. */
+  /**
+   * Whether {@code zone} has a table for instants in seconds. The first call for a zone builds it.
+   *
+   * @throws IllegalArgumentException if the zone is not served
+   */
   public static boolean has(ZoneData zone) {
     ZoneSteps.requireServed(zone);
     return zone.table(Unit.SECONDS).clash == null;
   }
 
-  /** Whether {@code zone} has a table for instants in microseconds. */
+  /** As {@link #has}, for instants in microseconds. */
   public static boolean hasMicros(ZoneData zone) {
     ZoneSteps.requireServed(zone);
     return zone.table(Unit.MICROS).clash == null;
@@ -127,7 +131,7 @@ public final class ZoneTable {
     return existing(zone, Unit.MICROS);
   }
 
-  /** Whether {@code zone} has a table for instants of one long of nanoseconds. */
+  /** As {@link #has}, for instants of one long of nanoseconds. */
   public static boolean hasNanos(ZoneData zone) {
     ZoneSteps.requireServed(zone);
     return zone.table(Unit.NANOS).clash == null;
@@ -148,6 +152,7 @@ public final class ZoneTable {
     return table;
   }
 
+  /** The unit of the instants this is for. */
   public Unit unit() {
     return unit;
   }

@@ -22,8 +22,8 @@ import jdk.incubator.vector.VectorMask;
  * method for each. A method with {@code Micros} in its name is for values of microseconds and the
  * nanoseconds within the microsecond.
  *
- * <p>A method whose name ends in {@code Nanos}, {@code plusNanos} aside, is for values of one long
- * of nanoseconds, which holds the years 1677 to 2262 and has no second word.
+ * <p>A method whose name ends in {@code Nanos}, {@code plusNanos} and {@code splitNanos} aside, is
+ * for values of one long of nanoseconds, which holds the years 1677 to 2262 and has no second word.
  *
  * <p>A vector of any species of 128 bits or more is taken, and one of the same species returned.
  * A lane outside the range that its steps were made for has an unspecified value; nothing is
