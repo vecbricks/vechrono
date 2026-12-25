@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.Month;
+import java.time.Year;
 import java.time.ZoneOffset;
 import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneOffsetTransitionRule;
@@ -136,6 +137,13 @@ final class ZoneFixtures {
             TimeDefinition.WALL, ZoneOffset.UTC, five, ZoneOffset.UTC),
         ZoneOffsetTransitionRule.of(Month.OCTOBER, 1, null, LocalTime.NOON, false,
             TimeDefinition.WALL, ZoneOffset.UTC, ZoneOffset.UTC, five)));
+  }
+
+  /** Yearly rules whose cycle of 400 years ends past the last year of java.time. */
+  static ZoneRules cyclePastTheLastYear() {
+    var stored =
+        ZoneOffsetTransition.of(LocalDateTime.of(Year.MAX_VALUE - 399, 10, 28, 3, 0), DST, STD);
+    return ZoneRules.of(STD, DST, List.of(), List.of(stored), List.of(MARCH, JUNE, OCTOBER));
   }
 
   // ---------------------------------------------------------------------------------------------
