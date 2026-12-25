@@ -185,6 +185,20 @@ final class ZoneFixtures {
         .toList();
   }
 
+  /** The steps of a range of seconds, both ends included; a count of -1 is the least. */
+  static ZoneSteps zoneSteps(ZoneData zone, Shape shape, long least, long greatest, int count) {
+    long from = Math.multiplyExact(least, shape.perSecond);
+    long to = Math.multiplyExact(greatest, shape.perSecond) + shape.perSecond - 1;
+    return switch (shape) {
+      case SECONDS -> count < 0 ? ZoneSteps.of(zone, from, to)
+          : ZoneSteps.of(zone, from, to, count);
+      case MICROS -> count < 0 ? ZoneSteps.ofMicros(zone, from, to)
+          : ZoneSteps.ofMicros(zone, from, to, count);
+      case NANOS -> count < 0 ? ZoneSteps.ofNanos(zone, from, to)
+          : ZoneSteps.ofNanos(zone, from, to, count);
+    };
+  }
+
   /** The steps of a range of local seconds, both ends included; a count of -1 is the least. */
   static LocalSteps localSteps(
       ZoneData zone, Shape shape, Resolve rule, long least, long greatest, int count) {
