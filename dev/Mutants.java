@@ -141,6 +141,9 @@ final class Mutants {
     int all = args[0].startsWith(VECTOR)
         ? tokens(args[0].substring(VECTOR.length()).split(","), candidates, files)
         : survivorsOfPit(Path.of(args[0]), candidates, files);
+    if (all == 0) {
+      throw new IllegalStateException("nothing to change in " + args[0]);
+    }
     var survivors = new ArrayList<Mutant>();
     try (var pool = Executors.newFixedThreadPool(Integer.parseInt(args[2]))) {
       var runs = pool.invokeAll(candidates.stream()
