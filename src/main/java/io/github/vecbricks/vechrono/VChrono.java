@@ -177,13 +177,11 @@ public final class VChrono {
   /**
    * The instant of each local time under the rule of {@code steps}: for {@link Resolve#EARLIER} as
    * {@code local.atZone(zone).toInstant()} gives it, for {@link Resolve#LATER} as {@code
-   * local.atZone(zone).withLaterOffsetAtOverlap().toInstant()} does, and for {@link
-   * Resolve#GAP_END} a local time in a gap is the instant the gap ends. That instant is a whole
-   * second, so under {@code GAP_END} the caller sets the second word to 0 in the lanes of {@link
-   * #insideGap}.
+   * local.atZone(zone).withLaterOffsetAtOverlap().toInstant()} does. The other rules have methods
+   * of their own, {@link #toInstantGapEnd} and {@link #toInstantKept}, since a loop that chose
+   * between two rules would allocate its vectors.
    *
-   * @throws IllegalArgumentException if {@code steps} is for {@link Resolve#KEPT}, or not in
-   *     seconds
+   * @throws IllegalArgumentException if {@code steps} is for another rule, or not in seconds
    */
   public static LongVector toInstant(LongVector localSecond, LocalSteps steps) {
     Objects.requireNonNull(localSecond, "localSecond");
@@ -227,13 +225,70 @@ public final class VChrono {
   }
 
   private static LongVector resolve(LongVector local, LocalSteps steps) {
-    return switch (steps.rule()) {
-      // The steps of LATER differ in a threshold alone.
-      case EARLIER, LATER -> ToInstant.earlier(local, steps);
-      case GAP_END -> ToInstant.gapEnd(local, steps);
-      case KEPT ->
-          throw new IllegalArgumentException("toInstant does not take KEPT: use toInstantKept");
-    };
+    // The steps of LATER differ in a threshold alone.
+    if (steps.rule() == Resolve.GAP_END || steps.rule() == Resolve.KEPT) {
+      throw new IllegalArgumentException("toInstant does not take " + steps.rule() + ": use "
+          + (steps.rule() == Resolve.KEPT ? "toInstantKept" : "toInstantGapEnd"));
+    }
+    return ToInstant.earlier(local, steps);
+  }
+
+  /**
+   * The instant of each local time under {@link Resolve#GAP_END}: a local time in a gap is the
+   * instant the gap ends, and any other is as in {@link #toInstant(LongVector, LocalSteps)} for
+   * {@link Resolve#EARLIER}. The instant a gap ends is a whole second, so the caller sets the
+   * second word to 0 in the lanes of {@link #insideGap}.
+   *
+   * @throws IllegalArgumentException if {@code steps} is for another rule, or not in seconds
+   */
+  public static LongVector toInstantGapEnd(LongVector localSecond, LocalSteps steps) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    requireUnit(steps, ZoneSteps.Unit.SECONDS);
+    requireGapEnd("toInstantGapEnd", steps);
+    return ToInstant.gapEnd(localSecond, steps);
+  }
+
+  /** As {@link #toInstantGapEnd(LongVector, LocalSteps)}, for the lanes set in {@code live}. */
+  public static LongVector toInstantGapEnd(
+      LongVector localSecond, LocalSteps steps, VectorMask<Long> live) {
+    Objects.requireNonNull(live, "live");
+    return keepOthers(localSecond, toInstantGapEnd(localSecond, steps), live);
+  }
+
+  /** As {@link #toInstantGapEnd(LongVector, LocalSteps)}, in microseconds. */
+  public static LongVector toInstantGapEndMicros(LongVector localMicro, LocalSteps steps) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    requireUnit(steps, ZoneSteps.Unit.MICROS);
+    requireGapEnd("toInstantGapEnd", steps);
+    return ToInstant.gapEnd(localMicro, steps);
+  }
+
+  /** The same as {@link #toInstantGapEndMicros(LongVector, LocalSteps)} for the live lanes. */
+  public static LongVector toInstantGapEndMicros(
+      LongVector localMicro, LocalSteps steps, VectorMask<Long> live) {
+    Objects.requireNonNull(live, "live");
+    return keepOthers(localMicro, toInstantGapEndMicros(localMicro, steps), live);
+  }
+
+  /** As {@link #toInstantGapEnd(LongVector, LocalSteps)}, in nanoseconds. */
+  public static LongVector toInstantGapEndNanos(LongVector localNano, LocalSteps steps) {
+    Objects.requireNonNull(localNano, "localNano");
+    requireUnit(steps, ZoneSteps.Unit.NANOS);
+    requireGapEnd("toInstantGapEnd", steps);
+    return ToInstant.gapEnd(localNano, steps);
+  }
+
+  /** The same as {@link #toInstantGapEndNanos(LongVector, LocalSteps)} for the live lanes. */
+  public static LongVector toInstantGapEndNanos(
+      LongVector localNano, LocalSteps steps, VectorMask<Long> live) {
+    Objects.requireNonNull(live, "live");
+    return keepOthers(localNano, toInstantGapEndNanos(localNano, steps), live);
+  }
+
+  private static void requireGapEnd(String form, LocalSteps steps) {
+    if (steps.rule() != Resolve.GAP_END) {
+      throw new IllegalArgumentException(form + " takes GAP_END steps, not " + steps.rule());
+    }
   }
 
   /**
@@ -245,9 +300,7 @@ public final class VChrono {
   public static VectorMask<Long> insideGap(LongVector local, LocalSteps steps) {
     Objects.requireNonNull(local, "local");
     Objects.requireNonNull(steps, "steps");
-    if (steps.rule() != Resolve.GAP_END) {
-      throw new IllegalArgumentException("insideGap takes GAP_END steps, not " + steps.rule());
-    }
+    requireGapEnd("insideGap", steps);
     return ToInstant.insideGap(local, steps);
   }
 

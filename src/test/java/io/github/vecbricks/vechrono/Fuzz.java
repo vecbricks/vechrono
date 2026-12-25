@@ -495,14 +495,8 @@ final class Fuzz {
       return LongVector.fromArray(species, in.second(), i)
           .blend(0, live == null ? gap : gap.and(live));
     };
-    check(random, form, in, second, expected, (x, i, live) -> switch (shape) {
-      case SECONDS -> live == null
-          ? VChrono.toInstant(x, steps) : VChrono.toInstant(x, steps, live);
-      case MICROS -> live == null
-          ? VChrono.toInstantMicros(x, steps) : VChrono.toInstantMicros(x, steps, live);
-      case NANOS -> live == null
-          ? VChrono.toInstantNanos(x, steps) : VChrono.toInstantNanos(x, steps, live);
-    });
+    check(random, form, in, second, expected,
+        (x, i, live) -> ZoneFixtures.toInstant(x, steps, live));
     for (boolean noMask : arms(steps)) {
       arm(form + (noMask ? ", signs" : ", compares"), in, expected, (x, i, live) ->
           rule == Resolve.GAP_END ? ToInstant.gapEnd(x, steps, noMask)

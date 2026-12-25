@@ -2,7 +2,14 @@
 # <class>.<method> <PIT's name for the change> | <the source line>, once for each such change.
 
 # A form reads the numbers of its own count of steps and no others.
-LocalSteps.make VoidMethodCall | Arrays.fill(args, Long.MAX_VALUE);
+LocalSteps.make VoidMethodCall | Arrays.fill(args, greatest + 1);
+LocalSteps.make Math | Arrays.fill(args, greatest + 1);
+
+# Only GAP_END and KEPT read a second threshold.
+LocalSteps.make Math | width == 2 ? greatest + 1 : scaled(filled[from + 1], greatest, unit);
+
+# To take 2^63 from a long and to add it give the same bits.
+LocalSteps.<init> Math | this.h0 = hi0 - Long.MIN_VALUE;
 
 # An even i is never past the steps, so i == 2 * steps decides nothing.
 ZoneSteps.args ConditionalsBoundary | boolean none = i % 2 == 1 && (i > 2 * steps || args[i] == Long.MAX_VALUE);

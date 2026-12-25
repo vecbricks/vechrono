@@ -83,9 +83,17 @@ public class ToInstantBenchmark {
   }
 
   @CompilerControl(CompilerControl.Mode.INLINE)
-  private long[] publicForm(VectorSpecies<Long> species, LocalSteps steps) {
+  private long[] earlierForm(VectorSpecies<Long> species) {
     for (int i = 0; i < SIZE; i += species.length()) {
-      VChrono.toInstant(LongVector.fromArray(species, in, i), steps).intoArray(out, i);
+      VChrono.toInstant(LongVector.fromArray(species, in, i), earlier).intoArray(out, i);
+    }
+    return out;
+  }
+
+  @CompilerControl(CompilerControl.Mode.INLINE)
+  private long[] gapEndForm(VectorSpecies<Long> species) {
+    for (int i = 0; i < SIZE; i += species.length()) {
+      VChrono.toInstantGapEnd(LongVector.fromArray(species, in, i), gapEnd).intoArray(out, i);
     }
     return out;
   }
@@ -94,36 +102,38 @@ public class ToInstantBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(SIZE)
   public long[] earlier256() {
-    return publicForm(S256, earlier);
+    return earlierForm(S256);
   }
 
   @Benchmark
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(SIZE)
   public long[] earlierPreferred() {
-    return publicForm(PREFERRED, earlier);
+    return earlierForm(PREFERRED);
   }
 
   @Benchmark
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(SIZE)
   public long[] gapEnd256() {
-    return publicForm(S256, gapEnd);
+    return gapEndForm(S256);
   }
 
   @Benchmark
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(SIZE)
   public long[] gapEndPreferred() {
-    return publicForm(PREFERRED, gapEnd);
+    return gapEndForm(PREFERRED);
   }
 
-  /** One lane in ten is not live. */
-  @CompilerControl(CompilerControl.Mode.INLINE)
-  private long[] maskedForm(LocalSteps steps) {
+  /** One lane in ten is not live, here and in the other masked rows. */
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long[] maskedEarlierPreferred() {
     for (int i = 0; i < SIZE; i += PREFERRED.length()) {
       VectorMask<Long> mask = VectorMask.fromArray(PREFERRED, live, i);
-      VChrono.toInstant(LongVector.fromArray(PREFERRED, in, i), steps, mask).intoArray(out, i);
+      VChrono.toInstant(LongVector.fromArray(PREFERRED, in, i), earlier, mask).intoArray(out, i);
     }
     return out;
   }
@@ -131,15 +141,13 @@ public class ToInstantBenchmark {
   @Benchmark
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(SIZE)
-  public long[] maskedEarlierPreferred() {
-    return maskedForm(earlier);
-  }
-
-  @Benchmark
-  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
-  @OperationsPerInvocation(SIZE)
   public long[] maskedGapEndPreferred() {
-    return maskedForm(gapEnd);
+    for (int i = 0; i < SIZE; i += PREFERRED.length()) {
+      VectorMask<Long> mask = VectorMask.fromArray(PREFERRED, live, i);
+      VChrono.toInstantGapEnd(LongVector.fromArray(PREFERRED, in, i), gapEnd, mask)
+          .intoArray(out, i);
+    }
+    return out;
   }
 
   @CompilerControl(CompilerControl.Mode.INLINE)
