@@ -40,15 +40,30 @@ def slug(model):
     return re.sub(r"[^a-z0-9]+", "-", model.lower()).strip("-") or "unknown"
 
 
+def host():
+    """The CPU's short name. GitHub's EPYC 9V74 comes with AVX-512 and, rarely, without."""
+    name = slug(cpuinfo("model name"))
+    without = name == "epyc9v74" and "avx512f" not in cpuinfo("flags").split()
+    return name + "-avx2" if without else name
+
+
 def cpuinfo(field):
     with open("/proc/cpuinfo", encoding="utf-8") as f:
         return next((line.split(":", 1)[1].strip() for line in f if line.startswith(field)), "")
 
 
-def output(*command, stdin=None):
+def output(*command, stdin=None, stderr=subprocess.STDOUT):
     done = subprocess.run(command, input=stdin, check=True, text=True, stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT)
+                          stderr=stderr)
     return done.stdout.strip()
+
+
+def tzdb():
+    # The first jshell of a machine logs to stderr that it made its preferences.
+    version = output("jshell", "-s", "-", stdin=TZDB, stderr=None)
+    if not re.fullmatch(r"\d{4}[a-z]+", version):
+        sys.exit(f"record.py: '{version}' is no tzdb version")
+    return version
 
 
 def header(jmh, jvm_args):
@@ -61,14 +76,14 @@ def header(jmh, jvm_args):
     now = datetime.datetime.now(datetime.timezone.utc)
     return "\n".join([
         f"# Date: {now:%Y-%m-%d %H:%M} UTC",
-        f"# Host: {slug(cpuinfo('model name'))}",
+        f"# Host: {host()}",
         f"# CPU: {cpuinfo('model name')}, {os.cpu_count()} threads",
         "# CPU flags: " + " ".join(f for f in cpuinfo("flags").split() if f.startswith("avx")),
         f"# Vectors: {vector}",
         f"# Commit: {env('GITHUB_SHA')} ({env('GITHUB_REF_NAME')})",
         f"# Run: {run}",
         f"# JDK: {output('java', '-version').splitlines()[-1]}",
-        f"# tzdb: {output('jshell', '-s', '-', stdin=TZDB)}",
+        f"# tzdb: {tzdb()}",
         f"# Kernel: {platform.release()}",
         "# Load at start: " + " ".join(f"{load:.2f}" for load in os.getloadavg()),
         f"# Command: mvn -Pjmh test-compile exec:exec -Djmh.args='{jmh}'",
@@ -112,7 +127,7 @@ def main():
         keep.add_argument(argument)
     args = parser.parse_args()
     if args.command == "host":
-        print(slug(cpuinfo("model name")))
+        print(host())
     elif args.command == "header":
         print(header(args.jmh, args.jvm_args))
     else:
