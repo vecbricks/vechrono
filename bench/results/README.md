@@ -51,9 +51,10 @@ compare the two directions of `java.time`.
 | a plain loop over longs | 0.37 | 0.33 | 0.43 |
 | `plusNanos` | 0.26 | 0.34 | 0.43 |
 
-Half of these sums carry. C2 makes vectors of the plain loop too, and in the last two columns it is
-as fast as `plusNanos`. The first column does not rank the two: the loop's two runs took 0.29 and
-0.45, and 0.37 is their mean.
+Half of these sums carry. C2 makes vectors of the plain loop too, and on the Xeon it is as fast as
+`plusNanos`. The columns of the EPYC 9V74 do not rank the two, since each number is the mean of two
+runs that differ: at 512 bits the loop took 0.29 and 0.45, and at 128 bits `plusNanos` took 0.50
+and 0.36.
 
 ## Long ranges, by the table
 
