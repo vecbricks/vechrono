@@ -34,6 +34,8 @@ lane's value is unspecified, and nothing is checked or thrown.
   `getNano` of `LocalDateTime`.
 - `InstantVector`, an array of instants with `ofEpochSecond`, `plusSeconds`, `plusNanos` and the
   getters of `Instant`, its exceptions, and a bitmap of the rows that are valid.
+- `ZonedDateTimeVector`, an array of date-times in one zone with the getters of `ZonedDateTime`,
+  `toInstant` and `toLocalDateTime`. `InstantVector.atZone` makes one.
 - `VChrono.splitNanos` and `splitNanosNano`, the seconds and the nanosecond of a count of
   nanoseconds.
 - The same for values of one long of nanoseconds: the conversions of `VChrono` whose names end in
