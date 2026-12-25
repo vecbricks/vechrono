@@ -105,6 +105,48 @@ class ZoneDataTest {
         + " stored changes with equal offsets, " + compared + " lookups");
   }
 
+  /** The lookups answer on a refused entry too, so the other tests would not see a refusal. */
+  @Test
+  void everyMadeUpSetIsServed() {
+    ZoneFixtures.eachSet(ZoneFixtures.sets(), (set, wrong) -> {
+      ZoneData data = ZoneData.build(set.rules());
+      if (!data.served()) {
+        wrong.add(data.check().failure());
+      }
+    });
+    // The stored change, July of 2000, and 400 years of two.
+    assertEquals(802, ZoneData.build(ZoneFixtures.storedToNewYear()).size());
+  }
+
+  /** What the build reports of itself, on changes made up here. */
+  @Test
+  void theCheckCounts() {
+    ZoneOffset one = ZoneOffset.ofHours(1);
+    var gap = ZoneOffsetTransition.of(LocalDateTime.of(2000, 3, 26, 2, 0), ZoneOffset.UTC, one);
+    var back = ZoneOffsetTransition.of(LocalDateTime.of(2000, 10, 29, 3, 0), one, ZoneOffset.UTC);
+    var again = ZoneOffsetTransition.of(LocalDateTime.of(2001, 3, 25, 2, 0), ZoneOffset.UTC, one);
+    ZoneData data = ZoneData.build(
+        ZoneRules.of(ZoneOffset.UTC, ZoneOffset.UTC, List.of(), List.of(gap, back, again),
+            List.of()));
+    ZoneData.Check check = data.check();
+    assertEquals(2, check.gaps());
+    assertEquals(1, check.overlaps());
+    // One second before each point and at it: the changes, and both ends of their windows.
+    assertEquals(2 * (3 + 2 * 3), check.compared());
+
+    ZoneData.Check yearly = ZoneData.build(ZoneFixtures.threeRules()).check();
+    int changes = yearly.stored() + yearly.ruleChanges() + 1;
+    // The years' starts too, 401 and 402, and where the three rules' changes of one year begin
+    // and end.
+    assertEquals(2 * (changes + 401 + 2 * changes + 402 + 2 * 3), yearly.compared());
+
+    // A change to the offset already in force is neither, and only a refused entry has one.
+    ZoneData.Check repeated = ZoneData.build(ZoneFixtures.repeatedChange()).check();
+    assertTrue(repeated.failure().startsWith("a change's offset before"), repeated.failure());
+    assertEquals(400, repeated.gaps());
+    assertEquals(401, repeated.overlaps());
+  }
+
   private static void aroundEachChangeBody() {
     ZoneFixtures.eachSet(ZoneFixtures.sets(), (set, wrong) -> {
       ZoneData data = ZoneData.build(set.rules());
@@ -318,9 +360,17 @@ class ZoneDataTest {
         ZoneFixtures.outOfYear(), Instant.parse("2001-01-01T00:00:00Z").getEpochSecond()));
     assertRefused(ZoneFixtures.outOfYear(), "java.time differs at instant");
     assertRefused(ZoneFixtures.outOfOrder(), "changes out of order");
+    ZoneOffset one = ZoneOffset.ofHours(1);
+    var first = LocalDateTime.of(2000, 1, 1, 0, 0);
+    assertRefused(ZoneRules.of(ZoneOffset.UTC, ZoneOffset.UTC, List.of(), List.of(
+        ZoneOffsetTransition.of(first, ZoneOffset.UTC, one),
+        ZoneOffsetTransition.of(first.plusHours(1), one, ZoneOffset.ofHours(2))), List.of()),
+        "changes out of order");
     assertRefused(
         ZoneFixtures.brokenChain(), "a change's offset before is not the offset in force");
     assertRefused(ZoneFixtures.cyclePastTheLastYear(), "java.time threw DateTimeException");
+    assertRefused(ZoneFixtures.gapOverNewYear(), "java.time differs at local time");
+    assertRefused(ZoneFixtures.gapAtTheEndOfTheYear(), "a rule change outside its cycle at");
   }
 
   private static void assertRefused(ZoneRules rules, String reason) {

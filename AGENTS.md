@@ -49,6 +49,10 @@ read it before changing anything. The full plan, with every part's sheet, is Var
   `fault-<name>` that runs the tests tagged `fault` with `-Dvechrono.fault=<name>`, and a catcher
   that requires one named test case to fail by an assertion. The property and the fault names
   are no part of the API.
+- **Mutants.** `dev/mutants.sh` changes the scalar code one step at a time, with PIT, and lists the
+  changes that no test notices. Run it for the classes a change touches. A survivor gets a test,
+  or, if no input can show it, a reason in `dev/mutants.txt`. Look for the input first: five of the
+  first reasons written there were wrong, and each time the input was a zone nobody had made up.
 - **The night.** `nightly.yml` runs `Sweep` over every form in the four settings of CI's rows, on
   every second around every change of every zone, in three shards a setting (the Javadoc of `Sweep`
   has the command for one form by hand). It also runs `Fuzz` for a fixed time with a new seed: every
