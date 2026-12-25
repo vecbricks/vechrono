@@ -194,8 +194,8 @@ if [ -d "$work/javadoc" ]; then
   for source in "$root/src/main/java/$PACKAGE_DIR"/*.java; do
     name="$(basename "$source" .java)"
     grep -qE "^public .*(class|enum|record|interface) $name\\b" "$source" || continue
-    [ -f "$(find "$work/javadoc" -name "$name.html" -path "*/$PACKAGE_DIR/$name.html" | head -n 1)" ] \
-      || fail "the javadoc jar has no page of $name"
+    page="$(find "$work/javadoc" -path "*/$PACKAGE_DIR/$name.html" | head -n 1)"
+    [ -f "$page" ] || fail "the javadoc jar has no page of $name"
   done
 fi
 
