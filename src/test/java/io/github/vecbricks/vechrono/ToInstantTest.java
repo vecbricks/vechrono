@@ -286,6 +286,8 @@ class ToInstantTest {
     ZoneData broken = ZoneData.build(ZoneFixtures.outOfYear());
     refused("the zone is not served: " + broken.check().failure(),
         () -> LocalSteps.of(broken, Resolve.EARLIER, 0, 1));
+    refused("the zone is not served: " + broken.check().failure(),
+        () -> LocalSteps.of(broken, Resolve.EARLIER, 0, 1, 8));
     String room = "a range within 36 hours of an end of a long";
     long margin = 2 * Inputs.MAX_OFFSET;
     long end = Long.MAX_VALUE - margin;

@@ -253,6 +253,8 @@ class TableTest {
     assertFalse(ZoneTable.hasMicros(onlySeconds));
     ZoneData broken = ZoneData.build(ZoneFixtures.outOfYear());
     refused("the zone is not served: " + broken.check().failure(), () -> ZoneTable.has(broken));
+    refused("the zone is not served: " + broken.check().failure(),
+        () -> ZoneTable.hasMicros(broken));
     refused("the table is in MICROS, not SECONDS",
         () -> VChrono.toLocal(x, micros, new int[needs]));
     refused("the table is in SECONDS, not MICROS",

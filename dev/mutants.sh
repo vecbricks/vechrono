@@ -1,0 +1,74 @@
+#!/bin/bash
+#
+# Licensed to the vecbricks contributors under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License. You may obtain a copy of the
+# License at http://www.apache.org/licenses/LICENSE-2.0. Software distributed under the License
+# is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+# express or implied. See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# Changes the scalar code one step at a time, and lists the changes that no test notices.
+#
+#   dev/mutants.sh [<class>...]   the classes to change; the default is every scalar one
+#
+# PIT makes the changes, and runs on each the tests that reach it. Mutants.java then runs every
+# test on each that PIT calls a survivor (it says why). dev/mutants.txt holds the reason for each
+# change that no input can show. The script fails on a survivor without one, and, for all the
+# classes, on a reason without a survivor.
+#
+# PIT and its JUnit plugin come from Maven Central, outside the pom. The JVMs are capped at 128
+# bits, where every form still runs. MUTANTS_THREADS is the number of JVMs at a time (default 4);
+# with 6 on a laptop of 24 threads, all the classes take about an hour.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+PIT=1.30.0
+PLUGIN=1.2.3
+OUT=target/mutants
+SCALAR=(LocalSteps VChrono ZoneData ZoneSteps ZoneTable Zones)
+PACKAGE=io.github.vecbricks.vechrono
+JUNIT=$(sed -n 's|.*<junit.version>\(.*\)</junit.version>.*|\1|p' pom.xml)
+
+[ $# -gt 0 ] || set -- "${SCALAR[@]}"
+rm -rf target/mutants
+mkdir -p "$OUT"
+mvn -B -q --no-transfer-progress test-compile \
+  org.apache.maven.plugins:maven-dependency-plugin:3.9.0:build-classpath \
+  -DincludeScope=test "-Dmdep.outputFile=$OUT/classpath"
+# A pom of its own resolves PIT, so that nothing of it is in the library's.
+cat > "$OUT/pom.xml" <<XML
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>$PACKAGE</groupId><artifactId>mutants</artifactId><version>0</version>
+  <dependencies>
+    <dependency><groupId>org.pitest</groupId><artifactId>pitest-command-line</artifactId>
+      <version>$PIT</version></dependency>
+    <dependency><groupId>org.pitest</groupId><artifactId>pitest-junit5-plugin</artifactId>
+      <version>$PLUGIN</version></dependency>
+    <dependency><groupId>org.junit.platform</groupId>
+      <artifactId>junit-platform-launcher</artifactId><version>$JUNIT</version></dependency>
+  </dependencies>
+</project>
+XML
+mvn -B -q --no-transfer-progress -f "$OUT/pom.xml" \
+  org.apache.maven.plugins:maven-dependency-plugin:3.9.0:build-classpath \
+  "-Dmdep.outputFile=$PWD/$OUT/pit"
+
+targets=()
+for class in "$@"; do
+  targets+=("$PACKAGE.$class" "$PACKAGE.$class\$*")
+done
+jvm=(--add-modules jdk.incubator.vector -XX:MaxVectorSize=16
+  -Djava.util.concurrent.ForkJoinPool.common.parallelism=3)
+jars="$(cat "$OUT/pit"):$(cat "$OUT/classpath")"
+threads="${MUTANTS_THREADS:-4}"
+# A JVM a change: Zones keeps what it built, which a later change would not touch.
+java -cp "$jars" org.pitest.mutationtest.commandline.MutationCoverageReport \
+  --classPath "$PWD/target/test-classes,$PWD/target/classes,${jars//:/,}" \
+  --mutableCodePaths "$PWD/target/classes" --sourceDirs src/main/java \
+  --targetClasses "$(IFS=,; echo "${targets[*]}")" --targetTests "$PACKAGE.*Test" \
+  --excludedGroups fault --mutationUnitSize 1 --threads "$threads" --argLine "${jvm[*]}" \
+  --features +EXPORT --outputFormats XML --timestampedReports false --reportDir "$OUT" \
+  --timeoutConst 20000 --verbosity NO_SPINNER > "$OUT/log" 2>&1 \
+  || { tail -20 "$OUT/log" >&2; exit 1; }
+java -cp "$jars" dev/Mutants.java "$OUT" dev/mutants.txt "$threads" "${jvm[@]}"

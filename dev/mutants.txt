@@ -1,0 +1,43 @@
+# The changes to the scalar code that no input can show (dev/mutants.sh), and why. A line is
+# <class>.<method> <PIT's name for the change> | <the source line>.
+
+# The method below calls make or existing, which checks the zone again; an entry that is not served
+# holds no change, so the count between the two checks is 0.
+LocalSteps.ofMicros VoidMethodCall | ZoneSteps.requireServed(zone);
+LocalSteps.ofNanos VoidMethodCall | ZoneSteps.requireServed(zone);
+
+# A form reads the numbers of its own count of steps and no others.
+LocalSteps.make VoidMethodCall | Arrays.fill(args, Long.MAX_VALUE);
+
+# An even i is never past the steps, so i == 2 * steps decides nothing.
+ZoneSteps.args ConditionalsBoundary | boolean none = i % 2 == 1 && (i > 2 * steps || args[i] == Long.MAX_VALUE);
+
+# At a range of one instant the arm with masks runs in place of the other, with the same answers.
+ZoneSteps.noMaskExact ConditionalsBoundary | return greatest >= least && greatest - least >= 0;
+
+# The last bucket is past the range: only a lane whose answer is not used reads it.
+ZoneTable.fill ConditionalsBoundary | for (int bucket = 0; bucket <= lastBucket; bucket++) {
+# As many buckets, or one more.
+ZoneTable.<init> Math | this.lastBucket = (int) ((limit - 1 - origin) >>> bucketShift) + 1;
+
+# The year begins one or two seconds after the last stored change, or a cycle's years start one
+# earlier: the changes held are the same.
+ZoneData.<init> Math | this.firstYear = LocalDateTime.ofEpochSecond(last + 1, 0, yearOffset).getYear();
+
+# java.time makes no change that leaves the offset as it is.
+ZoneData.build ConditionalsBoundary | gaps += offsets[i + 1] > offsets[i] ? 1 : 0;
+ZoneData.build ConditionalsBoundary | overlaps += offsets[i + 1] < offsets[i] ? 1 : 0;
+
+# The comparisons of the build with java.time overlap, so that a smaller one still refuses what the
+# others see. These are the ones that no rules were found to need: each of the first three changes
+# below gives the same verdicts and reasons on 30 thousand sets of rules made up at random.
+ZoneData.build Math | for (int r = 0; r + 1 < size + (block == 0 ? 0 : 1); r++) {
+ZoneData.sameLocal BooleanTrueReturnVals | return valid.isEmpty() && rules.getTransition(local).toEpochSecond() == data.atOf(r);
+ZoneData.cycleFailure NegateConditionals | for (int i = stored.size(); i < size; i++) {
+ZoneData.cycleFailure ConditionalsBoundary | boolean inCycle = at[i] >= start && at[i] < start + CYCLE_SECONDS;
+ZoneData.cycleFailure EmptyObjectReturnVals | return "a rule change outside its cycle at " + Instant.ofEpochSecond(at[i]);
+ZoneData.instantFailure ConditionalsBoundary | for (long second = point - 1; second <= point && !SKIP_C4; second++) {
+ZoneData.localFailure ConditionalsBoundary | for (long second = point - 1; second <= point; second++) {
+ZoneData.points Math | points[changes + y] = startOf(firstYear + 1 + y);
+ZoneData.localPoints Math | points[2 * changes + y] =
+ZoneData.localPoints Math | int next = 2 * changes + years;
