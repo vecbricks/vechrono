@@ -101,7 +101,6 @@ two lanes.
   `VectorMask<Long>` of the live lanes.
 - `VChrono.splitNanos` and `splitNanosNano`: a count of nanoseconds as seconds and a nanosecond, by
   `floorDiv` and `floorMod`.
-- Still to add, for the upper level: a rule `LATER` beside the three of `Resolve`.
 - `ZoneTable`: the table form, in seconds, micros (`ofMicros`) or nanos (`ofNanos`), a bucket of
   about six days from 1900 to 2100, with the layout Varka's row 686 reads.
 
@@ -184,7 +183,8 @@ For a lane `(s, n)`, `instantOf(s, n)` is `Instant.ofEpochSecond(s, n)` and `loc
 | :--- | :--- |
 | `toLocal` | `LocalDateTime.ofInstant(instantOf(s, n), zone)` |
 | `toInstant`, earlier offset | `localOf(s, n).atZone(zone).toInstant()` |
-| `toInstant`, a gap's end | the gap's instant when `localOf(s, n)` is in a gap, else as above |
+| `toInstant`, later offset | `localOf(s, n).atZone(zone).withLaterOffsetAtOverlap().toInstant()` |
+| `toInstant`, a gap's end | the gap's instant when `localOf(s, n)` is in a gap, else as for the earlier offset |
 | `toInstantKept` | `ZonedDateTime.ofLocal(localOf(s, n), zone, kept).toInstant()` |
 | `plusNanos` | `instantOf(s, n).plusSeconds(ds).plusNanos(dn)`, for a delta of two words `(ds, dn)` |
 

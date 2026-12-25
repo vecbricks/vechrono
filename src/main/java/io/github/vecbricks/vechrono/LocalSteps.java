@@ -138,7 +138,7 @@ public final class LocalSteps {
     ZoneSteps.requireWritten(steps);
     ZoneSteps.requireRoom(least, greatest, unit);
     int width = switch (rule) {
-      case EARLIER -> 2;
+      case EARLIER, LATER -> 2;
       case GAP_END -> 3;
       case KEPT -> 4;
     };
@@ -154,7 +154,7 @@ public final class LocalSteps {
       int to = 1 + WIDTH * i;
       args[to] = scaled(filled[from], greatest, unit);
       args[to + 1] =
-          rule == Resolve.EARLIER ? greatest + 1 : scaled(filled[from + 1], greatest, unit);
+          width == 2 ? greatest + 1 : scaled(filled[from + 1], greatest, unit);
       args[to + 2] = (i == 0 ? args[0] : args[to - 1]) + filled[from + width - 1] * unit.perSecond;
     }
     return new LocalSteps(rule, unit, steps, least, greatest, args);

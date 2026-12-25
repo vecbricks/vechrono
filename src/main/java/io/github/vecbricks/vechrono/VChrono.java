@@ -176,9 +176,11 @@ public final class VChrono {
 
   /**
    * The instant of each local time under the rule of {@code steps}: for {@link Resolve#EARLIER} as
-   * {@code local.atZone(zone).toInstant()} gives it, and for {@link Resolve#GAP_END} a local time
-   * in a gap is the instant the gap ends. That instant is a whole second, so under {@code GAP_END}
-   * the caller sets the second word to 0 in the lanes of {@link #insideGap}.
+   * {@code local.atZone(zone).toInstant()} gives it, for {@link Resolve#LATER} as {@code
+   * local.atZone(zone).withLaterOffsetAtOverlap().toInstant()} does, and for {@link
+   * Resolve#GAP_END} a local time in a gap is the instant the gap ends. That instant is a whole
+   * second, so under {@code GAP_END} the caller sets the second word to 0 in the lanes of {@link
+   * #insideGap}.
    *
    * @throws IllegalArgumentException if {@code steps} is for {@link Resolve#KEPT}, or not in
    *     seconds
@@ -226,10 +228,11 @@ public final class VChrono {
 
   private static LongVector resolve(LongVector local, LocalSteps steps) {
     return switch (steps.rule()) {
-      case EARLIER -> ToInstant.earlier(local, steps);
+      // The steps of LATER differ in a threshold alone.
+      case EARLIER, LATER -> ToInstant.earlier(local, steps);
       case GAP_END -> ToInstant.gapEnd(local, steps);
       case KEPT ->
-          throw new IllegalArgumentException("toInstant takes EARLIER or GAP_END, not KEPT");
+          throw new IllegalArgumentException("toInstant does not take KEPT: use toInstantKept");
     };
   }
 
@@ -248,21 +251,21 @@ public final class VChrono {
     return ToInstant.insideGap(local, steps);
   }
 
-  /** The instant of one local time in seconds, under {@code EARLIER} or {@code GAP_END}. */
+  /** The instant of one local time in seconds, under any rule but {@code KEPT}. */
   public static long toInstant(long localSecond, ZoneData zone, Resolve rule) {
     if (rule == Resolve.KEPT) {
-      throw new IllegalArgumentException("toInstant takes EARLIER or GAP_END, not KEPT");
+      throw new IllegalArgumentException("toInstant does not take KEPT: use toInstantKept");
     }
     ZoneSteps.requireServed(zone);
     return zone.instantOf(rule, localSecond, 0);
   }
 
-  /** The instant of one local time in microseconds, under {@code EARLIER} or {@code GAP_END}. */
+  /** The instant of one local time in microseconds, under any rule but {@code KEPT}. */
   public static long toInstantMicros(long localMicro, ZoneData zone, Resolve rule) {
     return toInstant(localMicro, zone, rule, ZoneSteps.Unit.MICROS);
   }
 
-  /** The instant of one local time in nanoseconds, under {@code EARLIER} or {@code GAP_END}. */
+  /** The instant of one local time in nanoseconds, under any rule but {@code KEPT}. */
   public static long toInstantNanos(long localNano, ZoneData zone, Resolve rule) {
     return toInstant(localNano, zone, rule, ZoneSteps.Unit.NANOS);
   }

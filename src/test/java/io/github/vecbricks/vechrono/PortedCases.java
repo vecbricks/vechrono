@@ -95,6 +95,7 @@ final class PortedCases {
         "java.time at " + local + where());
     Instant instant = local.toInstant(expected);
     resolve(Resolve.EARLIER, local, null, instant, false);
+    resolve(Resolve.LATER, local, null, instant, false);
     resolve(Resolve.GAP_END, local, null, instant, false);
     for (ZoneOffset kept : new ZoneOffset[] {
         null, expected, ZoneOffset.UTC,
@@ -112,6 +113,7 @@ final class PortedCases {
         zone.getRules().getTransition(local), "java.time at " + local + where());
     Instant earlier = local.toInstant(before);
     resolve(Resolve.EARLIER, local, null, earlier, true);
+    resolve(Resolve.LATER, local, null, earlier, true);
     resolve(Resolve.GAP_END, local, null, change, true);
     for (ZoneOffset kept : notValid) {
       resolve(Resolve.KEPT, local, kept, earlier, true);
@@ -125,6 +127,7 @@ final class PortedCases {
         "java.time at " + local + where());
     Instant earlier = local.toInstant(before);
     resolve(Resolve.EARLIER, local, null, earlier, false);
+    resolve(Resolve.LATER, local, null, local.toInstant(after), false);
     resolve(Resolve.GAP_END, local, null, earlier, false);
     resolve(Resolve.KEPT, local, before, earlier, false);
     resolve(Resolve.KEPT, local, after, local.toInstant(after), false);

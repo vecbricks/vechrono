@@ -342,6 +342,16 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-zone.laterAsEarlier</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zone.laterAsEarlier</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-zone.noClamp</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>

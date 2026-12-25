@@ -42,7 +42,8 @@ class ToInstantTest {
   private static final long DAY = 86_400L;
   private static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
   private static final List<Shape> SHAPES = List.of(Shape.values());
-  private static final List<Resolve> RULES = List.of(Resolve.EARLIER, Resolve.GAP_END);
+  private static final List<Resolve> RULES =
+      List.of(Resolve.EARLIER, Resolve.LATER, Resolve.GAP_END);
 
   static Map<String, Executable> faultCatchers() {
     return Map.of("toInstant.gapEndAsEarlier", () -> PlantedFaultTest.assertCaught(
@@ -106,8 +107,8 @@ class ToInstantTest {
       }
       for (int i = 0; i < arm.length; i += species.length()) {
         var x = LongVector.fromArray(species, in.first(), i);
-        (steps.rule() == Resolve.EARLIER ? ToInstant.earlier(x, steps, noMask)
-            : ToInstant.gapEnd(x, steps, noMask)).intoArray(arm, i);
+        (steps.rule() == Resolve.GAP_END ? ToInstant.gapEnd(x, steps, noMask)
+            : ToInstant.earlier(x, steps, noMask)).intoArray(arm, i);
       }
       assertArrayEquals(got.first(), arm, () -> "with no mask: " + noMask + ", " + zone);
     }
@@ -145,6 +146,12 @@ class ToInstantTest {
   @EnumSource(VectorWidth.class)
   void earlierAtEveryWindow(VectorWidth width) {
     atEveryWindowBody(width.species(), Resolve.EARLIER);
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void laterAtEveryWindow(VectorWidth width) {
+    atEveryWindowBody(width.species(), Resolve.LATER);
   }
 
   @ParameterizedTest
@@ -348,8 +355,8 @@ class ToInstantTest {
           var x = LongVector.broadcast(width.species(), second);
           var expected = x.sub(data.secondsOf(0));
           for (boolean noMask : new boolean[] {false, true}) {
-            assertEquals(expected, rule == Resolve.EARLIER ? ToInstant.earlier(x, steps, noMask)
-                : ToInstant.gapEnd(x, steps, noMask), set.id());
+            assertEquals(expected, rule == Resolve.GAP_END ? ToInstant.gapEnd(x, steps, noMask)
+                : ToInstant.earlier(x, steps, noMask), set.id());
           }
         }
       }
@@ -400,8 +407,8 @@ class ToInstantTest {
         long[] out = new long[in.length];
         var x = LongVector.fromArray(width.species(), in, 0);
         for (boolean noMask : new boolean[] {false, steps.noMaskExact}) {
-          (rule == Resolve.EARLIER ? ToInstant.earlier(x, steps, noMask)
-              : ToInstant.gapEnd(x, steps, noMask)).intoArray(out, 0);
+          (rule == Resolve.GAP_END ? ToInstant.gapEnd(x, steps, noMask)
+              : ToInstant.earlier(x, steps, noMask)).intoArray(out, 0);
           // java.time has no local time that far back, and the first offset holds before 1919.
           assertEquals(least - data.secondsOf(0), out[0]);
           assertEquals(VChrono.toInstant(greatest, data, rule), out[1]);
@@ -447,10 +454,12 @@ class ToInstantTest {
     refused(room, () -> LocalSteps.ofMicros(zone, Resolve.EARLIER, microEnd - 1, microEnd));
     long nanoEnd = Long.MAX_VALUE - margin * NANOS;
     refused(room, () -> LocalSteps.ofNanos(zone, Resolve.EARLIER, nanoEnd, nanoEnd + 1));
-    String notKept = "toInstant takes EARLIER or GAP_END, not KEPT";
+    String notKept = "toInstant does not take KEPT: use toInstantKept";
     refused(notKept, () -> VChrono.toInstant(x, kept));
     refused(notKept, () -> VChrono.toInstant(0, zone, Resolve.KEPT));
     refused("insideGap takes GAP_END steps, not EARLIER", () -> VChrono.insideGap(x, earlier));
+    LocalSteps later = LocalSteps.of(zone, Resolve.LATER, 0, 1);
+    refused("insideGap takes GAP_END steps, not LATER", () -> VChrono.insideGap(x, later));
     refused("the steps are in MICROS, not SECONDS", () -> VChrono.toInstant(x, micros));
     refused("the steps are in SECONDS, not MICROS", () -> VChrono.toInstantMicros(x, earlier));
     LocalSteps nanos = LocalSteps.ofNanos(zone, Resolve.EARLIER, 0, 1);

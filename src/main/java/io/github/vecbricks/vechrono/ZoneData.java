@@ -46,6 +46,7 @@ public final class ZoneData {
   private static final boolean HI_MIN_FOR_MAX = Faults.is("zone.hiMinForMax");
   private static final boolean NO_CLAMP = Faults.is("zone.noClamp");
   private static final boolean GAP_END_LO_FOR_OVERLAP = Faults.is("zone.gapEndLoForOverlap");
+  private static final boolean LATER_AS_EARLIER = Faults.is("zone.laterAsEarlier");
   private static final boolean KEPT_LO_FOR_GAP = Faults.is("zone.keptLoForGap");
   private static final boolean OFFSETS_START_AFTER = Faults.is("zone.offsetsStartAfter");
   private static final boolean FILL_ALLOCATES = Faults.is("zone.fillAllocates");
@@ -341,14 +342,16 @@ public final class ZoneData {
    * <caption>The numbers of one step, in order</caption>
    * <tr><th>rule</th><th>numbers</th><th>the step fires when</th></tr>
    * <tr><td>{@code EARLIER}</td><td>{@code hi, delta}</td><td>{@code x >= hi}</td></tr>
+   * <tr><td>{@code LATER}</td><td>{@code from, delta}</td><td>{@code x >= from}</td></tr>
    * <tr><td>{@code GAP_END}</td><td>{@code hi, lo, delta}</td><td>{@code x >= hi}, after an
    *     {@code x} from {@code lo} to {@code hi} is made {@code hi}</td></tr>
    * <tr><td>{@code KEPT}</td><td>{@code hi, lo, after, delta}</td><td>{@code x >= hi}, or {@code
    *     x >= lo} and the kept offset is {@code after}</td></tr>
    * </table>
    *
-   * <p>{@code GAP_END} has {@code lo = hi} for an overlap, and {@code KEPT} for a gap. A step with
-   * no change left has {@code Long.MAX_VALUE} for its thresholds and 0 for the rest. Nothing is
+   * <p>{@code GAP_END} has {@code lo = hi} for an overlap, and {@code KEPT} for a gap. The {@code
+   * from} of {@code LATER} is {@code lo} for an overlap and {@code hi} for a gap. A step with no
+   * change left has {@code Long.MAX_VALUE} for its thresholds and 0 for the rest. Nothing is
    * allocated.
    *
    * @throws IllegalArgumentException if the range holds more than {@code steps} changes, or is
@@ -371,9 +374,9 @@ public final class ZoneData {
       long hi = real ? hiOf(r) : Long.MAX_VALUE;
       int after = real ? secondsOf(r + 1) : 0;
       int delta = real ? after - before : 0;
-      args[next++] = hi;
+      args[next++] = rule == Resolve.LATER && delta < 0 && !LATER_AS_EARLIER ? lo : hi;
       switch (rule) {
-        case EARLIER -> {}
+        case EARLIER, LATER -> {}
         case GAP_END -> args[next++] = delta > 0 || GAP_END_LO_FOR_OVERLAP ? lo : hi;
         case KEPT -> {
           args[next++] = delta < 0 || KEPT_LO_FOR_GAP ? lo : hi;
@@ -401,7 +404,7 @@ public final class ZoneData {
       if (rule == Resolve.GAP_END && after > before) {
         return atOf(r);
       }
-      if (rule == Resolve.KEPT && after < before && kept == after) {
+      if (after < before && (rule == Resolve.LATER || rule == Resolve.KEPT && kept == after)) {
         return local - after;
       }
     }

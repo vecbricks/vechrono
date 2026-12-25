@@ -40,8 +40,8 @@ import jdk.incubator.vector.VectorSpecies;
  *       io.github.vecbricks.vechrono.Sweep --form toLocal --species max
  * </pre>
  *
- * <p>The options are {@code --form} (toLocal, table, earlier, gapEnd or kept), {@code --species}
- * (128, 256, 512 or max), {@code --shard i/n} (the sets whose index is i modulo n), {@code --step}
+ * <p>The options are {@code --form} (toLocal, table, earlier, later, gapEnd or kept),
+ * {@code --species} (128, 256, 512 or max), {@code --shard i/n} (the sets whose index is i modulo n), {@code --step}
  * (seconds between two points, 1 unless given) and {@code --out} (a file for the mismatches, each
  * written as it is found). The last line of both is the number of mismatches: a file without it is
  * of a run cut short. The exit status is 0 only for none, with every zone read.
@@ -64,7 +64,7 @@ final class Sweep {
   private static final boolean[] MASKS = {false};
 
   private static final Set<String> FORMS =
-      Set.of("toLocal", "table", "earlier", "gapEnd", "kept");
+      Set.of("toLocal", "table", "earlier", "later", "gapEnd", "kept");
 
   private final String form;
   private final VectorSpecies<Long> species;
@@ -235,6 +235,7 @@ final class Sweep {
           case "toLocal" -> toLocal(zone, data, in, lo, hi, r);
           case "table" -> covered = table(zone, data, in, lo, hi);
           case "earlier" -> toInstant(zone, data, in, lo, hi, r, Resolve.EARLIER);
+          case "later" -> toInstant(zone, data, in, lo, hi, r, Resolve.LATER);
           case "gapEnd" -> toInstant(zone, data, in, lo, hi, r, Resolve.GAP_END);
           default -> kept(zone, data, in, lo, hi, r);
         }
@@ -371,7 +372,7 @@ final class Sweep {
         case NANOS -> live == null
             ? VChrono.toInstantNanos(x, steps) : VChrono.toInstantNanos(x, steps, live);
       };
-      Body second = rule == Resolve.EARLIER ? null : (x, i, live) -> {
+      Body second = rule != Resolve.GAP_END ? null : (x, i, live) -> {
         VectorMask<Long> gap = VChrono.insideGap(x, steps);
         return LongVector.fromArray(species, in.second(), i)
             .blend(0, live == null ? gap : gap.and(live));
@@ -381,8 +382,8 @@ final class Sweep {
       check(arm + ", a mask", zone, in, second, expected, true, form);
       for (boolean noMask : steps.noMaskExact ? BOTH : MASKS) {
         check(arm + (noMask ? ", signs" : ", compares"), zone, in, second, expected, false,
-            (x, i, live) -> rule == Resolve.EARLIER ? ToInstant.earlier(x, steps, noMask)
-                : ToInstant.gapEnd(x, steps, noMask));
+            (x, i, live) -> rule == Resolve.GAP_END ? ToInstant.gapEnd(x, steps, noMask)
+                : ToInstant.earlier(x, steps, noMask));
       }
     }
     scalar(zone, in, expected, switch (shape) {
