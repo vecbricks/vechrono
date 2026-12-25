@@ -190,7 +190,8 @@ public final class ZonedDateTimeVector {
 
   /**
    * {@code ZonedDateTime.withLaterOffsetAtOverlap()} of each row: as {@link
-   * #withEarlierOffsetAtOverlap()}, with the later of the two offsets.
+   * #withEarlierOffsetAtOverlap()}, with the later of the two offsets. As in {@code java.time}, a
+   * local time that one gap moved into another, which only made-up rules do, takes the later too.
    *
    * @throws IllegalStateException if the object has no zone, since no call has filled it yet
    */

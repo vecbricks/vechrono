@@ -61,7 +61,7 @@ final class ZoneInstants {
    *
    * <p>A gap may have moved a date-time past the start of the next change, if that is nearer than
    * the gap is long. It then holds an offset that its local time does not have, and {@code
-   * java.time} keeps it, so such a zone takes the rows. No zone of the JDK has changes so close.
+   * java.time} keeps it, so such a zone takes the rows. No zone of tzdb is known to.
    */
   void chooseAtOverlap(ZoneData entry, ZoneRules of, Resolve rule, long least, long greatest) {
     zone = entry;
