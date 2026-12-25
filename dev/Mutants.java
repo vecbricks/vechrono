@@ -95,7 +95,8 @@ final class Mutants {
       // Which arm, and how many steps.
       new Token("count\\(\\) > 0", "count() > 2", "count() >= 0"),
       new Token("count\\(\\) == 8", "count() != 8", "count() > 0"),
-      new Token("length\\(\\) == 2", "length() != 2"), new Token("\\bX86 &&", "!X86 &&"),
+      new Token("length\\(\\) == 2", "length() != 2"),
+      new Token("\\b(ToLocal\\.)?X86 &&", "!$1X86 &&"),
       new Token("&& s\\.noMaskExact\\(\\)", ""),
       // Numbers.
       new Token("\\bat - 1\\b", "at", "at - 2"), new Token("\\.add\\(1\\)", ".add(2)"),
