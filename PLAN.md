@@ -3,9 +3,9 @@
 The full plan, with every part's sheet, is row 679 of Varka's milestone 9:
 [`sql/varka/plans/m9/VARKA-679.md`](https://github.com/vecbricks/varka/blob/master/sql/varka/plans/m9/VARKA-679.md)
 in `vecbricks/varka`. This file is its summary for working here; where the two differ, that plan
-wins until this file is corrected. The owner decided the two levels of section 4, the tests of section 6, their place in 0.1.0
-(section 3, item 4) and the exception in section 8 on 25 December 2026: there this file wins until
-that plan is amended.
+wins until this file is corrected. The owner decided the two levels of section 4, the tests of
+section 6, their place in 0.1.0 (section 3, item 4) and the exception in section 8 on 25 December
+2026: there this file wins until that plan is amended.
 
 ## 1. The goal
 
