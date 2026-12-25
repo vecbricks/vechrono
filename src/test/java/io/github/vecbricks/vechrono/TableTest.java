@@ -35,13 +35,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.opentest4j.AssertionFailedError;
 
-/** {@link VChrono#toLocal(LongVector, ZoneTable, int[])}, in both units, against java.time. */
+/** {@link VChrono#toLocal(LongVector, ZoneTable, int[])}, in each unit, against java.time. */
 class TableTest {
 
   private static final long YEAR_1900 = -2_208_988_800L;
   private static final long YEAR_2100 = 4_102_444_800L;
   private static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
-  private static final List<Shape> SHAPES = List.of(Shape.SECONDS, Shape.MICROS);
+  private static final List<Shape> SHAPES = List.of(Shape.values());
 
   static Map<String, Executable> faultCatchers() {
     var species = LongVector.SPECIES_PREFERRED;
@@ -56,25 +56,49 @@ class TableTest {
 
   private static ZoneTable table(ZoneId zone, Shape shape) {
     ZoneData data = Zones.of(zone.getRules());
-    return shape == Shape.SECONDS ? ZoneTable.of(data) : ZoneTable.ofMicros(data);
+    return table(data, shape);
+  }
+
+  private static ZoneTable table(ZoneData data, Shape shape) {
+    return switch (shape) {
+      case SECONDS -> ZoneTable.of(data);
+      case MICROS -> ZoneTable.ofMicros(data);
+      case NANOS -> ZoneTable.ofNanos(data);
+    };
+  }
+
+  private static boolean has(ZoneData data, Shape shape) {
+    return switch (shape) {
+      case SECONDS -> ZoneTable.has(data);
+      case MICROS -> ZoneTable.hasMicros(data);
+      case NANOS -> ZoneTable.hasNanos(data);
+    };
   }
 
   private static LongVector form(
       LongVector x, ZoneTable table, int[] scratch, VectorMask<Long> live) {
-    if (table.unit() == ZoneSteps.Unit.SECONDS) {
-      return live == null ? VChrono.toLocal(x, table, scratch)
+    return switch (table.unit()) {
+      case SECONDS -> live == null ? VChrono.toLocal(x, table, scratch)
           : VChrono.toLocal(x, table, scratch, live);
-    }
-    return live == null ? VChrono.toLocalMicros(x, table, scratch)
-        : VChrono.toLocalMicros(x, table, scratch, live);
+      case MICROS -> live == null ? VChrono.toLocalMicros(x, table, scratch)
+          : VChrono.toLocalMicros(x, table, scratch, live);
+      case NANOS -> live == null ? VChrono.toLocalNanos(x, table, scratch)
+          : VChrono.toLocalNanos(x, table, scratch, live);
+    };
   }
 
   /** Both lookups, over the first and the last value of the shape in each second. */
   private static void check(
       VectorSpecies<Long> species, ZoneId zone, Shape shape, long[] seconds) {
+    check(species, zone, shape, seconds, 0);
+  }
+
+  /** The same without the first {@code skip} values, which puts each in another lane. */
+  private static void check(
+      VectorSpecies<Long> species, ZoneId zone, Shape shape, long[] seconds, int skip) {
     ZoneTable table = table(zone, shape);
     long[] first = Arrays.stream(seconds).flatMap(s -> LongStream.of(
-        s * shape.perSecond, s * shape.perSecond + shape.perSecond - 1)).toArray();
+        s * shape.perSecond, s * shape.perSecond + shape.perSecond - 1)).skip(skip).toArray();
     Lanes in = new Lanes(shape, first, new long[first.length]).padTo(species.length());
     Lanes gathered = in.copy();
     Lanes loaded = in.copy();
@@ -88,11 +112,22 @@ class TableTest {
     var call = new Oracle.Call("toLocal by table", zone, in);
     call.check(gathered, lane -> Oracle.toLocal(zone, lane.value()));
     call.check(loaded, lane -> Oracle.toLocal(zone, lane.value()));
+    if (species.length() == 2) { // where the public form takes no gather
+      for (int i = 0; i < in.length(); i += 2) {
+        var x = LongVector.fromArray(species, in.first(), i);
+        x.add(TableLookup.gather(x, table, ints)).intoArray(gathered.first(), i);
+      }
+      call.check(gathered, lane -> Oracle.toLocal(zone, lane.value()));
+    }
   }
 
   private static boolean oneChangeABucket(ZoneData data, Shape shape) {
     long[] changes = data.changesAt(YEAR_1900, YEAR_2100);
-    long bucket = shape == Shape.SECONDS ? 1L << 19 : 1L << 39;
+    long bucket = switch (shape) {
+      case SECONDS -> 1L << 19;
+      case MICROS -> 1L << 39;
+      case NANOS -> 1L << 49;
+    };
     return Arrays.stream(changes).map(at -> (at - YEAR_1900) * shape.perSecond / bucket)
         .distinct().count() == changes.length;
   }
@@ -108,7 +143,7 @@ class TableTest {
                   .flatMap(at -> LongStream.of(at - 1, at)).filter(at -> at >= YEAR_1900)),
           Arrays.stream(Inputs.random(random, YEAR_1900, YEAR_2100, 500))).toArray();
       for (Shape shape : SHAPES) {
-        boolean has = shape == Shape.SECONDS ? ZoneTable.has(data) : ZoneTable.hasMicros(data);
+        boolean has = has(data, shape);
         if (has != oneChangeABucket(data, shape)) {
           wrong.add(set.id() + " " + shape + ": has a table is " + has);
         }
@@ -117,6 +152,8 @@ class TableTest {
         }
         try {
           check(species, ZoneId.of(set.id()), shape, seconds);
+          // Every lane beside another second too: the instants of one second fill two lanes.
+          check(species, ZoneId.of(set.id()), shape, seconds, 1);
         } catch (AssertionFailedError e) {
           wrong.add(e.getMessage());
         }
@@ -128,6 +165,12 @@ class TableTest {
   @EnumSource(VectorWidth.class)
   void everyZone(VectorWidth width) {
     everyZoneBody(width.species());
+  }
+
+  /** The host's widest species is not equal to the one of its width by name. */
+  @Test
+  void everyZoneAtTheMaxSpecies() {
+    everyZoneBody(LongVector.SPECIES_MAX);
   }
 
   /** The ends of the buckets, which are not the ends of anything in the zone. */
@@ -149,8 +192,9 @@ class TableTest {
     ZoneRules rules = rules(YEAR_1900, second);
     ZoneData data = ZoneData.build(rules);
     int n = width.species().length();
-    for (ZoneTable table : List.of(ZoneTable.of(data), ZoneTable.ofMicros(data))) {
-      long unit = table.unit().perSecond;
+    for (Shape shape : SHAPES) {
+      ZoneTable table = table(data, shape);
+      long unit = shape.perSecond;
       for (long at : new long[] {YEAR_1900, YEAR_1900 + 1, second - 1, second, second + 1}) {
         var x = LongVector.broadcast(width.species(), at * unit);
         long expected =
@@ -175,6 +219,10 @@ class TableTest {
     assertEquals(change * 1_000_000, micros[i]);
     assertEquals(-28_800L * 15_625 << 32 | 0xFFFF_FFFFL & -25_200 * 15_625, micros[i + 1]);
     assertEquals(Long.MAX_VALUE, micros[i + 2]);
+    long[] nanos = table(LOS_ANGELES, Shape.NANOS).words;
+    i = 2 * (int) ((change - YEAR_1900) * 1_000_000_000 >>> 49);
+    assertEquals(change * 1_000_000_000, nanos[i]);
+    assertEquals(-28_800L << 32 | 0xFFFF_FFFFL & -25_200, nanos[i + 1]);
   }
 
   /** A lane that is not live may hold any long: it reads nothing past the table and stays. */
@@ -233,6 +281,8 @@ class TableTest {
     assertSame(ZoneTable.ofMicros(data), ZoneTable.ofMicros(data));
     assertEquals(2 * 12_040, ZoneTable.of(data).words.length);
     assertEquals(2 * 11_482, ZoneTable.ofMicros(data).words.length);
+    assertSame(ZoneTable.ofNanos(data), ZoneTable.ofNanos(data));
+    assertEquals(2 * 11_213, ZoneTable.ofNanos(data).words.length);
   }
 
   @Test
@@ -245,12 +295,18 @@ class TableTest {
     assertTrue(twice.served(), twice.check().failure());
     assertFalse(ZoneTable.has(twice));
     assertFalse(ZoneTable.hasMicros(twice));
+    assertFalse(ZoneTable.hasNanos(twice));
     refused("the zone has no table: two changes in one bucket at 2000-01-01T01:00:00Z",
         () -> ZoneTable.of(twice));
-    // The buckets of the two units do not end together.
+    // The buckets of the three units do not end together.
     ZoneData onlySeconds = ZoneData.build(rules(-2_208_988_700L, -2_208_458_700L));
     assertTrue(ZoneTable.has(onlySeconds));
     assertFalse(ZoneTable.hasMicros(onlySeconds));
+    ZoneData noNanos = ZoneData.build(rules(-2_208_988_700L, -2_208_433_800L));
+    assertTrue(ZoneTable.has(noNanos));
+    assertTrue(ZoneTable.hasMicros(noNanos));
+    assertFalse(ZoneTable.hasNanos(noNanos));
+    assertThrows(IllegalArgumentException.class, () -> ZoneTable.ofNanos(noNanos));
     ZoneData broken = ZoneData.build(ZoneFixtures.outOfYear());
     refused("the zone is not served: " + broken.check().failure(), () -> ZoneTable.has(broken));
     refused("the table is in MICROS, not SECONDS",
@@ -263,6 +319,9 @@ class TableTest {
         () -> TableLookup.scalarLoads(x, seconds, new long[1]));
     isNull("zone", () -> ZoneTable.of(null));
     isNull("epochSecond", () -> VChrono.toLocal(null, seconds, new int[needs]));
+    refused("the table is in MICROS, not NANOS",
+        () -> VChrono.toLocalNanos(x, micros, new int[needs]));
+    isNull("epochNano", () -> VChrono.toLocalNanos(null, micros, new int[needs]));
     isNull("epochMicro", () -> VChrono.toLocalMicros(null, micros, new int[needs]));
     isNull("table", () -> VChrono.toLocal(x, null, new int[needs]));
     isNull("scratch", () -> VChrono.toLocal(x, seconds, null));
