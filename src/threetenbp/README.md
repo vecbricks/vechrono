@@ -32,6 +32,8 @@ finer shapes take the cases that a long of theirs holds, and each test names how
 
 - `ofInstant` and `ofEpochSecond` become `toLocal`; `atZone`, `toInstant` and `toEpochSecond`
   become `toInstant`.
+- `LocalDateTimeVector` has `ofEpochSecond` and `toEpochSecond` themselves, so their cases, with the
+  ones that expect an exception, run through it too, in `PortedLocalDateTimeVectorTest`.
 - A `ZonedDateTime` is a local time with an offset kept, so each test that ends in one becomes a
   case of `toInstantKept`: `ofStrict` with a valid offset, `with*OffsetAtOverlap`,
   `withZoneSameLocal` and `with(TemporalAdjuster)`, whose adjusted local time is the input.
@@ -86,9 +88,7 @@ From `TestInstant`:
 From `TestLocalDateTime`:
 
 - They expect an exception, and the forms have a domain instead: `factory_ofInstant_instantToo*`,
-  `factory_ofInstant_null*`, `factory_ofEpochSecond_longOffset_too*`,
-  `factory_ofEpochSecond_badNanos_*`, `factory_ofEpochSecond_longOffset_nullOffset`,
-  `test_atZone_nullTimeZone`, `test_plus_adjuster_null`.
+  `factory_ofInstant_null*`, `test_atZone_nullTimeZone`, `test_plus_adjuster_null`.
 - The library has no such method: the fields and factories (`factory_of_*`, `test_get*`,
   `test_with*`, `test_from_*`, `test_query*`), a period or a larger unit (`test_plus_Period_*`,
   `test_plus_longPeriodUnit_*`, `test_plusYears_*`, `test_plusMonths_*`, `test_plusWeeks_*`,
