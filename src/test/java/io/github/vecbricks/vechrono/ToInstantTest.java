@@ -184,22 +184,27 @@ class ToInstantTest {
     assertTrue(fives > 0, "no range of 5 changes");
   }
 
-  /** Every number of changes that 8 steps hold, at the edges of each window. */
+  /**
+   * Every number of changes that 8 steps hold, at the edges of each window. A step is a gap in one
+   * range and an overlap in the range that starts a change later.
+   */
   @ParameterizedTest
   @EnumSource(VectorWidth.class)
   void everyNumberOfChanges(VectorWidth width) {
     ZoneData data = Zones.of(LOS_ANGELES.getRules());
-    int first = (int) data.localRank(YEAR_2025);
-    for (int n = 1; n <= 8; n++) {
-      long least = data.hiOf(first) + 1;
-      long greatest = data.hiOf(first + n);
-      assertEquals(n, data.localChanges(least, greatest));
-      long[] seconds = LongStream.rangeClosed(first + 1, first + n).flatMap(r -> LongStream.of(
-          data.loOf(r) - 1, data.loOf(r), data.hiOf(r) - 1, data.hiOf(r))).toArray();
-      for (Shape shape : SHAPES) {
-        for (Resolve rule : RULES) {
-          check(width.species(), LOS_ANGELES, steps(data, shape, rule, least, greatest, 8),
-              lanes(shape, seconds), null);
+    int rank = (int) data.localRank(YEAR_2025);
+    for (int first : new int[] {rank, rank + 1}) {
+      for (int n = 1; n <= 8; n++) {
+        long least = data.hiOf(first) + 1;
+        long greatest = data.hiOf(first + n);
+        assertEquals(n, data.localChanges(least, greatest));
+        long[] seconds = LongStream.rangeClosed(first + 1, first + n).flatMap(r -> LongStream.of(
+            data.loOf(r) - 1, data.loOf(r), data.hiOf(r) - 1, data.hiOf(r))).toArray();
+        for (Shape shape : SHAPES) {
+          for (Resolve rule : RULES) {
+            check(width.species(), LOS_ANGELES, steps(data, shape, rule, least, greatest, 8),
+                lanes(shape, seconds), null);
+          }
         }
       }
     }
