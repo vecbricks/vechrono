@@ -321,7 +321,8 @@ class ToInstantTest {
 
   /**
    * Lanes further below a window than half of a long. The arm with no mask takes the sign of the
-   * distance, and the bit beside the sign shows only there, under an odd difference of offsets.
+   * distance. The bit beside the sign differs from it only that far away, and an odd difference of
+   * offsets lets it through.
    */
   @ParameterizedTest
   @EnumSource(VectorWidth.class)
@@ -362,6 +363,8 @@ class ToInstantTest {
       assertFalse(noMaskExact(data, shape, -half, widest - half + 1));
       assertTrue(noMaskExact(data, shape, 7, 7));
       assertFalse(noMaskExact(data, shape, 8, 7));
+      // The length is past a long.
+      assertFalse(noMaskExact(data, shape, -half - half / 2, half + half / 2));
     }
   }
 
