@@ -11,6 +11,8 @@ package io.github.vecbricks.vechrono;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -19,8 +21,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -46,6 +50,10 @@ class FuzzTest {
     int madeUp = Integer.parseInt(counts[1]);
     assertTrue(madeUp > 100 && madeUp < 400, lines.get(1));
     assertTrue(Integer.parseInt(counts[2]) < madeUp / 2, lines.get(1));
+    // The arrays had rows, calls that throw, and each form that finds an offset.
+    for (String count : List.of("ROWS", "STEPS", "TABLE", "calls that threw", "rows of arrays")) {
+      assertTrue(lines.get(1).contains(count + "="), lines.get(1));
+    }
   }
 
   @Test
@@ -79,6 +87,50 @@ class FuzzTest {
       rules |= again.get(1).contains(", then [");
     }
     assertTrue(rules, "no rules of a zone made up");
+  }
+
+  /** The arrays have lengths of their own; all the rest is 64 lanes. */
+  @Test
+  void aWrongRowOfAnArrayIsReplayed() throws IOException {
+    Consumer<long[]> wrong = results -> results[0] += results.length == 64 ? 0 : 1;
+    holdsAndReplays(wrong, "Vector.", true);
+  }
+
+  private static void holdsAndReplays(Consumer<long[]> tamper, String part, boolean replays)
+      throws IOException {
+    List<String> lines = run(1, tamper, "--seed", "1", "--cases", "300");
+    String line = lines.stream().filter(l -> l.startsWith("--seed") && l.contains(part))
+        .findFirst().orElseGet(() -> fail("no mismatch of " + part + " in " + lines));
+    if (replays) {
+      List<String> again = run(1, tamper, line.substring(0, line.indexOf(':')).split(" "));
+      assertTrue(again.get(1).startsWith(line), () -> again.get(1) + "\n" + line);
+    }
+  }
+
+  /** Faults that no other part of a case meets first, and what a mismatch of each names. */
+  private static final Map<String, String> FAULTS = Map.ofEntries(
+      Map.entry("splitNanos.rounded", "splitNanos"),
+      Map.entry("splitNanos.lowBitsLost", "splitNanos"),
+      Map.entry("rows.unchecked", "InstantVector.ofEpochSecond"),
+      Map.entry("rows.tailBitsKept", "the bitmap is"),
+      Map.entry("local.offsetAdded", "LocalDateTimeVector.toEpochSecond"),
+      Map.entry("local.endsUnchecked", "LocalDateTimeVector.ofEpochSecond"),
+      Map.entry("offsets.nineChanges", "LocalDateTimeVector.ofInstant"),
+      Map.entry("offsets.tableUncovered", "LocalDateTimeVector.ofInstant"),
+      Map.entry("offsets.zoneKept", "LocalDateTimeVector.ofInstant"),
+      Map.entry("instants.nineChanges", "LocalDateTimeVector.atZone"),
+      Map.entry("toInstant.gapOffsetBefore", "LocalDateTimeVector.atZone"),
+      Map.entry("zoned.offsetLost", "ZonedDateTimeVector.toLocalDateTime"),
+      Map.entry("zoned.zoneKept", "ZonedDateTimeVector.getZone"));
+
+  /** Runs beside {@link PlantedFaultTest}, in the JVM of each fault. */
+  @Test
+  @Tag("fault")
+  void aPlantedFaultIsFound() throws IOException {
+    String part = FAULTS.get(Faults.planted());
+    assumeTrue(part != null, "a fault of another part");
+    // The first zone that a thread asked for stays under this fault, so the case alone differs.
+    holdsAndReplays(results -> {}, part, !Faults.planted().equals("offsets.zoneKept"));
   }
 
   /** A case that throws is a mismatch, and the others are still checked. */

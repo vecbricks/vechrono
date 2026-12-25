@@ -59,10 +59,11 @@ read it before changing anything. The full plan, with every part's sheet, is Var
 - **The night.** `nightly.yml` runs `Sweep` over every form in the four settings of CI's rows, on
   every second around every change of every zone, in three shards a setting (the Javadoc of `Sweep`
   has the command for one form by hand). It also runs `Fuzz` for a fixed time with a new seed: every
-  form on random ranges, values, masks and kept offsets, half of them of zones made up at random. A
-  mismatch's line starts with the options that replay it. A failure opens an issue labelled
-  `nightly-failure` that counts the mismatches and shows the first ones. Each line names the form,
-  the zone and the input: add the input to that form's test before fixing the form.
+  form on random ranges, values, masks and kept offsets, half of them of zones made up at random,
+  and every method of the types over arrays on random lengths, bitmaps and results. A mismatch's
+  line starts with the options that replay it. A failure opens an issue labelled `nightly-failure`
+  that counts the mismatches and shows the first ones. Each line names the form, the zone and the
+  input: add the input to that form's test before fixing the form.
 - `vfdlibm`'s `SKILLS.md` is the place to read about JMH, C2 and the Vector API (how to tell a
   boxed body from a vector one, which conversions lower at which width). Nothing of it is copied
   here; what a form teaches that is particular to this library is added to a `SKILLS.md` here.
