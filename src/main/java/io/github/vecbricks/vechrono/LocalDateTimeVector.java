@@ -33,6 +33,8 @@ public final class LocalDateTimeVector {
 
   private static final long MIN_SECOND = LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC);
   private static final long MAX_SECOND = LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC);
+  /** The days of a year, and one for the offset. */
+  private static final long LAST_YEAR = 367 * 86_400L;
   private static final int MOST_OFFSET = ZoneOffset.MAX.getTotalSeconds();
 
   private final long[] second;
@@ -163,7 +165,7 @@ public final class LocalDateTimeVector {
     Rows.Workspace w = Rows.workspace();
     Rows.range(second, valid, null, w);
     if (w.least <= w.greatest) {
-      if (nearAnEnd(w)) {
+      if (within(w, LAST_YEAR)) {
         Rows.check(second.length, valid, null, i -> second[i] + " s and " + nano[i] + " ns",
             i -> LocalDateTime.ofEpochSecond(
                 second[i], (int) nano[i], rules.getOffset(Instant.ofEpochSecond(second[i]))));
@@ -292,17 +294,17 @@ public final class LocalDateTimeVector {
   }
 
   /**
-   * Writes the words of {@code atZone(zone).toInstant()} for each valid row.
+   * Writes the words of {@code atZone(zone)} for each valid row.
    *
-   * @throws java.time.DateTimeException before it writes, if a valid row is in a gap that moves
-   *     it past {@code LocalDateTime.MAX}, or that ends past it
+   * @throws java.time.DateTimeException before it writes, if a gap moves a valid row past {@code
+   *     LocalDateTime.MAX}, or {@code java.time} cannot work out the changes of the row's year
    */
-  void toInstant(ZoneRules rules, long[] toSecond, long[] toNano) {
+  void atZone(ZoneRules rules, long[] toSecond, long[] toNano, long[] toOffset) {
     Rows.Workspace w = Rows.workspace();
     Rows.range(second, valid, null, w);
     if (w.least <= w.greatest) {
-      // A gap is at most 36 hours long, from the least offset to the greatest.
-      if (within(w, 2 * MOST_OFFSET)) {
+      // ZoneRules works out every change of a row's year, and the last year's may be past the end.
+      if (within(w, LAST_YEAR)) {
         Rows.check(length(), valid, null, i -> second[i] + " s and " + nano[i] + " ns", i -> {
           var local = LocalDateTime.ofEpochSecond(second[i], (int) nano[i], ZoneOffset.UTC);
           ZoneOffsetTransition change = rules.getTransition(local);
@@ -312,7 +314,7 @@ public final class LocalDateTimeVector {
         });
       }
       w.instants.choose(w.offsets.zone(rules), rules, w.least, w.greatest);
-      w.instants.toInstant(second, nano, valid, toSecond, toNano, w);
+      w.instants.atZone(second, nano, valid, toSecond, toNano, toOffset, w);
     }
   }
 

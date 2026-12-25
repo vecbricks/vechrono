@@ -58,7 +58,7 @@ class LocalAtZoneTest {
         // The steps refuse a ninth change, so the call throws.
         "instants.nineChanges",
         () -> assertDoesNotThrow(() -> new LocalAtZoneTest().stepsUpToEightChanges()),
-        "zoned.gapOffsetBefore", () -> new LocalAtZoneTest().besideEveryChange())
+        "toInstant.gapOffsetBefore", () -> new LocalAtZoneTest().besideEveryChange())
         .entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey,
             e -> () -> PlantedFaultTest.assertCaught(e.getKey(), e.getValue())));
   }
@@ -108,6 +108,7 @@ class LocalAtZoneTest {
     for (String id : List.of("America/Los_Angeles", "Europe/Berlin", "Australia/Lord_Howe",
         "Pacific/Apia", "Africa/Casablanca", "Asia/Gaza")) {
       ZoneId zone = ZoneId.of(id);
+      var all = new ArrayList<Long>();
       ZoneOffsetTransition change = zone.getRules()
           .nextTransition(LocalDateTime.of(2005, 1, 1, 0, 0).toInstant(ZoneOffset.UTC));
       for (int i = 0; i < 24 && change != null; i++) {
@@ -117,6 +118,10 @@ class LocalAtZoneTest {
           seconds.addAll(beside(change));
         }
         check(seconds.stream().mapToLong(s -> s).toArray(), zone, Form.STEPS);
+        all.addAll(seconds);
+      }
+      if (all.size() > 7 * 9) {
+        check(all.stream().mapToLong(s -> s).toArray(), zone, Form.ROWS);
       }
     }
   }
@@ -196,11 +201,49 @@ class LocalAtZoneTest {
     var got = new ZonedDateTimeVector(second.length).set(over(second, null), null, rules);
     assertEquals(Form.ROWS, Rows.workspace().instants.form());
     for (int i = 0; i < second.length; i++) {
-      long instant = second[i] - rules.getOffset(local(second[i], 0)).getTotalSeconds();
-      assertEquals(instant, got.secondArray()[i], "row " + i);
-      assertEquals(rules.getOffset(Instant.ofEpochSecond(instant)).getTotalSeconds(),
-          got.offsetArray()[i], "row " + i);
+      expect(rules, second[i], got, i);
     }
+  }
+
+  /** What {@code atZone} does by its Javadoc, for rules that no {@code ZoneId} has. */
+  private static void expect(ZoneRules rules, long second, ZonedDateTimeVector got, int i) {
+    LocalDateTime local = local(second, 0);
+    ZoneOffsetTransition change = rules.getTransition(local);
+    ZoneOffset offset = rules.getOffset(local);
+    if (change != null && change.isGap()) {
+      local = local.plusSeconds(change.getDuration().getSeconds());
+      offset = change.getOffsetAfter();
+    }
+    assertEquals(offset.getTotalSeconds(), got.offsetArray()[i], "row " + i);
+    assertEquals(local.toEpochSecond(offset), got.secondArray()[i], "row " + i);
+  }
+
+  /** A local time that a gap moves past the next change keeps the offset of the gap's end. */
+  @Test
+  void aChangeSoonAfterAGap() {
+    var changes = new ArrayList<ZoneOffsetTransition>();
+    for (int i = 0; i < 6; i++) {
+      ZoneOffset base = ZoneOffset.ofHours(-i);
+      ZoneOffset two = ZoneOffset.ofHours(2 - i);
+      ZoneOffset three = ZoneOffset.ofHours(3 - i);
+      LocalDateTime day = LocalDateTime.of(2000, 6, 1 + 2 * i, 0, 0);
+      changes.add(ZoneOffsetTransition.of(day, base, two));
+      changes.add(ZoneOffsetTransition.of(day.plusHours(3), two, three));
+      changes.add(ZoneOffsetTransition.of(day.plusHours(20), three, ZoneOffset.ofHours(-1 - i)));
+    }
+    var rules = ZoneRules.of(ZoneOffset.UTC, ZoneOffset.UTC, List.of(), changes, List.of());
+    for (int count : new int[] {2, 8, 18}) {
+      long[] second = changes.subList(0, count).stream().flatMap(c -> beside(c).stream())
+          .mapToLong(s -> s).toArray();
+      var got = new ZonedDateTimeVector(second.length).set(over(second, null), null, rules);
+      if (Zones.of(rules).served()) {
+        assertEquals(count <= 8 ? Form.STEPS : Form.ROWS, Rows.workspace().instants.form());
+      }
+      for (int i = 0; i < second.length; i++) {
+        expect(rules, second[i], got, i);
+      }
+    }
+    assertTrue(Zones.of(rules).served(), Zones.of(rules).check().toString());
   }
 
   @Test
@@ -214,16 +257,18 @@ class LocalAtZoneTest {
     }
   }
 
-  /** The rules of a gap between two offsets on a day of each December. */
+  /** The rules of a gap on a day of each December, at the day's end if {@code time} is null. */
   private static ZoneRules yearEndGap(
       int day, LocalTime time, ZoneOffset before, ZoneOffset after) {
+    boolean endOfDay = time == null;
     // java.time reads the yearly rules only after a change that is stored.
     var first = ZoneOffsetTransition.of(
-        LocalDateTime.of(1999, 12, day, 0, 0).with(time), before, after);
+        LocalDateTime.of(1999, 12, day, 23, 0), before, after);
     return ZoneRules.of(before, before, List.of(), List.of(first), List.of(
         ZoneOffsetTransitionRule.of(Month.JUNE, 1, (DayOfWeek) null, LocalTime.NOON, false,
             ZoneOffsetTransitionRule.TimeDefinition.WALL, before, after, before),
-        ZoneOffsetTransitionRule.of(Month.DECEMBER, day, (DayOfWeek) null, time, false,
+        ZoneOffsetTransitionRule.of(Month.DECEMBER, day, (DayOfWeek) null,
+            endOfDay ? LocalTime.MIDNIGHT : time, endOfDay,
             ZoneOffsetTransitionRule.TimeDefinition.WALL, before, before, after)));
   }
 
@@ -279,22 +324,34 @@ class LocalAtZoneTest {
     LocalDateTime start = LocalDateTime.of(999_999_999, 12, 30, 13, 0);
     assertFalse(throwsAsJavaTime(longest, start.minusSeconds(1)));
     assertTrue(throwsAsJavaTime(longest, start));
+    // A change at the end of the last day, which java.time cannot make: the whole year throws.
+    ZoneRules midnight = yearEndGap(31, null, ZoneOffset.UTC, one);
+    for (int month = 1; month <= 12; month++) {
+      assertTrue(throwsAsJavaTime(midnight, LocalDateTime.of(999_999_999, month, 1, 0, 0)));
+      assertFalse(throwsAsJavaTime(midnight, LocalDateTime.of(999_999_998, month, 1, 0, 0)));
+      // The same for an instant.
+      long second = LocalDateTime.of(999_999_999, month, 2, 0, 0).toEpochSecond(ZoneOffset.UTC);
+      String message = assertThrows(DateTimeException.class,
+          () -> midnight.getOffset(Instant.ofEpochSecond(second))).getMessage();
+      refused("row 0, " + second + " s and 0 ns: " + message, DateTimeException.class,
+          () -> LocalDateTimeVector.ofInstant(InstantVector.wrap(new long[] {second}, new long[1]),
+              midnight, LocalDateTimeVector.wrap(new long[1], new long[1])));
+    }
   }
 
-  /** The local times may be in any array of the result that takes them. */
+  /** The local times may be in the array that takes the instants. */
   @Test
   void theInputMayShareTheResultsArrays() {
     for (long greatest : new long[] {100_000_000L, 1L << 31}) {
       long[] second = new SplittableRandom(ZoneFixtures.SEED).longs(67, 0, greatest).toArray();
       var zoned = InstantVector.wrap(new long[67], new long[67], new long[] {-1, -1})
           .atZone(ZoneOffset.UTC);
-      for (long[] shared : List.of(zoned.secondArray(), zoned.offsetArray())) {
-        System.arraycopy(second, 0, shared, 0, 67);
-        zoned.validArray()[0] = -3;
-        zoned.validArray()[1] = 6;
-        var in = LocalDateTimeVector.wrap(shared, zoned.nanoArray(), zoned.validArray());
-        check(in, LOS_ANGELES, zoned, null);
-      }
+      System.arraycopy(second, 0, zoned.secondArray(), 0, 67);
+      zoned.validArray()[0] = -3;
+      zoned.validArray()[1] = 6;
+      var in = LocalDateTimeVector.wrap(
+          zoned.secondArray(), zoned.nanoArray(), zoned.validArray());
+      check(in, LOS_ANGELES, zoned, null);
     }
   }
 

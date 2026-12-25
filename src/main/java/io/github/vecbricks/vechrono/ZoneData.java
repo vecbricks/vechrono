@@ -395,6 +395,12 @@ public final class ZoneData {
         && loOf(r) <= local && secondsOf(r + 1) > secondsOf(r);
   }
 
+  /** The offset that one local time has once it is moved out of a gap. */
+  int offsetOf(long local) {
+    long r = localRank(local);
+    return secondsOf(insideGap(local) ? r + 1 : r);
+  }
+
   /** The instant of one local time under {@code rule}; {@code kept} is read by {@code KEPT}. */
   long instantOf(Resolve rule, long local, long kept) {
     long r = localRank(local);

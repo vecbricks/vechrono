@@ -23,8 +23,8 @@ Spark or Varka and can be used on its own.
 
 ## Status
 
-0.x, nothing released. The base level below is here; the three types come next (`PLAN.md`, "Scope,
-in order").
+0.x, nothing released. The base level below and the three types are here; `PLAN.md`, "Scope, in
+order", says what comes next.
 
 ## The contract
 

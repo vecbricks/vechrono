@@ -24,7 +24,6 @@ import java.time.zone.ZoneRules;
 public final class ZonedDateTimeVector {
 
   private static final boolean OFFSET_LOST = Faults.is("zoned.offsetLost");
-  private static final boolean GAP_OFFSET_BEFORE = Faults.is("zoned.gapOffsetBefore");
   private static final boolean ZONE_KEPT = Faults.is("zoned.zoneKept");
 
   private final long[] second;
@@ -58,20 +57,8 @@ public final class ZonedDateTimeVector {
   /** The local times in a zone. */
   ZonedDateTimeVector set(LocalDateTimeVector local, ZoneId of, ZoneRules rules) {
     Rows.requireLength("result", length(), local.length());
-    long[] from = local.validArray();
-    local.toInstant(rules, second, nano);
-    // The offset is asked for at the instant: in a gap it is not the one that gave the instant.
-    Rows.Workspace w = Rows.workspace();
-    Rows.range(second, from, null, w);
-    if (w.least <= w.greatest) {
-      w.offsets.choose(rules, w.least, w.greatest);
-      w.offsets.toLocal(second, nano, from, offset, nano, w);
-    }
-    for (int i = 0; i < offset.length; i++) {
-      long at = GAP_OFFSET_BEFORE ? local.secondArray()[i] : offset[i];
-      offset[i] = at - second[i];
-    }
-    return finish(from, of);
+    local.atZone(rules, second, nano, offset);
+    return finish(local.validArray(), of);
   }
 
   private ZonedDateTimeVector finish(long[] from, ZoneId of) {

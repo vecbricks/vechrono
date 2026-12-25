@@ -11,13 +11,14 @@ package io.github.vecbricks.vechrono;
 import io.github.vecbricks.vechrono.ZoneOffsets.Form;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneRules;
 import jdk.incubator.vector.LongVector;
 
 /**
- * How one call finds the instants of its local times, as {@link ZoneOffsets} finds the offsets of
- * instants. There is no table of the local line yet, so a range that meets more than 8 changes is
- * done a row at a time.
+ * How one call puts its local times in a zone, as {@link ZoneOffsets} does for instants. There is
+ * no table of the local line yet, so a range that meets more than 8 changes is done a row at a
+ * time.
  */
 final class ZoneInstants {
 
@@ -42,7 +43,7 @@ final class ZoneInstants {
     rules = of;
     int changes = zone.served() ? zone.localChanges(least, greatest) : ZoneData.MANY;
     if (changes <= MOST_CHANGES) {
-      steps.fill(zone, Resolve.EARLIER, least, greatest, ZoneSteps.stepsFor(changes), args, widest);
+      steps.fill(zone, Resolve.GAP_END, least, greatest, ZoneSteps.stepsFor(changes), args, widest);
       form = Form.STEPS;
     } else {
       form = Form.ROWS;
@@ -55,24 +56,42 @@ final class ZoneInstants {
   }
 
   /**
-   * Writes the instant of each valid row of {@code second} under {@link Resolve#EARLIER}, and every
-   * nanosecond as it is.
+   * Writes the instant and the offset that {@code LocalDateTime.atZone} gives each valid row of
+   * {@code second}, and every nanosecond as it is. {@code toSecond} may be {@code second}.
    */
-  void toInstant(long[] second, long[] nano, long[] valid, long[] toSecond, long[] toNano,
-      Rows.Workspace w) {
+  void atZone(long[] second, long[] nano, long[] valid, long[] toSecond, long[] toNano,
+      long[] toOffset, Rows.Workspace w) {
     if (form == Form.ROWS) {
       for (int i = 0; i < second.length; i++) {
         if (Rows.isValid(valid, i)) {
-          toSecond[i] = instantOf(second[i]);
+          long local = second[i];
+          toOffset[i] = offsetOf(local);
+          toSecond[i] = instantOf(local);
         }
       }
       Rows.copy(nano, toNano);
       return;
     }
+    // Two loops, since one that follows both values is more than C2 takes at two lanes.
+    w.start(second, nano, null, toOffset, toNano);
+    for (boolean more = true; more; more = w.again()) {
+      offsets(w.words[0], w.words[1], steps, w.words[3], w.words[4], w.end);
+    }
     w.start(second, nano, null, toSecond, toNano);
     for (boolean more = true; more; more = w.again()) {
-      earlier(w.words[0], w.words[1], steps, w.words[3], w.words[4], w.end);
+      instants(w.words[0], w.words[1], steps, w.words[3], w.words[4], w.end);
     }
+  }
+
+  private long offsetOf(long local) {
+    if (zone.served()) {
+      return zone.offsetOf(local);
+    }
+    LocalDateTime at = LocalDateTime.ofEpochSecond(local, 0, ZoneOffset.UTC);
+    ZoneOffsetTransition change = rules.getTransition(at);
+    ZoneOffset offset =
+        change != null && change.isGap() ? change.getOffsetAfter() : rules.getOffset(at);
+    return offset.getTotalSeconds();
   }
 
   /** {@code ZoneRules.getOffset} of a local time is the offset before the change in both cases. */
@@ -82,10 +101,21 @@ final class ZoneInstants {
             .getTotalSeconds();
   }
 
-  // The loop over whole vectors, as in InstantVector. It is for one rule, since C2 stops inlining
-  // in a loop that chooses the rule for each vector.
+  // The loops over whole vectors, as in InstantVector. They are for one rule, since C2 stops
+  // inlining in a loop that chooses the rule for each vector.
 
-  private static void earlier(long[] second, long[] nano, LocalSteps steps,
+  private static void offsets(long[] second, long[] nano, LocalSteps steps,
+      long[] toOffset, long[] toNano, int end) {
+    for (int i = 0; i < end; i += Rows.LANES) {
+      LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
+      LongVector offset =
+          ToInstant.offset(LongVector.fromArray(Rows.SPECIES, second, i), steps);
+      offset.intoArray(toOffset, i);
+      n.intoArray(toNano, i);
+    }
+  }
+
+  private static void instants(long[] second, long[] nano, LocalSteps steps,
       long[] toSecond, long[] toNano, int end) {
     for (int i = 0; i < end; i += Rows.LANES) {
       LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);

@@ -167,9 +167,10 @@ one and it covers the range; a scalar answer a row, from the zone's entry, which
 there is no table before a later release: the steps, then the scalar answer. A zone that `ZoneData`
 does not serve always takes the scalar answer, from its `ZoneRules`. So no call throws where `java.time` does not.
 
-**A gap.** `atZone` and `ofLocal` find the instant first. The offset is the one in force at that
-instant, and the local time is the instant plus the offset. So a local time in a gap moves later by
-the length of the gap, as in `java.time`, and is not the one that was given.
+**A gap.** `atZone` and `ofLocal` take the instant with the offset before the gap, and the result has
+the offset after it. So a local time in a gap moves later by the length of the gap, as in
+`java.time`, and is not the one that was given. The offset is not looked up at the instant: a zone's
+offset may change again before the time that the gap moved to.
 
 ## 5. The contract
 
