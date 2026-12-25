@@ -184,13 +184,16 @@ class OfLocalTest {
 
   /** What {@code ofLocal} does by its Javadoc, for rules that no {@code ZoneId} has. */
   private static void checkRules(ZoneRules rules, Pairs pairs, Form form) {
-    long[] second = pairs.seconds();
-    long[] preferred = pairs.offsets();
-    var got = new ZonedDateTimeVector(second.length)
-        .set(over(second, null), null, rules, preferred);
+    checkRules(rules, over(pairs.seconds(), null), pairs.offsets(), form);
+  }
+
+  private static void checkRules(
+      ZoneRules rules, LocalDateTimeVector in, long[] preferred, Form form) {
+    long[] second = in.secondArray();
+    var got = new ZonedDateTimeVector(second.length).set(in, null, rules, preferred);
     assertEquals(form, Rows.workspace().instants.form());
     for (int i = 0; i < second.length; i++) {
-      LocalDateTime local = local(second[i], 0);
+      LocalDateTime local = local(second[i], in.nanoArray()[i]);
       ZoneOffset kept = ZoneOffset.ofTotalSeconds((int) preferred[i]);
       ZoneOffsetTransition change = rules.getTransition(local);
       ZoneOffset offset = rules.getOffset(local);
@@ -211,6 +214,21 @@ class OfLocalTest {
     ZoneRules rules = ZoneFixtures.outOfYear();
     assertFalse(Zones.of(rules).served());
     checkRules(rules, Pairs.of(rules), Form.ROWS);
+  }
+
+  /** A nanosecond past the window of the first change asks for the second. */
+  @Test
+  void theNanosecondCountsWhereWindowsOverlap() {
+    long end = LocalDateTime.of(2020, 12, 11, 19, 15, 49).toEpochSecond(ZoneOffset.UTC);
+    // The offset before both changes, the one between them and the one after them.
+    long[] preferred = {61_249, 61_249, 21_600, 21_600, 14_400, 14_400};
+    var in = LocalDateTimeVector.wrap(
+        new long[] {end, end, end, end, end, end}, new long[] {0, 1, 0, 1, 0, 1});
+    for (LocalTime next : List.of(LocalTime.of(20, 0), LocalTime.of(9, 45))) {
+      ZoneRules rules = LocalAtZoneTest.windowsOverlap(next);
+      assertFalse(Zones.of(rules).served());
+      checkRules(rules, in, preferred, Form.ROWS);
+    }
   }
 
   @Test
