@@ -18,7 +18,7 @@
 #
 # PIT and its JUnit plugin come from Maven Central, outside the pom. The JVMs are capped at 128
 # bits, where every form still runs. MUTANTS_THREADS is the number of JVMs at a time (default 4);
-# with 6 on a laptop of 24 threads, all the classes take about an hour.
+# with 6 on a laptop of 24 threads, all the classes take 80 minutes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

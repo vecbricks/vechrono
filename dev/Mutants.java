@@ -19,7 +19,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -98,12 +97,11 @@ final class Mutants {
     System.exit(report(survivors, reasons(Path.of(args[1]), files)) ? 0 : 1);
   }
 
-  private static boolean report(List<Mutant> survivors, Set<String> reasons) {
-    var unused = new TreeSet<>(reasons);
+  private static boolean report(List<Mutant> survivors, List<String> reasons) {
+    var unused = new ArrayList<>(reasons);
     boolean good = true;
     for (Mutant m : survivors) {
-      unused.remove(m.key());
-      if (!reasons.contains(m.key())) {
+      if (!unused.remove(m.key())) {
         good = false;
         System.out.println("no test and no reason: " + m.key() + "\n    line " + m.line() + ": "
             + m.what());
@@ -116,9 +114,9 @@ final class Mutants {
     return good;
   }
 
-  /** The survivors that the file has a reason for, of the classes that were changed. */
-  private static Set<String> reasons(Path file, Set<String> changed) throws IOException {
-    var reasons = new HashSet<String>();
+  /** The survivors that the file has a reason for, of the classes that were changed; one a line. */
+  private static List<String> reasons(Path file, Set<String> changed) throws IOException {
+    var reasons = new ArrayList<String>();
     for (String line : Files.readAllLines(file)) {
       if (!line.isBlank() && !line.startsWith("#")
           && changed.contains(line.substring(0, line.indexOf('.')))) {
