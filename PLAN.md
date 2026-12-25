@@ -208,7 +208,8 @@ For a lane `(s, n)`, `instantOf(s, n)` is `Instant.ofEpochSecond(s, n)` and `loc
 | `plusNanos` | `instantOf(s, n).plusSeconds(ds).plusNanos(dn)`, for a delta of two words `(ds, dn)` |
 
 The later offset is that of `withLaterOffsetAtOverlap`, but for one case that no zone of the JDK
-has: a gap that moves the local time to or past the next change. The gap's end is a rule of Spark's, not a `java.time` method, so it is in the base level only.
+has: a gap that moves the local time to or past the next change. The gap's end is a rule of Spark's,
+not a `java.time` method, so it is in the base level only.
 
 ## 6. Testing
 
