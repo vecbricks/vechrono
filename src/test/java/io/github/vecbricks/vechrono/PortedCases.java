@@ -315,14 +315,7 @@ final class PortedCases {
 
   private void checkSteps(Shape shape, LocalSteps steps, long[] in, long[] expected) {
     lanes("toInstant " + steps.rule() + ", " + shape, in, null, expected,
-        (x, k, live) -> switch (shape) {
-          case SECONDS -> live == null
-              ? VChrono.toInstant(x, steps) : VChrono.toInstant(x, steps, live);
-          case MICROS -> live == null
-              ? VChrono.toInstantMicros(x, steps) : VChrono.toInstantMicros(x, steps, live);
-          case NANOS -> live == null
-              ? VChrono.toInstantNanos(x, steps) : VChrono.toInstantNanos(x, steps, live);
-        });
+        (x, k, live) -> ZoneFixtures.toInstant(x, steps, live));
   }
 
   private static long[] words(

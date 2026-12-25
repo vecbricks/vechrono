@@ -13,11 +13,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.lang.management.ManagementFactory;
 import java.math.BigInteger;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,6 +30,7 @@ import java.util.stream.LongStream;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorSpecies;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -69,14 +73,7 @@ class ToInstantTest {
   }
 
   private static LongVector form(LongVector x, LocalSteps steps, VectorMask<Long> live) {
-    return switch (steps.unit()) {
-      case SECONDS -> live == null
-          ? VChrono.toInstant(x, steps) : VChrono.toInstant(x, steps, live);
-      case MICROS -> live == null
-          ? VChrono.toInstantMicros(x, steps) : VChrono.toInstantMicros(x, steps, live);
-      case NANOS -> live == null
-          ? VChrono.toInstantNanos(x, steps) : VChrono.toInstantNanos(x, steps, live);
-    };
+    return ZoneFixtures.toInstant(x, steps, live);
   }
 
   /** Runs the form as its Javadoc tells a caller to, the second word included. */
@@ -457,6 +454,15 @@ class ToInstantTest {
     String notKept = "toInstant does not take KEPT: use toInstantKept";
     refused(notKept, () -> VChrono.toInstant(x, kept));
     refused(notKept, () -> VChrono.toInstant(0, zone, Resolve.KEPT));
+    LocalSteps gapEnd = LocalSteps.of(zone, Resolve.GAP_END, 0, 1);
+    refused("toInstant does not take GAP_END: use toInstantGapEnd",
+        () -> VChrono.toInstant(x, gapEnd));
+    refused("toInstantGapEnd takes GAP_END steps, not EARLIER",
+        () -> VChrono.toInstantGapEnd(x, earlier));
+    refused("the steps are in SECONDS, not MICROS", () -> VChrono.toInstantGapEndMicros(x, gapEnd));
+    refused("the steps are in SECONDS, not NANOS", () -> VChrono.toInstantGapEndNanos(x, gapEnd));
+    isNull("localSecond", () -> VChrono.toInstantGapEnd(null, gapEnd));
+    isNull("live", () -> VChrono.toInstantGapEnd(x, gapEnd, null));
     refused("insideGap takes GAP_END steps, not EARLIER", () -> VChrono.insideGap(x, earlier));
     LocalSteps later = LocalSteps.of(zone, Resolve.LATER, 0, 1);
     refused("insideGap takes GAP_END steps, not LATER", () -> VChrono.insideGap(x, later));
@@ -482,5 +488,67 @@ class ToInstantTest {
 
   private static void isNull(String name, Executable call) {
     assertEquals(name, assertThrows(NullPointerException.class, call).getMessage());
+  }
+
+  // A loop for each rule, as a caller has: a loop that chose the rule in each step would box.
+
+  private static void earlier(LocalSteps steps, long[] in, long[] out) {
+    VectorSpecies<Long> species = LongVector.SPECIES_PREFERRED;
+    for (int i = 0; i < in.length; i += species.length()) {
+      VChrono.toInstant(LongVector.fromArray(species, in, i), steps).intoArray(out, i);
+    }
+  }
+
+  private static void gapEnd(LocalSteps steps, long[] in, long[] out) {
+    VectorSpecies<Long> species = LongVector.SPECIES_PREFERRED;
+    for (int i = 0; i < in.length; i += species.length()) {
+      VChrono.toInstantGapEnd(LongVector.fromArray(species, in, i), steps).intoArray(out, i);
+    }
+  }
+
+  private static void kept(LocalSteps steps, long[] in, long[] kept, long[] out) {
+    VectorSpecies<Long> species = LongVector.SPECIES_PREFERRED;
+    for (int i = 0; i < in.length; i += species.length()) {
+      var x = LongVector.fromArray(species, in, i);
+      VChrono.toInstantKept(x, LongVector.fromArray(species, kept, i), steps).intoArray(out, i);
+    }
+  }
+
+  /** As {@code OfInstantTest.aCallAllocatesNothing}: the rules and the ranges follow each other. */
+  @Test
+  @Tag("alone")
+  void aCallAllocatesNothing() {
+    var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+    assumeTrue(bean.isThreadAllocatedMemorySupported());
+    long id = Thread.currentThread().threadId();
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    ZoneData zone = Zones.of(LOS_ANGELES.getRules());
+    long[] kept = random.longs(64, 7, 9).map(hours -> -hours * 3600).toArray();
+    long[] out = new long[64];
+    var allocating = new ArrayList<String>();
+    for (Resolve rule : Resolve.values()) {
+      for (long length : new long[] {1000, YEAR, 4 * YEAR}) {
+        long[] in = random.longs(64, YEAR_2025, YEAR_2025 + length).toArray();
+        LocalSteps steps = LocalSteps.of(zone, rule, YEAR_2025, YEAR_2025 + length);
+        // The JIT compiles beside this thread, so the calls run until it is done or time is up.
+        long until = System.nanoTime() + 5_000_000_000L;
+        long allocated;
+        do {
+          long before = bean.getThreadAllocatedBytes(id);
+          for (int i = 0; i < 1000; i++) {
+            switch (rule) {
+              case EARLIER, LATER -> earlier(steps, in, out);
+              case GAP_END -> gapEnd(steps, in, out);
+              case KEPT -> kept(steps, in, kept, out);
+            }
+          }
+          allocated = bean.getThreadAllocatedBytes(id) - before;
+        } while (allocated > 8192 && System.nanoTime() < until);
+        if (allocated > 8192) {
+          allocating.add(rule + ", " + steps.count() + " steps: " + allocated);
+        }
+      }
+    }
+    assertEquals(List.of(), allocating, "bytes in 1000 calls");
   }
 }

@@ -42,6 +42,10 @@ public final class LocalSteps {
   final long hi0, hi1, hi2, hi3, hi4, hi5, hi6, hi7;
   final long lo0, lo1, lo2, lo3, lo4, lo5, lo6, lo7;
   final long after0, after1, after2, after3, after4, after5, after6, after7;
+  /** What each step adds to the offset. */
+  final long d0, d1, d2, d3, d4, d5, d6, d7;
+  /** What each step adds to the end of the window, which is the least long before the first. */
+  final long h0, h1, h2, h3, h4, h5, h6, h7;
 
   private LocalSteps(
       Resolve rule, Unit unit, int count, long least, long greatest, long[] args) {
@@ -78,6 +82,22 @@ public final class LocalSteps {
     this.hi7 = args[22];
     this.lo7 = args[23];
     this.after7 = args[24];
+    this.d0 = after0 - base;
+    this.d1 = after1 - after0;
+    this.d2 = after2 - after1;
+    this.d3 = after3 - after2;
+    this.d4 = after4 - after3;
+    this.d5 = after5 - after4;
+    this.d6 = after6 - after5;
+    this.d7 = after7 - after6;
+    this.h0 = hi0 - Long.MIN_VALUE;
+    this.h1 = hi1 - hi0;
+    this.h2 = hi2 - hi1;
+    this.h3 = hi3 - hi2;
+    this.h4 = hi4 - hi3;
+    this.h5 = hi5 - hi4;
+    this.h6 = hi6 - hi5;
+    this.h7 = hi7 - hi6;
   }
 
   /**

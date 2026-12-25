@@ -8,6 +8,9 @@
  */
 package io.github.vecbricks.vechrono;
 
+import static jdk.incubator.vector.VectorOperators.ASHR;
+import static jdk.incubator.vector.VectorOperators.GE;
+
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorOperators;
@@ -24,7 +27,8 @@ final class ToInstant {
 
   // C2 inlines a method of at most 325 bytes of code into a hot loop, and stops inlining when a
   // loop's graph is too large. A caller's vector is an object past either limit, so each method
-  // here follows one value through the steps. C2 finds the compares that two of them share.
+  // here follows one value through the steps. C2 finds the compares that two of them share. A step
+  // is written in place and is no method, for the reason that ToLocal gives.
 
   // Each rule has two arms that give the same lanes. The one with no mask is for two lanes on x86,
   // as in ToLocal, and only for steps that are noMaskExact.
@@ -82,16 +86,16 @@ final class ToInstant {
   private static LongVector earlierOffset(LongVector x, LocalSteps s) {
     LongVector offset = x.broadcast(s.base);
     if (s.count() > 0) {
-      offset = from(offset, x, s.hi0, s.after0);
-      offset = from(offset, x, s.hi1, s.after1);
+      offset = offset.blend(s.after0, x.compare(GE, s.hi0));
+      offset = offset.blend(s.after1, x.compare(GE, s.hi1));
     }
     if (s.count() == 8) {
-      offset = from(offset, x, s.hi2, s.after2);
-      offset = from(offset, x, s.hi3, s.after3);
-      offset = from(offset, x, s.hi4, s.after4);
-      offset = from(offset, x, s.hi5, s.after5);
-      offset = from(offset, x, s.hi6, s.after6);
-      offset = from(offset, x, s.hi7, s.after7);
+      offset = offset.blend(s.after2, x.compare(GE, s.hi2));
+      offset = offset.blend(s.after3, x.compare(GE, s.hi3));
+      offset = offset.blend(s.after4, x.compare(GE, s.hi4));
+      offset = offset.blend(s.after5, x.compare(GE, s.hi5));
+      offset = offset.blend(s.after6, x.compare(GE, s.hi6));
+      offset = offset.blend(s.after7, x.compare(GE, s.hi7));
     }
     return offset;
   }
@@ -100,16 +104,16 @@ final class ToInstant {
   private static LongVector laterOffset(LongVector x, LocalSteps s) {
     LongVector offset = x.broadcast(s.base);
     if (s.count() > 0) {
-      offset = from(offset, x, s.lo0, s.after0);
-      offset = from(offset, x, s.lo1, s.after1);
+      offset = offset.blend(s.after0, x.compare(GE, s.lo0));
+      offset = offset.blend(s.after1, x.compare(GE, s.lo1));
     }
     if (s.count() == 8) {
-      offset = from(offset, x, s.lo2, s.after2);
-      offset = from(offset, x, s.lo3, s.after3);
-      offset = from(offset, x, s.lo4, s.after4);
-      offset = from(offset, x, s.lo5, s.after5);
-      offset = from(offset, x, s.lo6, s.after6);
-      offset = from(offset, x, s.lo7, s.after7);
+      offset = offset.blend(s.after2, x.compare(GE, s.lo2));
+      offset = offset.blend(s.after3, x.compare(GE, s.lo3));
+      offset = offset.blend(s.after4, x.compare(GE, s.lo4));
+      offset = offset.blend(s.after5, x.compare(GE, s.lo5));
+      offset = offset.blend(s.after6, x.compare(GE, s.lo6));
+      offset = offset.blend(s.after7, x.compare(GE, s.lo7));
     }
     return offset;
   }
@@ -118,16 +122,16 @@ final class ToInstant {
   private static LongVector end(LongVector x, LocalSteps s) {
     LongVector end = x.broadcast(Long.MIN_VALUE);
     if (s.count() > 0) {
-      end = from(end, x, s.lo0, s.hi0);
-      end = from(end, x, s.lo1, s.hi1);
+      end = end.blend(s.hi0, x.compare(GE, s.lo0));
+      end = end.blend(s.hi1, x.compare(GE, s.lo1));
     }
     if (s.count() == 8) {
-      end = from(end, x, s.lo2, s.hi2);
-      end = from(end, x, s.lo3, s.hi3);
-      end = from(end, x, s.lo4, s.hi4);
-      end = from(end, x, s.lo5, s.hi5);
-      end = from(end, x, s.lo6, s.hi6);
-      end = from(end, x, s.lo7, s.hi7);
+      end = end.blend(s.hi2, x.compare(GE, s.lo2));
+      end = end.blend(s.hi3, x.compare(GE, s.lo3));
+      end = end.blend(s.hi4, x.compare(GE, s.lo4));
+      end = end.blend(s.hi5, x.compare(GE, s.lo5));
+      end = end.blend(s.hi6, x.compare(GE, s.lo6));
+      end = end.blend(s.hi7, x.compare(GE, s.lo7));
     }
     return end;
   }
@@ -136,77 +140,61 @@ final class ToInstant {
     return ToLocal.X86 && x.length() == 2 && s.noMaskExact;
   }
 
-  /** {@code value} in the lanes that are at {@code threshold} or past it. */
-  private static LongVector from(LongVector so, LongVector x, long threshold, long value) {
-    return so.blend(value, x.compare(VectorOperators.GE, threshold));
-  }
-
-  // The arm with no mask. Its steps are written out again, since the numbers that a shared method
-  // would read for this arm alone count against C2's limit in the other.
+  // The arm with no mask: a value grows by a step's difference under the sign of
+  // threshold - (x + 1).
 
   private static LongVector earlierOffsetNoMask(LongVector x, LocalSteps s) {
+    LongVector next = x.add(NO_MASK_OFF_BY_ONE ? 0 : 1);
     LongVector offset = x.broadcast(s.base);
     if (s.count() > 0) {
-      offset = add(offset, x, s.hi0, s.base, s.after0);
-      offset = add(offset, x, s.hi1, s.after0, s.after1);
+      offset = offset.add(x.broadcast(s.hi0).sub(next).lanewise(ASHR, 63).and(s.d0));
+      offset = offset.add(x.broadcast(s.hi1).sub(next).lanewise(ASHR, 63).and(s.d1));
     }
     if (s.count() == 8) {
-      offset = add(offset, x, s.hi2, s.after1, s.after2);
-      offset = add(offset, x, s.hi3, s.after2, s.after3);
-      offset = add(offset, x, s.hi4, s.after3, s.after4);
-      offset = add(offset, x, s.hi5, s.after4, s.after5);
-      offset = add(offset, x, s.hi6, s.after5, s.after6);
-      offset = add(offset, x, s.hi7, s.after6, s.after7);
+      offset = offset.add(x.broadcast(s.hi2).sub(next).lanewise(ASHR, 63).and(s.d2));
+      offset = offset.add(x.broadcast(s.hi3).sub(next).lanewise(ASHR, 63).and(s.d3));
+      offset = offset.add(x.broadcast(s.hi4).sub(next).lanewise(ASHR, 63).and(s.d4));
+      offset = offset.add(x.broadcast(s.hi5).sub(next).lanewise(ASHR, 63).and(s.d5));
+      offset = offset.add(x.broadcast(s.hi6).sub(next).lanewise(ASHR, 63).and(s.d6));
+      offset = offset.add(x.broadcast(s.hi7).sub(next).lanewise(ASHR, 63).and(s.d7));
     }
     return offset;
   }
 
   private static LongVector laterOffsetNoMask(LongVector x, LocalSteps s) {
+    LongVector next = x.add(NO_MASK_OFF_BY_ONE ? 0 : 1);
     LongVector offset = x.broadcast(s.base);
     if (s.count() > 0) {
-      offset = add(offset, x, s.lo0, s.base, s.after0);
-      offset = add(offset, x, s.lo1, s.after0, s.after1);
+      offset = offset.add(x.broadcast(s.lo0).sub(next).lanewise(ASHR, 63).and(s.d0));
+      offset = offset.add(x.broadcast(s.lo1).sub(next).lanewise(ASHR, 63).and(s.d1));
     }
     if (s.count() == 8) {
-      offset = add(offset, x, s.lo2, s.after1, s.after2);
-      offset = add(offset, x, s.lo3, s.after2, s.after3);
-      offset = add(offset, x, s.lo4, s.after3, s.after4);
-      offset = add(offset, x, s.lo5, s.after4, s.after5);
-      offset = add(offset, x, s.lo6, s.after5, s.after6);
-      offset = add(offset, x, s.lo7, s.after6, s.after7);
+      offset = offset.add(x.broadcast(s.lo2).sub(next).lanewise(ASHR, 63).and(s.d2));
+      offset = offset.add(x.broadcast(s.lo3).sub(next).lanewise(ASHR, 63).and(s.d3));
+      offset = offset.add(x.broadcast(s.lo4).sub(next).lanewise(ASHR, 63).and(s.d4));
+      offset = offset.add(x.broadcast(s.lo5).sub(next).lanewise(ASHR, 63).and(s.d5));
+      offset = offset.add(x.broadcast(s.lo6).sub(next).lanewise(ASHR, 63).and(s.d6));
+      offset = offset.add(x.broadcast(s.lo7).sub(next).lanewise(ASHR, 63).and(s.d7));
     }
     return offset;
   }
 
   private static LongVector endNoMask(LongVector x, LocalSteps s) {
+    LongVector next = x.add(NO_MASK_OFF_BY_ONE ? 0 : 1);
     LongVector end = x.broadcast(Long.MIN_VALUE);
     if (s.count() > 0) {
-      end = add(end, x, s.lo0, Long.MIN_VALUE, s.hi0);
-      end = add(end, x, s.lo1, s.hi0, s.hi1);
+      end = end.add(x.broadcast(s.lo0).sub(next).lanewise(ASHR, 63).and(s.h0));
+      end = end.add(x.broadcast(s.lo1).sub(next).lanewise(ASHR, 63).and(s.h1));
     }
     if (s.count() == 8) {
-      end = add(end, x, s.lo2, s.hi1, s.hi2);
-      end = add(end, x, s.lo3, s.hi2, s.hi3);
-      end = add(end, x, s.lo4, s.hi3, s.hi4);
-      end = add(end, x, s.lo5, s.hi4, s.hi5);
-      end = add(end, x, s.lo6, s.hi5, s.hi6);
-      end = add(end, x, s.lo7, s.hi6, s.hi7);
+      end = end.add(x.broadcast(s.lo2).sub(next).lanewise(ASHR, 63).and(s.h2));
+      end = end.add(x.broadcast(s.lo3).sub(next).lanewise(ASHR, 63).and(s.h3));
+      end = end.add(x.broadcast(s.lo4).sub(next).lanewise(ASHR, 63).and(s.h4));
+      end = end.add(x.broadcast(s.lo5).sub(next).lanewise(ASHR, 63).and(s.h5));
+      end = end.add(x.broadcast(s.lo6).sub(next).lanewise(ASHR, 63).and(s.h6));
+      end = end.add(x.broadcast(s.lo7).sub(next).lanewise(ASHR, 63).and(s.h7));
     }
     return end;
-  }
-
-  /**
-   * {@code value} in the lanes that are at {@code threshold} or past it, all of which hold {@code
-   * before}: they grow by the difference, under the sign of {@code threshold - 1 - x}.
-   */
-  private static LongVector add(
-      LongVector so, LongVector x, long threshold, long before, long value) {
-    return so.add(sign(x, threshold).and(value - before));
-  }
-
-  private static LongVector sign(LongVector x, long threshold) {
-    return x.broadcast(NO_MASK_OFF_BY_ONE ? threshold : threshold - 1).sub(x)
-        .lanewise(VectorOperators.ASHR, Long.SIZE - 1);
   }
 
   /** {@code offset}, or {@code later} in the lanes where it equals {@code kept}. */

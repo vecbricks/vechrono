@@ -96,9 +96,11 @@ two lanes.
 - `ZoneSteps` and `LocalSteps`: the scalars of the step form for a range, with 0, 2 or 8 steps,
   in seconds, micros (`ofMicros`) or nanos (`ofNanos`); `LocalSteps` carries the rule
   (`Resolve`) for a gap or an overlap.
-- `VChrono`: the forms over steps or a table, `toLocal`, `toInstant`, `toInstantKept`,
-  `plusNanos`, and their `*Micros` and `*Nanos` arms. Each has an overload whose last argument is a
-  `VectorMask<Long>` of the live lanes.
+- `VChrono`: the forms over steps or a table, `toLocal`, `toInstant`,
+  `toInstantGapEnd`, `toInstantKept`, `plusNanos`, and their `*Micros` and `*Nanos` arms. Each
+  has an overload whose last argument is a `VectorMask<Long>` of the live lanes. Each rule of a gap
+  or an overlap that needs code of its own has a method of its own: a loop that chose the rule would
+  allocate its vectors.
 - `VChrono.splitNanos` and `splitNanosNano`: a count of nanoseconds as seconds and a nanosecond, by
   `floorDiv` and `floorMod`.
 - `ZoneTable`: the table form, in seconds, micros (`ofMicros`) or nanos (`ofNanos`), a bucket of
@@ -185,7 +187,7 @@ For a lane `(s, n)`, `instantOf(s, n)` is `Instant.ofEpochSecond(s, n)` and `loc
 | `toLocal` | `LocalDateTime.ofInstant(instantOf(s, n), zone)` |
 | `toInstant`, earlier offset | `localOf(s, n).atZone(zone).toInstant()` |
 | `toInstant`, later offset | `localOf(s, n).atZone(zone).withLaterOffsetAtOverlap().toInstant()` |
-| `toInstant`, a gap's end | the gap's instant when `localOf(s, n)` is in a gap, else as for the earlier offset |
+| `toInstantGapEnd` | the gap's instant when `localOf(s, n)` is in a gap, else as for the earlier offset |
 | `toInstantKept` | `ZonedDateTime.ofLocal(localOf(s, n), zone, kept).toInstant()` |
 | `plusNanos` | `instantOf(s, n).plusSeconds(ds).plusNanos(dn)`, for a delta of two words `(ds, dn)` |
 

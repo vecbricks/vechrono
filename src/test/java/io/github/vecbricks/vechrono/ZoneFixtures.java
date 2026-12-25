@@ -19,14 +19,16 @@ import java.time.Month;
 import java.time.Year;
 import java.time.ZoneOffset;
 import java.time.zone.ZoneOffsetTransition;
-import java.time.zone.ZoneOffsetTransitionRule;
 import java.time.zone.ZoneOffsetTransitionRule.TimeDefinition;
+import java.time.zone.ZoneOffsetTransitionRule;
 import java.time.zone.ZoneRules;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.BiConsumer;
+import jdk.incubator.vector.LongVector;
+import jdk.incubator.vector.VectorMask;
 
 /** The zone tests' rules: the running JVM's, and made-up ones for what no JDK's data holds. */
 final class ZoneFixtures {
@@ -258,6 +260,27 @@ final class ZoneFixtures {
           : LocalSteps.ofMicros(zone, rule, from, to, count);
       case NANOS -> count < 0 ? LocalSteps.ofNanos(zone, rule, from, to)
           : LocalSteps.ofNanos(zone, rule, from, to, count);
+    };
+  }
+
+  /** {@code toInstant} of the rule and the unit of {@code steps}; all lanes for a null mask. */
+  static LongVector toInstant(LongVector x, LocalSteps steps, VectorMask<Long> live) {
+    boolean gapEnd = steps.rule() == Resolve.GAP_END;
+    return switch (steps.unit()) {
+      case SECONDS -> gapEnd
+          ? live == null ? VChrono.toInstantGapEnd(x, steps)
+              : VChrono.toInstantGapEnd(x, steps, live)
+          : live == null ? VChrono.toInstant(x, steps) : VChrono.toInstant(x, steps, live);
+      case MICROS -> gapEnd
+          ? live == null ? VChrono.toInstantGapEndMicros(x, steps)
+              : VChrono.toInstantGapEndMicros(x, steps, live)
+          : live == null ? VChrono.toInstantMicros(x, steps)
+              : VChrono.toInstantMicros(x, steps, live);
+      case NANOS -> gapEnd
+          ? live == null ? VChrono.toInstantGapEndNanos(x, steps)
+              : VChrono.toInstantGapEndNanos(x, steps, live)
+          : live == null ? VChrono.toInstantNanos(x, steps)
+              : VChrono.toInstantNanos(x, steps, live);
     };
   }
 }

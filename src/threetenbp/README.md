@@ -15,7 +15,7 @@ three shapes, at each width, in each lane, live and not live.
 |---|---|
 | `getOffset(Instant)` | `toLocal` |
 | `getOffset(LocalDateTime)`, with one valid offset | `toInstant` under each rule, whatever offset is kept |
-| the same in a gap | `toInstant`, `insideGap`, and `GAP_END` gives the instant of the change |
+| the same in a gap | `toInstant`, `insideGap`, and `toInstantGapEnd` gives the instant of the change |
 | the same in an overlap | `toInstant`; `KEPT` takes each valid offset and no other |
 
 ## What the tests of `Instant` become
