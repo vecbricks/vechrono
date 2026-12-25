@@ -172,6 +172,12 @@ the offset after it. So a local time in a gap moves later by the length of the g
 `java.time`, and is not the one that was given. The offset is not looked up at the instant: a zone's
 offset may change again before the time that the gap moved to.
 
+**An overlap.** `withEarlierOffsetAtOverlap` and `withLaterOffsetAtOverlap` find the new offset from
+the local time, by the steps or a row at a time as `atZone` does. The steps give each local time an
+offset that the zone has there. A gap may have moved a row past the start of the next change, and
+then `java.time` keeps an offset that the zone does not have there. So a zone with two changes nearer
+than 36 hours, the longest gap there can be, takes the scalar answer; no zone of the JDK has them.
+
 ## 5. The contract
 
 For a zone's rules read on the running JVM, each valid row of each method of the upper level equals
