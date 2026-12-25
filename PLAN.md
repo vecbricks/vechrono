@@ -89,8 +89,8 @@ Two rules hold the levels together:
 For a caller that writes the loop and knows its range. Varka's kernels mirror it. It checks no
 value. Its forms with no mask allocate nothing in the loop, with two exceptions, both on x86 with
 vectors of 128 bits: `toInstantGapEnd` and `toInstantKept` with 8 steps follow two values, which is
-more than C2 takes into one loop, and once such a loop has run, one with fewer steps may allocate
-too. The forms with a mask also allocate there, since C2 has no mask of two lanes on x86. The lanes
+more than C2 takes into one loop, and once a loop of 8 steps has run, under any rule, one of theirs
+with fewer steps may allocate too. The forms with a mask also allocate there, since C2 has no mask of two lanes on x86. The lanes
 are right in every case.
 
 - `ZoneData`: one zone's offset changes in seconds, built at run time from the running JVM's
