@@ -85,7 +85,8 @@ commits() {
     || no "a commit message holds a Co-Authored-By line"
   size=$(git diff --numstat "$base...HEAD" -- ':(top)' ':(top,exclude)bench/results' \
     | awk '{ n += $1 + $2 } END { print n + 0 }')
-  [ "$size" -gt 0 ] || no "nothing differs from origin/$1"
+  # The size leaves out results files, and a pull request may hold nothing else.
+  ! git diff --quiet "$base...HEAD" || no "nothing differs from origin/$1"
   [ "$size" -lt "$CAP" ] || no "$size changed lines; a change is under $CAP"
   echo "$size changed lines"
 }
@@ -223,6 +224,9 @@ self_test() {
 
   git switch -q -c by; git commit -q --allow-empty -m $'x\n\nCo-Authored-By: x'
   fails 'commit message holds' commits main
+  git switch -q -c results main; fails 'nothing differs' commits main
+  mkdir -p bench/results; seq 2000 > bench/results/r; commit bench/results/r 1
+  passes commits main
   git switch -q work; seq 1000 > long; commit long 1; mkdir sub; cd sub
   fails 'a change is under' commits main
   [ "$failed" = 0 ] && echo "self-test: every check passes and fails as it should"
