@@ -131,6 +131,8 @@ and returns it.
   word in both. An array that holds two different words of one call makes the result unspecified.
 - A `ZonedDateTimeVector` takes the zone of the call, whatever zone it had.
 - No method changes its receiver or an argument in another way.
+- `toEpochSecond` with an offset a row returns a `long[]`, so a second array could be the offsets'
+  bitmap or the result. It has a form with neither and one with both, whose bitmap may be null.
 - The second form allocates nothing after warm-up. A workspace for each thread holds the numbers of
   the steps, the table's scratch, the last zone with its entry, and a buffer of one vector for each
   word. The rows after the last whole vector go through that buffer, so there is no scalar tail and

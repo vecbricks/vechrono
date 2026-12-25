@@ -131,6 +131,12 @@ final class Rows {
     }
   }
 
+  static long[] copy(long[] word, long[] result) {
+    requireLength("result", result.length, word.length);
+    System.arraycopy(word, 0, result, 0, word.length);
+    return result;
+  }
+
   /**
    * The bitmap of a result: its own array {@code to}, or a new one if it has none and needs one,
    * with the rows that both inputs have. A null input has every row.
