@@ -99,7 +99,8 @@ The times below do not include this step.
 at 512 bits.]]
 
 The gain can be above eight, even with eight longs in a vector: the plain loop searches for the
-zone's offset again for each row, and vechrono looks the zone up once for the whole array.
+zone's offset again for each row. vechrono finds the clock changes in the array's range once, so no
+row has to search.
 
 **No garbage.** The loop over `java.time` makes [[N5]] bytes of objects for each value. vechrono
 writes into arrays that you can use again, so there is nothing to collect.
