@@ -319,6 +319,60 @@ class ToInstantTest {
     }
   }
 
+  /**
+   * Lanes further below a window than half of a long. The arm with no mask takes the sign of the
+   * distance, and the bit beside the sign shows only there, under an odd difference of offsets.
+   */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void farBelowAnOddChange(VectorWidth width) {
+    int odd = 0;
+    for (var set : Inputs.sets()) {
+      ZoneData data = Zones.of(set.rules());
+      if (data.size() == 0 || (data.secondsOf(1) - data.secondsOf(0)) % 2 == 0) {
+        continue;
+      }
+      odd++;
+      long lo = data.loOf(0);
+      long far = lo - 1 - (1L << 62);
+      for (Resolve rule : RULES) {
+        LocalSteps steps = LocalSteps.of(data, rule, far, lo);
+        assertTrue(steps.noMaskExact);
+        for (long second : new long[] {far, far + 1, lo - 1}) {
+          var x = LongVector.broadcast(width.species(), second);
+          var expected = x.sub(data.secondsOf(0));
+          for (boolean noMask : new boolean[] {false, true}) {
+            assertEquals(expected, rule == Resolve.EARLIER ? ToInstant.earlier(x, steps, noMask)
+                : ToInstant.gapEnd(x, steps, noMask), set.id());
+          }
+        }
+      }
+    }
+    assertTrue(odd > 0, "no first change by an odd number of seconds");
+  }
+
+  /** Which ranges the arm with no mask takes, in each unit. */
+  @Test
+  void noMaskIsExactToTheWidest() {
+    ZoneData data = Zones.of(ZoneOffset.UTC.getRules());
+    long half = Long.MAX_VALUE / 2;
+    for (Shape shape : SHAPES) {
+      long widest = Long.MAX_VALUE - 2 * DAY * shape.perSecond;
+      assertTrue(noMaskExact(data, shape, -half, widest - half));
+      assertFalse(noMaskExact(data, shape, -half, widest - half + 1));
+      assertTrue(noMaskExact(data, shape, 7, 7));
+      assertFalse(noMaskExact(data, shape, 8, 7));
+    }
+  }
+
+  private static boolean noMaskExact(ZoneData data, Shape shape, long least, long greatest) {
+    return (switch (shape) {
+      case SECONDS -> LocalSteps.of(data, Resolve.EARLIER, least, greatest);
+      case MICROS -> LocalSteps.ofMicros(data, Resolve.EARLIER, least, greatest);
+      case NANOS -> LocalSteps.ofNanos(data, Resolve.EARLIER, least, greatest);
+    }).noMaskExact;
+  }
+
   /** The widest range for the arm with no mask, whose last threshold is past its end. */
   @ParameterizedTest
   @EnumSource(VectorWidth.class)

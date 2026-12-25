@@ -245,6 +245,8 @@ class TableTest {
           LongVector x = LongVector.fromArray(species, first, 0);
           try {
             form(x, table, new int[2 * species.length()], live).intoArray(got.first(), 0);
+            // Two lanes take no gather in the public form.
+            TableLookup.gather(x, table, new int[2 * species.length()]);
             TableLookup.scalarLoads(x, table, new long[species.length()]);
           } catch (IndexOutOfBoundsException e) {
             throw new AssertionFailedError("a lane that is not live read past the table", e);
@@ -319,6 +321,8 @@ class TableTest {
         () -> TableLookup.scalarLoads(x, seconds, new long[1]));
     isNull("zone", () -> ZoneTable.of(null));
     isNull("epochSecond", () -> VChrono.toLocal(null, seconds, new int[needs]));
+    refused("the zone is not served: " + broken.check().failure(),
+        () -> ZoneTable.hasNanos(broken));
     refused("the table is in MICROS, not NANOS",
         () -> VChrono.toLocalNanos(x, micros, new int[needs]));
     isNull("epochNano", () -> VChrono.toLocalNanos(null, micros, new int[needs]));
