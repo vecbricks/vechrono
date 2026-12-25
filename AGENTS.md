@@ -125,5 +125,5 @@ what a client sees adds one line under `Unreleased`, in Added, Changed or Fixed.
 - **0.1.0** holds the first scope of `PLAN.md` and is cut when its parts have merged, the last
   night is green and the first benchmark results are committed.
 - **The release is owner-run, from a tag,** on his machine with his key. No workflow publishes
-  and the repository holds no secret.
+  and the repository holds no secret. `docs/RELEASING.md` has every step.
 - **Varka pins a released version and never a snapshot.**
