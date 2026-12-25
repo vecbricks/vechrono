@@ -217,6 +217,8 @@ class ZonedDateTimeVectorTest {
     refused(length, illegal, () -> got.toInstant(InstantVector.wrap(new long[2], new long[2])));
     refused(length, illegal,
         () -> got.toLocalDateTime(LocalDateTimeVector.wrap(new long[2], new long[2])));
+    refused("result has 4 rows, not 3", illegal,
+        () -> got.toLocalDateTime(LocalDateTimeVector.wrap(new long[4], new long[4])));
     refused(length, illegal, () -> got.getOffset(new long[2]));
     refused(length, illegal, () -> got.getNano(new long[2]));
     refused(length, illegal, () -> got.toEpochSecond(new long[2]));

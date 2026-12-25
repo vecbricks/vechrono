@@ -128,7 +128,6 @@ public final class ZonedDateTimeVector {
 
   /** As {@link #toInstant()}, into {@code result}. */
   public InstantVector toInstant(InstantVector result) {
-    Rows.requireLength("result", result.length(), length());
     Rows.copy(second, result.secondArray());
     Rows.copy(nano, result.nanoArray());
     result.setValid(valid);
