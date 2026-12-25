@@ -182,7 +182,7 @@ For a lane `(s, n)`, `instantOf(s, n)` is `Instant.ofEpochSecond(s, n)` and `loc
 | `toLocal` | `LocalDateTime.ofInstant(instantOf(s, n), zone)` |
 | `toInstant`, earlier offset | `localOf(s, n).atZone(zone).toInstant()` |
 | `toInstant`, later offset | `localOf(s, n).atZone(zone).withLaterOffsetAtOverlap().toInstant()` |
-| `toInstant`, a gap's end | the gap's instant when `localOf(s, n)` is in a gap, else as above |
+| `toInstant`, a gap's end | the gap's instant when `localOf(s, n)` is in a gap, else as for the earlier offset |
 | `toInstantKept` | `ZonedDateTime.ofLocal(localOf(s, n), zone, kept).toInstant()` |
 | `plusNanos` | `instantOf(s, n).plusSeconds(ds).plusNanos(dn)`, for a delta of two words `(ds, dn)` |
 

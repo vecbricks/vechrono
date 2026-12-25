@@ -355,8 +355,8 @@ class ToInstantTest {
           var x = LongVector.broadcast(width.species(), second);
           var expected = x.sub(data.secondsOf(0));
           for (boolean noMask : new boolean[] {false, true}) {
-            assertEquals(expected, rule == Resolve.EARLIER ? ToInstant.earlier(x, steps, noMask)
-                : ToInstant.gapEnd(x, steps, noMask), set.id());
+            assertEquals(expected, rule == Resolve.GAP_END ? ToInstant.gapEnd(x, steps, noMask)
+                : ToInstant.earlier(x, steps, noMask), set.id());
           }
         }
       }
@@ -458,6 +458,8 @@ class ToInstantTest {
     refused(notKept, () -> VChrono.toInstant(x, kept));
     refused(notKept, () -> VChrono.toInstant(0, zone, Resolve.KEPT));
     refused("insideGap takes GAP_END steps, not EARLIER", () -> VChrono.insideGap(x, earlier));
+    LocalSteps later = LocalSteps.of(zone, Resolve.LATER, 0, 1);
+    refused("insideGap takes GAP_END steps, not LATER", () -> VChrono.insideGap(x, later));
     refused("the steps are in MICROS, not SECONDS", () -> VChrono.toInstant(x, micros));
     refused("the steps are in SECONDS, not MICROS", () -> VChrono.toInstantMicros(x, earlier));
     LocalSteps nanos = LocalSteps.ofNanos(zone, Resolve.EARLIER, 0, 1);

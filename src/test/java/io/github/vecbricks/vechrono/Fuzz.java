@@ -490,7 +490,7 @@ final class Fuzz {
       }
       return;
     }
-    Body second = rule == Resolve.EARLIER ? null : (x, i, live) -> {
+    Body second = rule != Resolve.GAP_END ? null : (x, i, live) -> {
       VectorMask<Long> gap = VChrono.insideGap(x, steps);
       return LongVector.fromArray(species, in.second(), i)
           .blend(0, live == null ? gap : gap.and(live));
@@ -505,8 +505,8 @@ final class Fuzz {
     });
     for (boolean noMask : arms(steps)) {
       arm(form + (noMask ? ", signs" : ", compares"), in, expected, (x, i, live) ->
-          rule == Resolve.EARLIER ? ToInstant.earlier(x, steps, noMask)
-              : ToInstant.gapEnd(x, steps, noMask));
+          rule == Resolve.GAP_END ? ToInstant.gapEnd(x, steps, noMask)
+              : ToInstant.earlier(x, steps, noMask));
     }
     scalar(form, in, expected, i -> switch (shape) {
       case SECONDS -> VChrono.toInstant(in.first()[i], data, rule);
@@ -554,8 +554,11 @@ final class Fuzz {
       return Pair.of(rule == Resolve.GAP_END ? gap.getInstant()
           : local.toInstant(gap.getOffsetBefore()));
     }
-    return Pair.of(local.toInstant(
-        rule == Resolve.KEPT && kept != null && valid.contains(kept) ? kept : valid.getFirst()));
+    return Pair.of(local.toInstant(switch (rule) {
+      case EARLIER, GAP_END -> valid.getFirst();
+      case LATER -> valid.getLast();
+      case KEPT -> kept != null && valid.contains(kept) ? kept : valid.getFirst();
+    }));
   }
 
   private void plusNanos(SplittableRandom random, Shape shape) {

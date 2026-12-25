@@ -284,6 +284,10 @@ class HarnessSelfTest {
         Pair byAfter = new Pair(inside - after.getTotalSeconds(), 7);
         assertEquals(byBefore, Oracle.toInstant(zone, local, Resolve.EARLIER));
         assertEquals(byBefore, Oracle.toInstantKept(zone, local, null));
+        for (Resolve rule : List.of(Resolve.EARLIER, Resolve.LATER, Resolve.GAP_END)) {
+          assertEquals(Oracle.toInstant(zone, local, rule),
+              Fuzz.resolve(zone.getRules(), local, rule, null));
+        }
         assertEquals(byBefore, Oracle.toInstantKept(zone, local, before));
         if (change.isGap()) {
           gaps++;
