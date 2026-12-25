@@ -40,6 +40,8 @@ finer shapes take the cases that a long of theirs holds, and each test names how
   `withZoneSameLocal` and `with(TemporalAdjuster)`, whose adjusted local time is the input.
 - `ZonedDateTimeVector` has `ofLocal`, so the cases of `of(LocalDateTime, ZoneId)`, of `ofStrict`
   with a valid offset and of `withZoneSameLocal` run through it too, in `PortedOfLocalTest`.
+- `ZonedDateTimeVector` has `withEarlierOffsetAtOverlap` and `withLaterOffsetAtOverlap` themselves,
+  so their six tests run through it too.
 - A sum on a `ZonedDateTime` is three steps: to the instant, `plusNanos`, and back.
 
 ## What is left out
@@ -110,8 +112,7 @@ From `TestZonedDateTime`, besides the same kinds of test as from `TestLocalDateT
 - Ported in the test of the same data: `test_toEpochSecond_UTC`, `test_toEpochSecond_P0100`,
   `test_toEpochSecond_M0100`, `test_withLaterOffsetAtOverlap_atOverlap_noChange`.
 - Their case is among the others here, at a fixed offset or away from a change:
-  `test_withLaterOffsetAtOverlap_notAtOverlap`, `test_withZoneLocked`,
-  `test_with_WithAdjuster_Year`,
+  `test_withZoneLocked`, `test_with_WithAdjuster_Year`,
   `test_plusMinutes_minutes`, `test_plusSeconds_seconds`, `test_plusNanos_nanos`.
 - They expect an exception: `factory_ofInstant_maxInstant*`, `factory_ofInstant_tooBig`,
   `factory_ofInstant_tooLow`, `factory_ofInstant_Instant_null*`, `factory_ofStrict_LDT_ZI_ZO_*`,

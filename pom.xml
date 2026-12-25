@@ -732,6 +732,16 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-instants.closeBySteps</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=instants.closeBySteps</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-localSteps.gapLeftAtEnd</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>

@@ -55,6 +55,7 @@ class PlantedFaultTest {
     CATCHERS.putAll(ZonedDateTimeVectorTest.faultCatchers());
     CATCHERS.putAll(LocalAtZoneTest.faultCatchers());
     CATCHERS.putAll(OfLocalTest.faultCatchers());
+    CATCHERS.putAll(OffsetAtOverlapTest.faultCatchers());
   }
 
   /**

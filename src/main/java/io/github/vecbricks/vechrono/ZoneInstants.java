@@ -23,8 +23,13 @@ import jdk.incubator.vector.LongVector;
 final class ZoneInstants {
 
   private static final boolean NINE_CHANGES = Faults.is("instants.nineChanges");
+  private static final boolean CLOSE_BY_STEPS = Faults.is("instants.closeBySteps");
 
   private static final int MOST_CHANGES = NINE_CHANGES ? ZoneSteps.MOST + 1 : ZoneSteps.MOST;
+
+  /** The longest gap there can be, in seconds. */
+  private static final long LONGEST_GAP =
+      ZoneOffset.MAX.getTotalSeconds() - ZoneOffset.MIN.getTotalSeconds();
 
   private ZoneRules rules;
   private ZoneData zone;
@@ -58,6 +63,28 @@ final class ZoneInstants {
     }
   }
 
+  /**
+   * Prepares to give the local times of date-times the offset of {@code rule}, {@code EARLIER} or
+   * {@code LATER}, in an overlap.
+   *
+   * <p>A gap may have moved a date-time past the start of the next change, if that is nearer than
+   * the gap is long. It then holds an offset that its local time does not have, and {@code
+   * java.time} keeps it, so such a zone takes the rows. No zone of tzdb is known to.
+   */
+  void chooseAtOverlap(ZoneData entry, ZoneRules of, Resolve rule, long least, long greatest) {
+    zone = entry;
+    rules = of;
+    boolean bySteps = zone.served()
+        && (zone.check().closestWindowsSeconds() >= LONGEST_GAP || CLOSE_BY_STEPS);
+    int changes = bySteps ? zone.localChanges(least, greatest) : ZoneData.MANY;
+    if (changes <= MOST_CHANGES) {
+      steps.fill(zone, rule, least, greatest, ZoneSteps.stepsFor(changes), args, widest);
+      form = Form.STEPS;
+    } else {
+      form = Form.ROWS;
+    }
+  }
+
   /** The form of the last call. */
   Form form() {
     return form;
@@ -85,6 +112,52 @@ final class ZoneInstants {
     for (boolean more = true; more; more = w.again()) {
       offsets(w.words[0], steps, w.words[3], w.end);
     }
+    toInstants(second, nano, toSecond, toNano, w);
+  }
+
+  /**
+   * Writes the instant and the offset that {@code rule}, the one of {@link #chooseAtOverlap}, gives
+   * each valid row, and every nanosecond as it is. The results may be the arrays of the same words.
+   */
+  void atOverlap(Resolve rule, long[] second, long[] nano, long[] offset, long[] valid,
+      long[] toSecond, long[] toNano, long[] toOffset, Rows.Workspace w) {
+    if (form == Form.ROWS) {
+      for (int i = 0; i < second.length; i++) {
+        if (Rows.isValid(valid, i)) {
+          long local = second[i] + offset[i];
+          long to = zone.served() ? zone.offsetAtOverlap(rule, local, offset[i])
+              : offsetAtOverlap(rule, local, offset[i]);
+          toOffset[i] = to;
+          toSecond[i] = local - to;
+        }
+      }
+      Rows.copy(nano, toNano);
+      return;
+    }
+    // The local seconds, until the last loop. They are not in toSecond, which may be second.
+    for (int i = 0; i < toOffset.length; i++) {
+      toOffset[i] = second[i] + offset[i];
+    }
+    toInstants(toOffset, nano, toSecond, toNano, w);
+    for (int i = 0; i < toOffset.length; i++) {
+      toOffset[i] -= toSecond[i];
+    }
+  }
+
+  /** As {@link ZoneData#offsetAtOverlap}, from the rules of a zone that is not served. */
+  private long offsetAtOverlap(Resolve rule, long local, long held) {
+    ZoneOffsetTransition change =
+        rules.getTransition(LocalDateTime.ofEpochSecond(local, 0, ZoneOffset.UTC));
+    if (change == null || change.isGap() && rule == Resolve.EARLIER) {
+      return held;
+    }
+    return (rule == Resolve.LATER ? change.getOffsetAfter() : change.getOffsetBefore())
+        .getTotalSeconds();
+  }
+
+  /** The one place that runs the loop of the instants, under the rule of the steps. */
+  private void toInstants(
+      long[] second, long[] nano, long[] toSecond, long[] toNano, Rows.Workspace w) {
     w.start(second, nano, null, toSecond, toNano);
     for (boolean more = true; more; more = w.again()) {
       instants(w.words[0], w.words[1], steps, w.words[3], w.words[4], w.end);

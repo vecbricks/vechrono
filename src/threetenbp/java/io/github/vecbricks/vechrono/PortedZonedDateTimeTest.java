@@ -31,6 +31,8 @@
  */
 package io.github.vecbricks.vechrono;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -38,6 +40,8 @@ import java.time.Year;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.util.function.UnaryOperator;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -75,6 +79,17 @@ class PortedZonedDateTimeTest {
     var cases = new PortedCases(width, zone);
     cases.keptAt(local, kept, local.toInstant(expected));
     cases.checkKept(1);
+  }
+
+  /** One case of a method of {@code ZonedDateTimeVector}, which keeps the local time. */
+  private static void offsetChanged(LocalDateTime local, ZoneOffset offset,
+      UnaryOperator<ZonedDateTimeVector> method, ZoneOffset expected) {
+    Instant base = ZonedDateTime.ofStrict(local, offset, PARIS).toInstant();
+    var got = method.apply(InstantVector.wrap(
+        new long[] {base.getEpochSecond()}, new long[] {base.getNano()}).atZone(PARIS));
+    assertArrayEquals(new long[] {expected.getTotalSeconds()}, got.getOffset());
+    assertArrayEquals(new long[] {local.toEpochSecond(expected)}, got.toEpochSecond());
+    assertArrayEquals(new long[] {local.getNano()}, got.getNano());
   }
 
   @ParameterizedTest
@@ -196,6 +211,12 @@ class PortedZonedDateTimeTest {
   @EnumSource(VectorWidth.class)
   void test_withEarlierOffsetAtOverlap_notAtOverlap(VectorWidth width) {
     kept(width, PARIS, LOCAL, PTWO, PTWO);
+    offsetChanged(LOCAL, PTWO, ZonedDateTimeVector::withEarlierOffsetAtOverlap, PTWO);
+  }
+
+  @Test
+  void test_withLaterOffsetAtOverlap_notAtOverlap() {
+    offsetChanged(LOCAL, PTWO, ZonedDateTimeVector::withLaterOffsetAtOverlap, PTWO);
   }
 
   /** The offset before the change is asked for, as the method does. */
@@ -205,12 +226,14 @@ class PortedZonedDateTimeTest {
     var cases = new PortedCases(width, PARIS);
     cases.instantOf(PARIS_OVERLAP, PARIS_OVERLAP.toInstant(PTWO));
     cases.check(0, 1);
+    offsetChanged(PARIS_OVERLAP, PONE, ZonedDateTimeVector::withEarlierOffsetAtOverlap, PTWO);
   }
 
   @ParameterizedTest
   @EnumSource(VectorWidth.class)
   void test_withEarlierOffsetAtOverlap_atOverlap_noChange(VectorWidth width) {
     kept(width, PARIS, PARIS_OVERLAP, PTWO, PTWO);
+    offsetChanged(PARIS_OVERLAP, PTWO, ZonedDateTimeVector::withEarlierOffsetAtOverlap, PTWO);
   }
 
   /** Also {@code test_withLaterOffsetAtOverlap_atOverlap_noChange}, which keeps the same one. */
@@ -218,6 +241,8 @@ class PortedZonedDateTimeTest {
   @EnumSource(VectorWidth.class)
   void test_withLaterOffsetAtOverlap_atOverlap(VectorWidth width) {
     kept(width, PARIS, PARIS_OVERLAP, PONE, PONE);
+    offsetChanged(PARIS_OVERLAP, PTWO, ZonedDateTimeVector::withLaterOffsetAtOverlap, PONE);
+    offsetChanged(PARIS_OVERLAP, PONE, ZonedDateTimeVector::withLaterOffsetAtOverlap, PONE);
   }
 
   @ParameterizedTest
