@@ -202,12 +202,13 @@ For a lane `(s, n)`, `instantOf(s, n)` is `Instant.ofEpochSecond(s, n)` and `loc
 | :--- | :--- |
 | `toLocal` | `LocalDateTime.ofInstant(instantOf(s, n), zone)` |
 | `toInstant`, earlier offset | `localOf(s, n).atZone(zone).toInstant()` |
-| `toInstant`, later offset | `localOf(s, n).atZone(zone).withLaterOffsetAtOverlap().toInstant()` |
+| `toInstant`, later offset | in an overlap, `localOf(s, n).toInstant(later)` with the offset after it, else as for the earlier offset |
 | `toInstantGapEnd` | the gap's instant when `localOf(s, n)` is in a gap, else as for the earlier offset |
 | `toInstantKept` | `ZonedDateTime.ofLocal(localOf(s, n), zone, kept).toInstant()` |
 | `plusNanos` | `instantOf(s, n).plusSeconds(ds).plusNanos(dn)`, for a delta of two words `(ds, dn)` |
 
-The gap's end is a rule of Spark's, not a `java.time` method, so it is in the base level only.
+The later offset is that of `withLaterOffsetAtOverlap`, but for one case that no zone of the JDK
+has: a gap that moves the local time to or past the next change. The gap's end is a rule of Spark's, not a `java.time` method, so it is in the base level only.
 
 ## 6. Testing
 
