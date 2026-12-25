@@ -22,16 +22,17 @@ library's form and to `java.time`. No Varka kernel calls the library at run time
 One form a pull request, each paired with the Varka row that lowers it:
 
 1. An issue on each side, linked both ways. The library issue names the Varka row.
-2. The library pull request comes first where it can: the form, its test against `java.time`,
-   its planted faults and its benchmark. Its description says `Paired with vecbricks/varka row
-   <n>`.
-3. The Varka pull request lowers the form as IR nodes and checks the kernel against `java.time`.
+2. The library pull request comes first: the form, its test against `java.time`, its planted
+   faults and its benchmark. Its description says `Part of vecbricks/varka row <n>`. A design is
+   proved and measured here before Varka builds it.
+3. The Varka pull request lowers the merged form as IR nodes and checks the kernel against
+   `java.time`.
 4. When a release holds new forms, one Varka pull request raises the pinned version and adds
    the cross-check of those forms. Varka pins a released version and never a snapshot.
-5. Neither side waits for the other, and a difference between the two is a finding of both: a
-   hard-case line here and a fixture row in Varka before either fix merges.
-6. The zone database is Varka's first: a change to it is made in Varka, and the library ports
-   the merged change.
+5. A difference between the two is a finding of both: a hard-case line here and a fixture row in
+   Varka before either fix merges.
+6. The zone database is the library's first too: a change to it is made here, and Varka ports the
+   merged change.
 
 ## 3. Scope, in order
 
@@ -50,7 +51,7 @@ An arm equals the contract through its conversion, on every lane of its domain.
 **Release 0.1.0** holds, in this order:
 
 1. `ZoneData` and `Zones`, the zone database in seconds, on the instant line and on the local
-   line, ported from Varka's merged zone classes with the unit changed.
+   line. Varka ports the merged classes.
 2. The layer below the API: instant to local as steps and as a table, and local to instant
    under the three rules, each with its micros arm and its one-long arm; `plusNanos`.
 3. The API: `InstantVector`, `LocalDateTimeVector` and `ZonedDateTimeVector` with
