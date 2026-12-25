@@ -66,6 +66,16 @@ jobs:
           mvn -B --no-transfer-progress verify
           "-Dvechrono.test.jvmArgs=${{ matrix.jvm-args }}"
 
+  scripts:
+    name: scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Lint the shell scripts
+        run: shellcheck dev/*.sh
+      - name: The checks of a pull request fail as they should
+        run: dev/pr.sh self-test
+
   # A vector body that boxes gives the right lanes, so only its allocation shows it.
   alloc:
     name: alloc (${{ matrix.name }})

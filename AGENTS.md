@@ -49,6 +49,10 @@ read it before changing anything. The full plan, with every part's sheet, is Var
   `fault-<name>` that runs the tests tagged `fault` with `-Dvechrono.fault=<name>`, and a catcher
   that requires one named test case to fail by an assertion. The property and the fault names
   are no part of the API.
+- **Mutants.** `dev/mutants.sh` changes the scalar code one step at a time, with PIT, and lists the
+  changes that no test notices. Run it for the classes a change touches. A survivor gets a test,
+  or, if no input can show it, a reason in `dev/mutants.txt`. Look for the input first: five of the
+  first reasons written there were wrong, and each time the input was a zone nobody had made up.
 - **The night.** `nightly.yml` runs `Sweep` over every form in the four settings of CI's rows, on
   every second around every change of every zone, in three shards a setting (the Javadoc of `Sweep`
   has the command for one form by hand). It also runs `Fuzz` for a fixed time with a new seed: every
@@ -59,6 +63,24 @@ read it before changing anything. The full plan, with every part's sheet, is Var
 - `vfdlibm`'s `SKILLS.md` is the place to read about JMH, C2 and the Vector API (how to tell a
   boxed body from a vector one, which conversions lower at which width). Nothing of it is copied
   here; what a form teaches that is particular to this library is added to a `SKILLS.md` here.
+
+- `dev/widths.sh` runs `verify` in the settings of CI's three x86 rows at once.
+
+## Reviewed before it opens
+
+- **Every pull request has a `/code-review high` before it opens**, however small, and so do the
+  fixes of an open one. Name the clone, the branch and the branch below it in the stack: run bare,
+  the review takes another directory's checkout and finds nothing. Another reader, or a review at
+  another level, adds to it and does not replace it: of the first nineteen pull requests, fifteen
+  had only such a reader and two had none, and the high review then found three defects in them.
+- One round of fixes follows, then `dev/pr.sh reviewed high <base> '<findings>'` on the head it
+  made, and `dev/pr.sh open <base> '<title>' <body file>`. The script refuses a branch with a
+  commit no review read, a base that moved on, and a title, a description or a size out of the
+  rules below. `dev/pr.sh push` updates an open pull request under the same rule. Do not push by hand.
+- Beside what the review reads in the diff, look at the oracle (does it reach every branch of the
+  form?), at the planted fault (is it caught by an assertion, and for its own reason?), and at a
+  refused or empty input of each public method, the scalar forms included.
+- A pull request is called ready only when its checks are green and its last commit is reviewed.
 
 ## Measurements, not adjectives
 

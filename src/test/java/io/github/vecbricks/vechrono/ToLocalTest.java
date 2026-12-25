@@ -197,6 +197,36 @@ class ToLocalTest {
     }
   }
 
+  /**
+   * Lanes further below a change than half of a long. The arm with no mask takes the sign of the
+   * distance, and a bit beside the sign shows only there, under an odd difference of offsets. No
+   * unit but the second has one, and java.time has no such second, so the entry's offsets answer.
+   */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void farBelowAnOddChange(VectorWidth width) {
+    var species = width.species();
+    int odd = 0;
+    for (var set : Inputs.sets()) {
+      ZoneData data = Zones.of(set.rules());
+      if (data.size() == 0 || (data.secondsOf(1) - data.secondsOf(0)) % 2 == 0) {
+        continue;
+      }
+      odd++;
+      long at = data.atOf(0);
+      long far = at - 1 - (1L << 62);
+      ZoneSteps steps = ZoneSteps.of(data, far, at);
+      assertTrue(steps.noMaskExact());
+      for (long second : new long[] {far, far + 1, at - 1, at}) {
+        var x = LongVector.broadcast(species, second);
+        var expected = x.broadcast(data.secondsOf(second < at ? 0 : 1));
+        assertEquals(expected, ToLocal.maskedOffset(x, steps), set.id());
+        assertEquals(expected, ToLocal.noMaskOffset(x, steps), set.id());
+      }
+    }
+    assertTrue(odd > 0, "no first change by an odd number of seconds");
+  }
+
   /** The caller keeps the second word: the whole value is then java.time's, to the nanosecond. */
   @ParameterizedTest
   @EnumSource(VectorWidth.class)
@@ -345,6 +375,14 @@ class ToLocalTest {
   }
 
   @Test
+  void theFewestSteps() {
+    int[] steps = {0, 2, 2, 8, 8};
+    for (int changes = 0; changes < steps.length; changes++) {
+      assertEquals(steps[changes], ZoneSteps.stepsFor(changes), "changes: " + changes);
+    }
+  }
+
+  @Test
   void stepsNameTheirRange() {
     ZoneData zone = Zones.of(LOS_ANGELES.getRules());
     for (ZoneSteps s : List.of(ZoneSteps.of(zone, -7, 5), ZoneSteps.ofMicros(zone, -7, 5),
@@ -366,6 +404,8 @@ class ToLocalTest {
     ZoneData broken = ZoneData.build(ZoneFixtures.outOfYear());
     refused("the zone is not served: " + broken.check().failure(),
         () -> ZoneSteps.of(broken, 0, 1));
+    refused("the zone is not served: " + broken.check().failure(),
+        () -> ZoneSteps.of(broken, 0, 1, 8));
     long margin = 2 * Inputs.MAX_OFFSET * Shape.MICROS.perSecond;
     refused("a range within 36 hours of an end of a long",
         () -> ZoneSteps.ofMicros(zone, Long.MIN_VALUE + margin - 1, 0, 8));
@@ -382,6 +422,11 @@ class ToLocalTest {
     isNull("epochNano", () -> VChrono.toLocalNanos(null, ZoneSteps.ofNanos(zone, 0, 1)));
     refused("the steps are in MICROS, not SECONDS", () -> VChrono.toLocal(x, micros));
     refused("the steps are in SECONDS, not MICROS", () -> VChrono.toLocalMicros(x, seconds));
+    VectorMask<Long> live = x.species().maskAll(true);
+    refused("the steps are in MICROS, not SECONDS", () -> VChrono.toLocal(x, micros, live));
+    refused("the steps are in SECONDS, not MICROS",
+        () -> VChrono.toLocalMicros(x, seconds, live));
+    refused("the steps are in MICROS, not NANOS", () -> VChrono.toLocalNanos(x, micros, live));
     isNull("zone", () -> ZoneSteps.of(null, 0, 1));
     isNull("epochSecond", () -> VChrono.toLocal(null, seconds));
     isNull("epochMicro", () -> VChrono.toLocalMicros(null, micros));

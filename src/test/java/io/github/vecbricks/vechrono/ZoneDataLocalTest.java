@@ -358,6 +358,13 @@ class ZoneDataLocalTest {
           || data.changesAt(YEAR_2100, YEAR_1900).length != 0) {
         wrong.add("a range with no change");
       }
+      for (int r = 0; r < data.size(); r++) {
+        long at = data.atOf(r);
+        if (!Arrays.equals(data.changesAt(at, at + 1), new long[] {at})
+            || data.changesAt(at - 1, at).length != 0) {
+          wrong.add("a range that starts or ends at the change of " + at);
+        }
+      }
     });
   }
 

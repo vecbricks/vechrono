@@ -1,0 +1,59 @@
+# The changes to the scalar code that no input can show (dev/mutants.sh), and why. A line is
+# <class>.<method> <PIT's name for the change> | <the source line>, once for each such change.
+
+# A form reads the numbers of its own count of steps and no others.
+LocalSteps.make VoidMethodCall | Arrays.fill(args, Long.MAX_VALUE);
+
+# An even i is never past the steps, so i == 2 * steps decides nothing.
+ZoneSteps.args ConditionalsBoundary | boolean none = i % 2 == 1 && (i > 2 * steps || args[i] == Long.MAX_VALUE);
+
+# At a range of one instant the arm with masks runs in place of the other, with the same answers.
+ZoneSteps.noMaskExact ConditionalsBoundary | return greatest >= least && greatest - least >= 0;
+ZoneSteps.noMaskExact ConditionalsBoundary | return greatest >= least && greatest - least >= 0;
+
+# The last bucket is past the range: only a lane whose answer is not used reads it.
+ZoneTable.fill ConditionalsBoundary | for (int bucket = 0; bucket <= lastBucket; bucket++) {
+# As many buckets, or one more.
+ZoneTable.<init> Math | this.lastBucket = (int) ((limit - 1 - origin) >>> bucketShift) + 1;
+
+# A range of one instant: the two ranks are equal, and their difference is 0.
+ZoneData.changesBetween ConditionalsBoundary | return greatest <= least
+
+# Only a planted fault runs what is changed.
+ZoneData.changeOffsets ConditionalsBoundary | int wrong = OFFSETS_START_AFTER && offsets.length > 1 ? 1 : 0;
+ZoneData.changeOffsets NegateConditionals | int wrong = OFFSETS_START_AFTER && offsets.length > 1 ? 1 : 0;
+ZoneData.changesBetween Math | ? 0 : rank(greatest) - rank(CHANGES_COUNTS_LEAST ? least - 1 : least);
+ZoneData.toLocalArgs Math | sink = new long[steps + 1];
+
+# No LocalDateTime is outside a long of seconds, and java.time throws first where the cycle's last
+# year is past its own: the line is there for a java.time that does neither.
+ZoneData.build NullReturnVals | return refused("a change outside a long of seconds");
+
+# A change from an offset to the same one: java.time makes none, and rules whose changes do not
+# follow from each other are refused.
+ZoneData.insideGap ConditionalsBoundary | && loOf(r) <= local && secondsOf(r + 1) > secondsOf(r);
+ZoneData.instantOf ConditionalsBoundary | if (rule == Resolve.GAP_END && after > before) {
+ZoneData.instantOf ConditionalsBoundary | if (rule == Resolve.KEPT && after < before && kept == after) {
+ZoneData.toInstantArgs ConditionalsBoundary | case GAP_END -> args[next++] = delta > 0 || GAP_END_LO_FOR_OVERLAP ? lo : hi;
+ZoneData.toInstantArgs ConditionalsBoundary | args[next++] = delta < 0 || KEPT_LO_FOR_GAP ? lo : hi;
+
+# The window of the cycle's last change is apart from the next as in an earlier year with the same
+# calendar.
+ZoneData.build Math | for (int r = 0; r + 1 < size + (block == 0 ? 0 : 1); r++) {
+
+# A change at the first second of the next cycle has one at the start of this cycle too, a change of
+# the year before it, and that one is refused.
+ZoneData.cycleFailure ConditionalsBoundary | boolean inCycle = at[i] >= start && at[i] < start + CYCLE_SECONDS;
+
+# The comparisons of the build with java.time overlap, so that with one of them left out the others
+# still refuse what was tried. No rules were found that need one of these, which is no proof that
+# there are none.
+ZoneData.instantFailure ConditionalsBoundary | for (long second = point - 1; second <= point && !SKIP_C4; second++) {
+ZoneData.localFailure ConditionalsBoundary | for (long second = point - 1; second <= point; second++) {
+ZoneData.points Math | points[changes + y] = startOf(firstYear + 1 + y);
+ZoneData.points Math | points[changes + y] = startOf(firstYear + 1 + y);
+ZoneData.points Math | points[changes + y] = startOf(firstYear + 1 + y);
+ZoneData.localPoints Math | points[2 * changes + y] =
+ZoneData.localPoints Math | points[2 * changes + y] =
+ZoneData.localPoints Math | points[2 * changes + y] =
+ZoneData.localPoints Math | int next = 2 * changes + years;

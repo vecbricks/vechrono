@@ -65,6 +65,22 @@ final class ZoneFixtures {
     return yearly(MARCH, JUNE, OCTOBER);
   }
 
+  /** A change at the first second of each year, which is where a cycle of the rules starts. */
+  static ZoneRules newYearRules() {
+    return yearly(rule(Month.JANUARY, 1, null, 0, STD, DST),
+        rule(Month.OCTOBER, -1, DayOfWeek.SUNDAY, 3, DST, STD));
+  }
+
+  /**
+   * The last stored change ends at the first second of 2000 on the local line, so the rules are
+   * read from 2000 on, where the first of them is that change again.
+   */
+  static ZoneRules storedToNewYear() {
+    var stored = ZoneOffsetTransition.of(LocalDateTime.of(2000, 1, 1, 1, 0), DST, STD);
+    return ZoneRules.of(STD, DST, List.of(), List.of(stored), List.of(
+        rule(Month.JANUARY, 1, null, 1, DST, STD), rule(Month.JULY, 1, null, 2, STD, DST)));
+  }
+
   /** The standard offset changes and the wall offset does not: not fixed, and no change. */
   static ZoneRules standardOnly() {
     ZoneOffset two = ZoneOffset.ofHours(2);
@@ -117,6 +133,35 @@ final class ZoneFixtures {
     return yearly(rule(Month.MARCH, -1, DayOfWeek.SUNDAY, 2, DOUBLE, DST), JUNE, OCTOBER);
   }
 
+  /** Two rules in a row that end at the same offset, and only the first of them starts right. */
+  static ZoneRules repeatedChange() {
+    return yearly(rule(Month.MARCH, -1, DayOfWeek.SUNDAY, 2, STD, DST),
+        rule(Month.JUNE, 1, DayOfWeek.SUNDAY, 2, STD, DST),
+        rule(Month.OCTOBER, -1, DayOfWeek.SUNDAY, 3, DST, STD));
+  }
+
+  /** A gap in the last night of each year, before or over its midnight. */
+  private static ZoneRules yearEndGap(LocalTime time, boolean endOfDay) {
+    var stored = ZoneOffsetTransition.of(LocalDateTime.of(2000, 6, 1, 3, 0), DST, STD);
+    return ZoneRules.of(STD, DST, List.of(), List.of(stored), List.of(
+        rule(Month.JUNE, 1, null, 3, DST, STD),
+        ZoneOffsetTransitionRule.of(Month.DECEMBER, 31, null, time, endOfDay,
+            TimeDefinition.WALL, STD, STD, DST)));
+  }
+
+  /**
+   * A gap from 23:30 to 00:30. For a local time after midnight java.time reads the rules of the
+   * new year, so it sees no gap there.
+   */
+  static ZoneRules gapOverNewYear() {
+    return yearEndGap(LocalTime.of(23, 30), false);
+  }
+
+  /** A rule of 31 December at 24:00, whose change is the first second of the next cycle's year. */
+  static ZoneRules gapAtTheEndOfTheYear() {
+    return yearEndGap(LocalTime.MIDNIGHT, true);
+  }
+
   /** A gap to 03:00, and an overlap from 02:30 to 03:30 of the same day. */
   static ZoneRules meetingWindows() {
     ZoneOffset one = ZoneOffset.ofHours(1);
@@ -152,6 +197,8 @@ final class ZoneFixtures {
   static List<RuleSet> sets() {
     var sets = new ArrayList<>(Inputs.sets());
     sets.add(new RuleSet(sets.size(), "made-up/three-rules", threeRules(), List.of()));
+    sets.add(new RuleSet(sets.size(), "made-up/new-year-rules", newYearRules(), List.of()));
+    sets.add(new RuleSet(sets.size(), "made-up/stored-to-new-year", storedToNewYear(), List.of()));
     sets.add(new RuleSet(sets.size(), "made-up/standard-only", standardOnly(), List.of()));
     sets.add(new RuleSet(sets.size(), "made-up/far-change", farChange(), List.of()));
     return sets;

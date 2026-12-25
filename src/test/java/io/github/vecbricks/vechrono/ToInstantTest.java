@@ -184,22 +184,27 @@ class ToInstantTest {
     assertTrue(fives > 0, "no range of 5 changes");
   }
 
-  /** Every number of changes that 8 steps hold, at the edges of each window. */
+  /**
+   * Every number of changes that 8 steps hold, at the edges of each window. A step is a gap in one
+   * range and an overlap in the range that starts a change later.
+   */
   @ParameterizedTest
   @EnumSource(VectorWidth.class)
   void everyNumberOfChanges(VectorWidth width) {
     ZoneData data = Zones.of(LOS_ANGELES.getRules());
-    int first = (int) data.localRank(YEAR_2025);
-    for (int n = 1; n <= 8; n++) {
-      long least = data.hiOf(first) + 1;
-      long greatest = data.hiOf(first + n);
-      assertEquals(n, data.localChanges(least, greatest));
-      long[] seconds = LongStream.rangeClosed(first + 1, first + n).flatMap(r -> LongStream.of(
-          data.loOf(r) - 1, data.loOf(r), data.hiOf(r) - 1, data.hiOf(r))).toArray();
-      for (Shape shape : SHAPES) {
-        for (Resolve rule : RULES) {
-          check(width.species(), LOS_ANGELES, steps(data, shape, rule, least, greatest, 8),
-              lanes(shape, seconds), null);
+    int rank = (int) data.localRank(YEAR_2025);
+    for (int first : new int[] {rank, rank + 1}) {
+      for (int n = 1; n <= 8; n++) {
+        long least = data.hiOf(first) + 1;
+        long greatest = data.hiOf(first + n);
+        assertEquals(n, data.localChanges(least, greatest));
+        long[] seconds = LongStream.rangeClosed(first + 1, first + n).flatMap(r -> LongStream.of(
+            data.loOf(r) - 1, data.loOf(r), data.hiOf(r) - 1, data.hiOf(r))).toArray();
+        for (Shape shape : SHAPES) {
+          for (Resolve rule : RULES) {
+            check(width.species(), LOS_ANGELES, steps(data, shape, rule, least, greatest, 8),
+                lanes(shape, seconds), null);
+          }
         }
       }
     }
@@ -319,6 +324,63 @@ class ToInstantTest {
     }
   }
 
+  /**
+   * Lanes further below a window than half of a long. The arm with no mask takes the sign of the
+   * distance. The bit beside the sign differs from it only that far away, and an odd difference of
+   * offsets lets it through.
+   */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void farBelowAnOddChange(VectorWidth width) {
+    int odd = 0;
+    for (var set : Inputs.sets()) {
+      ZoneData data = Zones.of(set.rules());
+      if (data.size() == 0 || (data.secondsOf(1) - data.secondsOf(0)) % 2 == 0) {
+        continue;
+      }
+      odd++;
+      long lo = data.loOf(0);
+      long far = lo - 1 - (1L << 62);
+      for (Resolve rule : RULES) {
+        LocalSteps steps = LocalSteps.of(data, rule, far, lo);
+        assertTrue(steps.noMaskExact);
+        for (long second : new long[] {far, far + 1, lo - 1}) {
+          var x = LongVector.broadcast(width.species(), second);
+          var expected = x.sub(data.secondsOf(0));
+          for (boolean noMask : new boolean[] {false, true}) {
+            assertEquals(expected, rule == Resolve.EARLIER ? ToInstant.earlier(x, steps, noMask)
+                : ToInstant.gapEnd(x, steps, noMask), set.id());
+          }
+        }
+      }
+    }
+    assertTrue(odd > 0, "no first change by an odd number of seconds");
+  }
+
+  /** Which ranges the arm with no mask takes, in each unit. */
+  @Test
+  void noMaskIsExactToTheWidest() {
+    ZoneData data = Zones.of(ZoneOffset.UTC.getRules());
+    long half = Long.MAX_VALUE / 2;
+    for (Shape shape : SHAPES) {
+      long widest = Long.MAX_VALUE - 2 * DAY * shape.perSecond;
+      assertTrue(noMaskExact(data, shape, -half, widest - half));
+      assertFalse(noMaskExact(data, shape, -half, widest - half + 1));
+      assertTrue(noMaskExact(data, shape, 7, 7));
+      assertFalse(noMaskExact(data, shape, 8, 7));
+      // The length is past a long.
+      assertFalse(noMaskExact(data, shape, -half - half / 2, half + half / 2));
+    }
+  }
+
+  private static boolean noMaskExact(ZoneData data, Shape shape, long least, long greatest) {
+    return (switch (shape) {
+      case SECONDS -> LocalSteps.of(data, Resolve.EARLIER, least, greatest);
+      case MICROS -> LocalSteps.ofMicros(data, Resolve.EARLIER, least, greatest);
+      case NANOS -> LocalSteps.ofNanos(data, Resolve.EARLIER, least, greatest);
+    }).noMaskExact;
+  }
+
   /** The widest range for the arm with no mask, whose last threshold is past its end. */
   @ParameterizedTest
   @EnumSource(VectorWidth.class)
@@ -373,6 +435,8 @@ class ToInstantTest {
     ZoneData broken = ZoneData.build(ZoneFixtures.outOfYear());
     refused("the zone is not served: " + broken.check().failure(),
         () -> LocalSteps.of(broken, Resolve.EARLIER, 0, 1));
+    refused("the zone is not served: " + broken.check().failure(),
+        () -> LocalSteps.of(broken, Resolve.EARLIER, 0, 1, 8));
     String room = "a range within 36 hours of an end of a long";
     long margin = 2 * Inputs.MAX_OFFSET;
     long end = Long.MAX_VALUE - margin;
@@ -394,6 +458,8 @@ class ToInstantTest {
     refused("the steps are in MICROS, not NANOS", () -> VChrono.toInstantNanos(x, micros));
     refused("the steps are in SECONDS, not NANOS", () -> VChrono.toInstantKeptNanos(x, x, kept));
     isNull("zone", () -> LocalSteps.of(null, Resolve.EARLIER, 0, 1));
+    isNull("zone", () -> LocalSteps.ofMicros(null, Resolve.EARLIER, 0, 1));
+    isNull("zone", () -> LocalSteps.ofNanos(null, Resolve.EARLIER, 0, 1));
     isNull("rule", () -> LocalSteps.of(zone, null, 0, 1));
     isNull("localSecond", () -> VChrono.toInstant(null, earlier));
     isNull("localMicro", () -> VChrono.toInstantMicros(null, micros));
