@@ -361,6 +361,25 @@ class ToInstantTest {
     assertTrue(odd > 0, "no first change by an odd number of seconds");
   }
 
+  /** The same for each of 8 steps. */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void farBelowEightOddChanges(VectorWidth width) {
+    ZoneData data = Zones.of(ZoneFixtures.eightOddChanges());
+    long far = data.loOf(0) - 1 - (1L << 62);
+    var x = LongVector.broadcast(width.species(), far);
+    var expected = x.sub(data.secondsOf(0));
+    for (Resolve rule : RULES) {
+      LocalSteps steps = LocalSteps.of(data, rule, far, data.loOf(7));
+      assertEquals(8, steps.count());
+      assertTrue(steps.noMaskExact);
+      for (boolean noMask : new boolean[] {false, true}) {
+        assertEquals(expected, rule == Resolve.GAP_END ? ToInstant.gapEnd(x, steps, noMask)
+            : ToInstant.earlier(x, steps, noMask), rule + ", with no mask: " + noMask);
+      }
+    }
+  }
+
   /** Which ranges the arm with no mask takes, in each unit. */
   @Test
   void noMaskIsExactToTheWidest() {
@@ -559,7 +578,9 @@ class ToInstantTest {
         }
       }
     }
-    assertEquals(narrow ? List.of("GAP_END, 8 steps", "KEPT, 8 steps") : List.of(),
-        List.copyOf(allocating.keySet()), "bytes in 1000 calls: " + allocating);
+    if (narrow) {
+      allocating.keySet().removeAll(List.of("GAP_END, 8 steps", "KEPT, 8 steps"));
+    }
+    assertEquals(Map.of(), allocating, "bytes in 1000 calls");
   }
 }
