@@ -65,6 +65,13 @@ jobs:
         run: >-
           mvn -B --no-transfer-progress verify
           "-Dvechrono.test.jvmArgs=${{ matrix.jvm-args }}"
+      # The jars a release publishes, unsigned, checked as a consumer has them.
+      - name: Check the jar from outside
+        env:
+          JVM_ARGS: ${{ matrix.jvm-args }}
+        run: |
+          mvn -B --no-transfer-progress -Prelease -Dgpg.skip=true -DskipTests package
+          JAVA_TOOL_OPTIONS="$JVM_ARGS" dev/jar-check.sh --release
 
   scripts:
     name: scripts
