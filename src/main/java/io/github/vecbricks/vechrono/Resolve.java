@@ -10,7 +10,7 @@ package io.github.vecbricks.vechrono;
 
 /**
  * How a form resolves a local time that a zone's rules skip (a gap) or give twice (an overlap).
- * Every other local time has one offset, and the three rules agree on it.
+ * Every other local time has one offset, and the rules agree on it.
  */
 public enum Resolve {
 
@@ -19,6 +19,13 @@ public enum Resolve {
    * LocalDateTime.atZone(zone)} takes it: a local time in a gap moves later by the gap's length.
    */
   EARLIER,
+
+  /**
+   * In an overlap, the offset after the change, as {@code
+   * local.atZone(zone).withLaterOffsetAtOverlap()} takes it. A gap is resolved as {@link #EARLIER}
+   * resolves it.
+   */
+  LATER,
 
   /**
    * A local time in a gap becomes the instant the gap ends, as {@code

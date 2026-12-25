@@ -23,7 +23,7 @@ on:
     inputs:
       forms:
         description: 'The forms to sweep, separated by spaces'
-        default: 'toLocal table earlier gapEnd kept'
+        default: 'toLocal table earlier later gapEnd kept'
       step:
         description: 'Seconds between two points'
         default: '1'
@@ -85,7 +85,7 @@ jobs:
           mvn -B -q --no-transfer-progress test-compile
       - name: Sweep
         env:
-          FORMS: ${{ inputs.forms || 'toLocal table earlier gapEnd kept' }}
+          FORMS: ${{ inputs.forms || 'toLocal table earlier later gapEnd kept' }}
           STEP: ${{ inputs.step || '1' }}
           FAULT: ${{ inputs.fault }}
           JVM_ARGS: ${{ matrix.setting.jvm-args }}

@@ -41,7 +41,7 @@ class SweepTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"toLocal", "table", "earlier", "gapEnd", "kept"})
+  @ValueSource(strings = {"toLocal", "table", "earlier", "later", "gapEnd", "kept"})
   void everyForm(String form) throws IOException {
     List<String> lines =
         run(0, results -> {}, "--form", form, "--shard", "0/64", "--step", "900");

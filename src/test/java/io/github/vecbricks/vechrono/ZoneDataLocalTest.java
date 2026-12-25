@@ -42,6 +42,7 @@ class ZoneDataLocalTest {
     var bodies = new LinkedHashMap<String, Executable>();
     bodies.put("zone.hiMinForMax", () -> atEveryWindow(Resolve.EARLIER));
     bodies.put("zone.keptLoForGap", () -> atEveryWindow(Resolve.KEPT));
+    bodies.put("zone.laterAsEarlier", () -> atEveryWindow(Resolve.LATER));
     bodies.put("zone.gapEndLoForOverlap", () -> atEveryWindow(Resolve.GAP_END));
     bodies.put("zone.noClamp", ZoneDataLocalTest::endsOfALongBody);
     bodies.put("zone.offsetsStartAfter", ZoneDataLocalTest::changesOfTheTableBody);
@@ -56,7 +57,11 @@ class ZoneDataLocalTest {
   // The arguments as toInstantArgs documents them, evaluated for one local time
 
   private static long instant(Resolve rule, long[] args, int first, long local, long kept) {
-    int width = rule.ordinal() + 2;
+    int width = switch (rule) {
+      case EARLIER, LATER -> 2;
+      case GAP_END -> 3;
+      case KEPT -> 4;
+    };
     long x = local;
     if (rule == Resolve.GAP_END) {
       for (int i = first + 1; i < first + 1 + STEPS * width; i += width) {
@@ -159,6 +164,11 @@ class ZoneDataLocalTest {
   }
 
   @Test
+  void laterIsTheLaterOffsetAtAnOverlap() {
+    atEveryWindow(Resolve.LATER);
+  }
+
+  @Test
   void keptIsOfLocal() {
     atEveryWindow(Resolve.KEPT);
   }
@@ -227,7 +237,8 @@ class ZoneDataLocalTest {
           local = random.nextLong(data.loOf(r) - 10_800, data.hiOf(r) + 10_800);
           kept = data.secondsOf(r + random.nextInt(2));
         }
-        compare(set, data, Resolve.values()[i / 2 % 3], local, kept, args, wrong);
+        Resolve rule = Resolve.values()[i / 2 % Resolve.values().length];
+        compare(set, data, rule, local, kept, args, wrong);
       }
     });
   }
@@ -311,6 +322,7 @@ class ZoneDataLocalTest {
     assertEquals(2, data.localChanges(least, greatest));
     var expected = Map.of(
         Resolve.EARLIER, new long[] {-28_800, march3, 3600, november2, -3600, none, 0},
+        Resolve.LATER, new long[] {-28_800, march3, 3600, november1, -3600, none, 0},
         Resolve.GAP_END, new long[] {-28_800, march3, march2, 3600,
             november2, november2, -3600, none, none, 0},
         Resolve.KEPT, new long[] {-28_800, march3, march3, -25_200, 3600,

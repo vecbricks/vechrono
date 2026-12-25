@@ -42,7 +42,8 @@ class ToInstantTest {
   private static final long DAY = 86_400L;
   private static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
   private static final List<Shape> SHAPES = List.of(Shape.values());
-  private static final List<Resolve> RULES = List.of(Resolve.EARLIER, Resolve.GAP_END);
+  private static final List<Resolve> RULES =
+      List.of(Resolve.EARLIER, Resolve.LATER, Resolve.GAP_END);
 
   static Map<String, Executable> faultCatchers() {
     return Map.of("toInstant.gapEndAsEarlier", () -> PlantedFaultTest.assertCaught(
@@ -106,8 +107,8 @@ class ToInstantTest {
       }
       for (int i = 0; i < arm.length; i += species.length()) {
         var x = LongVector.fromArray(species, in.first(), i);
-        (steps.rule() == Resolve.EARLIER ? ToInstant.earlier(x, steps, noMask)
-            : ToInstant.gapEnd(x, steps, noMask)).intoArray(arm, i);
+        (steps.rule() == Resolve.GAP_END ? ToInstant.gapEnd(x, steps, noMask)
+            : ToInstant.earlier(x, steps, noMask)).intoArray(arm, i);
       }
       assertArrayEquals(got.first(), arm, () -> "with no mask: " + noMask + ", " + zone);
     }
@@ -145,6 +146,12 @@ class ToInstantTest {
   @EnumSource(VectorWidth.class)
   void earlierAtEveryWindow(VectorWidth width) {
     atEveryWindowBody(width.species(), Resolve.EARLIER);
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void laterAtEveryWindow(VectorWidth width) {
+    atEveryWindowBody(width.species(), Resolve.LATER);
   }
 
   @ParameterizedTest

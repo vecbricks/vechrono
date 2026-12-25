@@ -257,6 +257,7 @@ class HarnessSelfTest {
         }
         if (zone.getRules().getValidOffsets(local.local()).size() == 1) {
           assertEquals(instant, Oracle.toInstant(zone, local, Resolve.EARLIER));
+          assertEquals(instant, Oracle.toInstant(zone, local, Resolve.LATER));
           assertEquals(instant, Oracle.toInstant(zone, local, Resolve.GAP_END));
           assertEquals(instant, Oracle.toInstantKept(zone, local, ZoneOffset.MAX));
           compared++;
@@ -286,10 +287,12 @@ class HarnessSelfTest {
         assertEquals(byBefore, Oracle.toInstantKept(zone, local, before));
         if (change.isGap()) {
           gaps++;
+          assertEquals(byBefore, Oracle.toInstant(zone, local, Resolve.LATER));
           assertEquals(new Pair(at, 0), Oracle.toInstant(zone, local, Resolve.GAP_END));
           assertEquals(byBefore, Oracle.toInstantKept(zone, local, after));
         } else {
           overlaps++;
+          assertEquals(byAfter, Oracle.toInstant(zone, local, Resolve.LATER));
           assertEquals(byBefore, Oracle.toInstant(zone, local, Resolve.GAP_END));
           assertEquals(byAfter, Oracle.toInstantKept(zone, local, after));
         }

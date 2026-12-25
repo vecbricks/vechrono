@@ -29,7 +29,7 @@ final class Oracle {
     return Pair.of(LocalDateTime.ofInstant(instant.instant(), zone));
   }
 
-  /** The instant of a local time under {@code EARLIER} or {@code GAP_END}. */
+  /** The instant of a local time under any rule but {@code KEPT}. */
   static Pair toInstant(ZoneId zone, Pair local, Resolve rule) {
     if (rule == Resolve.KEPT) {
       throw new IllegalArgumentException("KEPT takes an offset: call toInstantKept");
@@ -38,7 +38,8 @@ final class Oracle {
     if (rule == Resolve.GAP_END && change != null && change.isGap()) {
       return Pair.of(change.getInstant());
     }
-    return Pair.of(local.local().atZone(zone).toInstant());
+    ZonedDateTime zoned = local.local().atZone(zone);
+    return Pair.of((rule == Resolve.LATER ? zoned.withLaterOffsetAtOverlap() : zoned).toInstant());
   }
 
   /** The instant of a local time, keeping {@code kept} where it is valid; null is no preference. */
