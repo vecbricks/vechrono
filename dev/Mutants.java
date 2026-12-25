@@ -204,7 +204,9 @@ final class Mutants {
       throws IOException {
     Path dir = Files.createDirectories(Path.of("target/mutants/vector/" + n));
     Path source = dir.resolve(file + ".java");
-    Files.writeString(source, text.substring(0, at) + is + text.substring(at + was.length()));
+    // The new operator may be one that the file does not import by its name.
+    Files.writeString(source, (text.substring(0, at) + is + text.substring(at + was.length()))
+        .replaceAll("(import static jdk.incubator.vector.VectorOperators)\\.\\w+;", "$1.*;"));
     int status = ToolProvider.getSystemJavaCompiler().run(null, OutputStream.nullOutputStream(),
         OutputStream.nullOutputStream(), "--add-modules", "jdk.incubator.vector", "-cp",
         CLASSES.toString(), "-d", dir.toString(), source.toString());
