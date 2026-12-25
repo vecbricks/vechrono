@@ -29,6 +29,8 @@ lane's value is unspecified, and nothing is checked or thrown.
   that holds more changes than `ZoneSteps` does.
 - `VChrono.plusNanos` and `plusNanosNano`, the two words of a value plus a delta, and their forms in
   microseconds.
+- `InstantVector`, an array of instants with `ofEpochSecond` and the getters of `Instant`, its
+  exceptions, and a bitmap of the rows that are valid.
 - `VChrono.splitNanos` and `splitNanosNano`, the seconds and the nanosecond of a count of
   nanoseconds.
 - The same for values of one long of nanoseconds: the conversions of `VChrono` whose names end in

@@ -541,6 +541,36 @@
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=splitNanos.lowBitsLost</argLine>
             </configuration>
           </execution>
+          <execution>
+            <id>fault-rows.invalidInRange</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=rows.invalidInRange</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-rows.tailBitsKept</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=rows.tailBitsKept</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-rows.unchecked</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=rows.unchecked</argLine>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
     </plugins>
