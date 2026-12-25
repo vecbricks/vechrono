@@ -314,6 +314,8 @@ class ToInstantTest {
     refused("the steps are in MICROS, not NANOS", () -> VChrono.toInstantNanos(x, micros));
     refused("the steps are in SECONDS, not NANOS", () -> VChrono.toInstantKeptNanos(x, x, kept));
     isNull("zone", () -> LocalSteps.of(null, Resolve.EARLIER, 0, 1));
+    isNull("zone", () -> LocalSteps.ofMicros(null, Resolve.EARLIER, 0, 1));
+    isNull("zone", () -> LocalSteps.ofNanos(null, Resolve.EARLIER, 0, 1));
     isNull("rule", () -> LocalSteps.of(zone, null, 0, 1));
     isNull("localSecond", () -> VChrono.toInstant(null, earlier));
     isNull("localMicro", () -> VChrono.toInstantMicros(null, micros));

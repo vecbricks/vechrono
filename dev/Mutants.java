@@ -47,6 +47,10 @@ import org.w3c.dom.Element;
  * <p>Or the vector code with one token changed by {@link #TOKENS}. PIT sees calls there and changes
  * little that matters: no comparison, no shift, no choice among eight steps.
  *
+ * <p>PIT also counts a change as detected when its JVM died or ran out of time. Every change that
+ * no failed test speaks for is a candidate too, and here only a failed test counts: a change whose
+ * tests ran out of time is listed as one, and a JVM that ended in any other way fails the run.
+ *
  * <p>The arguments are PIT's report or {@code --vector}, the file of reasons, the number of JVMs at
  * a time, and the options of each JVM. The exit status is 1 if a survivor has no reason, or if a
  * reason for one of the changed classes has no survivor.
@@ -55,6 +59,12 @@ final class Mutants {
 
   private static final Path CLASSES = Path.of("target/classes");
   private static final Path TESTS = Path.of("target/test-classes");
+
+  /** The exit status of a JVM in which a test failed; no JVM ends with it by itself. */
+  private static final int FAILED = 42;
+
+  /** What {@code run} returns for a JVM that was stopped, since its tests took too long. */
+  private static final int NO_END = -1;
 
   private static final Path SOURCES = Path.of("src/main/java/io/github/vecbricks/vechrono");
 
@@ -135,8 +145,11 @@ final class Mutants {
       var runs = pool.invokeAll(candidates.stream()
           .map(m -> (Callable<Integer>) () -> run(jvm, m.dir())).toList());
       for (int i = 0; i < candidates.size(); i++) {
-        if (runs.get(i).get() == 0) {
+        int status = runs.get(i).get();
+        if (status == 0) {
           survivors.add(candidates.get(i));
+        } else if (status == NO_END) {
+          System.out.println("noticed only by its time: " + candidates.get(i).key());
         }
       }
     }
@@ -154,7 +167,7 @@ final class Mutants {
     for (int i = 0; i < nodes.getLength(); i++) {
       var node = (Element) nodes.item(i);
       files.add(text(node, "sourceFile").replace(".java", ""));
-      if (!node.getAttribute("detected").equals("true")) {
+      if (!node.getAttribute("status").equals("KILLED")) {
         candidates.add(mutant(node, exported));
       }
     }
@@ -289,7 +302,10 @@ final class Mutants {
     return byId;
   }
 
-  /** Runs every test, on the class in the directory {@code mutant} if not null: 0 if all pass. */
+  /**
+   * Runs every test, on the class in the directory {@code mutant} if not null: 0 if all pass,
+   * {@link #FAILED} if one fails, or {@link #NO_END}.
+   */
   private static int run(List<String> jvm, Path mutant) throws Exception {
     var path = new ArrayList<String>();
     if (mutant != null) {
@@ -302,18 +318,20 @@ final class Mutants {
     command.addAll(jvm);
     command.addAll(List.of("-cp", String.join(File.pathSeparator, path), "dev/Mutants.java",
         "--tests"));
+    Path log = Files.createTempFile(Path.of("target/mutants"), "tests", ".log");
     Process process = new ProcessBuilder(command)
-        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-        .redirectError(ProcessBuilder.Redirect.DISCARD).start();
-    // A change that makes a loop endless is noticed.
-    boolean ended = process.waitFor(10, TimeUnit.MINUTES);
-    if (!ended) {
+        .redirectErrorStream(true).redirectOutput(log.toFile()).start();
+    if (!process.waitFor(10, TimeUnit.MINUTES)) {
       process.destroyForcibly().waitFor();
+      return NO_END;
     }
-    if (ended && process.exitValue() > 1) {
-      throw new IllegalStateException("the tests did not run: exit " + process.exitValue());
+    int status = process.exitValue();
+    if (status != 0 && status != FAILED) {
+      throw new IllegalStateException(
+          "the tests did not run to an end: exit " + status + ", see " + log + ", " + mutant);
     }
-    return ended ? process.exitValue() : 1;
+    Files.delete(log);
+    return status;
   }
 
   /** In a JVM of its own: every test but the planted faults', to the first that fails. */
@@ -327,7 +345,7 @@ final class Mutants {
       @Override
       public void executionFinished(TestIdentifier test, TestExecutionResult result) {
         if (result.getStatus() == TestExecutionResult.Status.FAILED) {
-          Runtime.getRuntime().halt(1);
+          Runtime.getRuntime().halt(FAILED);
         }
         passed[0] += test.isTest() ? 1 : 0;
       }
