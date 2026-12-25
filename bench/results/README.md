@@ -51,7 +51,9 @@ compare the two directions of `java.time`.
 | a plain loop over longs | 0.37 | 0.33 | 0.43 |
 | `plusNanos` | 0.26 | 0.34 | 0.43 |
 
-Half of these sums carry. The plain loop is about as fast as `plusNanos`: C2 makes vectors of it.
+Half of these sums carry. C2 makes vectors of the plain loop too, and in the last two columns it is
+as fast as `plusNanos`. The first column does not rank the two: the loop's two runs took 0.29 and
+0.45, and 0.37 is their mean.
 
 ## Long ranges, by the table
 
@@ -65,8 +67,15 @@ Half of these sums carry. The plain loop is about as fast as `plusNanos`: C2 mak
 ## Before and after: local time to UTC at 128 bits
 
 `all-forms-128bit-epyc9v74-2026-12-25.txt` was run before `toInstant` had a form with no mask at
-two lanes, and `all-forms-128bit-2-epyc9v74-2026-12-25.txt` after, both on an EPYC 9V74. With the
-earlier offset, over a year, it went from 22.6 to 0.35, and over four years from 80.4 to 1.63. The
-old form put its masks on the heap. Two rows of the new form still allocate at 128 bits, both over
-four years: a kept offset, 312 bytes a value and 28.4 ns, and the end of a gap, 48 bytes and 11.0
-ns.
+two lanes, and `all-forms-128bit-2-epyc9v74-2026-12-25.txt` after, both on an EPYC 9V74. The old
+form put its masks on the heap wherever the range held a change.
+
+| the values span | the earlier offset, before | after |
+| :--- | ---: | ---: |
+| a week, with no change in it | 0.14 | 0.19 |
+| a year | 22.6 | 0.35 |
+| four years | 80.4 | 1.63 |
+
+Some rows still allocate at 128 bits. Over four years, a kept offset takes 312 bytes a value and
+28.4 ns, and the end of a gap 48 bytes and 11.0 ns. Every call with a mask of live lanes takes 104
+to 200 bytes and 10.9 to 24.6 ns, on every span.
