@@ -114,18 +114,18 @@ made and not uploaded. Step 5 checks it the same way, without its last part.
 
 ## 5. Check the staged jar before it is published (owner)
 
-Still on the tag, in `bash`. First the bundle that was uploaded:
+Still on the tag. First the bundle that was uploaded:
 
 ```sh
 work=$(mktemp -d)
 unzip -q target/central-publishing/central-bundle.zip -d "$work"
-path=io/github/vecbricks/vechrono/0.1.0
-ls "$work/$path"
-dev/jar-check.sh --release "$work/$path/vechrono-0.1.0.jar"
+files=io/github/vecbricks/vechrono/0.1.0
+ls "$work/$files"
+dev/jar-check.sh --release "$work/$files/vechrono-0.1.0.jar"
 for f in vechrono-0.1.0{.jar,-sources.jar,-javadoc.jar,.pom}; do
-  gpg --verify "$work/$path/$f.asc" "$work/$path/$f" || echo "BAD: $f"
+  gpg --verify "$work/$files/$f.asc" "$work/$files/$f" || echo "BAD: $f"
 done
-grep -n -m 1 '<version>' "$work/$path/vechrono-0.1.0.pom"
+grep -n -m 1 '<version>' "$work/$files/vechrono-0.1.0.pom"
 ```
 
 - `jar-check.sh` ends with `jar-check: passed`. It compares the licence files, the sources and the
@@ -141,8 +141,8 @@ id=<the deploymentId>
 read -rs token
 for f in vechrono-0.1.0{.jar,-sources.jar,-javadoc.jar,.pom}; do
   printf 'Authorization: Bearer %s' "$token" | curl -sSf -m 300 -H @- -o "$work/staged" \
-    "https://central.sonatype.com/api/v1/publisher/deployment/$id/download/$path/$f" \
-    && cmp "$work/staged" "$work/$path/$f" && echo "same: $f"
+    "https://central.sonatype.com/api/v1/publisher/deployment/$id/download/$files/$f" \
+    && cmp "$work/staged" "$work/$files/$f" && echo "same: $f"
 done
 unset token
 ```
@@ -161,13 +161,14 @@ git push origin v0.1.0
 Then press **Publish** on the deployment in the portal. **From here on 0.1.0 is final.** The state
 goes to `PUBLISHING` and then to `PUBLISHED`. The files appear on Central some time after that.
 
-Check them as a stranger gets them, still on the tag:
+Check them as a stranger gets them, still on the tag, and in the shell of step 5, since this uses
+its variables:
 
 ```sh
 central=$(mktemp -d)
 for f in vechrono-0.1.0{.jar,-sources.jar,-javadoc.jar,.pom}; do
-  curl -sSf -m 300 -o "$central/$f" "https://repo1.maven.org/maven2/$path/$f" \
-    && cmp "$central/$f" "$work/$path/$f" && echo "same: $f"
+  curl -sSf -m 300 -o "$central/$f" "https://repo1.maven.org/maven2/$files/$f" \
+    && cmp "$central/$f" "$work/$files/$f" && echo "same: $f"
 done
 dev/jar-check.sh --release "$central/vechrono-0.1.0.jar"
 git checkout main
