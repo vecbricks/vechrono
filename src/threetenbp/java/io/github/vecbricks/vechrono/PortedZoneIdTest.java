@@ -78,8 +78,8 @@ class PortedZoneIdTest {
   /** The type over arrays, at the preferred width alone. */
   private static void atZone(ZoneId zone, LocalDateTime local, ZonedDateTime expected) {
     assertEquals(expected, local.atZone(zone), "java.time");
-    PortedRows.everyRow(List.of(local), rows -> ZonedDateTimeVectorTest.check(
-        rows.size(), null, zone, row -> expected, PortedRows.locals(rows).atZone(zone)));
+    PortedRows.aroundLocals(zone, List.of(local), rows -> ZonedDateTimeVectorTest.check(rows.size(),
+        null, zone, i -> rows.get(i).atZone(zone), PortedRows.locals(rows).atZone(zone)));
   }
 
   @ParameterizedTest

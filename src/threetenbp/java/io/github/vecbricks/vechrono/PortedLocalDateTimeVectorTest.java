@@ -68,17 +68,13 @@ class PortedLocalDateTimeVectorTest {
   private static void ofInstant(long second, int nano, ZoneId zone, LocalDateTime expected) {
     Instant instant = Instant.ofEpochSecond(second, nano);
     assertEquals(expected, LocalDateTime.ofInstant(instant, zone), "java.time");
-    PortedRows.everyRow(List.of(instant), rows -> {
+    PortedRows.aroundInstants(zone, List.of(instant), rows -> {
       var got = LocalDateTimeVector.ofInstant(PortedRows.instants(rows), zone);
-      assertArrayEquals(everyRow(expected.toEpochSecond(ZoneOffset.UTC)), got.secondArray());
-      assertArrayEquals(everyRow(expected.getNano()), got.nanoArray());
+      var want = PortedRows.locals(
+          rows.stream().map(row -> LocalDateTime.ofInstant(row, zone)).toList());
+      assertArrayEquals(want.secondArray(), got.secondArray());
+      assertArrayEquals(want.nanoArray(), got.nanoArray());
     });
-  }
-
-  private static long[] everyRow(long value) {
-    long[] rows = new long[PortedRows.LENGTH];
-    Arrays.fill(rows, value);
-    return rows;
   }
 
   @Test
@@ -137,10 +133,9 @@ class PortedLocalDateTimeVectorTest {
 
   private static void atZone(LocalDateTime local, ZoneId zone, LocalDateTime expected,
       ZoneOffset offset) {
-    ZonedDateTime want = ZonedDateTime.ofStrict(expected, offset, zone);
-    assertEquals(want, local.atZone(zone), "java.time");
-    PortedRows.everyRow(List.of(local), rows -> ZonedDateTimeVectorTest.check(
-        rows.size(), null, zone, row -> want, PortedRows.locals(rows).atZone(zone)));
+    assertEquals(ZonedDateTime.ofStrict(expected, offset, zone), local.atZone(zone), "java.time");
+    PortedRows.aroundLocals(zone, List.of(local), rows -> ZonedDateTimeVectorTest.check(rows.size(),
+        null, zone, i -> rows.get(i).atZone(zone), PortedRows.locals(rows).atZone(zone)));
   }
 
   @Test

@@ -40,7 +40,9 @@ finer shapes take the cases that a long of theirs holds, and each test names how
   `toEpochSecond`, `toInstant` and `toLocalDateTime` themselves. Their cases, with the ones that
   expect an exception, run through these types in `PortedZonedDateTimeVectorTest`.
 - `PortedRows` brings a case to each lane of a whole vector of the types over arrays, and to each
-  row after it. A loop of the source is one call, whose rows are the steps of the loop.
+  row after it. A case in a zone comes with rows on both sides of the changes next to it, since a
+  call whose rows are all one value takes no step. `java.time` alone says what those rows give. A
+  loop of the source is one call, whose rows are the steps of the loop.
 - A `ZonedDateTime` is a local time with an offset kept, so each test that ends in one becomes a
   case of `toInstantKept`: `ofStrict` with a valid offset, `with*OffsetAtOverlap`,
   `withZoneSameLocal` and `with(TemporalAdjuster)`, whose adjusted local time is the input.

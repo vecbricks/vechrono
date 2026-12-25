@@ -43,7 +43,6 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
@@ -75,10 +74,9 @@ class PortedZonedDateTimeVectorTest {
     for (ZonedDateTime one : expected) {
       assertEquals(one, one.toLocalDateTime().atZone(zone), "java.time");
     }
-    PortedRows.everyRow(expected, rows -> {
-      var in = PortedRows.locals(rows.stream().map(ZonedDateTime::toLocalDateTime).toList());
-      ZonedDateTimeVectorTest.check(rows.size(), null, zone, rows::get, in.atZone(zone));
-    });
+    PortedRows.aroundLocals(zone, expected.stream().map(ZonedDateTime::toLocalDateTime).toList(),
+        rows -> ZonedDateTimeVectorTest.check(rows.size(), null, zone,
+            i -> rows.get(i).atZone(zone), PortedRows.locals(rows).atZone(zone)));
   }
 
   @Test
@@ -106,9 +104,9 @@ class PortedZonedDateTimeVectorTest {
   /** One instant, with the local time and the offset that the source expects of it. */
   private static void ofInstant(
       ZoneId zone, Instant instant, LocalDateTime local, ZoneOffset offset) {
-    ZonedDateTime expected = ZonedDateTime.ofStrict(local, offset, zone);
-    PortedRows.everyRow(List.of(instant),
-        rows -> ofInstant(zone, rows, Collections.nCopies(rows.size(), expected)));
+    assertEquals(ZonedDateTime.ofStrict(local, offset, zone), instant.atZone(zone), "java.time");
+    PortedRows.aroundInstants(zone, List.of(instant),
+        rows -> ofInstant(zone, rows, rows.stream().map(row -> row.atZone(zone)).toList()));
   }
 
   @Test
