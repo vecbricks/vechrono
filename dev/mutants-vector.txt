@@ -10,14 +10,35 @@ ToInstant.end count() > 0>count() >= 0 | if (s.count() > 0) {
 ToInstant.earlierOffset count() == 8>count() > 0 | if (s.count() == 8) {
 ToInstant.laterOffset count() == 8>count() > 0 | if (s.count() == 8) {
 ToInstant.end count() == 8>count() > 0 | if (s.count() == 8) {
+ToInstant.earlierOffsetNoMask count() > 0>count() >= 0 | if (s.count() > 0) {
+ToInstant.laterOffsetNoMask count() > 0>count() >= 0 | if (s.count() > 0) {
+ToInstant.endNoMask count() > 0>count() >= 0 | if (s.count() > 0) {
+ToInstant.earlierOffsetNoMask count() == 8>count() > 0 | if (s.count() == 8) {
+ToInstant.laterOffsetNoMask count() == 8>count() > 0 | if (s.count() == 8) {
+ToInstant.endNoMask count() == 8>count() > 0 | if (s.count() == 8) {
 ToLocal.maskedOffset count() > 0>count() >= 0 | if (s.count() > 0) {
 ToLocal.noMaskOffset count() > 0>count() >= 0 | if (s.count() > 0) {
 ToLocal.maskedOffset count() == 8>count() > 0 | if (s.count() == 8) {
 ToLocal.noMaskOffset count() == 8>count() > 0 | if (s.count() == 8) {
 
 # Both arms give the same lanes; which one runs is a matter of speed.
+ToInstant.noMask length() == 2>length() != 2 | return ToLocal.X86 && x.length() == 2 && s.noMaskExact;
+ToInstant.noMask ToLocal.X86 &&>!ToLocal.X86 && | return ToLocal.X86 && x.length() == 2 && s.noMaskExact;
 ToLocal.offset length() == 2>length() != 2 | return X86 && x.length() == 2 && s.noMaskExact() ? noMaskOffset(x, s) : maskedOffset(x, s);
 ToLocal.offset X86 &&>!X86 && | return X86 && x.length() == 2 && s.noMaskExact() ? noMaskOffset(x, s) : maskedOffset(x, s);
+
+# The two shifts differ for a lane 2^62 or more below the window, and then add 1 where the
+# difference is odd. In micros and nanos every difference is even. In seconds no two windows are
+# that far apart, so such a lane is before the first: its end is the least long plus 1, and still
+# below the lane.
+ToInstant.endNoMask , 63)>, 62) | end = end.add(x.broadcast(s.lo0).sub(next).lanewise(ASHR, 63).and(s.h0));
+ToInstant.endNoMask , 63)>, 62) | end = end.add(x.broadcast(s.lo1).sub(next).lanewise(ASHR, 63).and(s.h1));
+ToInstant.endNoMask , 63)>, 62) | end = end.add(x.broadcast(s.lo2).sub(next).lanewise(ASHR, 63).and(s.h2));
+ToInstant.endNoMask , 63)>, 62) | end = end.add(x.broadcast(s.lo3).sub(next).lanewise(ASHR, 63).and(s.h3));
+ToInstant.endNoMask , 63)>, 62) | end = end.add(x.broadcast(s.lo4).sub(next).lanewise(ASHR, 63).and(s.h4));
+ToInstant.endNoMask , 63)>, 62) | end = end.add(x.broadcast(s.lo5).sub(next).lanewise(ASHR, 63).and(s.h5));
+ToInstant.endNoMask , 63)>, 62) | end = end.add(x.broadcast(s.lo6).sub(next).lanewise(ASHR, 63).and(s.h6));
+ToInstant.endNoMask , 63)>, 62) | end = end.add(x.broadcast(s.lo7).sub(next).lanewise(ASHR, 63).and(s.h7));
 
 # Both words are below a unit, so their sum less a unit is far from the ends of a long, and its top
 # two bits are equal.

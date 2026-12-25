@@ -67,6 +67,8 @@ read it before changing anything. The full plan, with every part's sheet, is Var
   boxed body from a vector one, which conversions lower at which width). Nothing of it is copied
   here; what a form teaches that is particular to this library is added to a `SKILLS.md` here.
 
+- `dev/jar-check.sh` checks the jars as a consumer has them, after `mvn -B -Prelease
+  -Dgpg.skip=true -DskipTests package`. A new public class goes into the list in its consumer.
 - `dev/widths.sh` runs `verify` in the settings of CI's three x86 rows at once.
 
 ## Reviewed before it opens

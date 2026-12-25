@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.stream.LongStream;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
 
@@ -110,6 +111,37 @@ final class ZoneFixtures {
     var back =
         ZoneOffsetTransition.of(LocalDateTime.of(2000, 3, 26, 4, 0), one, ZoneOffset.UTC);
     return ZoneRules.of(ZoneOffset.UTC, ZoneOffset.UTC, List.of(), List.of(gap, back), List.of());
+  }
+
+  /** Eight changes, each by an odd number of seconds, a year apart. */
+  static ZoneRules eightOddChanges() {
+    ZoneOffset odd = ZoneOffset.ofTotalSeconds(3601);
+    var changes = new ArrayList<ZoneOffsetTransition>();
+    for (int i = 0; i < 8; i++) {
+      ZoneOffset before = i % 2 == 0 ? ZoneOffset.UTC : odd;
+      changes.add(ZoneOffsetTransition.of(LocalDateTime.of(2000 + i, 3, 1, 12, 0), before,
+          i % 2 == 0 ? odd : ZoneOffset.UTC));
+    }
+    return ZoneRules.of(ZoneOffset.UTC, ZoneOffset.UTC, List.of(), changes, List.of());
+  }
+
+  /**
+   * Local times in nanoseconds: both ends of a range, and around, in and past each gap and overlap
+   * inside it.
+   */
+  static long[] nanosOf(ZoneData data, long least, long greatest) {
+    long unit = Shape.NANOS.perSecond;
+    LongStream.Builder nanos = LongStream.builder();
+    LongStream.of(least, least + 1, greatest - 1, greatest).forEach(nanos);
+    for (int r = 0; r < data.size(); r++) {
+      long lo = data.loOf(r);
+      long hi = data.hiOf(r);
+      if (lo > Math.ceilDiv(least, unit) && hi < Math.floorDiv(greatest, unit)) {
+        LongStream.of(lo * unit - 1, lo * unit, (lo + hi) / 2 * unit, hi * unit - 1, hi * unit)
+            .forEach(nanos);
+      }
+    }
+    return nanos.build().toArray();
   }
 
   // Rules the layout must refuse.

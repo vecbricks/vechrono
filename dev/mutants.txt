@@ -2,10 +2,24 @@
 # <class>.<method> <PIT's name for the change> | <the source line>, once for each such change.
 
 # A form reads the numbers of its own count of steps and no others.
-LocalSteps.make VoidMethodCall | Arrays.fill(args, Long.MAX_VALUE);
+LocalSteps.make VoidMethodCall | Arrays.fill(args, greatest + 1);
+LocalSteps.make Math | Arrays.fill(args, greatest + 1);
+
+# Only GAP_END and KEPT read a second threshold.
+LocalSteps.make Math | width == 2 ? greatest + 1 : scaled(filled[from + 1], greatest, unit);
+
+# To take 2^63 from a long and to add it give the same bits.
+LocalSteps.<init> Math | this.h0 = hi0 - Long.MIN_VALUE;
 
 # An even i is never past the steps, so i == 2 * steps decides nothing.
 ZoneSteps.args ConditionalsBoundary | boolean none = i % 2 == 1 && (i > 2 * steps || args[i] == Long.MAX_VALUE);
+
+# A second lookup of the same rules finds the same entry.
+ZoneOffsets.choose NegateConditionals | if (rules == null || of != rules && !of.equals(rules) && !ZONE_KEPT) {
+
+# The fence orders the writes for a second thread that gets the object by a race, which no test can
+# make happen.
+ZoneSteps.<init> VoidMethodCall | VarHandle.storeStoreFence();
 
 # At a range of one instant the arm with masks runs in place of the other, with the same answers.
 ZoneSteps.noMaskExact ConditionalsBoundary | return greatest >= least && greatest - least >= 0;
@@ -24,6 +38,7 @@ ZoneData.changeOffsets ConditionalsBoundary | int wrong = OFFSETS_START_AFTER &&
 ZoneData.changeOffsets NegateConditionals | int wrong = OFFSETS_START_AFTER && offsets.length > 1 ? 1 : 0;
 ZoneData.changesBetween Math | ? 0 : rank(greatest) - rank(CHANGES_COUNTS_LEAST ? least - 1 : least);
 ZoneData.toLocalArgs Math | sink = new long[steps + 1];
+ZoneSteps.set InvertNegs | this.d0 = DELTA_SIGN ? -args[2] : args[2];
 
 # No LocalDateTime is outside a long of seconds, and java.time throws first where the cycle's last
 # year is past its own: the line is there for a java.time that does neither.

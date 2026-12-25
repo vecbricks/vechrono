@@ -84,18 +84,19 @@ final class Mutants {
       new Token("\\w+\\.blend\\((\\w+), live\\)", "$1"),
       // The numbers of the steps.
       new Token("\\bs\\.lo(\\d)", "s.hi$1"), new Token("\\bs\\.hi(\\d)", "s.lo$1"),
-      new Token("\\bs\\.(at|after|d|lo|hi)0", "s.$11"),
-      new Token("\\bs\\.(at|after|d|lo|hi)1", "s.$12"),
-      new Token("\\bs\\.(at|after|d|lo|hi)2", "s.$13"),
-      new Token("\\bs\\.(at|after|d|lo|hi)3", "s.$14"),
-      new Token("\\bs\\.(at|after|d|lo|hi)4", "s.$15"),
-      new Token("\\bs\\.(at|after|d|lo|hi)5", "s.$16"),
-      new Token("\\bs\\.(at|after|d|lo|hi)6", "s.$17"),
-      new Token("\\bs\\.(at|after|d|lo|hi)7", "s.$16"),
+      new Token("\\bs\\.(at|after|d|h|lo|hi)0", "s.$11"),
+      new Token("\\bs\\.(at|after|d|h|lo|hi)1", "s.$12"),
+      new Token("\\bs\\.(at|after|d|h|lo|hi)2", "s.$13"),
+      new Token("\\bs\\.(at|after|d|h|lo|hi)3", "s.$14"),
+      new Token("\\bs\\.(at|after|d|h|lo|hi)4", "s.$15"),
+      new Token("\\bs\\.(at|after|d|h|lo|hi)5", "s.$16"),
+      new Token("\\bs\\.(at|after|d|h|lo|hi)6", "s.$17"),
+      new Token("\\bs\\.(at|after|d|h|lo|hi)7", "s.$16"),
       // Which arm, and how many steps.
       new Token("count\\(\\) > 0", "count() > 2", "count() >= 0"),
       new Token("count\\(\\) == 8", "count() != 8", "count() > 0"),
-      new Token("length\\(\\) == 2", "length() != 2"), new Token("\\bX86 &&", "!X86 &&"),
+      new Token("length\\(\\) == 2", "length() != 2"),
+      new Token("\\b(ToLocal\\.)?X86 &&", "!$1X86 &&"),
       new Token("&& s\\.noMaskExact\\(\\)", ""),
       // Numbers.
       new Token("\\bat - 1\\b", "at", "at - 2"), new Token("\\.add\\(1\\)", ".add(2)"),
@@ -203,7 +204,9 @@ final class Mutants {
       throws IOException {
     Path dir = Files.createDirectories(Path.of("target/mutants/vector/" + n));
     Path source = dir.resolve(file + ".java");
-    Files.writeString(source, text.substring(0, at) + is + text.substring(at + was.length()));
+    // The new operator may be one that the file does not import by its name.
+    Files.writeString(source, (text.substring(0, at) + is + text.substring(at + was.length()))
+        .replaceAll("(import static jdk.incubator.vector.VectorOperators)\\.\\w+;", "$1.*;"));
     int status = ToolProvider.getSystemJavaCompiler().run(null, OutputStream.nullOutputStream(),
         OutputStream.nullOutputStream(), "--add-modules", "jdk.incubator.vector", "-cp",
         CLASSES.toString(), "-d", dir.toString(), source.toString());
@@ -338,7 +341,8 @@ final class Mutants {
   private static void tests() {
     var request = LauncherDiscoveryRequestBuilder.request()
         .selectors(selectClasspathRoots(Set.of(TESTS)))
-        .filters(ClassNameFilter.includeClassNamePatterns(".*Test"), TagFilter.excludeTags("fault", "alone"))
+        .filters(ClassNameFilter.includeClassNamePatterns(".*Test"),
+            TagFilter.excludeTags("fault", "alone"))
         .build();
     var passed = new int[1];
     LauncherFactory.create().execute(request, new TestExecutionListener() {
