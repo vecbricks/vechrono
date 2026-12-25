@@ -131,6 +131,27 @@ class PlusNanosTest {
     }
   }
 
+  /** One long: every sum of two of these that is a long, the ends of the long among them. */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void oneLongToBothEnds(VectorWidth width) {
+    long[] ends = {Long.MIN_VALUE, Long.MIN_VALUE + 1, -1, 0, 1, Long.MAX_VALUE - 1,
+        Long.MAX_VALUE};
+    for (long from : ends) {
+      for (long to : ends) {
+        long delta = to - from;
+        if (((to ^ from) & (to ^ delta)) < 0) {
+          continue; // no long takes one to the other
+        }
+        int n = width.species().length();
+        Lanes in = fill(Shape.NANOS, n, from, 0);
+        Lanes by = fill(Shape.NANOS, n, delta, 0);
+        check(width.species(), in, by, null);
+        assertEquals(to, run(width.species(), in, by, null).first()[0]);
+      }
+    }
+  }
+
   private static void maskedBody(VectorSpecies<Long> species) {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     int n = species.length();

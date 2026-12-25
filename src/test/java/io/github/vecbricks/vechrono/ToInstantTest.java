@@ -309,6 +309,29 @@ class ToInstantTest {
     }
   }
 
+  /** Nanoseconds in one long, to the first and the last that a range may have: 1677 to 2262. */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void nanosToBothEnds(VectorWidth width) {
+    long most = Long.MAX_VALUE - 2 * Inputs.MAX_OFFSET * NANOS;
+    long least = -most - 1;
+    long year = YEAR * NANOS;
+    long[][] ranges = {{least, most}, {least, least + year}, {most - year, most}};
+    for (long[] range : ranges) {
+      // A zone with yearly rules has too many changes in the whole range.
+      ZoneId zone = range[1] - range[0] == year ? LOS_ANGELES : ZoneOffset.ofHours(2);
+      ZoneData data = Zones.of(zone.getRules());
+      long[] in = ZoneFixtures.nanosOf(data, range[0], range[1]);
+      for (Resolve rule : RULES) {
+        for (int count : new int[] {2, 8}) {
+          var steps = LocalSteps.ofNanos(data, rule, range[0], range[1], count);
+          check(width.species(), zone, steps, new Lanes(Shape.NANOS, in, new long[in.length]),
+              null);
+        }
+      }
+    }
+  }
+
   /** The thresholds of the steps that stand for no change are past the last local time. */
   @ParameterizedTest
   @EnumSource(VectorWidth.class)
@@ -480,6 +503,13 @@ class ToInstantTest {
         () -> VChrono.toInstantGapEnd(x, earlier));
     refused("the steps are in SECONDS, not MICROS", () -> VChrono.toInstantGapEndMicros(x, gapEnd));
     refused("the steps are in SECONDS, not NANOS", () -> VChrono.toInstantGapEndNanos(x, gapEnd));
+    LocalSteps gapEndNanos = LocalSteps.ofNanos(zone, Resolve.GAP_END, 0, 1);
+    refused("the steps are in NANOS, not SECONDS", () -> VChrono.toInstantGapEnd(x, gapEndNanos));
+    refused("toInstantGapEnd takes GAP_END steps, not EARLIER",
+        () -> VChrono.toInstantGapEndMicros(x, micros));
+    LocalSteps laterNanos = LocalSteps.ofNanos(zone, Resolve.LATER, 0, 1);
+    refused("toInstantGapEnd takes GAP_END steps, not LATER",
+        () -> VChrono.toInstantGapEndNanos(x, laterNanos));
     isNull("localSecond", () -> VChrono.toInstantGapEnd(null, gapEnd));
     isNull("live", () -> VChrono.toInstantGapEnd(x, gapEnd, null));
     refused("insideGap takes GAP_END steps, not EARLIER", () -> VChrono.insideGap(x, earlier));
@@ -494,6 +524,7 @@ class ToInstantTest {
     isNull("zone", () -> LocalSteps.of(null, Resolve.EARLIER, 0, 1));
     isNull("zone", () -> LocalSteps.ofMicros(null, Resolve.EARLIER, 0, 1));
     isNull("zone", () -> LocalSteps.ofNanos(null, Resolve.EARLIER, 0, 1));
+    isNull("zone", () -> VChrono.toInstantMicros(0, null, Resolve.GAP_END));
     isNull("rule", () -> LocalSteps.of(zone, null, 0, 1));
     isNull("localSecond", () -> VChrono.toInstant(null, earlier));
     isNull("localMicro", () -> VChrono.toInstantMicros(null, micros));
