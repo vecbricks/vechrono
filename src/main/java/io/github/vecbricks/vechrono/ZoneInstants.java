@@ -73,9 +73,9 @@ final class ZoneInstants {
       return;
     }
     // Two loops, since one that follows both values is more than C2 takes at two lanes.
-    w.start(second, nano, null, toOffset, toNano);
+    w.start(second, null, null, toOffset, null);
     for (boolean more = true; more; more = w.again()) {
-      offsets(w.words[0], w.words[1], steps, w.words[3], w.words[4], w.end);
+      offsets(w.words[0], steps, w.words[3], w.end);
     }
     w.start(second, nano, null, toSecond, toNano);
     for (boolean more = true; more; more = w.again()) {
@@ -104,14 +104,11 @@ final class ZoneInstants {
   // The loops over whole vectors, as in InstantVector. They are for one rule, since C2 stops
   // inlining in a loop that chooses the rule for each vector.
 
-  private static void offsets(long[] second, long[] nano, LocalSteps steps,
-      long[] toOffset, long[] toNano, int end) {
+  private static void offsets(long[] second, LocalSteps steps, long[] toOffset, int end) {
     for (int i = 0; i < end; i += Rows.LANES) {
-      LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
       LongVector offset =
           ToInstant.offset(LongVector.fromArray(Rows.SPECIES, second, i), steps);
       offset.intoArray(toOffset, i);
-      n.intoArray(toNano, i);
     }
   }
 

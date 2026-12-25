@@ -82,6 +82,7 @@ ZoneData.localPoints Math | int next = 2 * changes + years;
 LocalDateTimeVector.within ConditionalsBoundary | return !ENDS_UNCHECKED
 LocalDateTimeVector.within ConditionalsBoundary | return !ENDS_UNCHECKED
 LocalDateTimeVector.within BooleanTrueReturnVals | return !ENDS_UNCHECKED
+LocalDateTimeVector.nearAnEnd BooleanTrueReturnVals | return within(w, MOST_OFFSET);
 LocalDateTimeVector.offsetOutside ConditionalsBoundary | return w.least < -MOST_OFFSET || w.greatest > MOST_OFFSET;
 LocalDateTimeVector.offsetOutside ConditionalsBoundary | return w.least < -MOST_OFFSET || w.greatest > MOST_OFFSET;
 LocalDateTimeVector.offsetOutside InvertNegs | return w.least < -MOST_OFFSET || w.greatest > MOST_OFFSET;
