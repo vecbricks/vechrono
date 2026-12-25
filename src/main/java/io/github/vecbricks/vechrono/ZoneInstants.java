@@ -24,6 +24,7 @@ final class ZoneInstants {
 
   private static final boolean NINE_CHANGES = Faults.is("instants.nineChanges");
   private static final boolean CLOSE_BY_STEPS = Faults.is("instants.closeBySteps");
+  private static final boolean PREFERRED_IN_GAP = Faults.is("instants.preferredInGap");
 
   private static final int MOST_CHANGES = NINE_CHANGES ? ZoneSteps.MOST + 1 : ZoneSteps.MOST;
 
@@ -31,14 +32,24 @@ final class ZoneInstants {
   private static final long LONGEST_GAP =
       ZoneOffset.MAX.getTotalSeconds() - ZoneOffset.MIN.getTotalSeconds();
 
+  /** The rows that {@link #ofLocal} does at a time, a whole number of vectors. */
+  static final int BLOCK = 256;
+
   private ZoneRules rules;
   private ZoneData zone;
   private Form form;
   private final LocalSteps steps = new LocalSteps();
-  /** The steps for the offsets of {@link #ofLocal}, whose instants take the ones above. */
-  private final LocalSteps offsetSteps = new LocalSteps();
+  /** The steps of {@link #ofLocal} for the later offset of an overlap. */
+  private final LocalSteps laterSteps = new LocalSteps();
   private final long[] args = new long[LocalSteps.NUMBERS];
   private final long[] widest = new long[LocalSteps.WIDEST];
+
+  // A block of ofLocal, whose inputs may all be the arrays of its result.
+  private final long[] local = new long[BLOCK];
+  private final long[] earlier = new long[BLOCK];
+  private final long[] later = new long[BLOCK];
+  private final long[] offset = new long[BLOCK];
+  private final long[] unused = new long[BLOCK];
 
   /**
    * Prepares for the local times from {@code least} to {@code greatest}, which are not crossed.
@@ -52,10 +63,10 @@ final class ZoneInstants {
     rules = of;
     int changes = zone.served() ? zone.localChanges(least, greatest) : ZoneData.MANY;
     if (changes <= MOST_CHANGES) {
-      steps.fill(zone, preferred ? Resolve.KEPT : Resolve.GAP_END, least, greatest,
-          ZoneSteps.stepsFor(changes), args, widest);
+      int count = ZoneSteps.stepsFor(changes);
+      steps.fill(zone, Resolve.GAP_END, least, greatest, count, args, widest);
       if (preferred) {
-        offsetSteps.fillOffsets(steps, args);
+        laterSteps.fill(zone, Resolve.LATER, least, greatest, count, args, widest);
       }
       form = Form.STEPS;
     } else {
@@ -108,11 +119,16 @@ final class ZoneInstants {
       return;
     }
     // Two loops, since one that follows both values is more than C2 takes at two lanes.
-    w.start(second, null, null, toOffset, null);
+    toOffsets(second, toOffset, second.length, w);
+    toInstants(second, nano, steps, toSecond, toNano, second.length, w);
+  }
+
+  /** The one place that runs the loop of the offsets. */
+  private void toOffsets(long[] second, long[] toOffset, int rows, Rows.Workspace w) {
+    w.start(second, null, null, toOffset, null, rows);
     for (boolean more = true; more; more = w.again()) {
       offsets(w.words[0], steps, w.words[3], w.end);
     }
-    toInstants(second, nano, toSecond, toNano, w);
   }
 
   /**
@@ -138,7 +154,7 @@ final class ZoneInstants {
     for (int i = 0; i < toOffset.length; i++) {
       toOffset[i] = second[i] + offset[i];
     }
-    toInstants(toOffset, nano, toSecond, toNano, w);
+    toInstants(toOffset, nano, steps, toSecond, toNano, toOffset.length, w);
     for (int i = 0; i < toOffset.length; i++) {
       toOffset[i] -= toSecond[i];
     }
@@ -156,11 +172,11 @@ final class ZoneInstants {
   }
 
   /** The one place that runs the loop of the instants, under the rule of the steps. */
-  private void toInstants(
-      long[] second, long[] nano, long[] toSecond, long[] toNano, Rows.Workspace w) {
-    w.start(second, nano, null, toSecond, toNano);
+  private static void toInstants(long[] second, long[] nano, LocalSteps by, long[] toSecond,
+      long[] toNano, int rows, Rows.Workspace w) {
+    w.start(second, nano, null, toSecond, toNano, rows);
     for (boolean more = true; more; more = w.again()) {
-      instants(w.words[0], w.words[1], steps, w.words[3], w.words[4], w.end);
+      instants(w.words[0], w.words[1], by, w.words[3], w.words[4], w.end);
     }
   }
 
@@ -181,24 +197,32 @@ final class ZoneInstants {
         }
       }
     } else {
-      // The offsets first, while both inputs are there. The second loop prefers the offsets just
-      // found, not the caller's, which they may have replaced: in an overlap they are the choice
-      // made, and elsewhere no offset is read.
-      kept(second, preferred, offsetSteps, toOffset, w);
-      for (int i = 0; i < second.length; i++) {
-        toOffset[i] = second[i] - toOffset[i];
+      for (int from = 0; from < second.length; from += BLOCK) {
+        int rows = Math.min(BLOCK, second.length - from);
+        block(from, rows, second, preferred, toSecond, toOffset, w);
       }
-      kept(second, toOffset, steps, toSecond, w);
     }
     Rows.copy(nano, toNano);
   }
 
-  /** Each local time less its offset by {@code by}. Both loops run here, so C2 has one copy. */
-  private static void kept(
-      long[] second, long[] preferred, LocalSteps by, long[] to, Rows.Workspace w) {
-    w.start(second, preferred, null, to, null);
-    for (boolean more = true; more; more = w.again()) {
-      kept(w.words[0], w.words[1], by, w.words[3], w.end);
+  /**
+   * The rows of one block: what {@code atZone} gives them, but in an overlap the later offset if it
+   * is the one preferred. The later rule moves the instant in an overlap alone, since no local time
+   * is in the windows of two changes, which {@link ZoneData} checks. So each loop of vectors
+   * follows one value.
+   */
+  private void block(int from, int rows, long[] second, long[] preferred, long[] toSecond,
+      long[] toOffset, Rows.Workspace w) {
+    System.arraycopy(second, from, local, 0, rows);
+    toOffsets(local, offset, rows, w);
+    toInstants(local, local, steps, earlier, unused, rows, w);
+    toInstants(local, local, laterSteps, later, unused, rows, w);
+    for (int i = 0; i < rows; i++) {
+      long wanted = preferred[from + i];
+      boolean taken = (later[i] != earlier[i] || PREFERRED_IN_GAP)
+          && local[i] - wanted == later[i];
+      toOffset[from + i] = taken ? wanted : offset[i];
+      toSecond[from + i] = taken ? later[i] : earlier[i];
     }
   }
 
@@ -251,15 +275,6 @@ final class ZoneInstants {
           ToInstant.earlier(LongVector.fromArray(Rows.SPECIES, second, i), steps);
       instant.intoArray(toSecond, i);
       n.intoArray(toNano, i);
-    }
-  }
-
-  private static void kept(
-      long[] second, long[] preferred, LocalSteps steps, long[] to, int end) {
-    for (int i = 0; i < end; i += Rows.LANES) {
-      LongVector instant = ToInstant.kept(LongVector.fromArray(Rows.SPECIES, second, i),
-          LongVector.fromArray(Rows.SPECIES, preferred, i), steps);
-      instant.intoArray(to, i);
     }
   }
 }

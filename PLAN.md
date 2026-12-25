@@ -142,9 +142,7 @@ and returns it.
   and for a zone other than the last call's, whose entry is looked up. A workspace for each thread holds the numbers of
   the steps, the table's scratch, the last zone with its entry, and a buffer of one vector for each
   word. The rows after the last whole vector go through that buffer, so there is no scalar tail and
-  no mask. An object that gets its first bitmap allocates it once and keeps it. On x86 with vectors
-  of 128 bits `ofLocal` does allocate, as `toInstantKept` does: with 8 steps, and with fewer once a
-  loop of 8 has run.
+  no mask. An object that gets its first bitmap allocates it once and keeps it.
 
 **Rows that are not valid.** The bitmap has one bit a row, the lowest bit of the first `long` first,
 and at least `(length + 63) / 64` longs. Bits past the last row are ignored in an input and 0 in a
@@ -170,6 +168,10 @@ the first of these that serves it: the steps, for at most 8 changes; the table, 
 one and it covers the range; a scalar answer a row, from the zone's entry, which equals `java.time`. **From a local time to an instant**
 there is no table before a later release: the steps, then the scalar answer. A zone that `ZoneData`
 does not serve always takes the scalar answer, from its `ZoneRules`. So no call throws where `java.time` does not.
+
+**The preferred offset.** `ofLocal` does not use `toInstantKept`, which follows two values and so
+allocates at 128 bits on x86. It takes the instants of the earlier and of the later offset in a loop
+each, a block of rows at a time, and then chooses for each row.
 
 **A gap.** `atZone` and `ofLocal` take the instant with the offset before the gap, and the result has
 the offset after it. So a local time in a gap moves later by the length of the gap, as in

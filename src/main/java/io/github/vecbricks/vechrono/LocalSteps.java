@@ -23,8 +23,6 @@ import java.util.Objects;
  */
 public final class LocalSteps {
 
-  private static final boolean GAP_LEFT_AT_END = Faults.is("localSteps.gapLeftAtEnd");
-
   /** The numbers held for a step: where its window ends and starts, and the offset after it. */
   private static final int WIDTH = 3;
 
@@ -74,26 +72,6 @@ public final class LocalSteps {
       long[] widest) {
     set(rule, Unit.SECONDS, steps, least, greatest,
         args(zone, rule, least, greatest, steps, Unit.SECONDS, args, widest));
-  }
-
-  /**
-   * Makes these the steps for the offset that {@code ZonedDateTime.ofLocal} gives, where {@code
-   * kept} are those for its instant, and allocates nothing. The two differ in a gap alone: its
-   * instant takes the offset before it and its offset is the one after it. So a step takes effect
-   * at the start of its gap here, and at the end in {@code kept}.
-   *
-   * @param args the numbers that the fill of {@code kept} left, which are lost
-   */
-  void fillOffsets(LocalSteps kept, long[] args) {
-    for (int step = 1; step < 1 + WIDTH * kept.count; step += WIDTH) {
-      // The number before a step is the offset before it.
-      long delta = args[step + 2] - args[step - 1];
-      if (delta > 0 && !GAP_LEFT_AT_END) {
-        args[step] -= delta;
-        args[step + 1] = args[step];
-      }
-    }
-    set(kept.rule, kept.unit, kept.count, kept.least, kept.greatest, args);
   }
 
   private void set(

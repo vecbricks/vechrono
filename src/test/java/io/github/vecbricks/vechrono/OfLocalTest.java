@@ -50,7 +50,7 @@ class OfLocalTest {
   private static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
 
   static Map<String, Executable> faultCatchers() {
-    String name = "localSteps.gapLeftAtEnd";
+    String name = "instants.preferredInGap";
     return Map.of(name,
         () -> PlantedFaultTest.assertCaught(name, () -> new OfLocalTest().besideEveryChange()));
   }
@@ -65,8 +65,9 @@ class OfLocalTest {
     void add(ZoneOffsetTransition change) {
       long before = change.getOffsetBefore().getTotalSeconds();
       long after = change.getOffsetAfter().getTotalSeconds();
+      long neither = after > 0 ? after - 1 : after + 1;
       for (long second : beside(change)) {
-        for (long offset : new long[] {before, after, after + 1, 0, 64_800, -64_800}) {
+        for (long offset : new long[] {before, after, neither, 0, 64_800, -64_800}) {
           seconds.add(second);
           offsets.add(offset);
         }
@@ -224,6 +225,46 @@ class OfLocalTest {
     }
   }
 
+  /** Rules made at random, whose windows touch or are a few hours apart, gaps up to 36 hours. */
+  @Test
+  void changesCloseToEachOther() {
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    int served = 0;
+    for (int round = 0; round < 500; round++) {
+      var changes = new ArrayList<ZoneOffsetTransition>();
+      var pairs = new Pairs();
+      ZoneOffset first = ZoneOffset.ofHours(random.nextInt(-18, 19));
+      ZoneOffset before = first;
+      LocalDateTime end = LocalDateTime.of(2000, 6, 1, 0, 0);
+      for (int i = 0; i < 8; i++) {
+        ZoneOffset after = ZoneOffset.ofHours(random.nextInt(-18, 19));
+        int length = (after.getTotalSeconds() - before.getTotalSeconds()) / 3600;
+        if (length == 0) {
+          continue;
+        }
+        // The window starts as the last one ends, or up to two hours later.
+        LocalDateTime start = end.plusHours(random.nextInt(3));
+        end = start.plusHours(Math.abs(length));
+        var change = ZoneOffsetTransition.of(length > 0 ? start : end, before, after);
+        if (!changes.isEmpty() && !change.getInstant().isAfter(changes.getLast().getInstant())) {
+          break;
+        }
+        changes.add(change);
+        pairs.add(change);
+        before = after;
+      }
+      if (changes.isEmpty()) {
+        continue;
+      }
+      var rules = ZoneRules.of(first, first, List.of(), changes, List.of());
+      if (Zones.of(rules).served()) {
+        served++;
+        checkRules(rules, pairs, Form.STEPS);
+      }
+    }
+    assertTrue(served > 400, served + " rules served");
+  }
+
   @Test
   void theEnds() {
     for (String id : List.of("Z", "+18:00", "-18:00", "America/Los_Angeles")) {
@@ -287,7 +328,8 @@ class OfLocalTest {
     long[] seconds = pairs.seconds();
     long[] offsets = pairs.offsets();
     int each = seconds.length / 12;
-    for (int length : new int[] {2 * each - 3, 12 * each}) {
+    assertTrue(8 * each > ZoneInstants.BLOCK, "more than one block");
+    for (int length : new int[] {2 * each - 3, 8 * each - 3, 12 * each}) {
       for (int shared = 0; shared < 8; shared++) {
         var to = new ZonedDateTimeVector(length);
         long[] second = (shared & 1) != 0 ? to.secondArray() : new long[length];
@@ -324,19 +366,24 @@ class OfLocalTest {
     assumeTrue(bean.isThreadAllocatedMemorySupported());
     long id = Thread.currentThread().threadId();
     var random = new SplittableRandom(ZoneFixtures.SEED);
-    var to = new ZonedDateTimeVector(67);
-    long[] preferred = random.longs(67, 7, 9).map(hours -> -hours * 3600).toArray();
+    // Less than a block of rows, and more.
+    var lengths = List.of(67, 299);
+    var results = lengths.stream().map(ZonedDateTimeVector::new).toList();
+    var preferred = lengths.stream()
+        .map(n -> random.longs(n, 7, 9).map(hours -> -hours * 3600).toArray()).toList();
     var allocating = new ArrayList<String>();
     for (ZoneId zone : List.of(LOS_ANGELES, ZoneOffset.ofHours(-7), LOS_ANGELES)) {
       for (long greatest : new long[] {1000, 40_000_000, 100_000_000, 1L << 31, 1L << 40}) {
-        var in = over(random.longs(67, 0, greatest).toArray(), null);
+        var in = lengths.stream()
+            .map(n -> over(random.longs(n, 0, greatest).toArray(), null)).toList();
         // The JIT compiles beside this thread, so the calls run until it is done or time is up.
         long until = System.nanoTime() + 5_000_000_000L;
         long allocated;
         do {
           long before = bean.getThreadAllocatedBytes(id);
           for (int i = 0; i < 1000; i++) {
-            ZonedDateTimeVector.ofLocal(in, zone, preferred, to);
+            int k = i & 1;
+            ZonedDateTimeVector.ofLocal(in.get(k), zone, preferred.get(k), results.get(k));
           }
           allocated = bean.getThreadAllocatedBytes(id) - before;
         } while (allocated > 8192 && System.nanoTime() < until);

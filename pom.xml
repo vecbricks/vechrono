@@ -273,7 +273,7 @@
               </includes>
             </configuration>
           </execution>
-          <!-- OfLocalTest has the same loops. -->
+          <!-- OfLocalTest runs the loops of LocalAtZoneTest under a rule more. -->
           <execution>
             <id>alone-ofLocal</id>
             <phase>${vechrono.fault.phase}</phase>
@@ -742,13 +742,13 @@
             </configuration>
           </execution>
           <execution>
-            <id>fault-localSteps.gapLeftAtEnd</id>
+            <id>fault-instants.preferredInGap</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>
             <configuration>
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
-              <argLine>${vechrono.test.argLine} -Dvechrono.fault=localSteps.gapLeftAtEnd</argLine>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=instants.preferredInGap</argLine>
             </configuration>
           </execution>
         </executions>
