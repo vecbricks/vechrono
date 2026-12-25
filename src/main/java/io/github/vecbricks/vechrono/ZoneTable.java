@@ -157,6 +157,11 @@ public final class ZoneTable {
     return least >= origin && greatest < LIMIT_SECOND * unit.perSecond;
   }
 
+  /** As {@link #covers} of a table in seconds, without one. */
+  static boolean coversSeconds(long least, long greatest) {
+    return least >= ORIGIN_SECOND && greatest < LIMIT_SECOND;
+  }
+
   /** The bucket of an instant; one out of the range has any bucket of the table. */
   private int bucketOf(long instant) {
     long bucket = (instant - origin) >>> bucketShift;

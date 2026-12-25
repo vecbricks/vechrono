@@ -27,7 +27,7 @@ cd "$(dirname "$0")/.."
 PIT=1.30.0
 PLUGIN=1.2.3
 OUT=target/mutants
-SCALAR=(LocalSteps VChrono ZoneData ZoneSteps ZoneTable Zones)
+SCALAR=(LocalSteps VChrono ZoneData ZoneOffsets ZoneSteps ZoneTable Zones)
 PACKAGE=io.github.vecbricks.vechrono
 JUNIT=$(sed -n 's|.*<junit.version>\(.*\)</junit.version>.*|\1|p' pom.xml)
 

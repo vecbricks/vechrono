@@ -87,8 +87,9 @@ From `TestInstant`:
 
 From `TestLocalDateTime`:
 
-- They expect an exception, and the forms have a domain instead: `factory_ofInstant_instantToo*`,
-  `factory_ofInstant_null*`, `test_atZone_nullTimeZone`, `test_plus_adjuster_null`.
+- They expect an exception, and the forms have a domain instead: `test_atZone_nullTimeZone`,
+  `test_plus_adjuster_null`; `factory_ofInstant_instantToo*` and `factory_ofInstant_null*` are
+  ported for `LocalDateTimeVector` alone.
 - The library has no such method: the fields and factories (`factory_of_*`, `test_get*`,
   `test_with*`, `test_from_*`, `test_query*`), a period or a larger unit (`test_plus_Period_*`,
   `test_plus_longPeriodUnit_*`, `test_plusYears_*`, `test_plusMonths_*`, `test_plusWeeks_*`,

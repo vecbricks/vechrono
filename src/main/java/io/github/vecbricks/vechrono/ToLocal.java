@@ -8,6 +8,8 @@
  */
 package io.github.vecbricks.vechrono;
 
+import static jdk.incubator.vector.VectorOperators.ASHR;
+
 import java.util.Set;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorOperators;
@@ -16,8 +18,10 @@ import jdk.incubator.vector.VectorOperators;
 final class ToLocal {
 
   private static final boolean GT_FOR_GE = Faults.is("toLocal.gtForGe");
-  private static final boolean DELTA_SIGN = Faults.is("toLocal.deltaSign");
   private static final boolean NO_MASK_OFF_BY_ONE = Faults.is("toLocal.noMaskOffByOne");
+
+  private static final VectorOperators.Comparison REACHED =
+      GT_FOR_GE ? VectorOperators.GT : VectorOperators.GE;
 
   static final boolean X86 =
       Set.of("amd64", "x86_64").contains(System.getProperty("os.arch"));
@@ -26,7 +30,9 @@ final class ToLocal {
 
   // C2 inlines a method of at most 325 bytes of code into a hot loop, and stops inlining when a
   // loop's graph is too large. A caller's vector is an object past either limit, so each method
-  // here is small and has as few operations a step as it can.
+  // here is small and has as few operations a step as it can. Nor is a step a method: once it is
+  // compiled on its own, C2 calls it where the profile says that a step seldom runs, as after
+  // ranges with fewer steps, and each vector is an object for that call.
 
   /**
    * The offset of each lane, by the faster arm of this host. C2 has no instructions for a mask of
@@ -44,50 +50,40 @@ final class ToLocal {
   static LongVector maskedOffset(LongVector x, ZoneSteps s) {
     LongVector offset = x.broadcast(s.base);
     if (s.count() > 0) {
-      offset = maskedStep(offset, x, s.at0, s.after0);
-      offset = maskedStep(offset, x, s.at1, s.after1);
+      offset = offset.blend(s.after0, x.compare(REACHED, s.at0));
+      offset = offset.blend(s.after1, x.compare(REACHED, s.at1));
     }
     if (s.count() == 8) {
-      offset = maskedStep(offset, x, s.at2, s.after2);
-      offset = maskedStep(offset, x, s.at3, s.after3);
-      offset = maskedStep(offset, x, s.at4, s.after4);
-      offset = maskedStep(offset, x, s.at5, s.after5);
-      offset = maskedStep(offset, x, s.at6, s.after6);
-      offset = maskedStep(offset, x, s.at7, s.after7);
+      offset = offset.blend(s.after2, x.compare(REACHED, s.at2));
+      offset = offset.blend(s.after3, x.compare(REACHED, s.at3));
+      offset = offset.blend(s.after4, x.compare(REACHED, s.at4));
+      offset = offset.blend(s.after5, x.compare(REACHED, s.at5));
+      offset = offset.blend(s.after6, x.compare(REACHED, s.at6));
+      offset = offset.blend(s.after7, x.compare(REACHED, s.at7));
     }
     return offset;
   }
 
-  private static LongVector maskedStep(LongVector offset, LongVector x, long at, long after) {
-    var reached = x.compare(GT_FOR_GE ? VectorOperators.GT : VectorOperators.GE, at);
-    return offset.blend(after, reached);
-  }
-
   /**
-   * The offset grows by a step's difference under the sign of {@code at - 1 - x}, with no mask.
+   * The offset grows by a step's difference under the sign of {@code at - (x + 1)}, with no mask.
    * That difference must be a long, which {@link ZoneSteps#noMaskExact()} says. A step that
    * stands for no change adds 0 whatever the sign.
    */
   static LongVector noMaskOffset(LongVector x, ZoneSteps s) {
+    LongVector next = x.add(NO_MASK_OFF_BY_ONE ? 0 : 1);
     LongVector offset = x.broadcast(s.base);
     if (s.count() > 0) {
-      offset = noMaskStep(offset, x, s.at0, s.d0);
-      offset = noMaskStep(offset, x, s.at1, s.d1);
+      offset = offset.add(x.broadcast(s.at0).sub(next).lanewise(ASHR, 63).and(s.d0));
+      offset = offset.add(x.broadcast(s.at1).sub(next).lanewise(ASHR, 63).and(s.d1));
     }
     if (s.count() == 8) {
-      offset = noMaskStep(offset, x, s.at2, s.d2);
-      offset = noMaskStep(offset, x, s.at3, s.d3);
-      offset = noMaskStep(offset, x, s.at4, s.d4);
-      offset = noMaskStep(offset, x, s.at5, s.d5);
-      offset = noMaskStep(offset, x, s.at6, s.d6);
-      offset = noMaskStep(offset, x, s.at7, s.d7);
+      offset = offset.add(x.broadcast(s.at2).sub(next).lanewise(ASHR, 63).and(s.d2));
+      offset = offset.add(x.broadcast(s.at3).sub(next).lanewise(ASHR, 63).and(s.d3));
+      offset = offset.add(x.broadcast(s.at4).sub(next).lanewise(ASHR, 63).and(s.d4));
+      offset = offset.add(x.broadcast(s.at5).sub(next).lanewise(ASHR, 63).and(s.d5));
+      offset = offset.add(x.broadcast(s.at6).sub(next).lanewise(ASHR, 63).and(s.d6));
+      offset = offset.add(x.broadcast(s.at7).sub(next).lanewise(ASHR, 63).and(s.d7));
     }
     return offset;
-  }
-
-  private static LongVector noMaskStep(LongVector offset, LongVector x, long at, long delta) {
-    LongVector sign = x.broadcast(NO_MASK_OFF_BY_ONE ? at : at - 1).sub(x)
-        .lanewise(VectorOperators.ASHR, Long.SIZE - 1);
-    return offset.add(sign.and(DELTA_SIGN ? -delta : delta));
   }
 }
