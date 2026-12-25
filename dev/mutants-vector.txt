@@ -27,6 +27,19 @@ ToInstant.noMask ToLocal.X86 &&>!ToLocal.X86 && | return ToLocal.X86 && x.length
 ToLocal.offset length() == 2>length() != 2 | return X86 && x.length() == 2 && s.noMaskExact() ? noMaskOffset(x, s) : maskedOffset(x, s);
 ToLocal.offset X86 &&>!X86 && | return X86 && x.length() == 2 && s.noMaskExact() ? noMaskOffset(x, s) : maskedOffset(x, s);
 
+# The two shifts differ for a lane 2^62 or more below the window, and then add 1 where the
+# difference is odd. In micros and nanos every difference is even. In seconds no two windows are
+# that far apart, so such a lane is before the first: its end is the least long plus 1, and still
+# below the lane.
+ToInstant.endNoMask , 63)>, 62) | end = end.add(x.broadcast(s.lo0).sub(next).lanewise(ASHR, 63).and(s.h0));
+ToInstant.endNoMask , 63)>, 62) | end = end.add(x.broadcast(s.lo1).sub(next).lanewise(ASHR, 63).and(s.h1));
+ToInstant.endNoMask , 63)>, 62) | end = end.add(x.broadcast(s.lo2).sub(next).lanewise(ASHR, 63).and(s.h2));
+ToInstant.endNoMask , 63)>, 62) | end = end.add(x.broadcast(s.lo3).sub(next).lanewise(ASHR, 63).and(s.h3));
+ToInstant.endNoMask , 63)>, 62) | end = end.add(x.broadcast(s.lo4).sub(next).lanewise(ASHR, 63).and(s.h4));
+ToInstant.endNoMask , 63)>, 62) | end = end.add(x.broadcast(s.lo5).sub(next).lanewise(ASHR, 63).and(s.h5));
+ToInstant.endNoMask , 63)>, 62) | end = end.add(x.broadcast(s.lo6).sub(next).lanewise(ASHR, 63).and(s.h6));
+ToInstant.endNoMask , 63)>, 62) | end = end.add(x.broadcast(s.lo7).sub(next).lanewise(ASHR, 63).and(s.h7));
+
 # Both words are below a unit, so their sum less a unit is far from the ends of a long, and its top
 # two bits are equal.
 PlusNanos.borrow , 63)>, 62) | return (CARRY_ABOVE_UNIT ? over.sub(1) : over).lanewise(VectorOperators.ASHR, 63);
