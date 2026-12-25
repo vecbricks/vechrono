@@ -407,8 +407,8 @@ class ToInstantTest {
         long[] out = new long[in.length];
         var x = LongVector.fromArray(width.species(), in, 0);
         for (boolean noMask : new boolean[] {false, steps.noMaskExact}) {
-          (rule == Resolve.EARLIER ? ToInstant.earlier(x, steps, noMask)
-              : ToInstant.gapEnd(x, steps, noMask)).intoArray(out, 0);
+          (rule == Resolve.GAP_END ? ToInstant.gapEnd(x, steps, noMask)
+              : ToInstant.earlier(x, steps, noMask)).intoArray(out, 0);
           // java.time has no local time that far back, and the first offset holds before 1919.
           assertEquals(least - data.secondsOf(0), out[0]);
           assertEquals(VChrono.toInstant(greatest, data, rule), out[1]);
@@ -454,7 +454,7 @@ class ToInstantTest {
     refused(room, () -> LocalSteps.ofMicros(zone, Resolve.EARLIER, microEnd - 1, microEnd));
     long nanoEnd = Long.MAX_VALUE - margin * NANOS;
     refused(room, () -> LocalSteps.ofNanos(zone, Resolve.EARLIER, nanoEnd, nanoEnd + 1));
-    String notKept = "toInstant takes EARLIER or GAP_END, not KEPT";
+    String notKept = "toInstant does not take KEPT: use toInstantKept";
     refused(notKept, () -> VChrono.toInstant(x, kept));
     refused(notKept, () -> VChrono.toInstant(0, zone, Resolve.KEPT));
     refused("insideGap takes GAP_END steps, not EARLIER", () -> VChrono.insideGap(x, earlier));

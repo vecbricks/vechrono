@@ -40,8 +40,8 @@ import jdk.incubator.vector.VectorSpecies;
  *       io.github.vecbricks.vechrono.Sweep --form toLocal --species max
  * </pre>
  *
- * <p>The options are {@code --form} (toLocal, table, earlier, later, gapEnd or kept), {@code
- * --species} (128, 256, 512 or max), {@code --shard i/n} (the sets whose index is i modulo n), {@code --step}
+ * <p>The options are {@code --form} (toLocal, table, earlier, later, gapEnd or kept),
+ * {@code --species} (128, 256, 512 or max), {@code --shard i/n} (the sets whose index is i modulo n), {@code --step}
  * (seconds between two points, 1 unless given) and {@code --out} (a file for the mismatches, each
  * written as it is found). The last line of both is the number of mismatches: a file without it is
  * of a run cut short. The exit status is 0 only for none, with every zone read.
