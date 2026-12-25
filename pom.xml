@@ -207,6 +207,24 @@
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.5.1</version>
+        <configuration>
+          <!-- maven-compiler-plugin writes the module options it compiled with to
+               target/classes/META-INF/jpms.args, for its own later runs. It is no part of the
+               library, and dev/jar-check.sh fails a jar that holds it. -->
+          <excludes>
+            <exclude>META-INF/jpms.args</exclude>
+          </excludes>
+          <archive>
+            <manifestEntries>
+              <Automatic-Module-Name>io.github.vecbricks.vechrono</Automatic-Module-Name>
+            </manifestEntries>
+          </archive>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <version>${maven.surefire.version}</version>
         <configuration>
@@ -638,6 +656,99 @@
                 --add-modules ${vector.module} -classpath %classpath
                 org.openjdk.jmh.Main ${jmh.args}
               </commandlineArgs>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <!-- Publishing: sources and javadoc jars, signatures, and the Central portal. Releases are
+         cut from tags; Varka pins a released version and never a snapshot. -->
+    <profile>
+      <id>release</id>
+      <properties>
+        <!-- Where maven-javadoc-plugin's jar goal writes the pages it then packs. The plugin
+             is not told this path: it is the default of the version pinned below, repeated
+             here. If a later version writes elsewhere, the Javadoc jar loses its licence files
+             and dev/jar-check.sh, which CI runs on this profile's jars, fails on it. -->
+        <vechrono.apidocs>${project.build.directory}/reports/apidocs</vechrono.apidocs>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-source-plugin</artifactId>
+            <version>3.4.0</version>
+            <executions>
+              <execution>
+                <id>attach-sources</id>
+                <goals><goal>jar-no-fork</goal></goals>
+              </execution>
+            </executions>
+          </plugin>
+          <!-- The Javadoc jar packs the directory the pages are written to and no resources, so
+               the licence and the notice are put there before the pages are. -->
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-resources-plugin</artifactId>
+            <version>3.5.0</version>
+            <executions>
+              <execution>
+                <id>licence-into-javadoc</id>
+                <phase>prepare-package</phase>
+                <goals><goal>copy-resources</goal></goals>
+                <configuration>
+                  <outputDirectory>${vechrono.apidocs}/META-INF</outputDirectory>
+                  <resources>
+                    <resource>
+                      <directory>${project.basedir}</directory>
+                      <includes>
+                        <include>LICENSE</include>
+                        <include>NOTICE</include>
+                      </includes>
+                    </resource>
+                  </resources>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-javadoc-plugin</artifactId>
+            <version>3.12.0</version>
+            <configuration>
+              <!-- A sentence that says it all needs no @param and no @return. -->
+              <doclint>all,-missing</doclint>
+              <additionalOptions>
+                <additionalOption>--add-modules</additionalOption>
+                <additionalOption>${vector.module}</additionalOption>
+              </additionalOptions>
+            </configuration>
+            <executions>
+              <execution>
+                <id>attach-javadocs</id>
+                <goals><goal>jar</goal></goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>3.2.8</version>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <phase>verify</phase>
+                <goals><goal>sign</goal></goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>0.12.0</version>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>central</publishingServerId>
             </configuration>
           </plugin>
         </plugins>
