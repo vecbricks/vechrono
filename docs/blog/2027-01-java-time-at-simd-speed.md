@@ -1,6 +1,6 @@
 # java.time at SIMD speed: the same answers, a whole vector at a time
 
-<!-- DRAFT 2, 25 December 2026, for Spark users and developers. Text in [[double brackets]] waits
+<!-- DRAFT 3, 26 December 2026, for Spark users and developers. Text in [[double brackets]] waits
      for a number from the release's results files, or for a figure made from them. No number about
      speed is added by hand. Each is a row of the release's files, all from one CPU:
      `docs/blog/figures.py numbers <512 bits> <128 bits>` prints them all. The rows are of
@@ -18,7 +18,8 @@
 **In short.** Spark answers many questions about a timestamp by calling `java.time` once for each
 row. [vechrono](https://github.com/vecbricks/vechrono) is `java.time` for arrays: the same names,
 the same answers to the nanosecond, and a whole vector of values at a time. Converting timestamps to
-local time takes [[N1]] ns a value, [[N4]] times less than the best plain loop.
+local time takes [[N1]] ns a value on a CPU with 512-bit vectors, [[N4]] times less than the best
+plain loop.
 
 ## What hour(ts) costs
 
@@ -74,20 +75,40 @@ InstantVector back = local.atZone(zone).toInstant();
 If you can read the first, you can read the second. That is on purpose. The names, the meaning and
 even the exceptions are those of `java.time`, so you can move a loop over line by line.
 
+The instants come from two arrays of longs, the seconds since 1970 and the nanoseconds within the
+second:
+
+```java
+InstantVector instants = InstantVector.ofEpochSecond(second, nano);
+```
+
+If you have Spark's microseconds, split them first, in a loop over the rows:
+
+```java
+second[i] = Math.floorDiv(micros[i], 1_000_000L);
+nano[i] = Math.floorMod(micros[i], 1_000_000L) * 1_000L;
+```
+
+The times below do not include this step.
+
 ## What you get
 
 **Speed.** On an array of 4096 timestamps from one year:
 
-[[Figure: ns a value for java.time over objects (N2), the best scalar loop (N3) and vechrono (N1),
-at 512 and at 256 bits.]]
+[[Figure: ns a value for java.time over objects (N2), the best plain loop (N3) and vechrono (N1),
+at 512 bits.]]
 
-**No garbage.** The loop over `java.time` makes [[N5]] bytes of objects for each value. vechrono writes into
-arrays that you can use again, so there is nothing to collect.
+The gain can be above eight, even with eight longs in a vector: the plain loop searches for the
+zone's offset again for each row, and vechrono looks the zone up once for the whole array.
+
+**No garbage.** The loop over `java.time` makes [[N5]] bytes of objects for each value. vechrono
+writes into arrays that you can use again, so there is nothing to collect.
 
 **The same answers.** Fast date code is easy to write if it may be wrong twice a year. vechrono's
 promise is that each row equals what `java.time` returns on your JVM, to the nanosecond, in every
-time zone the JDK has. I do not ask you to trust that: a job compares the two every night, around
-every clock change of about 600 time zones, and on random values.
+time zone the JDK has. I do not ask you to trust that: a job compares the two every night. It checks
+the conversions underneath around every clock change of about 600 time zones, and the array types
+you see here on random values. [[CHECK: fuzz of the array types merged]]
 
 **Nothing to tune.** You give it an array and a time zone. How to go through it fastest is its
 problem.
@@ -98,10 +119,12 @@ Timings of a loop are not timings of a query. A query gains as much as it spends
 and reading the data may cost more. Beyond that:
 
 - **Short arrays** gain less, since each call has some work to do first: [[N6]] times at 64 values.
-- **Older or smaller CPUs** have narrower vectors. With two longs in a vector it is [[N7]] times.
+- **Older or smaller CPUs** have narrower vectors. With two longs in a vector it is [[N7]] times. I
+  measured that on the same CPU, limited to 128-bit vectors, so a real smaller CPU may differ.
 - **Not all of `java.time` is there.** 0.1.0 has instants, local and zoned date-times, the
-  conversions between them, and adding seconds and nanoseconds. Months, truncation and formatting
-  are not in it.
+  conversions between them, and adding seconds and nanoseconds. **It has no `getHour` yet.** So it
+  does the first part of `hour(ts)`, finding the local time, and leaves the last step to you.
+  Months, truncation and formatting are not in it either.
 
 It needs JDK 25 with `--add-modules jdk.incubator.vector`, as the Vector API is still incubating.
 
@@ -128,6 +151,6 @@ If you find a row that differs from `java.time`, that is a bug, and I would like
 
 ## How these were measured
 
-[[The CPUs, the JDK, the commit, and links to the release's results files. The best scalar loop is
-`second + rules.getOffset(Instant.ofEpochSecond(second))` over arrays of longs. No number is from a
-laptop.]]
+[[The CPU, the JDK, the commit, and links to the release's results files. The best plain loop is the
+faster of two over arrays of longs: one asks `rules.getOffset(Instant.ofEpochSecond(second))` for
+each row, the other searches the zone's changes in an array. No number is from a laptop.]]
