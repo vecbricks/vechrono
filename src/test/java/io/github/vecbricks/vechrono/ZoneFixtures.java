@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.stream.LongStream;
 
 /** The zone tests' rules: the running JVM's, and made-up ones for what no JDK's data holds. */
 final class ZoneFixtures {
@@ -120,6 +121,25 @@ final class ZoneFixtures {
           i % 2 == 0 ? odd : ZoneOffset.UTC));
     }
     return ZoneRules.of(ZoneOffset.UTC, ZoneOffset.UTC, List.of(), changes, List.of());
+  }
+
+  /**
+   * Local times in nanoseconds: both ends of a range, and around, in and past each gap and overlap
+   * inside it.
+   */
+  static long[] nanosOf(ZoneData data, long least, long greatest) {
+    long unit = Shape.NANOS.perSecond;
+    LongStream.Builder nanos = LongStream.builder();
+    LongStream.of(least, least + 1, greatest - 1, greatest).forEach(nanos);
+    for (int r = 0; r < data.size(); r++) {
+      long lo = data.loOf(r);
+      long hi = data.hiOf(r);
+      if (lo > Math.ceilDiv(least, unit) && hi < Math.floorDiv(greatest, unit)) {
+        LongStream.of(lo * unit - 1, lo * unit, (lo + hi) / 2 * unit, hi * unit - 1, hi * unit)
+            .forEach(nanos);
+      }
+    }
+    return nanos.build().toArray();
   }
 
   // Rules the layout must refuse.

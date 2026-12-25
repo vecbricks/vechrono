@@ -312,6 +312,29 @@ class ToInstantTest {
     }
   }
 
+  /** Nanoseconds in one long, to the first and the last that a range may have: 1677 to 2262. */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void nanosToBothEnds(VectorWidth width) {
+    long most = Long.MAX_VALUE - 2 * Inputs.MAX_OFFSET * NANOS;
+    long least = -most - 1;
+    long year = YEAR * NANOS;
+    long[][] ranges = {{least, most}, {least, least + year}, {most - year, most}};
+    for (long[] range : ranges) {
+      // A zone with yearly rules has too many changes in the whole range.
+      ZoneId zone = range[1] - range[0] == year ? LOS_ANGELES : ZoneOffset.ofHours(2);
+      ZoneData data = Zones.of(zone.getRules());
+      long[] in = ZoneFixtures.nanosOf(data, range[0], range[1]);
+      for (Resolve rule : RULES) {
+        for (int count : new int[] {2, 8}) {
+          var steps = LocalSteps.ofNanos(data, rule, range[0], range[1], count);
+          check(width.species(), zone, steps, new Lanes(Shape.NANOS, in, new long[in.length]),
+              null);
+        }
+      }
+    }
+  }
+
   /** The thresholds of the steps that stand for no change are past the last local time. */
   @ParameterizedTest
   @EnumSource(VectorWidth.class)
