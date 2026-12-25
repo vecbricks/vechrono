@@ -210,6 +210,31 @@ class ToLocalTest {
     }
   }
 
+  /** Lanes further from a change than half of a long, as only a range of nanoseconds has them. */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void farFromTheChanges(VectorWidth width) {
+    long least = -5_000_000_000L;
+    long greatest = 4_200_000_000L;
+    int far = 0;
+    for (var set : Inputs.sets()) {
+      ZoneData data = Zones.of(set.rules());
+      if (data.changes(least, greatest) > 8) {
+        continue;
+      }
+      ZoneSteps steps = steps(data, Shape.NANOS, least, greatest);
+      assertTrue(steps.noMaskExact());
+      Lanes in = lanes(Shape.NANOS, LongStream.concat(LongStream.of(least, greatest),
+          Arrays.stream(random(least, greatest + 1, 64))).toArray());
+      check(width.species(), ToLocalTest::masked, ZoneId.of(set.id()), steps, in);
+      check(width.species(), ToLocalTest::noMask, ZoneId.of(set.id()), steps, in);
+      long last = data.rank(greatest) - 1;
+      long half = Long.MAX_VALUE / 2 / Shape.NANOS.perSecond;
+      far += last >= 0 && data.atOf(last) - least > half ? 1 : 0;
+    }
+    assertTrue(far > 0, "no change that is far from the least lane");
+  }
+
   /** The caller keeps the second word: the whole value is then java.time's, to the nanosecond. */
   @ParameterizedTest
   @EnumSource(VectorWidth.class)

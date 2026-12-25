@@ -1,2 +1,25 @@
 # The changes to the vector code that no test can notice (dev/mutants.sh --vector), and why. A line
-# is <class>.<method> <the change> | <the source line>.
+# is <class>.<method> <the change> | <the source line>, once for each such change.
+
+# The steps past a count stand for no change: no lane reaches their thresholds, and the offset does
+# not grow by them. So running them costs time and gives the same lanes.
+ToInstant.earlierOffset count() > 0>count() >= 0 | if (s.count() > 0) {
+ToInstant.laterOffset count() > 0>count() >= 0 | if (s.count() > 0) {
+ToInstant.end count() > 0>count() >= 0 | if (s.count() > 0) {
+ToInstant.earlierOffset count() == 8>count() > 0 | if (s.count() == 8) {
+ToInstant.laterOffset count() == 8>count() > 0 | if (s.count() == 8) {
+ToInstant.end count() == 8>count() > 0 | if (s.count() == 8) {
+ToLocal.maskedOffset count() > 0>count() >= 0 | if (s.count() > 0) {
+ToLocal.noMaskOffset count() > 0>count() >= 0 | if (s.count() > 0) {
+ToLocal.maskedOffset count() == 8>count() > 0 | if (s.count() == 8) {
+ToLocal.noMaskOffset count() == 8>count() > 0 | if (s.count() == 8) {
+
+# Both arms give the same lanes; which one runs is a matter of speed.
+ToLocal.offset length() == 2>length() != 2 | return X86 && x.length() == 2 && s.noMaskExact() ? noMaskOffset(x, s) : maskedOffset(x, s);
+ToLocal.offset X86 &&>!X86 && | return X86 && x.length() == 2 && s.noMaskExact() ? noMaskOffset(x, s) : maskedOffset(x, s);
+
+# The sum less a unit is far from the ends of a long, so its top two bits are equal.
+PlusNanos.borrow , 63)>, 62) | return (CARRY_ABOVE_UNIT ? over.sub(1) : over).lanewise(VectorOperators.ASHR, 63);
+
+# The next shift, by 32 to the left, drops the bits that differ.
+TableLookup.gather LSHR>ASHR | LongVector before = offsets.lanewise(VectorOperators.LSHR, 32);
