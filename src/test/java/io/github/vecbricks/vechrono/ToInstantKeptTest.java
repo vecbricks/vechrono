@@ -220,6 +220,32 @@ class ToInstantKeptTest {
     }
   }
 
+  /** Nanoseconds in one long, to the first and the last that a range may have: 1677 to 2262. */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void nanosToBothEnds(VectorWidth width) {
+    var species = width.species();
+    long most = Long.MAX_VALUE - 2 * Inputs.MAX_OFFSET * Shape.NANOS.perSecond;
+    long year = YEAR * Shape.NANOS.perSecond;
+    ZoneData data = Zones.of(LOS_ANGELES.getRules());
+    for (long[] range : new long[][] {{-most - 1, -most - 1 + year}, {most - year, most}}) {
+      long[] in = {range[0], range[0] + 1, range[1] - year / 2, range[1] - 1, range[1]};
+      for (int count : new int[] {2, 8}) {
+        var steps = LocalSteps.ofNanos(data, Resolve.KEPT, range[0], range[1], count);
+        for (long local : in) {
+          for (int hours : new int[] {-7, -8, 0}) {
+            var x = LongVector.broadcast(species, local);
+            var kept = LongVector.broadcast(species, hours * 3600 * Shape.NANOS.perSecond);
+            long want = Shape.NANOS.first(Oracle.toInstantKept(
+                LOS_ANGELES, Shape.NANOS.pair(local, 0), ZoneOffset.ofHours(hours)));
+            assertArrayEquals(LongVector.broadcast(species, want).toArray(),
+                VChrono.toInstantKeptNanos(x, kept, steps).toArray(), local + " kept " + hours);
+          }
+        }
+      }
+    }
+  }
+
   @ParameterizedTest
   @EnumSource(VectorWidth.class)
   void maskedLanes(VectorWidth width) {
