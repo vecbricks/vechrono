@@ -8,6 +8,7 @@
  */
 package io.github.vecbricks.vechrono;
 
+import java.lang.invoke.VarHandle;
 import java.util.Objects;
 
 /**
@@ -37,31 +38,57 @@ public final class ZoneSteps {
     }
   }
 
+  private static final boolean DELTA_SIGN = Faults.is("toLocal.deltaSign");
+
   /** A gap this wide at both ends of a long keeps every sum of the finer units inside it. */
   private static final long MARGIN_SECONDS = 36 * 3600;
 
-  private final Unit unit;
-  private final int count;
-  private final long least;
-  private final long greatest;
+  /** The base, and the instant and the difference of each of the most steps there are. */
+  static final int MOST = 8;
+  static final int NUMBERS = 1 + 2 * MOST;
+
+  private Unit unit;
+  private int count;
+  private long least;
+  private long greatest;
 
   // Fields and not an array: a caller's store into its own array cannot change a field, so the JIT
-  // may load each once before the loop.
-  final long base;
-  final long at0, at1, at2, at3, at4, at5, at6, at7;
-  final long d0, d1, d2, d3, d4, d5, d6, d7;
+  // may load each once before the loop. They are not final, since a thread's own steps are filled
+  // again for each call; the steps that a caller gets are not.
+  long base;
+  long at0, at1, at2, at3, at4, at5, at6, at7;
+  long d0, d1, d2, d3, d4, d5, d6, d7;
 
   /** The offset once a step's change is reached: the base and every difference up to it. */
-  final long after0, after1, after2, after3, after4, after5, after6, after7;
+  long after0, after1, after2, after3, after4, after5, after6, after7;
+
+  /** Steps to {@link #fill}, for one thread. */
+  ZoneSteps() {}
 
   private ZoneSteps(Unit unit, int count, long least, long greatest, long[] args) {
+    set(unit, count, least, greatest, args);
+    // Another thread that sees the object sees its fields, as it would if they were final.
+    VarHandle.storeStoreFence();
+  }
+
+  /**
+   * Makes these the steps of {@link #of(ZoneData, long, long, int)} and allocates nothing.
+   *
+   * @param args {@link #NUMBERS} longs, whose contents are lost
+   */
+  void fill(ZoneData zone, long least, long greatest, int steps, long[] args) {
+    set(Unit.SECONDS, steps, least, greatest,
+        args(zone, least, greatest, steps, Unit.SECONDS, args));
+  }
+
+  private void set(Unit unit, int count, long least, long greatest, long[] args) {
     this.unit = unit;
     this.count = count;
     this.least = least;
     this.greatest = greatest;
     this.base = args[0];
     this.at0 = args[1];
-    this.d0 = args[2];
+    this.d0 = DELTA_SIGN ? -args[2] : args[2];
     this.at1 = args[3];
     this.d1 = args[4];
     this.at2 = args[5];
@@ -174,9 +201,13 @@ public final class ZoneSteps {
 
   /** The numbers of 8 steps in {@code unit}, those past {@code steps} making no difference. */
   private static long[] args(ZoneData zone, long least, long greatest, int steps, Unit unit) {
+    return args(zone, least, greatest, steps, unit, new long[NUMBERS]);
+  }
+
+  private static long[] args(
+      ZoneData zone, long least, long greatest, int steps, Unit unit, long[] args) {
     requireServed(zone);
     requireWritten(steps);
-    long[] args = new long[17];
     zone.toLocalArgs(least, greatest, steps, args, 0);
     for (int i = 0; i < args.length; i++) {
       boolean none = i % 2 == 1 && (i > 2 * steps || args[i] == Long.MAX_VALUE);

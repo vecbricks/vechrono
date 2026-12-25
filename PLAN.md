@@ -132,7 +132,8 @@ and returns it.
 - No method changes its receiver or an argument in another way.
 - `toEpochSecond` with an offset a row returns a `long[]`, so a second array could be the offsets'
   bitmap or the result. It has a form with neither and one with both, whose bitmap may be null.
-- The second form allocates nothing after warm-up. A workspace for each thread holds the numbers of
+- The second form allocates nothing after warm-up, but for a zone that `ZoneData` does not serve,
+  and for a zone other than the last call's, whose entry is looked up. A workspace for each thread holds the numbers of
   the steps, the table's scratch, the last zone with its entry, and a buffer of one vector for each
   word. The rows after the last whole vector go through that buffer, so there is no scalar tail and
   no mask. An object that gets its first bitmap allocates it once and keeps it.
@@ -158,9 +159,9 @@ There is no `wrap` of a `ZonedDateTimeVector`, since an offset must belong to it
 
 **From an instant to a local time,** a method takes the least and the greatest valid value and then
 the first of these that serves it: the steps, for at most 8 changes; the table, where the zone has
-one and it covers the range; `java.time`'s scalar answer a row. **From a local time to an instant**
+one and it covers the range; a scalar answer a row, from the zone's entry, which equals `java.time`. **From a local time to an instant**
 there is no table before a later release: the steps, then the scalar answer. A zone that `ZoneData`
-does not serve always takes the scalar answer. So no call throws where `java.time` does not.
+does not serve always takes the scalar answer, from its `ZoneRules`. So no call throws where `java.time` does not.
 
 **A gap.** `atZone` and `ofLocal` find the instant first. The offset is the one in force at that
 instant, and the local time is the instant plus the offset. So a local time in a gap moves later by
@@ -211,6 +212,9 @@ value with `java.time`.
 - **Coverage (#36)** of the same scalar code, by JaCoCo, says what no test runs. It is a list of
   gaps and no measure of the tests: a vector body reads as covered after one lane. Both tools run
   from scripts and are no part of the pom.
+- **Allocation.** The benchmarks of the forms must not allocate, but each runs one shape of input,
+  and C2 decides what to inline from what ran before. So a test tagged `alone`, in a JVM of its
+  own, also gives one thread zones and ranges in turn.
 - **Fuzzing, every night (#37).** Beside the sweep, a seeded program draws made-up rules, ranges,
   masks and second words, with a fresh seed each night. The log and the failure's issue print the
   seed, which replays the failure. A mismatch on a zone of the JDK becomes a hard-case line; one on

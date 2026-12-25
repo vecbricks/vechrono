@@ -53,6 +53,9 @@ final class Rows {
     /** Buffers of one vector: three words in, two out. */
     private final long[][] buffers = new long[5][LANES];
 
+    /** How the call finds the offsets of a zone, if it needs any. */
+    final ZoneOffsets offsets = new ZoneOffsets();
+
     /** The arrays of a call, and what its loop is to run over: they, up to a row, or buffers. */
     private final long[][] arrays = new long[5][];
     final long[][] words = new long[5][];

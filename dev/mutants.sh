@@ -27,7 +27,7 @@ cd "$(dirname "$0")/.."
 PIT=1.30.0
 PLUGIN=1.2.3
 OUT=target/mutants
-SCALAR=(LocalSteps VChrono ZoneData ZoneSteps ZoneTable Zones)
+SCALAR=(LocalSteps VChrono ZoneData ZoneOffsets ZoneSteps ZoneTable Zones)
 PACKAGE=io.github.vecbricks.vechrono
 JUNIT=$(sed -n 's|.*<junit.version>\(.*\)</junit.version>.*|\1|p' pom.xml)
 
@@ -73,7 +73,7 @@ java -cp "$jars" org.pitest.mutationtest.commandline.MutationCoverageReport \
   --classPath "$PWD/target/test-classes,$PWD/target/classes,${jars//:/,}" \
   --mutableCodePaths "$PWD/target/classes" --sourceDirs src/main/java \
   --targetClasses "$(IFS=,; echo "${targets[*]}")" --targetTests "$PACKAGE.*Test" \
-  --excludedGroups fault --mutationUnitSize 1 --threads "$threads" --argLine "${jvm[*]}" \
+  --excludedGroups fault,alone --mutationUnitSize 1 --threads "$threads" --argLine "${jvm[*]}" \
   --features +EXPORT --outputFormats XML --timestampedReports false --reportDir "$OUT" \
   --timeoutConst 20000 --verbosity NO_SPINNER > "$OUT/log" 2>&1 \
   || { tail -20 "$OUT/log" >&2; exit 1; }

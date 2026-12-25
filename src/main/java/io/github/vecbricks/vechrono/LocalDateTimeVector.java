@@ -8,9 +8,12 @@
  */
 package io.github.vecbricks.vechrono;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoField;
+import java.time.zone.ZoneRules;
 import java.util.function.IntToLongFunction;
 
 /**
@@ -126,6 +129,39 @@ public final class LocalDateTimeVector {
     return result.finish(nanoOfSecond, valid);
   }
 
+  /** {@code LocalDateTime.ofInstant(instant, zone)} for each row. */
+  public static LocalDateTimeVector ofInstant(InstantVector instant, ZoneId zone) {
+    return ofInstant(instant, zone, new LocalDateTimeVector(instant.length()));
+  }
+
+  /** As {@link #ofInstant(InstantVector, ZoneId)}, into {@code result}. */
+  public static LocalDateTimeVector ofInstant(
+      InstantVector instant, ZoneId zone, LocalDateTimeVector result) {
+    return ofInstant(instant, zone.getRules(), result);
+  }
+
+  /** For the tests, since no {@code ZoneId} has rules of the caller's making. */
+  static LocalDateTimeVector ofInstant(
+      InstantVector instant, ZoneRules rules, LocalDateTimeVector result) {
+    Rows.requireLength("result", result.length(), instant.length());
+    long[] second = instant.secondArray();
+    long[] nano = instant.nanoArray();
+    long[] valid = instant.validArray();
+    Rows.Workspace w = Rows.workspace();
+    Rows.range(second, valid, null, w);
+    if (w.least <= w.greatest) {
+      if (nearAnEnd(w)) {
+        Rows.check(second.length, valid, null, i -> second[i] + " s and " + nano[i] + " ns",
+            i -> LocalDateTime.ofEpochSecond(
+                second[i], (int) nano[i], rules.getOffset(Instant.ofEpochSecond(second[i]))));
+      }
+      w.offsets.choose(rules, w.least, w.greatest);
+      w.offsets.toLocal(second, nano, valid, result.second, result.nano, w);
+    }
+    result.valid = Rows.and(valid, null, result.valid, result.length());
+    return result;
+  }
+
   /**
    * An object over the arrays themselves, with no copy: what is written to one is seen in the
    * other. The seconds are those of the local time as if it were at UTC.
@@ -239,9 +275,15 @@ public final class LocalDateTimeVector {
   private static boolean refuses(long[] second, long[] nano, long[] valid) {
     Rows.Workspace w = Rows.workspace();
     Rows.range(second, valid, null, w);
-    boolean near = w.least < MIN_SECOND + MOST_OFFSET || w.greatest > MAX_SECOND - MOST_OFFSET;
+    boolean near = nearAnEnd(w);
     Rows.range(nano, valid, null, w);
-    return near && !ENDS_UNCHECKED || w.least < 0 || w.greatest > 999_999_999;
+    return near || w.least < 0 || w.greatest > 999_999_999;
+  }
+
+  /** Whether an offset could take a second of the range that was found past an end. */
+  private static boolean nearAnEnd(Rows.Workspace w) {
+    return !ENDS_UNCHECKED
+        && (w.least < MIN_SECOND + MOST_OFFSET || w.greatest > MAX_SECOND - MOST_OFFSET);
   }
 
   private static boolean offsetOutside(long[] offset, long[] a, long[] b) {

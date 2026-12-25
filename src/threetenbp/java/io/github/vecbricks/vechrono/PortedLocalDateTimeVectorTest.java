@@ -32,10 +32,12 @@
 package io.github.vecbricks.vechrono;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.DateTimeException;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.function.IntFunction;
@@ -59,6 +61,59 @@ class PortedLocalDateTimeVectorTest {
     return LocalDateTimeVector.wrap(
         Arrays.stream(rows).mapToLong(r -> r.toEpochSecond(ZoneOffset.UTC)).toArray(),
         Arrays.stream(rows).mapToLong(LocalDateTime::getNano).toArray());
+  }
+
+  private static void ofInstant(long second, int nano, ZoneId zone, LocalDateTime expected) {
+    var got = LocalDateTimeVector.ofInstant(
+        InstantVector.wrap(new long[] {second}, new long[] {nano}), zone);
+    assertEquals(expected.toEpochSecond(ZoneOffset.UTC), got.secondArray()[0]);
+    assertEquals(expected.getNano(), got.nanoArray()[0]);
+  }
+
+  @Test
+  void factory_ofInstant_zone() {
+    ofInstant(86_400 + 3600 + 120 + 4, 500, ZoneId.of("Europe/Paris"),
+        LocalDateTime.of(1970, 1, 2, 2, 2, 4, 500));
+  }
+
+  @Test
+  void factory_ofInstant_offset() {
+    ofInstant(86_400 + 3600 + 120 + 4, 500, ZoneOffset.ofHours(-2),
+        LocalDateTime.of(1970, 1, 1, 23, 2, 4, 500));
+  }
+
+  @Test
+  void factory_ofInstant_offsetBeforeEpoch() {
+    ofInstant(-86_400 + 4, 500, OFFSET_PTWO, LocalDateTime.of(1969, 12, 31, 2, 0, 4, 500));
+  }
+
+  /** The source's instant is one second past what a {@code LocalDateTime} holds. */
+  @Test
+  void factory_ofInstant_instantTooBig() {
+    var in = InstantVector.wrap(
+        new long[] {LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC) + 1}, new long[1]);
+    assertThrows(
+        DateTimeException.class, () -> LocalDateTimeVector.ofInstant(in, ZoneOffset.UTC));
+  }
+
+  @Test
+  void factory_ofInstant_instantTooSmall() {
+    var in = InstantVector.wrap(
+        new long[] {LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC) - 1}, new long[1]);
+    assertThrows(
+        DateTimeException.class, () -> LocalDateTimeVector.ofInstant(in, ZoneOffset.UTC));
+  }
+
+  @Test
+  void factory_ofInstant_nullInstant() {
+    assertThrows(
+        NullPointerException.class, () -> LocalDateTimeVector.ofInstant(null, ZoneOffset.UTC));
+  }
+
+  @Test
+  void factory_ofInstant_nullZone() {
+    var in = InstantVector.wrap(new long[1], new long[1]);
+    assertThrows(NullPointerException.class, () -> LocalDateTimeVector.ofInstant(in, null));
   }
 
   private static void ofEpochSecond(int sign) {

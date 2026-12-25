@@ -227,6 +227,21 @@ class ToLocalTest {
     assertTrue(odd > 0, "no first change by an odd number of seconds");
   }
 
+  /** The same for each of 8 steps. */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void farBelowEightOddChanges(VectorWidth width) {
+    ZoneData data = Zones.of(ZoneFixtures.eightOddChanges());
+    long far = data.atOf(0) - 1 - (1L << 62);
+    ZoneSteps steps = ZoneSteps.of(data, far, data.atOf(7));
+    assertEquals(8, steps.count());
+    assertTrue(steps.noMaskExact());
+    var x = LongVector.broadcast(width.species(), far);
+    var expected = x.broadcast(data.secondsOf(0));
+    assertEquals(expected, ToLocal.maskedOffset(x, steps));
+    assertEquals(expected, ToLocal.noMaskOffset(x, steps));
+  }
+
   /** The caller keeps the second word: the whole value is then java.time's, to the nanosecond. */
   @ParameterizedTest
   @EnumSource(VectorWidth.class)

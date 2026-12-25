@@ -111,6 +111,18 @@ final class ZoneFixtures {
     return ZoneRules.of(ZoneOffset.UTC, ZoneOffset.UTC, List.of(), List.of(gap, back), List.of());
   }
 
+  /** Eight changes, each by an odd number of seconds, a year apart. */
+  static ZoneRules eightOddChanges() {
+    ZoneOffset odd = ZoneOffset.ofTotalSeconds(3601);
+    var changes = new ArrayList<ZoneOffsetTransition>();
+    for (int i = 0; i < 8; i++) {
+      ZoneOffset before = i % 2 == 0 ? ZoneOffset.UTC : odd;
+      changes.add(ZoneOffsetTransition.of(LocalDateTime.of(2000 + i, 3, 1, 12, 0), before,
+          i % 2 == 0 ? odd : ZoneOffset.UTC));
+    }
+    return ZoneRules.of(ZoneOffset.UTC, ZoneOffset.UTC, List.of(), changes, List.of());
+  }
+
   /**
    * Local times in nanoseconds: both ends of a range, and around, in and past each gap and overlap
    * inside it.

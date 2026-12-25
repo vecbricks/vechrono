@@ -241,7 +241,18 @@
           <execution>
             <id>default-test</id>
             <configuration>
-              <excludedGroups>fault</excludedGroups>
+              <excludedGroups>fault,alone</excludedGroups>
+            </configuration>
+          </execution>
+          <!-- The tests of what C2 makes of a call, tagged `alone`: they need a JVM in which no
+               other test has run the same methods with vectors of three widths. -->
+          <execution>
+            <id>alone</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
             </configuration>
           </execution>
           <!-- The fault runs (PLAN.md, "Testing"): one forked JVM per planted fault, running only
@@ -617,6 +628,36 @@
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=local.endsUnchecked</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-offsets.nineChanges</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=offsets.nineChanges</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-offsets.tableUncovered</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=offsets.tableUncovered</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-offsets.zoneKept</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=offsets.zoneKept</argLine>
             </configuration>
           </execution>
         </executions>
