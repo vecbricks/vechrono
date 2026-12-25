@@ -135,13 +135,14 @@ From `TestZonedDateTime`, besides the same kinds of test as from `TestLocalDateT
   `test_plus_adjuster_Period_days`, `test_plus_adjuster_Period_zero`), `test_plusYears*`,
   `test_plusMonths*`, `test_plusWeeks*`, `test_plusDays`.
 
-From `TestZoneId`, of which nothing is ported:
+From `TestZoneId`:
 
-- The dates and the offsets are those of the tests of the same names in `TestStandardZoneRules`,
-  which are ported: `test_London_getOffset*`, `test_Paris_getOffset*`, `test_NewYork_getOffset*`.
-  Not all: each `*_getOffsetInfo_toDST` has also a local time half an hour inside the gap, and each
-  `*_getOffsetInfo_fromDST` one half an hour inside the overlap. `PortedZonedDateTimeTest` has
-  the overlap of Paris. The other five are not ported yet.
+- Ported in `PortedStandardZoneRulesTest`, whose tests of the same names have the same dates and
+  offsets: `test_London_getOffset*`, `test_Paris_getOffset*`, `test_NewYork_getOffset*`. Each
+  `*_getOffsetInfo_toDST` has also a local time half an hour inside the gap, and each
+  `*_getOffsetInfo_fromDST` one half an hour inside the overlap. `PortedZoneIdTest` has these for
+  the forms and for `LocalDateTimeVector.atZone`, but for the overlap of Paris, which
+  `PortedZonedDateTimeTest` has for the forms.
 - They test how a `ZoneId` is found or made, which the library leaves to `java.time`:
   `test_constant_*`, `test_systemDefault*`, `test_of_string_*`, `test_factory_CalendricalObject*`.
 - They test the object: `test_London`, `test_Paris`, `test_NewYork`, `test_get_Tzdb*`,
