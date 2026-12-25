@@ -17,19 +17,20 @@
 #
 #   1. The jar holds META-INF/LICENSE and META-INF/NOTICE, byte for byte the files at the root of
 #      this checkout. A sources jar or a Javadoc jar beside the jar (<name>-sources.jar,
-#      <name>-javadoc.jar, as the release profile builds them) must hold the same two files. One
-#      that is not there is said to be skipped, or, with --release, fails: CI builds that profile's
-#      jars first and passes --release.
+#      <name>-javadoc.jar, as the release profile builds them) must hold the same two files,
+#      and beside them the first holds src/main/java, byte for byte, and the second a page for
+#      each public class. One that is not there is said to be skipped, or, with --release, fails:
+#      CI builds that profile's jars first and passes --release.
 #   2. Its manifest names the module, Automatic-Module-Name: io.github.vecbricks.vechrono, and the
 #      jar has no module-info.class beside that name.
 #   3. Its classes are the ones of this checkout's src/main/java: each source file's class must
 #      be there, and every class must be a source file's or, by its name (<Name>$...), nested
 #      in one; which nested classes there should be is not known here. So a benchmark, a test
 #      or a dependency's class in the jar fails here, though the tests and benchmarks share the
-#      package. The main sources are taken to be what they are today, one package with one top-level type a
-#      file; a second package or a second type in a file fails here until this check learns it.
-#      Nothing else is in the jar but the manifest, the two licence files and Maven's
-#      META-INF/maven/.
+#      package. The main sources are taken to be what they are today, one package with one
+#      top-level type a file; a second package or a second type in a file fails here until this
+#      check learns it. Nothing else is in the jar but the manifest, the two licence files and
+#      Maven's META-INF/maven/.
 #   4. A consumer in a package of its own, compiled against the jar alone, gets java.time's answers
 #      from the base level (toLocal by steps and by table, toInstant) and from the upper one
 #      (plusNanos), once with the jar on the class path and once with both as modules. It fails
@@ -165,8 +166,7 @@ for kind in sources javadoc; do
     continue
   fi
   mkdir "$work/$kind" || die "cannot unpack"
-  (cd "$work/$kind" && "$JAR" xf "$sibling" META-INF/LICENSE META-INF/NOTICE) \
-    || die "cannot unpack $sibling"
+  (cd "$work/$kind" && "$JAR" xf "$sibling") || die "cannot unpack $sibling"
   for name in LICENSE NOTICE; do
     if cmp -s "$root/$name" "$work/$kind/META-INF/$name"; then
       ok "the $kind jar's META-INF/$name is this checkout's $name"
@@ -176,6 +176,28 @@ for kind in sources javadoc; do
     fi
   done
 done
+if [ -d "$work/sources" ]; then
+  if diff -r "$root/src/main/java" "$work/sources" -x META-INF > "$work/log" 2>&1; then
+    ok "the sources jar holds this checkout's src/main/java"
+  else
+    fail "the sources jar is not this checkout's src/main/java:"
+    sed 's/^/        /' "$work/log"
+  fi
+fi
+if [ -d "$work/javadoc" ]; then
+  # A public class has a page; <Name>.<Nested>.html is a nested one's.
+  if [ -f "$work/javadoc/index.html" ]; then
+    ok "the javadoc jar has an index.html"
+  else
+    fail "the javadoc jar has no index.html"
+  fi
+  for source in "$root/src/main/java/$PACKAGE_DIR"/*.java; do
+    name="$(basename "$source" .java)"
+    grep -qE "^public .*(class|enum|record|interface) $name\\b" "$source" || continue
+    [ -f "$(find "$work/javadoc" -name "$name.html" -path "*/$PACKAGE_DIR/$name.html" | head -n 1)" ] \
+      || fail "the javadoc jar has no page of $name"
+  done
+fi
 
 # 2. The module's name. A manifest line ends in CR LF.
 manifest="$work/unpacked/META-INF/MANIFEST.MF"

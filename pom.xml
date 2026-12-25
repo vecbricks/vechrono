@@ -674,6 +674,27 @@
       </properties>
       <build>
         <plugins>
+          <!-- A snapshot is never published. `install` comes before `deploy`, and CI, which
+               builds this profile's jars from a snapshot, stops at `package`. -->
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-enforcer-plugin</artifactId>
+            <version>3.6.2</version>
+            <executions>
+              <execution>
+                <id>release-version</id>
+                <phase>install</phase>
+                <goals><goal>enforce</goal></goals>
+                <configuration>
+                  <rules>
+                    <requireReleaseVersion>
+                      <message>The release profile publishes a release, not a snapshot.</message>
+                    </requireReleaseVersion>
+                  </rules>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
           <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-source-plugin</artifactId>
