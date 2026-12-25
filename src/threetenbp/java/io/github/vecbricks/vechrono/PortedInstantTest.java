@@ -243,7 +243,7 @@ class PortedInstantTest {
   };
 
   /** An instant, a number of seconds, and the sum; the three tables below have this form. */
-  private static final long[][] PLUS_SECONDS = {
+  static final long[][] PLUS_SECONDS = {
       {0, 0, 0, 0, 0},
       {0, 0, 1, 1, 0},
       {0, 0, -1, -1, 0},
@@ -325,7 +325,7 @@ class PortedInstantTest {
           (Long.MIN_VALUE % 1000) * 1000000 + 1000000000L},
   };
 
-  private static final long[][] PLUS_NANOS = {
+  static final long[][] PLUS_NANOS = {
       {0, 0, 0, 0, 0},
       {0, 0, 1, 0, 1},
       {0, 0, 999999999, 0, 999999999},

@@ -1,0 +1,174 @@
+/*
+ * Licensed to the vecbricks contributors under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy of the
+ * License at http://www.apache.org/licenses/LICENSE-2.0. Software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.vecbricks.vechrono;
+
+import static io.github.vecbricks.vechrono.InstantVectorTest.LENGTHS;
+import static io.github.vecbricks.vechrono.InstantVectorTest.MAX;
+import static io.github.vecbricks.vechrono.InstantVectorTest.MIN;
+import static io.github.vecbricks.vechrono.InstantVectorTest.SECOND;
+import static io.github.vecbricks.vechrono.InstantVectorTest.bitmaps;
+import static io.github.vecbricks.vechrono.InstantVectorTest.check;
+import static io.github.vecbricks.vechrono.InstantVectorTest.on;
+import static io.github.vecbricks.vechrono.InstantVectorTest.over;
+import static io.github.vecbricks.vechrono.InstantVectorTest.refused;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import io.github.vecbricks.vechrono.InstantVectorTest.Method;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.SplittableRandom;
+import java.util.function.IntFunction;
+import org.junit.jupiter.api.Test;
+
+/** The sums of {@link InstantVector} against {@code Instant}, row by row. */
+class InstantVectorSumsTest {
+
+  /** Every method that adds to {@code in}, whose second bitmap is {@code valid}. */
+  private static List<Method> sums(
+      InstantVector in, long delta, long[] deltas, long[] valid) {
+    long[] s = in.getEpochSecond();
+    long[] n = in.getNano();
+    IntFunction<Instant> row = i -> Instant.ofEpochSecond(s[i], n[i]);
+    return List.of(
+        new Method("plusSeconds(long)",
+            to -> to == null ? in.plusSeconds(delta) : in.plusSeconds(delta, to),
+            i -> row.apply(i).plusSeconds(delta)),
+        new Method("plusNanos(long)",
+            to -> to == null ? in.plusNanos(delta) : in.plusNanos(delta, to),
+            i -> row.apply(i).plusNanos(delta)),
+        new Method("plusSeconds(long[])",
+            to -> valid == null
+                ? to == null ? in.plusSeconds(deltas) : in.plusSeconds(deltas, to)
+                : to == null ? in.plusSeconds(deltas, valid) : in.plusSeconds(deltas, valid, to),
+            i -> row.apply(i).plusSeconds(deltas[i])),
+        new Method("plusNanos(long[])",
+            to -> valid == null
+                ? to == null ? in.plusNanos(deltas) : in.plusNanos(deltas, to)
+                : to == null ? in.plusNanos(deltas, valid) : in.plusNanos(deltas, valid, to),
+            i -> row.apply(i).plusNanos(deltas[i])));
+  }
+
+  @Test
+  void sumsAtEveryLength() {
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    for (int length : LENGTHS) {
+      for (long[] a : bitmaps(random, length)) {
+        for (long[] b : bitmaps(random, length)) {
+          for (long most : new long[] {1L << 33, Long.MAX_VALUE}) {
+            long[] s = random.longs(length, -(1L << 40), 1L << 40).toArray();
+            long[] n = random.longs(length, 0, SECOND).toArray();
+            var in = over(s, n, a);
+            long[] deltas = random.longs(length, -most, most).toArray();
+            for (int m = 0; m < 4; m++) {
+              var results = new ArrayList<InstantVector>();
+              results.add(null);
+              results.add(InstantVector.wrap(new long[length], new long[length]));
+              results.add(over(new long[length], new long[length], new long[(length + 63) / 64]));
+              for (InstantVector to : results) {
+                check(sums(in, deltas.length == 0 ? 5 : deltas[0], deltas, b).get(m), length, a,
+                    m < 2 ? null : b, to);
+              }
+              // Into itself, over copies, since it changes them.
+              var self = InstantVector.wrap(s.clone(), n.clone(), a == null ? null : a.clone());
+              check(sums(self, deltas.length == 0 ? 5 : deltas[0], deltas, b).get(m), length,
+                  a == null ? null : a.clone(), m < 2 ? null : b, self);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /** Values on and beside both ends, with deltas that stay, leave by one, and overflow a long. */
+  @Test
+  void firstRowThatThrows() {
+    long[] deltas = {0, 1, -1, 2, -2, SECOND - 1, SECOND, SECOND + 1, -SECOND, 1 - SECOND,
+        MAX - MIN, MIN - MAX, MAX - MIN + 1, MIN - MAX - 1, Long.MAX_VALUE, Long.MIN_VALUE};
+    int length = 21;
+    for (int at : new int[] {0, 5, 17, 20}) {
+      for (long s : new long[] {MIN, MIN + 1, MIN + 9_223_372_037L, 0, MAX - 9_223_372_037L,
+          MAX - 1, MAX}) {
+        for (long n : new long[] {0, 1, SECOND - 1}) {
+          for (long delta : deltas) {
+            long[] seconds = new long[length];
+            long[] nanos = new long[length];
+            long[] each = new long[length];
+            // A second row that throws, after the first.
+            for (int i : new int[] {at, length - 1}) {
+              seconds[i] = s;
+              nanos[i] = n;
+              each[i] = delta;
+            }
+            var in = InstantVector.wrap(seconds, nanos);
+            for (Method method : sums(in, delta, each, null)) {
+              check(method, length, null, null, null);
+              check(method, length, null, null,
+                  InstantVector.wrap(new long[length], new long[length]));
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /** A sum has a bitmap of its own, and one into the receiver changes only the rows' long. */
+  @Test
+  void bitmapsAreNotShared() {
+    long[] valid = {5, 7};
+    var in = InstantVector.wrap(new long[3], new long[3], valid);
+    var sum = in.plusSeconds(1);
+    sum.validArray()[0] = 0;
+    assertArrayEquals(new long[] {5, 7}, valid);
+    in.plusSeconds(1, in);
+    assertArrayEquals(new long[] {5, 7}, valid);
+    var none = InstantVector.wrap(new long[3], new long[3]);
+    assertNull(none.plusNanos(1).validArray());
+    // A result that has a bitmap gets every row when the inputs have.
+    none.plusNanos(1, sum);
+    assertArrayEquals(new long[] {7}, sum.validArray());
+  }
+
+  @Test
+  void theBenchmarksRowsAdd() {
+    for (String rows : List.of("all", "most")) {
+      var benchmark = new InstantVectorBenchmark();
+      benchmark.rows = rows;
+      benchmark.setUp();
+      Instant[] want = benchmark.plusNanosOfInstants();
+      for (var got : List.of(benchmark.plusNanosNewResult(), benchmark.plusNanosPreferred())) {
+        for (int i = 0; i < want.length; i++) {
+          assertEquals(want[i] != null, on(got.validArray(), i));
+          if (want[i] != null) {
+            assertEquals(want[i],
+                Instant.ofEpochSecond(got.secondArray()[i], got.nanoArray()[i]));
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  void lengthsMustAgree() {
+    var in = InstantVector.wrap(new long[65], new long[65]);
+    var other = InstantVector.wrap(new long[64], new long[64]);
+    Class<IllegalArgumentException> e = IllegalArgumentException.class;
+    refused("result has 64 rows, not 65", e, () -> in.plusSeconds(1, other));
+    refused("result has 64", e, () -> in.plusNanos(1, other));
+    refused("result has 64", e, () -> in.plusSeconds(new long[65], other));
+    refused("result has 64", e, () -> in.plusNanos(new long[65], other));
+    refused("the delta has 64", e, () -> in.plusSeconds(new long[64]));
+    refused("the delta has 66", e, () -> in.plusNanos(new long[66]));
+    String bitmap = "a bitmap of 1 longs for 65 rows, which need 2";
+    refused(bitmap, e, () -> in.plusSeconds(new long[65], new long[1]));
+    refused(bitmap, e, () -> in.plusNanos(new long[65], new long[1]));
+  }
+}

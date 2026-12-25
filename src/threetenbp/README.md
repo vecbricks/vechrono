@@ -24,8 +24,9 @@ three shapes, at each width, in each lane, live and not live.
 sums with a delta of two words, so their cases run through `plusNanos` and `plusNanosNano`. The
 finer shapes take the cases that a long of theirs holds, and each test names how many.
 
-`InstantVector` has `ofEpochSecond` itself, so the cases of `factory_seconds_*`, with the ones that
-expect an exception, run through it, in `PortedInstantVectorTest`.
+`InstantVector` has `ofEpochSecond`, `plusSeconds` and `plusNanos` themselves, so the cases of
+`factory_seconds_*` and of the two sums, with the ones that expect an exception, run through it, in
+`PortedInstantVectorTest`.
 
 ## What the tests of `LocalDateTime` and `ZonedDateTime` become
 
@@ -73,7 +74,8 @@ From `TestFixedZoneRules`:
 From `TestInstant`:
 
 - Ported in `plusMillis_long_max`: `plusMillis_long_min`.
-- They expect an exception, and the forms have a domain instead: every `plus*_overflow*`.
+- They expect an exception, and `InstantVector` has no such method: `plus_Duration_overflow*`,
+  `plus_longTemporalUnit_overflow*`, `plusMillis_long_overflow*`.
 - The library has no such method: `minus*`, `test_truncatedTo`, `test_toEpochMilli*`, `now*`,
   `factory_millis_*`, `factory_parse*`, `test_get_*`, `test_getLong_*`, `test_query*`,
   `test_parse*`, and the comparisons (`test_comparisons`,

@@ -102,6 +102,58 @@ class PortedInstantVectorTest {
         () -> instants(new long[][] {{Long.MAX_VALUE, Long.MAX_VALUE}}));
   }
 
+  @Test
+  void plusSeconds_long() {
+    long[][] rows = PortedInstantTest.PLUS_SECONDS;
+    check(rows, 3, instants(rows).plusSeconds(column(rows, 2)));
+    for (long[] row : rows) {
+      long[][] one = {row};
+      check(one, 3, instants(one).plusSeconds(row[2]));
+    }
+  }
+
+  @Test
+  void plusSeconds_long_overflowTooBig() {
+    plusSecondsRefused(1, Long.MAX_VALUE);
+  }
+
+  @Test
+  void plusSeconds_long_overflowTooSmall() {
+    plusSecondsRefused(-1, Long.MIN_VALUE);
+  }
+
+  private static void plusSecondsRefused(long second, long delta) {
+    var in = instants(new long[][] {{second, 0}});
+    refused(ArithmeticException.class, () -> in.plusSeconds(delta));
+    refused(ArithmeticException.class, () -> in.plusSeconds(new long[] {delta}));
+  }
+
+  @Test
+  void plusNanos_long() {
+    long[][] rows = PortedInstantTest.PLUS_NANOS;
+    check(rows, 3, instants(rows).plusNanos(column(rows, 2)));
+    for (long[] row : rows) {
+      long[][] one = {row};
+      check(one, 3, instants(one).plusNanos(row[2]));
+    }
+  }
+
+  @Test
+  void plusNanos_long_overflowTooBig() {
+    plusNanosRefused(MAX_SECOND, 999999999, 1);
+  }
+
+  @Test
+  void plusNanos_long_overflowTooSmall() {
+    plusNanosRefused(MIN_SECOND, 0, -1);
+  }
+
+  private static void plusNanosRefused(long second, long nano, long delta) {
+    var in = instants(new long[][] {{second, nano}});
+    refused(DateTimeException.class, () -> in.plusNanos(delta));
+    refused(DateTimeException.class, () -> in.plusNanos(new long[] {delta}));
+  }
+
   private static void refused(Class<? extends Exception> thrown, Executable call) {
     assertEquals(thrown, assertThrows(thrown, call).getClass());
   }

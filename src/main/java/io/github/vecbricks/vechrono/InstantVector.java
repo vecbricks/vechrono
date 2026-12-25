@@ -10,6 +10,7 @@ package io.github.vecbricks.vechrono;
 
 import java.time.Instant;
 import java.time.temporal.ChronoField;
+import java.util.function.IntConsumer;
 import jdk.incubator.vector.LongVector;
 
 /**
@@ -176,7 +177,163 @@ public final class InstantVector {
   }
 
   // ---------------------------------------------------------------------------------------------
-  // The loop over whole vectors, up to the row end. It reads its rows before it writes them.
+  // The sums
+
+  /** {@code Instant.plusSeconds(secondsToAdd)} of each row. */
+  public InstantVector plusSeconds(long secondsToAdd) {
+    return plusSeconds(secondsToAdd, sameLength());
+  }
+
+  /** As {@link #plusSeconds(long)}, into {@code result}. */
+  public InstantVector plusSeconds(long secondsToAdd, InstantVector result) {
+    Rows.requireLength("result", result.length(), length());
+    if (leaves(secondsToAdd, 0)) {
+      check(null, i -> instant(i).plusSeconds(secondsToAdd));
+    }
+    return plus(secondsToAdd, 0, result);
+  }
+
+  /** {@code Instant.plusSeconds(secondsToAdd[row])} of each row. */
+  public InstantVector plusSeconds(long[] secondsToAdd) {
+    return plusSeconds(secondsToAdd, null, sameLength());
+  }
+
+  /** As {@link #plusSeconds(long[])}, into {@code result}. */
+  public InstantVector plusSeconds(long[] secondsToAdd, InstantVector result) {
+    return plusSeconds(secondsToAdd, null, result);
+  }
+
+  /** As {@link #plusSeconds(long[])}, where {@code valid} is the bitmap of {@code secondsToAdd}. */
+  public InstantVector plusSeconds(long[] secondsToAdd, long[] valid) {
+    return plusSeconds(secondsToAdd, valid, sameLength());
+  }
+
+  /** As {@link #plusSeconds(long[], long[])}, into {@code result}. */
+  public InstantVector plusSeconds(long[] secondsToAdd, long[] valid, InstantVector result) {
+    require(secondsToAdd, valid, result);
+    Rows.Workspace w = Rows.workspace();
+    Rows.range(second, this.valid, valid, w);
+    long least = MIN_SECOND - w.least;
+    long greatest = MAX_SECOND - w.greatest;
+    Rows.range(secondsToAdd, this.valid, valid, w);
+    if (w.least < least || w.greatest > greatest) {
+      check(valid, i -> instant(i).plusSeconds(secondsToAdd[i]));
+    }
+    w.start(second, nano, secondsToAdd, result.second, result.nano);
+    for (boolean more = true; more; more = w.again()) {
+      addSeconds(w.words[0], w.words[1], w.words[2], w.words[3], w.words[4], w.end);
+    }
+    result.valid = Rows.and(this.valid, valid, result.valid, length());
+    return result;
+  }
+
+  /** {@code Instant.plusNanos(nanosToAdd)} of each row. */
+  public InstantVector plusNanos(long nanosToAdd) {
+    return plusNanos(nanosToAdd, sameLength());
+  }
+
+  /** As {@link #plusNanos(long)}, into {@code result}. */
+  public InstantVector plusNanos(long nanosToAdd, InstantVector result) {
+    Rows.requireLength("result", result.length(), length());
+    long seconds = Math.floorDiv(nanosToAdd, 1_000_000_000L);
+    long nanos = Math.floorMod(nanosToAdd, 1_000_000_000L);
+    if (leaves(seconds, nanos)) {
+      check(null, i -> instant(i).plusNanos(nanosToAdd));
+    }
+    return plus(seconds, nanos, result);
+  }
+
+  /** {@code Instant.plusNanos(nanosToAdd[row])} of each row. */
+  public InstantVector plusNanos(long[] nanosToAdd) {
+    return plusNanos(nanosToAdd, null, sameLength());
+  }
+
+  /** As {@link #plusNanos(long[])}, into {@code result}. */
+  public InstantVector plusNanos(long[] nanosToAdd, InstantVector result) {
+    return plusNanos(nanosToAdd, null, result);
+  }
+
+  /** As {@link #plusNanos(long[])}, where {@code valid} is the bitmap of {@code nanosToAdd}. */
+  public InstantVector plusNanos(long[] nanosToAdd, long[] valid) {
+    return plusNanos(nanosToAdd, valid, sameLength());
+  }
+
+  /** As {@link #plusNanos(long[], long[])}, into {@code result}. */
+  public InstantVector plusNanos(long[] nanosToAdd, long[] valid, InstantVector result) {
+    require(nanosToAdd, valid, result);
+    Rows.Workspace w = Rows.workspace();
+    if (nearAnEnd(second, this.valid, valid, w)) {
+      check(valid, i -> instant(i).plusNanos(nanosToAdd[i]));
+    }
+    w.start(second, nano, nanosToAdd, result.second, result.nano);
+    for (boolean more = true; more; more = w.again()) {
+      addNanos(w.words[0], w.words[1], w.words[2], w.words[3], w.words[4], w.end);
+    }
+    result.valid = Rows.and(this.valid, valid, result.valid, length());
+    return result;
+  }
+
+  /** Whether one delta of two words could take a valid row past an end. */
+  private boolean leaves(long deltaSecond, long deltaNano) {
+    Rows.Workspace w = Rows.workspace();
+    Rows.range(second, valid, null, w);
+    // The nanoseconds may carry one second more.
+    long carry = deltaNano == 0 ? 0 : 1;
+    return deltaSecond < MIN_SECOND - w.least || deltaSecond > MAX_SECOND - w.greatest - carry;
+  }
+
+  /** Adds one delta of two words to every row. */
+  private InstantVector plus(long deltaSecond, long deltaNano, InstantVector result) {
+    Rows.Workspace w = Rows.workspace();
+    w.start(second, nano, null, result.second, result.nano);
+    for (boolean more = true; more; more = w.again()) {
+      add(w.words[0], w.words[1], deltaSecond, deltaNano, w.words[3], w.words[4], w.end);
+    }
+    result.valid = Rows.and(valid, null, result.valid, length());
+    return result;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The loops over whole vectors, up to the row end. Each reads its rows before it writes them.
+
+  private static void add(long[] second, long[] nano, long deltaSecond, long deltaNano,
+      long[] toSecond, long[] toNano, int end) {
+    LongVector d = LongVector.broadcast(Rows.SPECIES, deltaSecond);
+    LongVector dn = LongVector.broadcast(Rows.SPECIES, deltaNano);
+    for (int i = 0; i < end; i += Rows.LANES) {
+      LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
+      LongVector sum = VChrono.plusNanos(LongVector.fromArray(Rows.SPECIES, second, i), n, d, dn);
+      LongVector sumNano = VChrono.plusNanosNano(n, dn);
+      sum.intoArray(toSecond, i);
+      sumNano.intoArray(toNano, i);
+    }
+  }
+
+  private static void addSeconds(long[] second, long[] nano, long[] delta,
+      long[] toSecond, long[] toNano, int end) {
+    LongVector zero = LongVector.zero(Rows.SPECIES);
+    for (int i = 0; i < end; i += Rows.LANES) {
+      LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
+      LongVector sum = VChrono.plusNanos(LongVector.fromArray(Rows.SPECIES, second, i), n,
+          LongVector.fromArray(Rows.SPECIES, delta, i), zero);
+      sum.intoArray(toSecond, i);
+      n.intoArray(toNano, i);
+    }
+  }
+
+  private static void addNanos(long[] second, long[] nano, long[] delta,
+      long[] toSecond, long[] toNano, int end) {
+    for (int i = 0; i < end; i += Rows.LANES) {
+      LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
+      LongVector nanos = LongVector.fromArray(Rows.SPECIES, delta, i);
+      LongVector d = VChrono.splitNanos(nanos);
+      LongVector dn = VChrono.splitNanosNano(nanos, d);
+      LongVector sum = VChrono.plusNanos(LongVector.fromArray(Rows.SPECIES, second, i), n, d, dn);
+      LongVector sumNano = VChrono.plusNanosNano(n, dn);
+      sum.intoArray(toSecond, i);
+      sumNano.intoArray(toNano, i);
+    }
+  }
 
   private static void split(
       long[] second, long[] adjustment, long[] toSecond, long[] toNano, int end) {
@@ -198,5 +355,23 @@ public final class InstantVector {
     Rows.range(second, a, b, w);
     return w.least < MIN_SECOND + MOST_SECONDS_OF_NANOS
         || w.greatest > MAX_SECOND - MOST_SECONDS_OF_NANOS;
+  }
+
+  private void check(long[] deltaValid, IntConsumer scalar) {
+    Rows.check(length(), valid, deltaValid, scalar);
+  }
+
+  private void require(long[] delta, long[] deltaValid, InstantVector result) {
+    Rows.requireLength("the delta", delta.length, length());
+    Rows.requireValid(deltaValid, length());
+    Rows.requireLength("result", result.length(), length());
+  }
+
+  private Instant instant(int row) {
+    return Instant.ofEpochSecond(second[row], nano[row]);
+  }
+
+  private InstantVector sameLength() {
+    return new InstantVector(length());
   }
 }
