@@ -1,0 +1,177 @@
+name: Nightly
+
+# Every form against java.time on every second around every change of every zone (Sweep.java), with
+# the time-zone data of the JDK that the runner gets that night. One job a host setting runs the
+# five forms one after another, so a night holds four of the organization's runners.
+#
+# When a job fails, the job `alert` opens an issue labelled nightly-failure, or comments on the open
+# one, with the mismatches. A dispatch with a planted fault shows that it does, under a label of its
+# own; it must end red:
+#
+#   gh workflow run nightly.yml -f fault=toLocal.gtForGe -f forms=toLocal -f step=60
+
+on:
+  schedule:
+    # Away from the start of an hour, when GitHub delays scheduled runs, and from vfdlibm's night
+    # at 00:07, which takes the same organization's runners.
+    - cron: '37 3 * * *'
+  workflow_dispatch:
+    inputs:
+      forms:
+        description: 'The forms to sweep, separated by spaces'
+        default: 'toLocal table earlier gapEnd kept'
+      step:
+        description: 'Seconds between two points'
+        default: '1'
+      fault:
+        description: 'A fault to plant (Faults.java), for a test of the alert; else blank'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: sweep (${{ matrix.setting.name }}, shard ${{ matrix.shard }} of 0 to 2)
+    # Scheduled runs only in the main repository; a fork may still dispatch it.
+    if: github.event_name != 'schedule' || github.repository == 'vecbricks/vechrono'
+    runs-on: ${{ matrix.setting.os }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+        # The settings of ci.yml.
+        setting:
+          - name: x86 as drawn
+            id: drawn
+            os: ubuntu-latest
+            jvm-args: ""
+          - name: x86 as AVX2
+            id: avx2
+            os: ubuntu-latest
+            jvm-args: -XX:UseAVX=2 -XX:MaxVectorSize=32
+          - name: x86 128 bits
+            id: x86-128
+            os: ubuntu-latest
+            jvm-args: -XX:MaxVectorSize=16
+          - name: Arm 128 bits
+            id: arm-128
+            os: ubuntu-24.04-arm
+            jvm-args: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: zulu
+          java-version: 25
+      - name: Build
+        run: |
+          java -version
+          mvn -B -q --no-transfer-progress test-compile
+      - name: Sweep
+        env:
+          FORMS: ${{ inputs.forms || 'toLocal table earlier gapEnd kept' }}
+          STEP: ${{ inputs.step || '1' }}
+          FAULT: ${{ inputs.fault }}
+          JVM_ARGS: ${{ matrix.setting.jvm-args }}
+          SETTING: ${{ matrix.setting.id }}-${{ matrix.shard }}
+          SHARD: ${{ matrix.shard }}/3
+        run: |
+          ran=0
+          failed=0
+          for form in $FORMS; do
+            echo "::group::$form"
+            # shellcheck disable=SC2086 # the options are words
+            java --add-modules jdk.incubator.vector $JVM_ARGS ${FAULT:+"-Dvechrono.fault=$FAULT"} \
+              -cp target/classes:target/test-classes io.github.vecbricks.vechrono.Sweep \
+              --form "$form" --shard "$SHARD" --step "$STEP" \
+              --out "nightly/$SETTING/$form.txt" || failed=1
+            ran=1
+            echo "::endgroup::"
+          done
+          if [ "$ran" = 0 ]; then
+            echo "::error::no form was named"
+            exit 1
+          fi
+          if [ -n "$FAULT" ] && [ "$failed" = 0 ]; then
+            echo "::error::no form found the fault $FAULT, or there is none of that name"
+            exit 1
+          fi
+          exit "$failed"
+      - name: Keep the mismatches
+        # A job that ran out of time is cancelled, and has what it found so far.
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mismatches-${{ matrix.setting.id }}-${{ matrix.shard }}
+          path: nightly/
+          if-no-files-found: ignore
+
+  alert:
+    needs: sweep
+    if: always() && (needs.sweep.result == 'failure' || needs.sweep.result == 'cancelled')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      # A night that failed before its sweep has no artifact, and still opens the issue.
+      - name: Download the mismatches
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mismatches-*
+          path: nightly
+          # Each artifact has a folder of its setting's name.
+          merge-multiple: true
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FAULT: ${{ inputs.fault }}
+        run: |
+          if [ -n "$FAULT" ]; then
+            label=nightly-fault-test
+            title="Nightly run with a planted fault (a test of the alert)"
+            echo "A test of the alert, not a failure: the fault \`$FAULT\` was planted." > body.md
+          else
+            label=nightly-failure
+            title="Nightly sweep failed"
+            echo "The nightly sweep failed." > body.md
+          fi
+          {
+            echo
+            echo "The run: $RUN, at $GITHUB_SHA."
+            found=0
+            for f in nightly/*/*.txt; do
+              [ -e "$f" ] || continue
+              # The last line is the count, unless the run was cut short.
+              count="$(tail -n 1 "$f")"
+              case "$count" in
+                '0 mismatches') continue ;;
+                *' mismatches') ;;
+                *) count='cut short, so there may be more' ;;
+              esac
+              found=1
+              printf '\n### %s: %s\n\n```\n' "${f#nightly/}" "$count"
+              grep -v '^[0-9]* mismatches$' "$f" | head -n 10
+              echo '```'
+            done
+            if [ "$found" = 0 ]; then
+              printf '\nNo mismatch was kept. See the log of the job that failed.\n'
+            else
+              printf '\nThe first ten of each; the artifacts hold up to 1000, three a zone and arm.\n'
+            fi
+          } >> body.md
+          open="$(gh issue list --label "$label" --state open --limit 1 \
+            --json number --jq '.[0].number // empty')"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file body.md
+          else
+            gh issue create --title "$title" --label "$label" --body-file body.md
+          fi
