@@ -30,8 +30,8 @@ lane's value is unspecified, and nothing is checked or thrown.
   that holds more changes than `ZoneSteps` does.
 - `VChrono.plusNanos` and `plusNanosNano`, the two words of a value plus a delta, and their forms in
   microseconds.
-- `LocalDateTimeVector`, an array of local times with `ofEpochSecond`, `toEpochSecond` and
-  `getNano` of `LocalDateTime`.
+- `LocalDateTimeVector`, an array of local times with `ofEpochSecond`, `ofInstant`,
+  `toEpochSecond` and `getNano` of `LocalDateTime`.
 - `InstantVector`, an array of instants with `ofEpochSecond`, `plusSeconds`, `plusNanos` and the
   getters of `Instant`, its exceptions, and a bitmap of the rows that are valid.
 - `VChrono.splitNanos` and `splitNanosNano`, the seconds and the nanosecond of a count of

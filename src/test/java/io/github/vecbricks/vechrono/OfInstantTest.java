@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -192,6 +193,10 @@ class OfInstantTest {
     ZoneRules broken = ZoneFixtures.outOfYear();
     assertFalse(Zones.of(broken).served());
     long[] second = new SplittableRandom(ZoneFixtures.SEED).longs(67, 0, 1L << 32).toArray();
+    // Its entry is wrong only at the change that java.time reads in the year before.
+    second[33] = Instant.parse("2001-01-01T00:00:00Z").getEpochSecond();
+    assertNotEquals(broken.getOffset(Instant.ofEpochSecond(second[33])).getTotalSeconds(),
+        Zones.of(broken).offsetSecondsAt(second[33]));
     check(broken, InstantVector.wrap(second, new long[67]), made(67), Form.ROWS);
   }
 
