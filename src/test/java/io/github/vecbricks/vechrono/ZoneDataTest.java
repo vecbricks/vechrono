@@ -320,6 +320,7 @@ class ZoneDataTest {
     assertRefused(ZoneFixtures.outOfOrder(), "changes out of order");
     assertRefused(
         ZoneFixtures.brokenChain(), "a change's offset before is not the offset in force");
+    assertRefused(ZoneFixtures.cyclePastTheLastYear(), "java.time threw DateTimeException");
   }
 
   private static void assertRefused(ZoneRules rules, String reason) {
