@@ -10,7 +10,7 @@
 
     python3 docs/blog/figures.py
 
-The class Fig is vfdlibm's (docs/blog/figures.py there). The two diagrams hold no measured number.
+The class Fig is vfdlibm's (docs/blog/figures.py there). The diagram holds no measured number.
 The figures of speed come with the release's results files, and read them.
 """
 
@@ -113,84 +113,40 @@ class Fig:
 
 
 
-def two_comparisons():
-    f = Fig("two-comparisons", "Eight answers from two comparisons",
-            "A 512-bit register holds eight instants, here of 2025 in New York.",
-            "Eight instants of 2025. Each is compared with the change of 9 March and with that of "
-            "2 November, and the two answers give its offset, 4 or 5 hours behind UTC.")
-    days = ["14 Jan", "4 Jul", "8 Mar", "3 Nov", "10 Mar", "1 Nov", "24 Dec", "30 Jun"]
-    spring = [False, True, False, True, True, True, True, True]
-    autumn = [False, False, False, True, False, False, True, False]
+def one_or_eight():
+    f = Fig("one-or-eight", "One row at a time, or eight",
+            "The same eight timestamps, on a CPU with 512-bit vectors.",
+            "With java.time each of eight timestamps makes its own trip and gets its own answer. "
+            "With vechrono the eight lie side by side in one vector and make one trip.")
+    y = f.header()
+    f.text(M, y + 6, "java.time: eight trips", size=17, weight=700, fill=ORANGE_T)
+    y += 22
+    for i in range(8):
+        x = M + (i % 4) * (IW / 4)
+        top = y + (i // 4) * 58
+        f.rect(x + 2, top, 36, 40, "none", ORANGE_S, rx=8)
+        f.text(x + 20, top + 26, str(i + 1), size=16, weight=700, anchor="middle")
+        f.arrow(x + 44, top + 20, x + 74, top + 20)
+        f.rect(x + 80, top, 36, 40, "none", ORANGE_S, rx=8)
+        f.text(x + 98, top + 26, str(i + 1), size=16, weight=700, anchor="middle")
+    y += 58 * 2 + 34
+    f.text(M, y, "vechrono: one trip", size=17, weight=700, fill=BLUE_T)
+    y += 16
     cell = IW / 8
-    y = f.header()
-
-    def row(y, label, values, color):
-        f.text(M, y + 4, label, size=16, weight=700, fill=color)
-        for i, v in enumerate(values):
-            f.rect(M + i * cell + 2, y + 16, cell - 4, 40, "none", color, rx=8)
-            f.text(M + (i + 0.5) * cell, y + 42, v, size=15, anchor="middle")
-        return y + 92
-
-    y = row(y, "the instants", days, BLUE_S)
-    y = row(y, "at or after 9 March, 07:00 UTC?", ["yes" if s else "no" for s in spring], GREY)
-    y = row(y, "at or after 2 November, 06:00 UTC?", ["yes" if a else "no" for a in autumn], GREY)
-    offsets = ["-4 h" if s and not a else "-5 h" for s, a in zip(spring, autumn)]
-    y = row(y, "the offsets", offsets, ORANGE_S)
-    f.write(f.caption(y, "Each row of boxes is one step of the loop, for all eight at once.") + 4)
-
-
-def gap_and_overlap():
-    f = Fig("gap-and-overlap", "02:30 never happened, 01:30 happened twice",
-            "New York's clocks in 2025, and what java.time answers.",
-            "On 9 March the clock goes from 02:00 to 03:00, and java.time moves 02:30 to 03:30. "
-            "On 2 November 01:30 comes at UTC-4 and an hour later at UTC-5, and java.time takes "
-            "the first.")
-    y = f.header()
-    hour = 116
-    x0 = M + 24
-
-    def axis(y, first):
-        for i in range(5):
-            x = x0 + i * hour
-            f.add(f'<path d="M{x},{y - 6} V{y + 6}" stroke="{GREY}" stroke-width="2"/>')
-            f.text(x, y + 26, f"{first + i:02d}:00", size=15, fill=GREY, anchor="middle")
-
-    def bar(y, a, b, label, color):
-        f.add(f'<path d="M{x0 + a * hour},{y} H{x0 + b * hour}" stroke="{color}" '
-              f'stroke-width="6" stroke-linecap="round"/>')
-        f.text(x0 + (a + b) / 2 * hour, y - 14, label, size=15, weight=700, fill=color,
-               anchor="middle")
-
-    def dot(x, y, taken):
-        fill = ORANGE_S if taken else "#fff"
-        f.add(f'<circle cx="{x}" cy="{y}" r="9" fill="{fill}" stroke="{ORANGE_S}" '
-              f'stroke-width="3"/>')
-
-    f.text(M, y + 4, "9 March: an hour is missing", size=17, weight=700)
-    y += 78
-    bar(y, 0, 1, "UTC-5", BLUE_S)
-    bar(y, 2, 4, "UTC-4", BLUE_S)
-    a, b = x0 + 1.5 * hour, x0 + 2.5 * hour
-    dot(a, y, False)
-    dot(b, y, True)
-    f.add(f'<path d="M{a + 4},{y - 14} C{a + 30},{y - 58} {b - 30},{y - 58} {b - 4},{y - 14}" '
-          f'stroke="#333" stroke-width="2" fill="none" marker-end="url(#arrow-{f.name})"/>')
-    axis(y + 28, 1)
-    y += 104
-    f.text(M, y + 4, "2 November: an hour comes twice", size=17, weight=700)
-    y += 48
-    bar(y, 0, 2, "UTC-4", BLUE_S)
-    dot(x0 + 1.5 * hour, y, True)
-    y += 50
-    bar(y, 1, 4, "UTC-5", BLUE_S)
-    dot(x0 + 1.5 * hour, y, False)
-    axis(y + 28, 0)
-    y = f.caption(y + 92, "Hollow: the time you ask for, or the second time it comes. Full: "
-                          "java.time's answer, and vechrono's.")
+    for top in (y, y + 84):
+        f.rect(M, top, IW, 44, "none", BLUE_S, rx=8)
+        for i in range(8):
+            f.text(M + (i + 0.5) * cell, top + 28, str(i + 1), size=16, weight=700,
+                   anchor="middle")
+            if i:
+                f.add(f'<path d="M{M + i * cell},{top} v44" stroke="{BLUE_S}" '
+                      f'stroke-width="1.5"/>')
+    f.arrow(W / 2, y + 50, W / 2, y + 78)
+    y = f.caption(y + 160, "Above, a timestamp goes in and its local time comes out, eight times. "
+                           "Below, all eight do at once.")
     f.write(y + 4)
 
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    two_comparisons()
-    gap_and_overlap()
+    one_or_eight()

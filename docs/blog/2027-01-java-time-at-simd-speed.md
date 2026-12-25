@@ -1,0 +1,129 @@
+# java.time at SIMD speed: the same answers, a whole vector at a time
+
+<!-- DRAFT 2, 25 December 2026, for Spark users and developers. Text in [[double brackets]] waits
+     for a number from the release's results files, or for a figure made from them. No number about
+     speed is added by hand. Each is a row of the release's files, from one run on one CPU:
+     N1  OfInstantBenchmark, a new result, one year, 4096 values, 512 bits
+     N2  the same run, LocalDateTime.ofInstant over an array of objects
+     N3  the same run, the best scalar loop over arrays of longs (row to be written)
+     N4  N3 / N1, the headline: over the best scalar loop
+     N5  bytes allocated a value, java.time's row of N2; vechrono's writes into a result
+     N6  as N4 at 64 values (the size is to be added)
+     N7  as N4 at 128 bits (the plan's 128-bit run has no scalar loop yet: add it) -->
+
+**In short.** Spark answers many questions about a timestamp by calling `java.time` once for each
+row. [vechrono](https://github.com/vecbricks/vechrono) is `java.time` for arrays: the same names,
+the same answers to the nanosecond, and a whole vector of values at a time. Converting timestamps to
+local time takes [[N1]] ns a value, [[N4]] times less than the best plain loop.
+
+## What hour(ts) costs
+
+Take a query that everybody has written:
+
+```sql
+SELECT hour(ts), count(*) FROM events GROUP BY hour(ts)
+```
+
+A timestamp in Spark is one long, the microseconds since 1970. To find its hour in your session's
+time zone, Spark asks Java. This is its code, shortened:
+
+```scala
+microsToInstant(micros).atZone(zoneId).toLocalDateTime.getHour
+```
+
+It is good code: short, clear and right, because `java.time` is right. It also goes through three
+objects to read one number, an `Instant`, a `ZonedDateTime` and a `LocalDateTime`. Then the next row
+comes, and it all happens again. For a billion rows, a billion times.
+
+`minute`, `from_utc_timestamp` and a cast of a timestamp to a date take the same road. If your table
+has timestamps, you pay for it many times a day.
+
+## Your CPU can do eight at once
+
+For twenty years CPUs have had instructions that do one thing to several numbers together. They are
+called SIMD: single instruction, multiple data. On a server with AVX-512, one addition adds eight
+longs.
+
+[![Eight timestamps make eight trips through java.time, or one trip through vechrono, side by side in a vector.](img/one-or-eight.svg)](img/one-or-eight.svg)
+
+Engines written in C++ are built on this. Java can do it too now, with the
+[Vector API](https://openjdk.org/jeps/508). What was missing is a date library that uses it.
+`java.time` was designed for one value: each method takes one object and returns one object, and no
+compiler turns that into vector code for you.
+
+## The same code, for an array
+
+This is `java.time`, for one value:
+
+```java
+LocalDateTime local = LocalDateTime.ofInstant(instant, zone);
+Instant back = local.atZone(zone).toInstant();
+```
+
+And this is vechrono, for an array:
+
+```java
+LocalDateTimeVector local = LocalDateTimeVector.ofInstant(instants, zone);
+InstantVector back = local.atZone(zone).toInstant();
+```
+
+If you can read the first, you can read the second. That is on purpose. The names, the meaning and
+even the exceptions are those of `java.time`, so you can move a loop over line by line.
+
+## What you get
+
+**Speed.** On an array of 4096 timestamps from one year:
+
+[[Figure: ns a value for java.time over objects (N2), the best scalar loop (N3) and vechrono (N1),
+at 512 and at 256 bits.]]
+
+**No garbage.** The loop over `java.time` makes [[N5]] bytes of objects for each value. vechrono writes into
+arrays that you can use again, so there is nothing to collect.
+
+**The same answers.** Fast date code is easy to write if it may be wrong twice a year. vechrono's
+promise is that each row equals what `java.time` returns on your JVM, to the nanosecond, in every
+time zone the JDK has. I do not ask you to trust that: a job compares the two every night, around
+every clock change of about 600 time zones, and on random values.
+
+**Nothing to tune.** You give it an array and a time zone. How to go through it fastest is its
+problem.
+
+## When it helps less
+
+Timings of a loop are not timings of a query. A query gains as much as it spends in date functions,
+and reading the data may cost more. Beyond that:
+
+- **Short arrays** gain less, since each call has some work to do first: [[N6]] times at 64 values.
+- **Older or smaller CPUs** have narrower vectors. With two longs in a vector it is [[N7]] times.
+- **Not all of `java.time` is there.** 0.1.0 has instants, local and zoned date-times, the
+  conversions between them, and adding seconds and nanoseconds. Months, truncation and formatting
+  are not in it.
+
+It needs JDK 25 with `--add-modules jdk.incubator.vector`, as the Vector API is still incubating.
+
+## What this means for Spark
+
+Apache Spark does not use vechrono, and adding the jar to your cluster will not make `hour(ts)`
+faster. I wrote it for [Varka](https://github.com/vecbricks/varka), my fork of Spark that compiles
+SQL expressions to vector code. Varka's functions for timestamps with a time zone come next. I
+build and test each idea here first, against `java.time`, and then bring it to the engine.
+
+But vechrono knows nothing about Spark or Varka. If your own Java or Scala code loops over
+timestamps, in a data source, a batch function or a service, you can use it today:
+
+```xml
+<dependency>
+  <groupId>io.github.vecbricks</groupId>
+  <artifactId>vechrono</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
+
+If you find a row that differs from `java.time`, that is a bug, and I would like to
+[hear about it](https://github.com/vecbricks/vechrono/issues).
+
+## How these were measured
+
+[[The CPUs, the JDK, the commit, and links to the release's results files. The best scalar loop is
+`second + rules.getOffset(Instant.ofEpochSecond(second))` over arrays of longs. No number is from a
+laptop.]]
