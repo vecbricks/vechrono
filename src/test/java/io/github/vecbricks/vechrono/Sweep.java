@@ -190,8 +190,14 @@ final class Sweep {
     try {
       set(set);
     } catch (RuntimeException e) {
-      wrong("a failure", set.id(), e + " at " + e.getStackTrace()[0]);
+      wrong("a failure", set.id(), failure(e));
     }
+  }
+
+  /** The JVM drops the trace of an exception that compiled code throws often. */
+  static String failure(RuntimeException e) {
+    StackTraceElement[] trace = e.getStackTrace();
+    return trace.length == 0 ? e + ", with no trace" : e + " at " + trace[0];
   }
 
   private synchronized void wrong(String arm, String zone, String what) {
