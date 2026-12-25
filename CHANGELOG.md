@@ -5,10 +5,10 @@ Changelog](https://keepachangelog.com/en/1.1.0/). vechrono is at 0.x: a minor ve
 API and a patch may not (`AGENTS.md`, "Releases"). A pull request that changes what a user sees
 adds its line under `Unreleased`; a change to tests, docs or the build alone does not. A line for a
 breaking change starts with `**Breaking:**` and says what a client must do. The contract of every
-version is the same: each live lane of each method equals the result of the `java.time` method of
-the same name on that lane's value, with the running JVM's rules, to the nanosecond, and a call
-throws what `java.time` throws when any live lane would (`PLAN.md`, "The contract"). The layer
-below the API is exact inside the domain of the steps or the table it was given; outside it a
+version is the same: each valid row of each method equals the result of the `java.time` method of
+the same name on that row's value, with the running JVM's rules, to the nanosecond, and a call
+throws what `java.time` throws when any valid row would (`PLAN.md`, "The contract"). The base
+level is exact inside the domain of the steps or the table it was given; outside it a
 lane's value is unspecified, and nothing is checked or thrown.
 
 ## [Unreleased]
