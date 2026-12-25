@@ -20,6 +20,7 @@ import io.github.vecbricks.vechrono.Inputs.RuleSet;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Year;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.zone.ZoneOffsetTransition;
@@ -384,6 +385,34 @@ class ZoneDataTest {
     refusesWhatItCannotHoldBody();
     assertEquals("rules",
         assertThrows(NullPointerException.class, () -> ZoneData.build(null)).getMessage());
+  }
+
+  /** The reason names the first difference, not one a little later. */
+  @Test
+  void theReasonNamesTheFirstDifference() {
+    assertRefused(ZoneFixtures.outOfYear(), "java.time differs at instant 2001-01-01T00:00:00Z");
+    assertRefused(ZoneFixtures.overlapBeforeNewYear(),
+        "java.time differs at local time 2000-12-31T23:00");
+  }
+
+  /** The years that the build reads the rules for, at both ends of java.time's years. */
+  @Test
+  void theFirstAndTheLastYear() {
+    // The year before this one is the least, and the build reads no year before that.
+    ZoneData early = ZoneData.build(ZoneFixtures.storedToNewYear(Year.MIN_VALUE + 1));
+    assertTrue(early.served(), early.check().failure());
+
+    // In the least year the second before its start is no LocalDateTime. The build comes to it
+    // before the end of that year, where the entry differs as it does in any other year.
+    assertRefused(ZoneFixtures.overlapAtTheEndOfTheYear(2000),
+        "java.time differs at local time 2000-12-31T23:59:59");
+    assertRefused(ZoneFixtures.overlapAtTheEndOfTheYear(Year.MIN_VALUE),
+        "java.time threw DateTimeException");
+
+    // The year after the cycle is past the greatest one, and that is found before the entry is
+    // compared, which would differ as in the test above.
+    assertRefused(ZoneFixtures.outOfYear(Year.MAX_VALUE - 400),
+        "java.time threw DateTimeException");
   }
 
   @Test

@@ -79,7 +79,12 @@ final class ZoneFixtures {
    * read from 2000 on, where the first of them is that change again.
    */
   static ZoneRules storedToNewYear() {
-    var stored = ZoneOffsetTransition.of(LocalDateTime.of(2000, 1, 1, 1, 0), DST, STD);
+    return storedToNewYear(2000);
+  }
+
+  /** The same with the stored change in {@code year}. */
+  static ZoneRules storedToNewYear(int year) {
+    var stored = ZoneOffsetTransition.of(LocalDateTime.of(year, 1, 1, 1, 0), DST, STD);
     return ZoneRules.of(STD, DST, List.of(), List.of(stored), List.of(
         rule(Month.JANUARY, 1, null, 1, DST, STD), rule(Month.JULY, 1, null, 2, STD, DST)));
   }
@@ -148,9 +153,14 @@ final class ZoneFixtures {
 
   /** A change at UTC midnight of a year that java.time reads in the year before. */
   static ZoneRules outOfYear() {
+    return outOfYear(2000);
+  }
+
+  /** The same with the stored change in {@code year}. */
+  static ZoneRules outOfYear(int year) {
     ZoneOffset std = ZoneOffset.ofHours(-1);
     ZoneOffset dst = ZoneOffset.UTC;
-    var stored = ZoneOffsetTransition.of(LocalDateTime.of(2000, 7, 1, 0, 0), dst, std);
+    var stored = ZoneOffsetTransition.of(LocalDateTime.of(year, 7, 1, 0, 0), dst, std);
     return ZoneRules.of(std, dst, List.of(), List.of(stored), List.of(
         ZoneOffsetTransitionRule.of(Month.JANUARY, 1, null, LocalTime.MIDNIGHT, false,
             TimeDefinition.UTC, std, std, dst),
@@ -194,6 +204,30 @@ final class ZoneFixtures {
   /** A rule of 31 December at 24:00, whose change is the first second of the next cycle's year. */
   static ZoneRules gapAtTheEndOfTheYear() {
     return yearEndGap(LocalTime.MIDNIGHT, true);
+  }
+
+  /**
+   * An overlap in the last hour of each year, by a rule of 1 January. For a local time before
+   * midnight java.time reads the rules of the old year, so it sees no overlap there.
+   */
+  static ZoneRules overlapBeforeNewYear() {
+    var stored = ZoneOffsetTransition.of(LocalDateTime.of(2000, 7, 1, 2, 0), STD, DST);
+    return ZoneRules.of(STD, STD, List.of(), List.of(stored), List.of(
+        rule(Month.JANUARY, 1, null, 0, DST, STD), rule(Month.JULY, 1, null, 2, STD, DST)));
+  }
+
+  /**
+   * An overlap in the last hour of each year, by a rule of 31 December. In {@code year} a stored
+   * change is at the same instant, so the entry holds that one and leaves the rule's out, and
+   * java.time still reads the rule's overlap for the local times after the stored gap.
+   */
+  static ZoneRules overlapAtTheEndOfTheYear(int year) {
+    ZoneOffset before = ZoneOffset.ofHoursMinutes(4, 45);
+    var stored = ZoneOffsetTransition.of(LocalDateTime.of(year, 12, 31, 22, 0), before, STD);
+    return ZoneRules.of(STD, before, List.of(), List.of(stored), List.of(
+        rule(Month.JUNE, 1, null, 3, STD, DST),
+        ZoneOffsetTransitionRule.of(Month.DECEMBER, 31, null, LocalTime.MIDNIGHT, true,
+            TimeDefinition.WALL, STD, DST, STD)));
   }
 
   /** A gap to 03:00, and an overlap from 02:30 to 03:30 of the same day. */
