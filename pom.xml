@@ -521,6 +521,26 @@
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=plusNanos.maskedLaneTouched</argLine>
             </configuration>
           </execution>
+          <execution>
+            <id>fault-splitNanos.rounded</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=splitNanos.rounded</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-splitNanos.lowBitsLost</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=splitNanos.lowBitsLost</argLine>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
     </plugins>

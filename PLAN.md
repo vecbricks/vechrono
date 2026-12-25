@@ -99,8 +99,9 @@ two lanes.
 - `VChrono`: the forms over steps or a table, `toLocal`, `toInstant`, `toInstantKept`,
   `plusNanos`, and their `*Micros` and `*Nanos` arms. Each has an overload whose last argument is a
   `VectorMask<Long>` of the live lanes.
-- Still to add, for the upper level: a rule `LATER` beside the three of `Resolve`, and the split of
-  a count of nanoseconds into seconds and a nanosecond, by `floorDiv` and `floorMod`.
+- `VChrono.splitNanos` and `splitNanosNano`: a count of nanoseconds as seconds and a nanosecond, by
+  `floorDiv` and `floorMod`.
+- Still to add, for the upper level: a rule `LATER` beside the three of `Resolve`.
 - `ZoneTable`: the table form, in seconds, micros (`ofMicros`) or nanos (`ofNanos`), a bucket of
   about six days from 1900 to 2100, with the layout Varka's row 686 reads.
 
