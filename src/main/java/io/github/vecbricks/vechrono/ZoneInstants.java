@@ -92,8 +92,8 @@ final class ZoneInstants {
       for (int i = 0; i < second.length; i++) {
         if (Rows.isValid(valid, i)) {
           long local = second[i];
-          toOffset[i] = offsetOf(local);
-          toSecond[i] = instantOf(local);
+          toOffset[i] = offsetOf(local, nano[i]);
+          toSecond[i] = instantOf(local, nano[i]);
         }
       }
       Rows.copy(nano, toNano);
@@ -156,11 +156,14 @@ final class ZoneInstants {
     }
   }
 
-  private long offsetOf(long local) {
+  // The nanosecond counts for rules that are not served: where the windows of two changes overlap,
+  // ZoneRules compares a local time with the end of the first before it looks at the second.
+
+  private long offsetOf(long local, long nano) {
     if (zone.served()) {
       return zone.offsetOf(local);
     }
-    LocalDateTime at = LocalDateTime.ofEpochSecond(local, 0, ZoneOffset.UTC);
+    LocalDateTime at = LocalDateTime.ofEpochSecond(local, (int) nano, ZoneOffset.UTC);
     ZoneOffsetTransition change = rules.getTransition(at);
     ZoneOffset offset =
         change != null && change.isGap() ? change.getOffsetAfter() : rules.getOffset(at);
@@ -168,9 +171,9 @@ final class ZoneInstants {
   }
 
   /** {@code ZoneRules.getOffset} of a local time is the offset before the change in both cases. */
-  private long instantOf(long local) {
+  private long instantOf(long local, long nano) {
     return zone.served() ? zone.instantOf(Resolve.EARLIER, local, 0)
-        : local - rules.getOffset(LocalDateTime.ofEpochSecond(local, 0, ZoneOffset.UTC))
+        : local - rules.getOffset(LocalDateTime.ofEpochSecond(local, (int) nano, ZoneOffset.UTC))
             .getTotalSeconds();
   }
 

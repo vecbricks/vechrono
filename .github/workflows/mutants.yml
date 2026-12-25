@@ -1,0 +1,75 @@
+name: Mutants
+
+# dev/mutants.sh on GitHub runners, a job for each class: it changes the code one step at a time,
+# and fails on a change that no test notices and that has no reason written down. Started by hand
+# for the branch of a pull request, whose description then links the run:
+#
+#   gh workflow run mutants.yml --ref <branch> -f classes='LocalSteps, --vector ToInstant'
+#
+# A class alone is its scalar code, for PIT; --vector is the vector code. With no classes the run
+# is every one that `dev/mutants.sh --list` prints.
+
+run-name: Mutants of ${{ github.ref_name }} (${{ inputs.classes || 'all' }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      classes:
+        description: 'Classes, with commas between: "LocalSteps, --vector ToInstant"; empty for all'
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      runs: ${{ steps.list.outputs.runs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: list
+        env:
+          CLASSES: ${{ inputs.classes }}
+        run: |
+          set -o pipefail
+          if [ -n "$CLASSES" ]; then tr ',' '\n' <<< "$CLASSES"; else dev/mutants.sh --list; fi \
+            | jq -Rnr '[inputs | gsub("^ +| +$"; "") | select(. != "")
+                | if test("^(--vector )?[A-Za-z]+$") then . else error("not a class: " + .) end]
+              | unique | if . == [] then error("no class") else "runs=" + tojson end' \
+            | tee -a "$GITHUB_OUTPUT"
+  mutants:
+    needs: list
+    name: ${{ matrix.run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      # The runners are shared with vecbricks/varka.
+      max-parallel: 8
+      matrix:
+        run: ${{ fromJSON(needs.list.outputs.runs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: zulu
+          java-version: 25
+      - name: Change the code
+        env:
+          RUN: ${{ matrix.run }}
+          # Mutants.java stops the tests of a change after 10 minutes and takes it as noticed, so
+          # they must not wait for a core.
+          MUTANTS_THREADS: 2
+        run: |
+          set -o pipefail
+          read -ra run <<< "$RUN"
+          dev/mutants.sh "${run[@]}" | tee mutants.txt
+      - name: Say what was found
+        if: always()
+        env:
+          RUN: ${{ matrix.run }}
+        run: |
+          { echo "### $RUN"; echo '```'; tail -n 60 mutants.txt; echo '```'; } \
+            >> "$GITHUB_STEP_SUMMARY"

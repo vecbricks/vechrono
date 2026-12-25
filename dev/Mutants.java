@@ -51,9 +51,9 @@ import org.w3c.dom.Element;
  * no failed test speaks for is a candidate too, and here only a failed test counts: a change whose
  * tests ran out of time is listed as one, and a JVM that ended in any other way fails the run.
  *
- * <p>The arguments are PIT's report or {@code --vector}, the file of reasons, the number of JVMs at
- * a time, and the options of each JVM. The exit status is 1 if a survivor has no reason, or if a
- * reason for one of the changed classes has no survivor.
+ * <p>The arguments are PIT's report or {@code --vector=<class>,...}, the file of reasons, the
+ * number of JVMs at a time, and the options of each JVM. The exit status is 1 if a survivor has no
+ * reason, or if a reason for one of the changed classes has no survivor.
  */
 final class Mutants {
 
@@ -68,8 +68,7 @@ final class Mutants {
 
   private static final Path SOURCES = Path.of("src/main/java/io/github/vecbricks/vechrono");
 
-  private static final List<String> VECTOR =
-      List.of("PlusNanos", "TableLookup", "ToInstant", "ToLocal", "VChrono");
+  private static final String VECTOR = "--vector=";
 
   /** What a token of the vector code is changed to: a regular expression, and each new text. */
   private record Token(String pattern, String... to) {}
@@ -139,8 +138,12 @@ final class Mutants {
     }
     var candidates = new ArrayList<Mutant>();
     var files = new HashSet<String>();
-    int all = args[0].equals("--vector") ? tokens(candidates, files)
+    int all = args[0].startsWith(VECTOR)
+        ? tokens(args[0].substring(VECTOR.length()).split(","), candidates, files)
         : survivorsOfPit(Path.of(args[0]), candidates, files);
+    if (all == 0) {
+      throw new IllegalStateException("nothing to change in " + args[0]);
+    }
     var survivors = new ArrayList<Mutant>();
     try (var pool = Executors.newFixedThreadPool(Integer.parseInt(args[2]))) {
       var runs = pool.invokeAll(candidates.stream()
@@ -176,8 +179,9 @@ final class Mutants {
   }
 
   /** Adds a compiled class for each token that can be changed, and returns how many. */
-  private static int tokens(List<Mutant> candidates, Set<String> files) throws IOException {
-    for (String file : VECTOR) {
+  private static int tokens(String[] classes, List<Mutant> candidates, Set<String> files)
+      throws IOException {
+    for (String file : classes) {
       files.add(file);
       String text = Files.readString(SOURCES.resolve(file + ".java"));
       var code = new StringBuilder(text);
