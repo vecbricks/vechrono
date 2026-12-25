@@ -28,10 +28,14 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * What a program gains by calling an array type and not {@code java.time}, a value. Each method has
- * three rows over the same values: {@code javaTime*}, the loop over objects that a user writes;
- * {@code scalarLongs*}, the best loop over arrays of longs, which makes no object that stays; and
- * {@code vechrono*}, the array type, into a result that is there.
+ * What a program gains by calling an array type and not {@code java.time}, a value. The rows of a
+ * method take the same values and leave the same ones: {@code javaTime*}, the loop over objects that
+ * a user writes; {@code scalarLongs*}, a loop over arrays of longs, which asks {@code ZoneRules};
+ * {@code scalarSearch*}, the same loop with a search of the zone's changes in an array, by this
+ * library's scalar code; and {@code vechrono*}, the array type, into a result that is there.
+ *
+ * <p>These rows are for a program's own loop, so run them with C2's own choice of what to inline
+ * ({@code -f inline=false} of {@code benchmark.yml}).
  *
  * <p>A row does {@link #VALUES} values, and the array type does them {@code size} a call: it checks
  * the rows and chooses a form once a call, which a short array pays for with fewer values.
@@ -72,11 +76,14 @@ public class JavaTimeBenchmark {
     LocalDateTimeVector[] inLocal;
     LocalDateTimeVector[] outLocal;
     ZonedDateTimeVector[] outZoned;
+    InstantVector[] outInstant;
+    ZoneData data;
 
     @Setup
     public void setUp() {
       zone = ZoneId.of("America/New_York");
       rules = zone.getRules();
+      data = Zones.of(zone);
       var random = new SplittableRandom(679);
       second = switch (inputs) {
         case "week" -> random.longs(VALUES, start(2025), start(2025) + 7 * 86_400).toArray();
@@ -105,6 +112,8 @@ public class JavaTimeBenchmark {
           c -> LocalDateTimeVector.wrap(new long[size], new long[size]));
       outZoned = new ZonedDateTimeVector[calls];
       Arrays.setAll(outZoned, c -> new ZonedDateTimeVector(size));
+      outInstant = new InstantVector[calls];
+      Arrays.setAll(outInstant, c -> InstantVector.wrap(new long[size], new long[size]));
     }
 
     private static long start(int year) {
@@ -179,6 +188,18 @@ public class JavaTimeBenchmark {
   @Benchmark
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(VALUES)
+  public long[] scalarSearchOfInstant(Zoned s) {
+    for (int i = 0; i < VALUES; i++) {
+      long second = s.second[i];
+      s.toSecond[i] = second + s.data.offsetSecondsAt(second);
+      s.toNano[i] = s.nano[i];
+    }
+    return s.toSecond;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
   public LocalDateTimeVector[] vechronoOfInstant(Zoned s) {
     for (int c = 0; c < s.in.length; c++) {
       LocalDateTimeVector.ofInstant(s.in[c], s.zone, s.outLocal[c]);
@@ -213,11 +234,22 @@ public class JavaTimeBenchmark {
   @Benchmark
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(VALUES)
-  public ZonedDateTimeVector[] vechronoAtZone(Zoned s) {
-    for (int c = 0; c < s.inLocal.length; c++) {
-      s.inLocal[c].atZone(s.zone, s.outZoned[c]);
+  public long[] scalarSearchAtZone(Zoned s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.toSecond[i] = s.data.instantOf(Resolve.EARLIER, s.local[i], 0);
+      s.toNano[i] = s.nano[i];
     }
-    return s.outZoned;
+    return s.toSecond;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public InstantVector[] vechronoAtZone(Zoned s) {
+    for (int c = 0; c < s.inLocal.length; c++) {
+      s.inLocal[c].atZone(s.zone, s.outZoned[c]).toInstant(s.outInstant[c]);
+    }
+    return s.outInstant;
   }
 
   @Benchmark
