@@ -197,8 +197,10 @@ final class ZoneInstants {
         }
       }
     } else {
-      for (int from = 0; from < second.length; from += BLOCK) {
-        int rows = Math.min(BLOCK, second.length - from);
+      int rows;
+      // Not by BLOCK, which would take from past the greatest int near the end of a longest array.
+      for (int from = 0; from < second.length; from += rows) {
+        rows = Math.min(BLOCK, second.length - from);
         block(from, rows, second, preferred, toSecond, toOffset, w);
       }
     }
