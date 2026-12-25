@@ -56,6 +56,9 @@ final class Rows {
     /** How the call finds the offsets of a zone, if it needs any. */
     final ZoneOffsets offsets = new ZoneOffsets();
 
+    /** How it finds the instants of local times. */
+    final ZoneInstants instants = new ZoneInstants();
+
     /** The arrays of a call, and what its loop is to run over: they, up to a row, or buffers. */
     private final long[][] arrays = new long[5][];
     final long[][] words = new long[5][];

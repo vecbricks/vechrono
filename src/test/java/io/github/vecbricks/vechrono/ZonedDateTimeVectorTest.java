@@ -33,6 +33,7 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
+import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -59,7 +60,12 @@ class ZonedDateTimeVectorTest {
 
   /** Each getter and both conversions, in both of their forms, over every valid row. */
   private static void check(InstantVector in, ZoneId zone, ZonedDateTimeVector got) {
-    int length = in.length();
+    check(in.length(), in.validArray(), zone,
+        i -> Instant.ofEpochSecond(in.secondArray()[i], in.nanoArray()[i]).atZone(zone), got);
+  }
+
+  static void check(int length, long[] rows, ZoneId zone, IntFunction<ZonedDateTime> expected,
+      ZonedDateTimeVector got) {
     assertEquals(length, got.length());
     assertEquals(zone, got.getZone());
     long[] offset = got.getOffset();
@@ -78,15 +84,14 @@ class ZonedDateTimeVectorTest {
     var locals = List.of(got.toLocalDateTime(), got.toLocalDateTime(
         LocalDateTimeVector.wrap(new long[length], new long[length], full.clone())));
     for (int i = 0; i < length; i++) {
-      boolean valid = on(in.validArray(), i);
+      boolean valid = on(rows, i);
       assertEquals(valid, on(got.validArray(), i), "row " + i);
       for (int k = 0; k < 2; k++) {
         assertEquals(valid, on(instants.get(k).validArray(), i), "row " + i);
         assertEquals(valid, on(locals.get(k).validArray(), i), "row " + i);
       }
       if (valid) {
-        ZonedDateTime want =
-            Instant.ofEpochSecond(in.secondArray()[i], in.nanoArray()[i]).atZone(zone);
+        ZonedDateTime want = expected.apply(i);
         String row = "row " + i + ", " + want;
         assertEquals(want.toEpochSecond(), second[i], row);
         assertEquals(want.getNano(), nano[i], row);
@@ -159,6 +164,11 @@ class ZonedDateTimeVectorTest {
       assertEquals(benchmark.instants[5].atZone(benchmark.zone), benchmark.atZoneOfInstants()[5]);
       check(benchmark.in, benchmark.zone, benchmark.atZoneNewResult());
       check(benchmark.in, benchmark.zone, benchmark.atZonePreferred());
+      assertEquals(benchmark.locals[5].atZone(benchmark.zone), benchmark.atZoneOfLocals()[5]);
+      for (var got : List.of(benchmark.localAtZoneNewResult(), benchmark.localAtZonePreferred())) {
+        check(benchmark.locals.length, null, benchmark.zone,
+            i -> benchmark.locals[i].atZone(benchmark.zone), got);
+      }
     }
   }
 

@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoField;
+import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneRules;
 import java.util.function.IntToLongFunction;
 
@@ -275,6 +276,47 @@ public final class LocalDateTimeVector {
   }
 
   // ---------------------------------------------------------------------------------------------
+  // In a zone
+
+  /**
+   * {@code LocalDateTime.atZone(zone)} of each row. In an overlap it takes the earlier offset, and
+   * a local time in a gap moves later by the gap's length.
+   */
+  public ZonedDateTimeVector atZone(ZoneId zone) {
+    return atZone(zone, new ZonedDateTimeVector(length()));
+  }
+
+  /** As {@link #atZone(ZoneId)}, into {@code result}, which takes the zone too. */
+  public ZonedDateTimeVector atZone(ZoneId zone, ZonedDateTimeVector result) {
+    return result.set(this, zone, zone.getRules());
+  }
+
+  /**
+   * Writes the words of {@code atZone(zone).toInstant()} for each valid row.
+   *
+   * @throws java.time.DateTimeException before it writes, if a valid row is in a gap that moves
+   *     it past {@code LocalDateTime.MAX}, or that ends past it
+   */
+  void toInstant(ZoneRules rules, long[] toSecond, long[] toNano) {
+    Rows.Workspace w = Rows.workspace();
+    Rows.range(second, valid, null, w);
+    if (w.least <= w.greatest) {
+      // A gap is at most 36 hours long, from the least offset to the greatest.
+      if (within(w, 2 * MOST_OFFSET)) {
+        Rows.check(length(), valid, null, i -> second[i] + " s and " + nano[i] + " ns", i -> {
+          var local = LocalDateTime.ofEpochSecond(second[i], (int) nano[i], ZoneOffset.UTC);
+          ZoneOffsetTransition change = rules.getTransition(local);
+          if (change != null && change.isGap()) {
+            local.plusSeconds(change.getDuration().getSeconds());
+          }
+        });
+      }
+      w.instants.choose(w.offsets.zone(rules), rules, w.least, w.greatest);
+      w.instants.toInstant(second, nano, valid, toSecond, toNano, w);
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
   // The checks
 
   private static int require(
@@ -297,8 +339,13 @@ public final class LocalDateTimeVector {
 
   /** Whether an offset could take a second of the range that was found past an end. */
   private static boolean nearAnEnd(Rows.Workspace w) {
+    return within(w, MOST_OFFSET);
+  }
+
+  /** Whether the range that was found comes nearer to an end than {@code seconds}. */
+  private static boolean within(Rows.Workspace w, long seconds) {
     return !ENDS_UNCHECKED
-        && (w.least < MIN_SECOND + MOST_OFFSET || w.greatest > MAX_SECOND - MOST_OFFSET);
+        && (w.least < MIN_SECOND + seconds || w.greatest > MAX_SECOND - seconds);
   }
 
   private static boolean offsetOutside(long[] offset, long[] a, long[] b) {

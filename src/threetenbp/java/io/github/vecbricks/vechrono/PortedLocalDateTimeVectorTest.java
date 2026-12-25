@@ -116,6 +116,48 @@ class PortedLocalDateTimeVectorTest {
     assertThrows(NullPointerException.class, () -> LocalDateTimeVector.ofInstant(in, null));
   }
 
+  private static void atZone(LocalDateTime local, ZoneId zone, LocalDateTime expected,
+      ZoneOffset offset) {
+    var in = LocalDateTimeVector.wrap(
+        new long[] {local.toEpochSecond(ZoneOffset.UTC)}, new long[] {local.getNano()});
+    ZonedDateTimeVector got = in.atZone(zone);
+    assertEquals(zone, got.getZone());
+    assertEquals(offset.getTotalSeconds(), got.getOffset()[0]);
+    assertEquals(expected.toEpochSecond(ZoneOffset.UTC), got.toLocalDateTime().secondArray()[0]);
+    assertEquals(expected.getNano(), got.getNano()[0]);
+  }
+
+  @Test
+  void test_atZone() {
+    LocalDateTime local = LocalDateTime.of(2008, 6, 30, 11, 30);
+    atZone(local, ZoneId.of("Europe/Paris"), local, OFFSET_PTWO);
+  }
+
+  @Test
+  void test_atZone_Offset() {
+    LocalDateTime local = LocalDateTime.of(2008, 6, 30, 11, 30);
+    atZone(local, OFFSET_PTWO, local, OFFSET_PTWO);
+  }
+
+  @Test
+  void test_atZone_dstGap() {
+    ZoneId gaza = ZoneId.of("Asia/Gaza");
+    LocalDateTime end = LocalDateTime.of(2007, 4, 1, 1, 0);
+    atZone(LocalDateTime.of(2007, 4, 1, 0, 0), gaza, end, end.atZone(gaza).getOffset());
+  }
+
+  @Test
+  void test_atZone_dstOverlap() {
+    LocalDateTime local = LocalDateTime.of(2007, 10, 28, 2, 30);
+    atZone(local, ZoneId.of("Europe/Paris"), local, OFFSET_PTWO);
+  }
+
+  @Test
+  void test_atZone_nullTimeZone() {
+    var in = LocalDateTimeVector.wrap(new long[1], new long[1]);
+    assertThrows(NullPointerException.class, () -> in.atZone(null));
+  }
+
   private static void ofEpochSecond(int sign) {
     LocalDateTime base = LocalDateTime.of(1970, 1, 1, 2, 0, 0, 500);
     long[] nano = new long[COUNT];

@@ -1,0 +1,346 @@
+/*
+ * Licensed to the vecbricks contributors under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy of the
+ * License at http://www.apache.org/licenses/LICENSE-2.0. Software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.vecbricks.vechrono;
+
+import static io.github.vecbricks.vechrono.InstantVectorTest.LENGTHS;
+import static io.github.vecbricks.vechrono.InstantVectorTest.bitmaps;
+import static io.github.vecbricks.vechrono.InstantVectorTest.on;
+import static io.github.vecbricks.vechrono.InstantVectorTest.refused;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import io.github.vecbricks.vechrono.ZoneOffsets.Form;
+import java.lang.management.ManagementFactory;
+import java.time.DateTimeException;
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.Month;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.zone.ZoneOffsetTransition;
+import java.time.zone.ZoneOffsetTransitionRule;
+import java.time.zone.ZoneRules;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.SplittableRandom;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+
+/** {@code LocalDateTimeVector.atZone} against {@code LocalDateTime.atZone}, row by row. */
+class LocalAtZoneTest {
+
+  private static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
+  private static final long MIN = LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC);
+  private static final long MAX = LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC);
+
+  static Map<String, Executable> faultCatchers() {
+    return Map.<String, Executable>of(
+        // The steps refuse a ninth change, so the call throws.
+        "instants.nineChanges",
+        () -> assertDoesNotThrow(() -> new LocalAtZoneTest().stepsUpToEightChanges()),
+        "zoned.gapOffsetBefore", () -> new LocalAtZoneTest().besideEveryChange())
+        .entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey,
+            e -> () -> PlantedFaultTest.assertCaught(e.getKey(), e.getValue())));
+  }
+
+  private static LocalDateTime local(long second, long nano) {
+    return LocalDateTime.ofEpochSecond(second, (int) nano, ZoneOffset.UTC);
+  }
+
+  private static LocalDateTimeVector over(long[] second, long[] valid) {
+    return LocalDateTimeVector.wrap(second, new long[second.length], valid);
+  }
+
+  /** A call that takes {@code form}, or null for one with no valid row, which takes none. */
+  private static void check(LocalDateTimeVector in, ZoneId zone, ZonedDateTimeVector to,
+      Form form) {
+    long[] second = in.secondArray().clone();
+    long[] nano = in.nanoArray().clone();
+    long[] valid = in.validArray() == null ? null : in.validArray().clone();
+    assertSame(to, in.atZone(zone, to));
+    if (form != null) {
+      assertEquals(form, Rows.workspace().instants.form(), "the form");
+    }
+    ZonedDateTimeVectorTest.check(
+        second.length, valid, zone, i -> local(second[i], nano[i]).atZone(zone), to);
+  }
+
+  private static void check(long[] second, ZoneId zone, Form form) {
+    check(over(second, null), zone, new ZonedDateTimeVector(second.length), form);
+  }
+
+  /** The local seconds at both sides of a change, and those beside them. */
+  private static List<Long> beside(ZoneOffsetTransition change) {
+    var seconds = new ArrayList<Long>();
+    for (LocalDateTime side : List.of(change.getDateTimeBefore(), change.getDateTimeAfter())) {
+      for (int by = -1; by <= 1; by++) {
+        seconds.add(side.toEpochSecond(ZoneOffset.UTC) + by);
+      }
+    }
+    // Inside the gap or the overlap.
+    seconds.add((seconds.get(1) + seconds.get(4)) / 2);
+    return seconds;
+  }
+
+  /** Two years of changes at a time, so that the steps take them. */
+  @Test
+  void besideEveryChange() {
+    for (String id : List.of("America/Los_Angeles", "Europe/Berlin", "Australia/Lord_Howe",
+        "Pacific/Apia", "Africa/Casablanca", "Asia/Gaza")) {
+      ZoneId zone = ZoneId.of(id);
+      ZoneOffsetTransition change = zone.getRules()
+          .nextTransition(LocalDateTime.of(2005, 1, 1, 0, 0).toInstant(ZoneOffset.UTC));
+      for (int i = 0; i < 24 && change != null; i++) {
+        var seconds = beside(change);
+        change = zone.getRules().nextTransition(change.getInstant());
+        if (change != null) {
+          seconds.addAll(beside(change));
+        }
+        check(seconds.stream().mapToLong(s -> s).toArray(), zone, Form.STEPS);
+      }
+    }
+  }
+
+  @Test
+  void everyLengthAndForm() {
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    for (Form form : List.of(Form.STEPS, Form.ROWS)) {
+      long greatest = form == Form.STEPS ? 100_000_000L : 1L << 31;
+      for (int length : LENGTHS) {
+        for (long[] valid : bitmaps(random, length)) {
+          long[] second = random.longs(length, 0, greatest).toArray();
+          long[] nano = random.longs(length, 0, 1_000_000_000).toArray();
+          boolean any = false;
+          for (int i = 0; i < length; i++) {
+            any |= on(valid, i);
+            if (!on(valid, i)) {
+              // What a row that is not valid holds is not read.
+              second[i] = random.nextBoolean() ? Long.MIN_VALUE : Long.MAX_VALUE;
+            }
+          }
+          var in = LocalDateTimeVector.wrap(second, nano, valid);
+          // A short array may hold few changes, so only a long one is sure to need the rows.
+          Form taken = !any || form == Form.ROWS && (length < 60 || valid != null) ? null : form;
+          check(in, LOS_ANGELES, new ZonedDateTimeVector(length), taken);
+          assertEquals(valid == null, in.atZone(LOS_ANGELES).validArray() == null);
+        }
+      }
+    }
+  }
+
+  @Test
+  void stepsUpToEightChanges() {
+    for (String id : List.of("America/Los_Angeles", "Europe/Berlin", "Australia/Lord_Howe")) {
+      ZoneId zone = ZoneId.of(id);
+      long[] changes = Zones.of(zone.getRules()).changesAt(1_000_000_000L, 1_500_000_000L);
+      long least = changes[0] - 86_400 * 7;
+      for (int count = 1; count <= 10; count++) {
+        // A week past the last change, which is past its window.
+        long greatest = changes[count - 1] + 86_400 * 7;
+        long[] second =
+            new SplittableRandom(count).longs(67, least, greatest + 1).toArray();
+        second[0] = least;
+        second[66] = greatest;
+        check(second, zone, count <= 8 ? Form.STEPS : Form.ROWS);
+      }
+    }
+  }
+
+  /** The thread's steps and its zone are filled again by each call. */
+  @Test
+  void zonesInTurn() {
+    long[] second = new SplittableRandom(ZoneFixtures.SEED)
+        .longs(67, 1_300_000_000L, 1_400_000_000L).toArray();
+    long[] few = Arrays.stream(second).map(s -> 1_300_000_000L + s % 1000).toArray();
+    for (String id : List.of("America/Los_Angeles", "Asia/Kolkata", "+05:45", "Z",
+        "Pacific/Apia", "America/Los_Angeles", "US/Pacific")) {
+      check(second, ZoneId.of(id), Form.STEPS);
+      InstantVector.wrap(second, new long[67]).atZone(ZoneId.of("Europe/Berlin"));
+      check(few, ZoneId.of(id), Form.STEPS);
+    }
+  }
+
+  /** Rules that no entry serves, which no {@code ZoneId} has. */
+  @Test
+  void rulesThatAreNotServed() {
+    ZoneRules rules = ZoneFixtures.outOfYear();
+    assertFalse(Zones.of(rules).served());
+    var seconds = new ArrayList<Long>();
+    var change = rules.nextTransition(Instant.EPOCH);
+    for (int i = 0; i < 12 && change != null; i++) {
+      seconds.addAll(beside(change));
+      change = rules.nextTransition(change.getInstant());
+    }
+    new SplittableRandom(ZoneFixtures.SEED).longs(67, 0, 1L << 32).forEach(seconds::add);
+    long[] second = seconds.stream().mapToLong(s -> s).toArray();
+    var got = new ZonedDateTimeVector(second.length).set(over(second, null), null, rules);
+    assertEquals(Form.ROWS, Rows.workspace().instants.form());
+    for (int i = 0; i < second.length; i++) {
+      long instant = second[i] - rules.getOffset(local(second[i], 0)).getTotalSeconds();
+      assertEquals(instant, got.secondArray()[i], "row " + i);
+      assertEquals(rules.getOffset(Instant.ofEpochSecond(instant)).getTotalSeconds(),
+          got.offsetArray()[i], "row " + i);
+    }
+  }
+
+  @Test
+  void theEnds() {
+    for (String id : List.of("Z", "+18:00", "-18:00", "America/Los_Angeles")) {
+      ZoneId zone = ZoneId.of(id);
+      check(over(new long[] {MIN, MIN + 1, MAX - 1, MAX}, null), zone,
+          new ZonedDateTimeVector(4), null);
+      check(new long[] {MIN, MIN + 64_800}, zone, Form.STEPS);
+      check(new long[] {MAX, MAX - 64_800}, zone, Form.STEPS);
+    }
+  }
+
+  /** The rules of a gap between two offsets on a day of each December. */
+  private static ZoneRules yearEndGap(
+      int day, LocalTime time, ZoneOffset before, ZoneOffset after) {
+    // java.time reads the yearly rules only after a change that is stored.
+    var first = ZoneOffsetTransition.of(
+        LocalDateTime.of(1999, 12, day, 0, 0).with(time), before, after);
+    return ZoneRules.of(before, before, List.of(), List.of(first), List.of(
+        ZoneOffsetTransitionRule.of(Month.JUNE, 1, (DayOfWeek) null, LocalTime.NOON, false,
+            ZoneOffsetTransitionRule.TimeDefinition.WALL, before, after, before),
+        ZoneOffsetTransitionRule.of(Month.DECEMBER, day, (DayOfWeek) null, time, false,
+            ZoneOffsetTransitionRule.TimeDefinition.WALL, before, before, after)));
+  }
+
+  /** One local time of the last year, which answers or throws as {@code java.time} does. */
+  private static boolean throwsAsJavaTime(ZoneRules rules, LocalDateTime local) {
+    long second = local.toEpochSecond(ZoneOffset.UTC);
+    var in = LocalDateTimeVector.wrap(new long[] {0, second, second}, new long[] {0, 7, 0});
+    var to = new ZonedDateTimeVector(3);
+    to.secondArray()[0] = 9;
+    String message;
+    try {
+      ZoneOffsetTransition change = rules.getTransition(local);
+      if (change == null || !change.isGap()) {
+        to.set(in, null, rules);
+        assertEquals(second - rules.getOffset(local).getTotalSeconds(), to.secondArray()[1]);
+        return false;
+      }
+      LocalDateTime moved = local.plusSeconds(change.getDuration().getSeconds());
+      to.set(in, null, rules);
+      assertEquals(moved.toEpochSecond(change.getOffsetAfter()), to.secondArray()[1]);
+      assertEquals(change.getOffsetAfter().getTotalSeconds(), to.offsetArray()[1]);
+      return false;
+    } catch (DateTimeException e) {
+      message = e.getMessage();
+    }
+    refused("row 1, " + second + " s and 7 ns: " + message, DateTimeException.class,
+        () -> to.set(in, null, rules));
+    assertArrayEquals(new long[] {9, 0, 0}, to.secondArray());
+    // The rows that throw are not valid.
+    to.set(LocalDateTimeVector.wrap(in.secondArray(), in.nanoArray(), new long[] {1}), null, rules);
+    assertEquals(-rules.getOffset(local(0, 0)).getTotalSeconds(), to.secondArray()[0]);
+    assertArrayEquals(new long[] {1}, to.validArray());
+    return true;
+  }
+
+  @Test
+  void aGapAtTheEndOfTheLastYear() {
+    ZoneOffset one = ZoneOffset.ofHours(1);
+    ZoneRules inside = yearEndGap(31, LocalTime.of(22, 30), ZoneOffset.UTC, one);
+    LocalDateTime gap = LocalDateTime.of(999_999_999, 12, 31, 22, 30);
+    assertFalse(throwsAsJavaTime(inside, gap.minusSeconds(1)));
+    assertFalse(throwsAsJavaTime(inside, gap));
+    assertFalse(throwsAsJavaTime(inside, gap.plusSeconds(1799)));
+    assertTrue(throwsAsJavaTime(inside, gap.plusSeconds(1800)));
+    assertTrue(throwsAsJavaTime(inside, gap.plusSeconds(3599)));
+    assertFalse(throwsAsJavaTime(inside, gap.plusSeconds(3600)));
+    // A gap that ends past the last year.
+    ZoneRules past = yearEndGap(31, LocalTime.of(23, 30), ZoneOffset.UTC, one);
+    assertFalse(throwsAsJavaTime(past, gap.plusSeconds(3599)));
+    assertTrue(throwsAsJavaTime(past, gap.plusSeconds(3600)));
+    // The longest gap there can be, 36 hours, from 35 before the end.
+    ZoneRules longest = yearEndGap(30, LocalTime.of(13, 0), ZoneOffset.MIN, ZoneOffset.MAX);
+    LocalDateTime start = LocalDateTime.of(999_999_999, 12, 30, 13, 0);
+    assertFalse(throwsAsJavaTime(longest, start.minusSeconds(1)));
+    assertTrue(throwsAsJavaTime(longest, start));
+  }
+
+  /** The local times may be in any array of the result that takes them. */
+  @Test
+  void theInputMayShareTheResultsArrays() {
+    for (long greatest : new long[] {100_000_000L, 1L << 31}) {
+      long[] second = new SplittableRandom(ZoneFixtures.SEED).longs(67, 0, greatest).toArray();
+      var zoned = InstantVector.wrap(new long[67], new long[67], new long[] {-1, -1})
+          .atZone(ZoneOffset.UTC);
+      for (long[] shared : List.of(zoned.secondArray(), zoned.offsetArray())) {
+        System.arraycopy(second, 0, shared, 0, 67);
+        zoned.validArray()[0] = -3;
+        zoned.validArray()[1] = 6;
+        var in = LocalDateTimeVector.wrap(shared, zoned.nanoArray(), zoned.validArray());
+        check(in, LOS_ANGELES, zoned, null);
+      }
+    }
+  }
+
+  @Test
+  void bitmapsLengthsAndNulls() {
+    var in = over(new long[3], new long[] {~2L});
+    ZonedDateTimeVector got = in.atZone(LOS_ANGELES);
+    assertArrayEquals(new long[] {5}, got.validArray());
+    assertArrayEquals(new long[] {~2L}, in.validArray());
+    var all = over(new long[3], null);
+    assertNull(all.atZone(LOS_ANGELES).validArray());
+    assertArrayEquals(new long[] {7}, all.atZone(LOS_ANGELES, got).validArray());
+    for (int length : new int[] {2, 4}) {
+      refused("result has " + length + " rows, not 3", IllegalArgumentException.class,
+          () -> in.atZone(LOS_ANGELES, new ZonedDateTimeVector(length)));
+    }
+    var none = over(new long[0], null);
+    assertThrows(NullPointerException.class, () -> none.atZone(null));
+    assertNotEquals(LOS_ANGELES, none.atZone(ZoneOffset.UTC).getZone());
+  }
+
+  /** As {@code OfInstantTest.aCallAllocatesNothing}: the zones and the ranges follow each other. */
+  @Test
+  @Tag("alone")
+  void aCallAllocatesNothing() {
+    var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+    assumeTrue(bean.isThreadAllocatedMemorySupported());
+    long id = Thread.currentThread().threadId();
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    var to = new ZonedDateTimeVector(67);
+    for (ZoneId zone : List.of(LOS_ANGELES, ZoneOffset.ofHours(-7), LOS_ANGELES)) {
+      for (long greatest : new long[] {1000, 40_000_000, 100_000_000, 1L << 31, 1L << 40}) {
+        var in = over(random.longs(67, 0, greatest).toArray(), null);
+        // The JIT compiles beside this thread, so the calls run until it is done or time is up.
+        long until = System.nanoTime() + 5_000_000_000L;
+        long allocated;
+        do {
+          long before = bean.getThreadAllocatedBytes(id);
+          for (int i = 0; i < 1000; i++) {
+            in.atZone(zone, to);
+          }
+          allocated = bean.getThreadAllocatedBytes(id) - before;
+        } while (allocated > 8192 && System.nanoTime() < until);
+        assertTrue(allocated <= 8192, zone + " to " + greatest + ", "
+            + Rows.workspace().instants.form() + ": 1000 calls allocated " + allocated);
+      }
+    }
+  }
+}

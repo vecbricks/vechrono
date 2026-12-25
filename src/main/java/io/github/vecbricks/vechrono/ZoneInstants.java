@@ -1,0 +1,98 @@
+/*
+ * Licensed to the vecbricks contributors under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy of the
+ * License at http://www.apache.org/licenses/LICENSE-2.0. Software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.vecbricks.vechrono;
+
+import io.github.vecbricks.vechrono.ZoneOffsets.Form;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.zone.ZoneRules;
+import jdk.incubator.vector.LongVector;
+
+/**
+ * How one call finds the instants of its local times, as {@link ZoneOffsets} finds the offsets of
+ * instants. There is no table of the local line yet, so a range that meets more than 8 changes is
+ * done a row at a time.
+ */
+final class ZoneInstants {
+
+  private static final boolean NINE_CHANGES = Faults.is("instants.nineChanges");
+
+  private static final int MOST_CHANGES = NINE_CHANGES ? ZoneSteps.MOST + 1 : ZoneSteps.MOST;
+
+  private ZoneRules rules;
+  private ZoneData zone;
+  private Form form;
+  private final LocalSteps steps = new LocalSteps();
+  private final long[] args = new long[LocalSteps.NUMBERS];
+  private final long[] widest = new long[LocalSteps.WIDEST];
+
+  /**
+   * Prepares for the local times from {@code least} to {@code greatest}, which are not crossed.
+   *
+   * @param entry the entry of {@code of}
+   */
+  void choose(ZoneData entry, ZoneRules of, long least, long greatest) {
+    zone = entry;
+    rules = of;
+    int changes = zone.served() ? zone.localChanges(least, greatest) : ZoneData.MANY;
+    if (changes <= MOST_CHANGES) {
+      steps.fill(zone, Resolve.EARLIER, least, greatest, ZoneSteps.stepsFor(changes), args, widest);
+      form = Form.STEPS;
+    } else {
+      form = Form.ROWS;
+    }
+  }
+
+  /** The form of the last call. */
+  Form form() {
+    return form;
+  }
+
+  /**
+   * Writes the instant of each valid row of {@code second} under {@link Resolve#EARLIER}, and every
+   * nanosecond as it is.
+   */
+  void toInstant(long[] second, long[] nano, long[] valid, long[] toSecond, long[] toNano,
+      Rows.Workspace w) {
+    if (form == Form.ROWS) {
+      for (int i = 0; i < second.length; i++) {
+        if (Rows.isValid(valid, i)) {
+          toSecond[i] = instantOf(second[i]);
+        }
+      }
+      Rows.copy(nano, toNano);
+      return;
+    }
+    w.start(second, nano, null, toSecond, toNano);
+    for (boolean more = true; more; more = w.again()) {
+      earlier(w.words[0], w.words[1], steps, w.words[3], w.words[4], w.end);
+    }
+  }
+
+  /** {@code ZoneRules.getOffset} of a local time is the offset before the change in both cases. */
+  private long instantOf(long local) {
+    return zone.served() ? zone.instantOf(Resolve.EARLIER, local, 0)
+        : local - rules.getOffset(LocalDateTime.ofEpochSecond(local, 0, ZoneOffset.UTC))
+            .getTotalSeconds();
+  }
+
+  // The loop over whole vectors, as in InstantVector. It is for one rule, since C2 stops inlining
+  // in a loop that chooses the rule for each vector.
+
+  private static void earlier(long[] second, long[] nano, LocalSteps steps,
+      long[] toSecond, long[] toNano, int end) {
+    for (int i = 0; i < end; i += Rows.LANES) {
+      LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
+      LongVector instant =
+          ToInstant.earlier(LongVector.fromArray(Rows.SPECIES, second, i), steps);
+      instant.intoArray(toSecond, i);
+      n.intoArray(toNano, i);
+    }
+  }
+}

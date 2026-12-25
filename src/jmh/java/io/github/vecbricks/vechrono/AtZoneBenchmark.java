@@ -9,6 +9,7 @@
 package io.github.vecbricks.vechrono;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.concurrent.TimeUnit;
@@ -24,9 +25,10 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * The cost of a row of {@code InstantVector.atZone}, against a loop over {@code Instant}s, on the
- * inputs of {@link OfInstantBenchmark}. A row whose name ends in {@code Preferred} writes into a
- * result that is there.
+ * The cost of a row of {@code InstantVector.atZone} and {@code LocalDateTimeVector.atZone}, against
+ * loops over {@code Instant}s and {@code LocalDateTime}s, on the inputs of {@link
+ * OfInstantBenchmark} and their local times. A row whose name ends in {@code Preferred} writes into
+ * a result that is there.
  */
 @State(Scope.Thread)
 @BenchmarkMode(Mode.AverageTime)
@@ -40,7 +42,9 @@ public class AtZoneBenchmark {
 
   ZoneId zone;
   Instant[] instants;
+  LocalDateTime[] locals;
   InstantVector in;
+  LocalDateTimeVector inLocal;
   ZonedDateTimeVector out;
 
   @Setup
@@ -51,6 +55,8 @@ public class AtZoneBenchmark {
     zone = same.zone;
     instants = same.instants;
     in = same.in;
+    locals = same.ofInstantOfInstants();
+    inLocal = LocalDateTimeVector.ofInstant(in, zone);
     out = new ZonedDateTimeVector(SIZE);
   }
 
@@ -77,5 +83,30 @@ public class AtZoneBenchmark {
   @OperationsPerInvocation(SIZE)
   public ZonedDateTimeVector atZonePreferred() {
     return in.atZone(zone, out);
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public ZonedDateTime[] atZoneOfLocals() {
+    var zoned = new ZonedDateTime[SIZE];
+    for (int i = 0; i < SIZE; i++) {
+      zoned[i] = locals[i].atZone(zone);
+    }
+    return zoned;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public ZonedDateTimeVector localAtZoneNewResult() {
+    return inLocal.atZone(zone);
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public ZonedDateTimeVector localAtZonePreferred() {
+    return inLocal.atZone(zone, out);
   }
 }

@@ -17,12 +17,14 @@ import java.time.zone.ZoneRules;
  * valid. A method does to each valid row what the {@code ZonedDateTime} method of its name does.
  *
  * <p>Results, bitmaps and exceptions are as in {@link InstantVector}. A result takes the zone of
- * the call, whatever zone it had. {@link InstantVector#atZone(ZoneId)} makes one. There is no
- * {@code wrap}, since a caller's offsets might not be the zone's.
+ * the call, whatever zone it had. {@link InstantVector#atZone(ZoneId)} and {@link
+ * LocalDateTimeVector#atZone(ZoneId)} make one. There is no {@code wrap}, since a caller's offsets
+ * might not be the zone's.
  */
 public final class ZonedDateTimeVector {
 
   private static final boolean OFFSET_LOST = Faults.is("zoned.offsetLost");
+  private static final boolean GAP_OFFSET_BEFORE = Faults.is("zoned.gapOffsetBefore");
   private static final boolean ZONE_KEPT = Faults.is("zoned.zoneKept");
 
   private final long[] second;
@@ -50,7 +52,30 @@ public final class ZonedDateTimeVector {
       offset[i] -= from[i];
     }
     Rows.copy(from, second);
-    valid = Rows.and(instant.validArray(), null, valid, length());
+    return finish(instant.validArray(), of);
+  }
+
+  /** The local times in a zone. */
+  ZonedDateTimeVector set(LocalDateTimeVector local, ZoneId of, ZoneRules rules) {
+    Rows.requireLength("result", length(), local.length());
+    long[] from = local.validArray();
+    local.toInstant(rules, second, nano);
+    // The offset is asked for at the instant: in a gap it is not the one that gave the instant.
+    Rows.Workspace w = Rows.workspace();
+    Rows.range(second, from, null, w);
+    if (w.least <= w.greatest) {
+      w.offsets.choose(rules, w.least, w.greatest);
+      w.offsets.toLocal(second, nano, from, offset, nano, w);
+    }
+    for (int i = 0; i < offset.length; i++) {
+      long at = GAP_OFFSET_BEFORE ? local.secondArray()[i] : offset[i];
+      offset[i] = at - second[i];
+    }
+    return finish(from, of);
+  }
+
+  private ZonedDateTimeVector finish(long[] from, ZoneId of) {
+    valid = Rows.and(from, null, valid, length());
     zone = ZONE_KEPT && zone != null ? zone : of;
     return this;
   }

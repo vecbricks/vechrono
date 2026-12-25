@@ -43,12 +43,18 @@ final class ZoneOffsets {
   private final long[] args = new long[ZoneSteps.NUMBERS];
   private final int[] scratch = new int[2 * Rows.LANES];
 
-  /** Prepares for the instants from {@code least} to {@code greatest}, which are not crossed. */
-  void choose(ZoneRules of, long least, long greatest) {
+  /** The entry of {@code of}, which the thread keeps until it asks for another. */
+  ZoneData zone(ZoneRules of) {
     if (rules == null || of != rules && !of.equals(rules) && !ZONE_KEPT) {
       zone = Zones.of(of);
       rules = of;
     }
+    return zone;
+  }
+
+  /** Prepares for the instants from {@code least} to {@code greatest}, which are not crossed. */
+  void choose(ZoneRules of, long least, long greatest) {
+    zone(of);
     int changes = zone.served() ? zone.changes(least, greatest) : ZoneData.MANY;
     if (changes <= MOST_CHANGES) {
       steps.fill(zone, least, greatest, ZoneSteps.stepsFor(changes), args);
