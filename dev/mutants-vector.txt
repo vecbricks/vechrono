@@ -46,3 +46,6 @@ PlusNanos.borrow , 63)>, 62) | return (CARRY_ABOVE_UNIT ? over.sub(1) : over).la
 
 # The next shift, by 32 to the left, drops the bits that differ.
 TableLookup.gather LSHR>ASHR | LongVector before = offsets.lanewise(VectorOperators.LSHR, 32);
+
+# The rest is less than 10^9 either way, so its bits 62 and 63 are equal.
+SplitNanos.second , 63)>, 62) | : rounded.add(nano(nanos, rounded).lanewise(VectorOperators.ASHR, 63));
