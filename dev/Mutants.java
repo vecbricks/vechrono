@@ -11,6 +11,7 @@ import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClass
 
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -23,6 +24,8 @@ import java.util.TreeSet;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import javax.tools.ToolProvider;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.platform.engine.TestExecutionResult;
 import org.junit.platform.engine.discovery.ClassNameFilter;
@@ -34,21 +37,76 @@ import org.junit.platform.launcher.core.LauncherFactory;
 import org.w3c.dom.Element;
 
 /**
- * The second half of {@code dev/mutants.sh}: runs every test on each change that PIT says no test
- * notices, and lists those that none does.
+ * Runs every test on each of a list of changed classes, and lists the changes that no test notices:
+ * the second half of {@code dev/mutants.sh}. The list is one of two.
  *
- * <p>PIT runs on a change only the tests that reached its code when nothing was changed, all in one
- * JVM. There {@code Zones} and an entry keep what the first test built, so the later tests do not
- * reach the code that builds it, and PIT never tries them. Its survivors are candidates.
+ * <p>The survivors of PIT, for the scalar code. PIT runs on a change only the tests that reached
+ * its code when nothing was changed, all in one JVM. There {@code Zones} and an entry keep what the
+ * first test built, so the later tests do not reach the code that builds it, and PIT never tries
+ * them. Its survivors are candidates.
  *
- * <p>The arguments are PIT's report, the file of reasons, the number of JVMs at a time, and the
- * options of each JVM. The exit status is 1 if a survivor has no reason, or if a reason for one of
- * the changed classes has no survivor.
+ * <p>Or the vector code with one token changed by {@link #TOKENS}. PIT sees calls there and changes
+ * little that matters: no comparison, no shift, no choice among eight steps.
+ *
+ * <p>The arguments are PIT's report or {@code --vector}, the file of reasons, the number of JVMs at
+ * a time, and the options of each JVM. The exit status is 1 if a survivor has no reason, or if a
+ * reason for one of the changed classes has no survivor.
  */
 final class Mutants {
 
   private static final Path CLASSES = Path.of("target/classes");
   private static final Path TESTS = Path.of("target/test-classes");
+
+  private static final Path SOURCES = Path.of("src/main/java/io/github/vecbricks/vechrono");
+
+  private static final List<String> VECTOR =
+      List.of("PlusNanos", "TableLookup", "ToInstant", "ToLocal", "VChrono");
+
+  /** What a token of the vector code is changed to: a regular expression, and each new text. */
+  private record Token(String pattern, String... to) {}
+
+  private static final List<Token> TOKENS = List.of(
+      new Token("\\bGE\\b", "GT"), new Token("\\bLT\\b", "LE"), new Token("\\bEQ\\b", "GE", "LE"),
+      new Token("\\bASHR\\b", "LSHR"), new Token("\\bLSHR\\b", "ASHR"),
+      new Token("\\.add\\(", ".sub("), new Token("\\.sub\\(", ".add("),
+      new Token("\\.and\\(", ".or("), new Token("\\.min\\(", ".max("),
+      new Token("\\.max\\(", ".min("),
+      new Token("\\.add\\((\\w+), live\\)", ".add($1)"),
+      new Token("\\w+\\.blend\\((\\w+), live\\)", "$1"),
+      // The numbers of the steps.
+      new Token("\\bs\\.lo(\\d)", "s.hi$1"), new Token("\\bs\\.hi(\\d)", "s.lo$1"),
+      new Token("\\bs\\.(at|after|d|lo|hi)0", "s.$11"),
+      new Token("\\bs\\.(at|after|d|lo|hi)1", "s.$12"),
+      new Token("\\bs\\.(at|after|d|lo|hi)2", "s.$13"),
+      new Token("\\bs\\.(at|after|d|lo|hi)3", "s.$14"),
+      new Token("\\bs\\.(at|after|d|lo|hi)4", "s.$15"),
+      new Token("\\bs\\.(at|after|d|lo|hi)5", "s.$16"),
+      new Token("\\bs\\.(at|after|d|lo|hi)6", "s.$17"),
+      new Token("\\bs\\.(at|after|d|lo|hi)7", "s.$16"),
+      // Which arm, and how many steps.
+      new Token("count\\(\\) > 0", "count() > 2", "count() >= 0"),
+      new Token("count\\(\\) == 8", "count() != 8", "count() > 0"),
+      new Token("length\\(\\) == 2", "length() != 2"), new Token("\\bX86 &&", "!X86 &&"),
+      new Token("&& s\\.noMaskExact\\(\\)", ""),
+      // Numbers.
+      new Token("\\bat - 1\\b", "at", "at - 2"), new Token("\\.add\\(1\\)", ".add(2)"),
+      new Token(", 32\\)", ", 31)", ", 33)"), new Token(", 63\\)", ", 62)"),
+      new Token("Long\\.SIZE - 1", "Long.SIZE - 2"),
+      new Token("(LSHL|LSHR), 1\\)", "$1, 2)"), new Token("Long\\.MIN_VALUE", "0"),
+      new Token("words, 0,", "words, 1,"), new Token("words, 1,", "words, 0,"),
+      new Token("offsetShift", "offsetShift + 1"), new Token("bucketShift", "bucketShift + 1"),
+      new Token("< (ints\\.length\\(\\)|lanes)\\)", "< $1 - 1)"),
+      new Token("NANOS_PER_SECOND\\)", "NANOS_PER_MICRO)"),
+      new Token("NANOS_PER_MICRO\\)", "NANOS_PER_SECOND)"),
+      new Token("Unit\\.SECONDS", "Unit.MICROS"), new Token("Unit\\.MICROS", "Unit.SECONDS"),
+      new Token("Unit\\.NANOS", "Unit.SECONDS"));
+
+  /** What is not changed: comments, imports, and what only a planted fault runs. */
+  private static final Pattern LEFT_OUT = Pattern.compile("(?s)/\\*.*?\\*/|//[^\n]*|import [^\n]*"
+      + "|private static final boolean [^;]*;|\\b[A-Z][A-Z_]{4,}\\s*\\?[^:]*:");
+
+  private static final Pattern METHOD =
+      Pattern.compile("(?m)^  (?:(?:public|private|static) )*[\\w<>\\[\\]]+ (\\w+)\\(");
 
   /** A change: where it is, PIT's name for its kind, and the text of its line. */
   private record Mutant(String file, String method, String kind, int line, String source,
@@ -65,24 +123,14 @@ final class Mutants {
       tests();
       return;
     }
-    Path report = Path.of(args[0]);
     var jvm = List.of(args).subList(3, args.length);
     if (run(jvm, null) != 0) {
       throw new IllegalStateException("the tests fail with nothing changed");
     }
-    Map<String, Path> exported = exported(report.resolve("export"));
     var candidates = new ArrayList<Mutant>();
     var files = new HashSet<String>();
-    int all = 0;
-    var nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-        .parse(report.resolve("mutations.xml").toFile()).getElementsByTagName("mutation");
-    for (; all < nodes.getLength(); all++) {
-      var node = (Element) nodes.item(all);
-      files.add(text(node, "sourceFile").replace(".java", ""));
-      if (!node.getAttribute("detected").equals("true")) {
-        candidates.add(mutant(node, exported));
-      }
-    }
+    int all = args[0].equals("--vector") ? tokens(candidates, files)
+        : survivorsOfPit(Path.of(args[0]), candidates, files);
     var survivors = new ArrayList<Mutant>();
     try (var pool = Executors.newFixedThreadPool(Integer.parseInt(args[2]))) {
       var runs = pool.invokeAll(candidates.stream()
@@ -93,9 +141,69 @@ final class Mutants {
         }
       }
     }
-    System.out.println(all + " changes: PIT's tests notice " + (all - candidates.size())
-        + ", every test " + (all - survivors.size()));
+    System.out.println(all + " changes: " + candidates.size() + " run on every test, "
+        + survivors.size() + " not noticed");
     System.exit(report(survivors, reasons(Path.of(args[1]), files)) ? 0 : 1);
+  }
+
+  /** Adds PIT's survivors to {@code candidates}, and returns how many changes PIT made. */
+  private static int survivorsOfPit(Path report, List<Mutant> candidates, Set<String> files)
+      throws Exception {
+    Map<String, Path> exported = exported(report.resolve("export"));
+    var nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+        .parse(report.resolve("mutations.xml").toFile()).getElementsByTagName("mutation");
+    for (int i = 0; i < nodes.getLength(); i++) {
+      var node = (Element) nodes.item(i);
+      files.add(text(node, "sourceFile").replace(".java", ""));
+      if (!node.getAttribute("detected").equals("true")) {
+        candidates.add(mutant(node, exported));
+      }
+    }
+    return nodes.getLength();
+  }
+
+  /** Adds a compiled class for each token that can be changed, and returns how many. */
+  private static int tokens(List<Mutant> candidates, Set<String> files) throws IOException {
+    for (String file : VECTOR) {
+      files.add(file);
+      String text = Files.readString(SOURCES.resolve(file + ".java"));
+      var code = new StringBuilder(text);
+      LEFT_OUT.matcher(text).results().forEach(left -> {
+        for (int i = left.start(); i < left.end(); i++) {
+          code.setCharAt(i, text.charAt(i) == '\n' ? '\n' : ' ');
+        }
+      });
+      for (Token token : TOKENS) {
+        var found = Pattern.compile(token.pattern()).matcher(code);
+        while (found.find()) {
+          String was = found.group();
+          for (String to : token.to()) {
+            String is = was.replaceFirst(token.pattern(), to);
+            candidates.add(changed(file, text, found.start(), was, is, candidates.size()));
+          }
+        }
+      }
+    }
+    return candidates.size();
+  }
+
+  private static Mutant changed(String file, String text, int at, String was, String is, int n)
+      throws IOException {
+    Path dir = Files.createDirectories(Path.of("target/mutants/vector/" + n));
+    Path source = dir.resolve(file + ".java");
+    Files.writeString(source, text.substring(0, at) + is + text.substring(at + was.length()));
+    int status = ToolProvider.getSystemJavaCompiler().run(null, OutputStream.nullOutputStream(),
+        OutputStream.nullOutputStream(), "--add-modules", "jdk.incubator.vector", "-cp",
+        CLASSES.toString(), "-d", dir.toString(), source.toString());
+    int line = (int) text.substring(0, at).lines().count();
+    String what = was + " to " + is;
+    if (status != 0) {
+      throw new IllegalStateException(file + ":" + line + " does not compile: " + what);
+    }
+    String method = METHOD.matcher(text.substring(0, at)).results()
+        .reduce((a, b) -> b).orElseThrow().group(1);
+    String lineOfSource = text.lines().skip(line - 1).findFirst().orElseThrow().strip();
+    return new Mutant(file, method, was.strip() + ">" + is.strip(), line, lineOfSource, what, dir);
   }
 
   private static boolean report(List<Mutant> survivors, Set<String> reasons) {
@@ -146,7 +254,20 @@ final class Mutants {
     }
     String kind = mutator.substring(mutator.lastIndexOf('.') + 1).replace("Mutator", "");
     return new Mutant(file.replace(".java", ""), text(node, "mutatedMethod"), kind, line, source,
-        text(node, "description"), dir);
+        text(node, "description"), classPath(dir));
+  }
+
+  /** PIT names the one file by the whole class; a class path needs its directories. */
+  private static Path classPath(Path dir) throws IOException {
+    Path root = Files.createTempDirectory(Path.of("target/mutants"), "class");
+    try (var files = Files.list(dir)) {
+      Path file = files.filter(f -> f.toString().endsWith(".class")).findFirst().orElseThrow();
+      String name = file.getFileName().toString().replaceFirst("\\.class$", "");
+      Path to = root.resolve(name.replace('.', '/') + ".class");
+      Files.createDirectories(to.getParent());
+      Files.copy(file, to);
+    }
+    return root;
   }
 
   private static String id(
@@ -170,25 +291,11 @@ final class Mutants {
     return byId;
   }
 
-  /** Runs every test, on the class in {@code mutant} if not null: 0 if all pass. */
+  /** Runs every test, on the class in the directory {@code mutant} if not null: 0 if all pass. */
   private static int run(List<String> jvm, Path mutant) throws Exception {
     var path = new ArrayList<String>();
-    Path changed = null;
     if (mutant != null) {
-      // PIT names the file by the whole class; a class path needs its directories.
-      changed = Files.createTempDirectory(Path.of("target/mutants"), "class");
-      try (var files = Files.list(mutant)) {
-        for (Path file : files.filter(f -> f.toString().endsWith(".class")).toList()) {
-          String name = file.getFileName().toString().replaceFirst("\\.class$", "");
-          Path to = changed.resolve(name.replace('.', '/') + ".class");
-          Files.createDirectories(to.getParent());
-          Files.copy(file, to);
-          path.add(changed.toString());
-        }
-      }
-      if (path.size() != 1) {
-        throw new IllegalStateException("not one class in " + mutant);
-      }
+      path.add(mutant.toString());
     }
     path.addAll(List.of(TESTS.toString(), CLASSES.toString(),
         System.getProperty("java.class.path")));

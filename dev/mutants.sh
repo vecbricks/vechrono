@@ -7,14 +7,16 @@
 # express or implied. See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# Changes the scalar code one step at a time, and lists the changes that no test notices.
+# Changes the code one step at a time, and lists the changes that no test notices.
 #
-#   dev/mutants.sh [<class>...]   the classes to change; the default is every scalar one
+#   dev/mutants.sh [<class>...]   the scalar classes to change; the default is every one
+#   dev/mutants.sh --vector       the vector code, one token at a time (Mutants.java has the list)
 #
-# PIT makes the changes, and runs on each the tests that reach it. Mutants.java then runs every
-# test on each that PIT calls a survivor (it says why). dev/mutants.txt holds the reason for each
-# change that no input can show. The script fails on a survivor without one, and, for all the
-# classes, on a reason without a survivor.
+# PIT makes the changes to the scalar code, and runs on each the tests that reach it. Mutants.java
+# then runs every test on each that PIT calls a survivor (it says why), and on each change to the
+# vector code. dev/mutants.txt and dev/mutants-vector.txt hold the reason for each change that no
+# test can notice. The script fails on a survivor without one, and, for the classes it changed, on a
+# reason without a survivor.
 #
 # PIT and its JUnit plugin come from Maven Central, outside the pom. The JVMs are capped at 128
 # bits, where every form still runs. MUTANTS_THREADS is the number of JVMs at a time (default 4);
@@ -54,14 +56,18 @@ mvn -B -q --no-transfer-progress -f "$OUT/pom.xml" \
   org.apache.maven.plugins:maven-dependency-plugin:3.9.0:build-classpath \
   "-Dmdep.outputFile=$PWD/$OUT/pit"
 
-targets=()
-for class in "$@"; do
-  targets+=("$PACKAGE.$class" "$PACKAGE.$class\$*")
-done
 jvm=(--add-modules jdk.incubator.vector -XX:MaxVectorSize=16
   -Djava.util.concurrent.ForkJoinPool.common.parallelism=3)
 jars="$(cat "$OUT/pit"):$(cat "$OUT/classpath")"
 threads="${MUTANTS_THREADS:-4}"
+if [ "$1" = --vector ]; then
+  exec java -cp "$jars" dev/Mutants.java --vector dev/mutants-vector.txt "$threads" "${jvm[@]}"
+fi
+
+targets=()
+for class in "$@"; do
+  targets+=("$PACKAGE.$class" "$PACKAGE.$class\$*")
+done
 # A JVM a change: Zones keeps what it built, which a later change would not touch.
 java -cp "$jars" org.pitest.mutationtest.commandline.MutationCoverageReport \
   --classPath "$PWD/target/test-classes,$PWD/target/classes,${jars//:/,}" \

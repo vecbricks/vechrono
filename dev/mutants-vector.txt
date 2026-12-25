@@ -1,0 +1,2 @@
+# The changes to the vector code that no test can notice (dev/mutants.sh --vector), and why. A line
+# is <class>.<method> <the change> | <the source line>.
