@@ -10,12 +10,20 @@ ToInstant.end count() > 0>count() >= 0 | if (s.count() > 0) {
 ToInstant.earlierOffset count() == 8>count() > 0 | if (s.count() == 8) {
 ToInstant.laterOffset count() == 8>count() > 0 | if (s.count() == 8) {
 ToInstant.end count() == 8>count() > 0 | if (s.count() == 8) {
+ToInstant.earlierOffsetNoMask count() > 0>count() >= 0 | if (s.count() > 0) {
+ToInstant.laterOffsetNoMask count() > 0>count() >= 0 | if (s.count() > 0) {
+ToInstant.endNoMask count() > 0>count() >= 0 | if (s.count() > 0) {
+ToInstant.earlierOffsetNoMask count() == 8>count() > 0 | if (s.count() == 8) {
+ToInstant.laterOffsetNoMask count() == 8>count() > 0 | if (s.count() == 8) {
+ToInstant.endNoMask count() == 8>count() > 0 | if (s.count() == 8) {
 ToLocal.maskedOffset count() > 0>count() >= 0 | if (s.count() > 0) {
 ToLocal.noMaskOffset count() > 0>count() >= 0 | if (s.count() > 0) {
 ToLocal.maskedOffset count() == 8>count() > 0 | if (s.count() == 8) {
 ToLocal.noMaskOffset count() == 8>count() > 0 | if (s.count() == 8) {
 
 # Both arms give the same lanes; which one runs is a matter of speed.
+ToInstant.noMask length() == 2>length() != 2 | return ToLocal.X86 && x.length() == 2 && s.noMaskExact;
+ToInstant.noMask ToLocal.X86 &&>!ToLocal.X86 && | return ToLocal.X86 && x.length() == 2 && s.noMaskExact;
 ToLocal.offset length() == 2>length() != 2 | return X86 && x.length() == 2 && s.noMaskExact() ? noMaskOffset(x, s) : maskedOffset(x, s);
 ToLocal.offset X86 &&>!X86 && | return X86 && x.length() == 2 && s.noMaskExact() ? noMaskOffset(x, s) : maskedOffset(x, s);
 
