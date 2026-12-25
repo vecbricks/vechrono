@@ -87,7 +87,7 @@ public final class InstantVector {
     Rows.requireLength("result", result.length(), length);
     Rows.Workspace w = Rows.workspace();
     if (nearAnEnd(epochSecond, valid, null, w)) {
-      Rows.check(length, valid, null,
+      Rows.check(length, valid, null, i -> epochSecond[i] + " s and " + nanoAdjustment[i] + " ns",
           i -> Instant.ofEpochSecond(epochSecond[i], nanoAdjustment[i]));
     }
     w.start(epochSecond, nanoAdjustment, null, result.second, result.nano);
@@ -120,7 +120,7 @@ public final class InstantVector {
     boolean outside = w.least < MIN_SECOND || w.greatest > MAX_SECOND;
     Rows.range(nano, valid, null, w);
     if (outside || w.least < 0 || w.greatest > 999_999_999) {
-      Rows.check(length, valid, null, i -> {
+      Rows.check(length, valid, null, i -> epochSecond[i] + " s and " + nano[i] + " ns", i -> {
         ChronoField.NANO_OF_SECOND.checkValidValue(nano[i]);
         Instant.ofEpochSecond(epochSecond[i]);
       });

@@ -11,6 +11,7 @@ package io.github.vecbricks.vechrono;
 import java.time.DateTimeException;
 import java.util.Arrays;
 import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorOperators;
 import jdk.incubator.vector.VectorSpecies;
@@ -146,6 +147,9 @@ final class Rows {
     if ((length & 63) != 0 && !TAIL_BITS_KEPT) {
       result[words - 1] &= (1L << length) - 1;
     }
+    if (!TAIL_BITS_KEPT) {
+      Arrays.fill(result, words, result.length, 0);
+    }
     return result;
   }
 
@@ -205,18 +209,21 @@ final class Rows {
 
   /**
    * Runs the scalar method on each row that both bitmaps have, from the first, and throws what it
-   * throws, with the row's number in front.
+   * throws, with the row's number and its {@code values} in front.
    */
-  static void check(int length, long[] a, long[] b, IntConsumer scalar) {
+  static void check(
+      int length, long[] a, long[] b, IntFunction<String> values, IntConsumer scalar) {
     for (int i = 0; i < length && !UNCHECKED; i++) {
       if (isValid(a, i) && isValid(b, i)) {
         try {
           scalar.accept(i);
         } catch (DateTimeException e) {
-          throw new DateTimeException("row " + i + ": " + e.getMessage(), e);
+          throw new DateTimeException(
+              "row " + i + ", " + values.apply(i) + ": " + e.getMessage(), e);
         } catch (ArithmeticException e) {
           // Its own message is null once the JVM throws it often enough.
-          var named = new ArithmeticException("row " + i + ": long overflow");
+          var named = new ArithmeticException(
+              "row " + i + ", " + values.apply(i) + ": long overflow");
           named.initCause(e);
           throw named;
         }
