@@ -11,6 +11,7 @@ package io.github.vecbricks.vechrono;
 import java.time.Instant;
 import java.time.temporal.ChronoField;
 import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
 import jdk.incubator.vector.LongVector;
 
 /**
@@ -188,7 +189,7 @@ public final class InstantVector {
   public InstantVector plusSeconds(long secondsToAdd, InstantVector result) {
     Rows.requireLength("result", result.length(), length());
     if (leaves(secondsToAdd, 0)) {
-      check(null, i -> instant(i).plusSeconds(secondsToAdd));
+      check(null, i -> secondsToAdd + " s", i -> instant(i).plusSeconds(secondsToAdd));
     }
     return plus(secondsToAdd, 0, result);
   }
@@ -217,7 +218,7 @@ public final class InstantVector {
     long greatest = MAX_SECOND - w.greatest;
     Rows.range(secondsToAdd, this.valid, valid, w);
     if (w.least < least || w.greatest > greatest) {
-      check(valid, i -> instant(i).plusSeconds(secondsToAdd[i]));
+      check(valid, i -> secondsToAdd[i] + " s", i -> instant(i).plusSeconds(secondsToAdd[i]));
     }
     w.start(second, nano, secondsToAdd, result.second, result.nano);
     for (boolean more = true; more; more = w.again()) {
@@ -238,7 +239,7 @@ public final class InstantVector {
     long seconds = Math.floorDiv(nanosToAdd, 1_000_000_000L);
     long nanos = Math.floorMod(nanosToAdd, 1_000_000_000L);
     if (leaves(seconds, nanos)) {
-      check(null, i -> instant(i).plusNanos(nanosToAdd));
+      check(null, i -> nanosToAdd + " ns", i -> instant(i).plusNanos(nanosToAdd));
     }
     return plus(seconds, nanos, result);
   }
@@ -263,7 +264,7 @@ public final class InstantVector {
     require(nanosToAdd, valid, result);
     Rows.Workspace w = Rows.workspace();
     if (nearAnEnd(second, this.valid, valid, w)) {
-      check(valid, i -> instant(i).plusNanos(nanosToAdd[i]));
+      check(valid, i -> nanosToAdd[i] + " ns", i -> instant(i).plusNanos(nanosToAdd[i]));
     }
     w.start(second, nano, nanosToAdd, result.second, result.nano);
     for (boolean more = true; more; more = w.again()) {
@@ -357,8 +358,9 @@ public final class InstantVector {
         || w.greatest > MAX_SECOND - MOST_SECONDS_OF_NANOS;
   }
 
-  private void check(long[] deltaValid, IntConsumer scalar) {
-    Rows.check(length(), valid, deltaValid, scalar);
+  private void check(long[] deltaValid, IntFunction<String> delta, IntConsumer scalar) {
+    Rows.check(length(), valid, deltaValid,
+        i -> second[i] + " s and " + nano[i] + " ns, plus " + delta.apply(i), scalar);
   }
 
   private void require(long[] delta, long[] deltaValid, InstantVector result) {

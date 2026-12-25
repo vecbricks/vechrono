@@ -37,24 +37,25 @@ class InstantVectorSumsTest {
       InstantVector in, long delta, long[] deltas, long[] valid) {
     long[] s = in.getEpochSecond();
     long[] n = in.getNano();
+    IntFunction<String> start = i -> s[i] + " s and " + n[i] + " ns, plus ";
     IntFunction<Instant> row = i -> Instant.ofEpochSecond(s[i], n[i]);
     return List.of(
         new Method("plusSeconds(long)",
             to -> to == null ? in.plusSeconds(delta) : in.plusSeconds(delta, to),
-            i -> row.apply(i).plusSeconds(delta)),
+            i -> start.apply(i) + delta + " s", i -> row.apply(i).plusSeconds(delta)),
         new Method("plusNanos(long)",
             to -> to == null ? in.plusNanos(delta) : in.plusNanos(delta, to),
-            i -> row.apply(i).plusNanos(delta)),
+            i -> start.apply(i) + delta + " ns", i -> row.apply(i).plusNanos(delta)),
         new Method("plusSeconds(long[])",
             to -> valid == null
                 ? to == null ? in.plusSeconds(deltas) : in.plusSeconds(deltas, to)
                 : to == null ? in.plusSeconds(deltas, valid) : in.plusSeconds(deltas, valid, to),
-            i -> row.apply(i).plusSeconds(deltas[i])),
+            i -> start.apply(i) + deltas[i] + " s", i -> row.apply(i).plusSeconds(deltas[i])),
         new Method("plusNanos(long[])",
             to -> valid == null
                 ? to == null ? in.plusNanos(deltas) : in.plusNanos(deltas, to)
                 : to == null ? in.plusNanos(deltas, valid) : in.plusNanos(deltas, valid, to),
-            i -> row.apply(i).plusNanos(deltas[i])));
+            i -> start.apply(i) + deltas[i] + " ns", i -> row.apply(i).plusNanos(deltas[i])));
   }
 
   @Test
@@ -120,7 +121,7 @@ class InstantVectorSumsTest {
     }
   }
 
-  /** A sum has a bitmap of its own, and one into the receiver changes only the rows' long. */
+  /** A sum has a bitmap of its own; one into the receiver clears what is past the rows. */
   @Test
   void bitmapsAreNotShared() {
     long[] valid = {5, 7};
@@ -129,7 +130,7 @@ class InstantVectorSumsTest {
     sum.validArray()[0] = 0;
     assertArrayEquals(new long[] {5, 7}, valid);
     in.plusSeconds(1, in);
-    assertArrayEquals(new long[] {5, 7}, valid);
+    assertArrayEquals(new long[] {5, 0}, valid);
     var none = InstantVector.wrap(new long[3], new long[3]);
     assertNull(none.plusNanos(1).validArray());
     // A result that has a bitmap gets every row when the inputs have.
