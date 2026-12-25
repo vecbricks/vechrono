@@ -31,9 +31,9 @@ import org.openjdk.jmh.annotations.State;
  * What a program gains by calling an array type and not {@code java.time}, a value. The rows of a
  * method take the same values and leave the same ones: {@code javaTime*}, the loop over objects
  * that a user writes; {@code scalarLongs*}, a loop over arrays of longs, which asks {@code
- * ZoneRules};
- * {@code scalarSearch*}, the same loop with a search of the zone's changes in an array, by this
- * library's scalar code; and {@code vechrono*}, the array type, into a result that is there.
+ * ZoneRules}; {@code scalarSearch*}, the same loop with a search of the zone's changes in an array,
+ * by this library's scalar code; and {@code vechrono*}, the array type, into a result that is
+ * there.
  *
  * <p>These rows are for a program's own loop, so run them with C2's own choice of what to inline
  * ({@code -f inline=false} of {@code benchmark.yml}).
