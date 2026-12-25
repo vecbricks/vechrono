@@ -24,6 +24,15 @@ three shapes, at each width, in each lane, live and not live.
 sums with a delta of two words, so their cases run through `plusNanos` and `plusNanosNano`. The
 finer shapes take the cases that a long of theirs holds, and each test names how many.
 
+## What the tests of `LocalDateTime` and `ZonedDateTime` become
+
+- `ofInstant` and `ofEpochSecond` become `toLocal`; `atZone`, `toInstant` and `toEpochSecond`
+  become `toInstant`.
+- A `ZonedDateTime` is a local time with an offset kept, so each test that ends in one becomes a
+  case of `toInstantKept`: `ofStrict` with a valid offset, `with*OffsetAtOverlap`,
+  `withZoneSameLocal` and `with(TemporalAdjuster)`, whose adjusted local time is the input.
+- A sum on a `ZonedDateTime` is three steps: to the instant, `plusNanos`, and back.
+
 ## What is left out
 
 Every test of a file is either ported under its name or listed here.
@@ -67,6 +76,40 @@ From `TestInstant`:
   `test_compareTo_*`, `test_isBefore_*`, `test_isAfter_*`, `compareToNonInstant`).
 - They test the object: `constant_*`, `test_equals*`, `test_hashCode`, `test_toString`,
   `test_serialization*`.
+
+From `TestLocalDateTime`:
+
+- They expect an exception, and the forms have a domain instead: `factory_ofInstant_instantToo*`,
+  `factory_ofInstant_null*`, `factory_ofEpochSecond_longOffset_too*`,
+  `factory_ofEpochSecond_badNanos_*`, `factory_ofEpochSecond_longOffset_nullOffset`,
+  `test_atZone_nullTimeZone`, `test_plus_adjuster_null`.
+- The library has no such method: the fields and factories (`factory_of_*`, `test_get*`,
+  `test_with*`, `test_from_*`, `test_query*`), a period or a larger unit (`test_plus_Period_*`,
+  `test_plus_longPeriodUnit_*`, `test_plusYears_*`, `test_plusMonths_*`, `test_plusWeeks_*`,
+  `test_plusDays_*`, `test_plusHours_*`, `test_plusMinutes_*`), `test_minus*`, `test_until*`,
+  `now*`, text (`test_parse*`, `factory_parse_*`, `test_format_*`, `test_toString`) and comparisons
+  (`test_comparisons`, `test_compareTo_*`, `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
+- They test the object: `test_equals*`, `test_hashCode`, `test_immutable`, `test_serialization*`.
+
+From `TestZonedDateTime`, besides the same kinds of test as from `TestLocalDateTime`:
+
+- Ported in `test_plusSeconds`, whose rows they share: `test_plus_adjuster_Period_hours`,
+  `test_plus_adjuster_Duration_hours`, `test_plus_longUnit_hours`, `test_plus_longUnit_minutes`,
+  `test_plus_longUnit_seconds`, `test_plus_longUnit_nanos`, `test_plusHours`,
+  `test_plusMinutes`, `test_plusNanos`.
+- Ported in the test of the same data: `test_toEpochSecond_UTC`, `test_toEpochSecond_P0100`,
+  `test_toEpochSecond_M0100`, `test_withLaterOffsetAtOverlap_atOverlap_noChange`.
+- Their case is among the others here, at a fixed offset or away from a change:
+  `test_withLaterOffsetAtOverlap_notAtOverlap`, `test_withZoneSameLocal`,
+  `test_withZoneSameLocal_noChange`, `test_withZoneLocked`, `test_with_WithAdjuster_Year`,
+  `test_plusMinutes_minutes`, `test_plusSeconds_seconds`, `test_plusNanos_nanos`.
+- They expect an exception: `factory_ofInstant_maxInstant*`, `factory_ofInstant_tooBig`,
+  `factory_ofInstant_tooLow`, `factory_ofInstant_Instant_null*`, `factory_ofStrict_LDT_ZI_ZO_*`,
+  `test_withZoneSameLocal_null`, `test_withZoneSameInstant_null`,
+  `test_with_WithAdjuster_null`, `test_plus_longUnit_null`.
+- The library has no such method: `factory_from_*`, a period (`test_plus_adjuster`,
+  `test_plus_adjuster_Period_days`, `test_plus_adjuster_Period_zero`), `test_plusYears*`,
+  `test_plusMonths*`, `test_plusWeeks*`, `test_plusDays`.
 
 Whole files of the package `zone`: `TestZoneOffsetTransition` and `TestZoneOffsetTransitionRule`
 test classes that the library reads and does not mirror, `TestZoneRulesProvider` tests how rules are

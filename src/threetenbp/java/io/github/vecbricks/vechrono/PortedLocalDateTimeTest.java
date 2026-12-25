@@ -1,0 +1,259 @@
+/*
+ * Copyright (c) 2007-present, Stephen Colebourne & Michael Nascimento Santos
+ *
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ *  * Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ *  * Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ *  * Neither the name of JSR-310 nor the names of its contributors
+ *    may be used to endorse or promote products derived from this software
+ *    without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+ * A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR
+ * CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+ * EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+ * PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+ * PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+ * LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+ * NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package io.github.vecbricks.vechrono;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+/** The cases of threetenbp's {@code TestLocalDateTime} on zones and sums, under its test names. */
+class PortedLocalDateTimeTest {
+
+  private static final ZoneOffset PTWO = ZoneOffset.ofHours(2);
+  private static final ZoneOffset MTWO = ZoneOffset.ofHours(-2);
+  private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
+  private static final ZoneId GAZA = ZoneId.of("Asia/Gaza");
+  private static final LocalDateTime BASE =
+      LocalDateTime.of(2007, 7, 15, 12, 30, 40, 987_654_321);
+  private static final LocalDateTime MIDNIGHT = LocalDateTime.of(2007, 7, 15, 0, 0);
+  private static final LocalDateTime EPOCH = LocalDateTime.of(1970, 1, 1, 0, 0);
+
+  // ofInstant
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void factory_ofInstant_zone(VectorWidth width) {
+    var cases = new PortedCases(width, PARIS);
+    cases.localAt(Instant.ofEpochSecond(86_400 + 3600 + 120 + 4, 500),
+        LocalDateTime.of(1970, 1, 2, 2, 2, 4, 500));
+    cases.check(1, 0);
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void factory_ofInstant_offset(VectorWidth width) {
+    var cases = new PortedCases(width, MTWO);
+    cases.localAt(Instant.ofEpochSecond(86_400 + 3600 + 120 + 4, 500),
+        LocalDateTime.of(1970, 1, 1, 23, 2, 4, 500));
+    cases.check(1, 0);
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void factory_ofInstant_offsetBeforeEpoch(VectorWidth width) {
+    var cases = new PortedCases(width, PTWO);
+    cases.localAt(Instant.ofEpochSecond(-86_400 + 4, 500),
+        LocalDateTime.of(1969, 12, 31, 2, 0, 4, 500));
+    cases.check(1, 0);
+  }
+
+  // ofEpochSecond
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void factory_ofEpochSecond_longOffset_afterEpoch(VectorWidth width) {
+    ofEpochSecond(width, 1);
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void factory_ofEpochSecond_longOffset_beforeEpoch(VectorWidth width) {
+    ofEpochSecond(width, -1);
+  }
+
+  private static void ofEpochSecond(VectorWidth width, int sign) {
+    var cases = new PortedCases(width, PTWO);
+    LocalDateTime base = LocalDateTime.of(1970, 1, 1, 2, 0, 0, 500);
+    for (int i = 0; i < 100_000; i++) {
+      cases.localAt(Instant.ofEpochSecond(sign * i, 500), base.plusSeconds(sign * i));
+    }
+    cases.check(100_000, 0);
+  }
+
+  // plusSeconds and plusNanos
+
+  private static Pair pair(Duration duration) {
+    return new Pair(duration.getSeconds(), duration.getNano());
+  }
+
+  /** The sum of a date-time and a delta, which the source reads field by field. */
+  private static void add(
+      PortedSums sums, LocalDateTime value, Duration delta, LocalDateTime expected) {
+    sums.add(Pair.of(value), pair(delta), Pair.of(expected),
+        value.plus(delta).toInstant(ZoneOffset.UTC));
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void test_plus_adjuster(VectorWidth width) {
+    var sums = new PortedSums(width);
+    add(sums, BASE, Duration.ofSeconds(62, 3),
+        LocalDateTime.of(2007, 7, 15, 12, 31, 42, 987_654_324));
+    sums.check(1, 1, 1);
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void test_plusSeconds_one(VectorWidth width) {
+    var sums = new PortedSums(width);
+    for (int i = 0; i < 3700; i++) {
+      add(sums, clock(i, 0), Duration.ofSeconds(1), clock(i + 1, 0));
+    }
+    sums.check(3700, 3700, 3700);
+  }
+
+  /** The date-time so many seconds after midnight, by its hour, minute and second. */
+  private static LocalDateTime clock(int second, int nano) {
+    return MIDNIGHT.withHour(second / 3600).withMinute(second / 60 % 60).withSecond(second % 60)
+        .withNano(nano);
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void test_plusSeconds_fromZero(VectorWidth width) {
+    var sums = new PortedSums(width);
+    for (int i = -3660; i <= 3660; i += 30) {
+      add(sums, MIDNIGHT, Duration.ofSeconds(i), fromZero(i, 0));
+    }
+    sums.check(245, 245, 245);
+  }
+
+  /** From 22:59 of the day before to 01:01, which is where the source's iterators walk. */
+  private static LocalDateTime fromZero(int second, int nano) {
+    return second < 0 ? clock(86_400 + second, nano).withDayOfMonth(14) : clock(second, nano);
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void test_plusSeconds_noChange_oneDay(VectorWidth width) {
+    var sums = new PortedSums(width);
+    add(sums, BASE, Duration.ofSeconds(24 * 60 * 60), BASE.withDayOfMonth(16));
+    sums.check(1, 1, 1);
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void test_plusNanos_halfABillion(VectorWidth width) {
+    var sums = new PortedSums(width);
+    for (int i = 0; i < 7400; i++) {
+      add(sums, clock(i / 2, i % 2 * 500_000_000), Duration.ofNanos(500_000_000),
+          clock((i + 1) / 2, (i + 1) % 2 * 500_000_000));
+    }
+    sums.check(7400, 7400, 7400);
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void test_plusNanos_fromZero(VectorWidth width) {
+    var sums = new PortedSums(width);
+    for (int half = -7320; half <= 7320; half += 15) {
+      add(sums, MIDNIGHT, Duration.ofNanos(half * 500_000_000L),
+          fromZero(Math.floorDiv(half, 2), Math.floorMod(half, 2) * 500_000_000));
+    }
+    sums.check(977, 977, 977);
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void test_plusNanos_noChange_oneDay(VectorWidth width) {
+    var sums = new PortedSums(width);
+    add(sums, BASE, Duration.ofNanos(24 * 60 * 60 * 1_000_000_000L), BASE.withDayOfMonth(16));
+    sums.check(1, 1, 1);
+  }
+
+  // atZone, whose expected values the source gives as a ZonedDateTime: here its instant
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void test_atZone(VectorWidth width) {
+    var cases = new PortedCases(width, PARIS);
+    LocalDateTime local = LocalDateTime.of(2008, 6, 30, 11, 30);
+    cases.instantOf(local, local.toInstant(PTWO));
+    cases.check(0, 1);
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void test_atZone_Offset(VectorWidth width) {
+    var cases = new PortedCases(width, PTWO);
+    LocalDateTime local = LocalDateTime.of(2008, 6, 30, 11, 30);
+    cases.instantOf(local, local.toInstant(PTWO));
+    cases.check(0, 1);
+  }
+
+  /** The local time is the first of the gap, and the expected one is where the gap ends. */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void test_atZone_dstGap(VectorWidth width) {
+    var cases = new PortedCases(width, GAZA);
+    cases.instantOf(LocalDateTime.of(2007, 4, 1, 0, 0),
+        LocalDateTime.of(2007, 4, 1, 1, 0).atZone(GAZA).toInstant());
+    cases.check(0, 1);
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void test_atZone_dstOverlap(VectorWidth width) {
+    var cases = new PortedCases(width, PARIS);
+    LocalDateTime local = LocalDateTime.of(2007, 10, 28, 2, 30);
+    cases.instantOf(local, local.toInstant(PTWO));
+    cases.check(0, 1);
+  }
+
+  // toEpochSecond
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void test_toEpochSecond_afterEpoch(VectorWidth width) {
+    for (int hours = -5; hours < 5; hours++) {
+      var cases = new PortedCases(width, ZoneOffset.ofHours(hours));
+      for (int j = 0; j < 100_000; j++) {
+        cases.instantOf(EPOCH.plusSeconds(j), Instant.ofEpochSecond(j - hours * 3600));
+      }
+      cases.check(0, 100_000);
+    }
+  }
+
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void test_toEpochSecond_beforeEpoch(VectorWidth width) {
+    var cases = new PortedCases(width, ZoneOffset.UTC);
+    for (int i = 0; i < 100_000; i++) {
+      cases.instantOf(EPOCH.minusSeconds(i), Instant.ofEpochSecond(-i));
+    }
+    cases.check(0, 100_000);
+  }
+}
