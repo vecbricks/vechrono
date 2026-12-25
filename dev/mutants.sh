@@ -9,8 +9,11 @@
 #
 # Changes the code one step at a time, and lists the changes that no test notices.
 #
-#   dev/mutants.sh [<class>...]   the scalar classes to change; the default is every one
-#   dev/mutants.sh --vector       the vector code, one token at a time (Mutants.java has the list)
+#   dev/mutants.sh [<class>...]            the scalar classes to change; the default is every one
+#   dev/mutants.sh --vector [<class>...]   the same for the vector code, one token at a time
+#   dev/mutants.sh --list                  the runs of one class that make up both, one a line
+#
+# On GitHub, .github/workflows/mutants.yml makes each of these runs in a job of its own.
 #
 # PIT makes the changes to the scalar code, and runs on each the tests that reach it. Mutants.java
 # then runs every test on each that PIT calls a survivor (it says why), and on each change to the
@@ -28,10 +31,28 @@ PIT=1.30.0
 PLUGIN=1.2.3
 OUT=target/mutants
 SCALAR=(LocalSteps VChrono ZoneData ZoneOffsets ZoneSteps ZoneTable Zones)
+VECTOR=(PlusNanos TableLookup ToInstant ToLocal VChrono)
 PACKAGE=io.github.vecbricks.vechrono
 JUNIT=$(sed -n 's|.*<junit.version>\(.*\)</junit.version>.*|\1|p' pom.xml)
 
+if [ "${1:-}" = --list ]; then
+  printf '%s\n' "${SCALAR[@]}" "${VECTOR[@]/#/--vector }"
+  exit
+fi
+vector=false
+if [ "${1:-}" = --vector ]; then
+  vector=true
+  shift
+  [ $# -gt 0 ] || set -- "${VECTOR[@]}"
+fi
 [ $# -gt 0 ] || set -- "${SCALAR[@]}"
+for class in "$@"; do
+  # PIT would change nothing for a class it does not find.
+  if [ ! -f "src/main/java/${PACKAGE//.//}/$class.java" ]; then
+    echo "no class $class" >&2
+    exit 2
+  fi
+done
 rm -rf target/mutants
 mkdir -p "$OUT"
 mvn -B -q --no-transfer-progress test-compile \
@@ -60,8 +81,9 @@ jvm=(--add-modules jdk.incubator.vector -XX:MaxVectorSize=16
   -Djava.util.concurrent.ForkJoinPool.common.parallelism=3)
 jars="$(cat "$OUT/pit"):$(cat "$OUT/classpath")"
 threads="${MUTANTS_THREADS:-4}"
-if [ "$1" = --vector ]; then
-  exec java -cp "$jars" dev/Mutants.java --vector dev/mutants-vector.txt "$threads" "${jvm[@]}"
+if $vector; then
+  exec java -cp "$jars" dev/Mutants.java "--vector=$(IFS=,; echo "$*")" dev/mutants-vector.txt \
+    "$threads" "${jvm[@]}"
 fi
 
 targets=()
