@@ -8,7 +8,9 @@
  */
 package io.github.vecbricks.vechrono;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -45,7 +47,10 @@ class ToInstantTest {
   static Map<String, Executable> faultCatchers() {
     return Map.of("toInstant.gapEndAsEarlier", () -> PlantedFaultTest.assertCaught(
         "toInstant.gapEndAsEarlier",
-        () -> atEveryWindowBody(LongVector.SPECIES_PREFERRED, Resolve.GAP_END)));
+        () -> atEveryWindowBody(LongVector.SPECIES_PREFERRED, Resolve.GAP_END)),
+        "toInstant.noMaskOffByOne", () -> PlantedFaultTest.assertCaught(
+        "toInstant.noMaskOffByOne",
+        () -> atEveryWindowBody(LongVector.SPECIES_PREFERRED, Resolve.EARLIER)));
   }
 
   /** The steps of a range of local seconds, both ends included; a count of -1 is the least. */
@@ -93,6 +98,19 @@ class ToInstantTest {
     }
     new Oracle.Call("toInstant " + steps.rule(), zone, in).withLive(isLive)
         .check(got, lane -> Oracle.toInstant(zone, lane.value(), steps.rule()));
+    // Each arm by itself, whichever one the host took.
+    long[] arm = new long[in.length()];
+    for (boolean noMask : new boolean[] {false, true}) {
+      if (live != null || noMask && !steps.noMaskExact) {
+        continue;
+      }
+      for (int i = 0; i < arm.length; i += species.length()) {
+        var x = LongVector.fromArray(species, in.first(), i);
+        (steps.rule() == Resolve.EARLIER ? ToInstant.earlier(x, steps, noMask)
+            : ToInstant.gapEnd(x, steps, noMask)).intoArray(arm, i);
+      }
+      assertArrayEquals(got.first(), arm, () -> "with no mask: " + noMask + ", " + zone);
+    }
   }
 
   private static long[] random(long from, long until, int n) {
@@ -261,6 +279,75 @@ class ToInstantTest {
           if (exact.bitLength() < Long.SIZE) {
             assertEquals(exact.longValue(), VChrono.toInstantNanos(local, data, rule));
           }
+        }
+      }
+    }
+  }
+
+  /** A range whose ends are more than a long apart takes the arm with masks. */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void theWidestRange(VectorWidth width) {
+    var zone = ZoneOffset.ofHours(2);
+    ZoneData data = Zones.of(zone.getRules());
+    long end = Long.MAX_VALUE / 1_000_000 - 3 * DAY;
+    long[] seconds = {-end, -end + 1, -1, 0, 1, end - 1, end};
+    for (Resolve rule : RULES) {
+      for (int count : new int[] {0, 2, 8}) {
+        LocalSteps steps = steps(data, Shape.MICROS, rule, -end, end, count);
+        assertFalse(steps.noMaskExact);
+        check(width.species(), zone, steps, lanes(Shape.MICROS, seconds), null);
+        LocalSteps half = steps(data, Shape.MICROS, rule, 0, end, count);
+        assertTrue(half.noMaskExact);
+        check(width.species(), zone, half,
+            lanes(Shape.MICROS, new long[] {0, 1, end - 1, end}), null);
+      }
+    }
+  }
+
+  /** The thresholds of the steps that stand for no change are past the last local time. */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void theRangeEndsInsideAWindow(VectorWidth width) {
+    ZoneData data = Zones.of(LOS_ANGELES.getRules());
+    int first = data.localChanges(-100 * YEAR, YEAR_2025);
+    for (int r = first; r < first + 4; r++) {
+      long lo = data.loOf(r);
+      for (long last : new long[] {lo, lo + 1800, data.hiOf(r) - 1}) {
+        for (Shape shape : SHAPES) {
+          for (Resolve rule : RULES) {
+            check(width.species(), LOS_ANGELES, steps(data, shape, rule, lo - DAY, last, 8),
+                lanes(shape, new long[] {lo - DAY, lo - 1, lo, last}), null);
+          }
+        }
+      }
+    }
+  }
+
+  /** The widest range for the arm with no mask, whose last threshold is past its end. */
+  @ParameterizedTest
+  @EnumSource(VectorWidth.class)
+  void theWidestRangeWithNoMask(VectorWidth width) {
+    var zone = ZoneId.of("Asia/Kathmandu");
+    ZoneData data = Zones.of(zone.getRules());
+    long greatest = data.loOf(data.size() - 1) + 60;
+    long widest = Long.MAX_VALUE - 2 * DAY;
+    for (long length : new long[] {widest, widest + 1, Long.MAX_VALUE - 100}) {
+      for (Resolve rule : RULES) {
+        long least = greatest - length;
+        LocalSteps steps = LocalSteps.of(data, rule, least, greatest);
+        assertEquals(length == widest, steps.noMaskExact);
+        long[] in = new long[width.species().length()];
+        Arrays.fill(in, greatest);
+        in[0] = least;
+        long[] out = new long[in.length];
+        var x = LongVector.fromArray(width.species(), in, 0);
+        for (boolean noMask : new boolean[] {false, steps.noMaskExact}) {
+          (rule == Resolve.EARLIER ? ToInstant.earlier(x, steps, noMask)
+              : ToInstant.gapEnd(x, steps, noMask)).intoArray(out, 0);
+          // java.time has no local time that far back, and the first offset holds before 1919.
+          assertEquals(least - data.secondsOf(0), out[0]);
+          assertEquals(VChrono.toInstant(greatest, data, rule), out[1]);
         }
       }
     }

@@ -18,6 +18,7 @@ import java.time.zone.ZoneRules;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /**
  * One set of zone rules laid out for vector code: the instants of its offset changes in one
@@ -410,19 +411,16 @@ public final class ZoneData {
   // ---------------------------------------------------------------------------------------------
   // The tables, and what they are packed from
 
-  private volatile ZoneTable secondTable;
-  private volatile ZoneTable microTable;
+  private final AtomicReferenceArray<ZoneTable> tables =
+      new AtomicReferenceArray<>(ZoneSteps.Unit.values().length);
 
-  /** This entry's table, which it keeps. Two threads may both build it: the two are equal. */
+  /** This entry's table, which it keeps. Of two threads that both build it one wins. */
   ZoneTable table(ZoneSteps.Unit unit) {
-    ZoneTable table = unit == ZoneSteps.Unit.SECONDS ? secondTable : microTable;
+    ZoneTable table = tables.get(unit.ordinal());
     if (table == null) {
       table = ZoneTable.build(this, unit);
-      if (unit == ZoneSteps.Unit.SECONDS) {
-        secondTable = table;
-      } else {
-        microTable = table;
-      }
+      ZoneTable first = tables.compareAndExchange(unit.ordinal(), null, table);
+      return first == null ? table : first;
     }
     return table;
   }

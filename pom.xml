@@ -450,6 +450,16 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-toInstant.noMaskOffByOne</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=toInstant.noMaskOffByOne</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-toInstant.keptIgnored</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>
