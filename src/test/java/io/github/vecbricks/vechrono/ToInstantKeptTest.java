@@ -8,6 +8,7 @@
  */
 package io.github.vecbricks.vechrono;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -75,6 +76,19 @@ class ToInstantKeptTest {
     }
     new Oracle.Call("toInstantKept", zone, in).withKept(kept).withLive(isLive)
         .check(got, lane -> Oracle.toInstantKept(zone, lane.value(), lane.kept()));
+    // Each arm by itself, whichever one the host took.
+    long[] arm = new long[padded];
+    for (boolean noMask : new boolean[] {false, true}) {
+      if (live != null || noMask && !steps.noMaskExact) {
+        continue;
+      }
+      for (int i = 0; i < padded; i += species.length()) {
+        var x = LongVector.fromArray(species, first, i);
+        var k = LongVector.fromArray(species, kept, i);
+        ToInstant.kept(x, k, steps, noMask).intoArray(arm, i);
+      }
+      assertArrayEquals(got.first(), arm, () -> "with no mask: " + noMask + ", " + zone);
+    }
   }
 
   private static LongVector form(
