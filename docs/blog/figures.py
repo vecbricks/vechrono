@@ -6,16 +6,23 @@
 # is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
 # express or implied. See the License for the specific language governing permissions and
 # limitations under the License.
-"""Writes the post's figures, img/*.svg.
+"""Writes the post's figures, img/*.svg, and prints its numbers.
 
-    python3 docs/blog/figures.py
+    python3 docs/blog/figures.py                            the diagram, which holds no number
+    python3 docs/blog/figures.py speed <512 bits>           the figure of speed
+    python3 docs/blog/figures.py numbers <512 bits> <128 bits>      N1 to N7 of the post
 
-The class Fig is vfdlibm's (docs/blog/figures.py there). The diagram holds no measured number.
-The figures of speed come with the release's results files, and read them.
+The arguments are results files of JavaTimeBenchmark, as bench/record.py saves them. A row that is
+not there, another width or another CPU ends the script: a number is right or it is not printed.
+--out <directory> writes the figures elsewhere, for a trial. The class Fig is vfdlibm's
+(docs/blog/figures.py there).
 """
 
+import argparse
 import html
 import pathlib
+import re
+import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE / "img"
@@ -57,6 +64,7 @@ class Fig:
     def __init__(self, name, title, subtitle, desc):
         self.name, self.title, self.subtitle, self.desc = name, title, subtitle, desc
         self.parts = []
+        self.out = OUT
 
     def add(self, s):
         self.parts.append(s)
@@ -109,15 +117,15 @@ class Fig:
   {body}
 </svg>
 '''
-        (OUT / f"{self.name}.svg").write_text(svg)
+        (self.out / f"{self.name}.svg").write_text(svg)
 
 
-
-def one_or_eight():
+def one_or_eight(out):
     f = Fig("one-or-eight", "One row at a time, or eight",
             "The same eight timestamps, on a CPU with 512-bit vectors.",
             "With java.time each of eight timestamps makes its own trip and gets its own answer. "
             "With vechrono the eight lie side by side in one vector and make one trip.")
+    f.out = out
     y = f.header()
     f.text(M, y + 6, "java.time: eight trips", size=17, weight=700, fill=ORANGE_T)
     y += 22
@@ -147,6 +155,141 @@ def one_or_eight():
     f.write(y + 4)
 
 
+class Results:
+    """The rows of JMH's table in one results file, and the header lines they are read by."""
+
+    def __init__(self, path):
+        self.path = path
+        try:
+            text = pathlib.Path(path).read_text(encoding="utf-8")
+        except OSError as e:
+            sys.exit(f"figures.py: {e}")
+        self.fields = dict(re.findall(r"^# ([^:\n]+): (.+)$", text, re.MULTILINE))
+        for field in ("Host", "CPU", "Vectors"):
+            if field not in self.fields:
+                sys.exit(f"figures.py: {path} has no line '# {field}: ...'")
+        self.cpu = (self.fields["Host"], self.fields["CPU"])
+        self.rows = {}
+        params = None
+        for line in text.splitlines():
+            if re.match(r"Benchmark .*\bMode +Cnt +Score\b", line):
+                params = re.findall(r"\((\w+)\)", line)
+            elif params is not None and " avgt " in line:
+                self.read_row(line.split(), params)
+
+    def read_row(self, cells, params):
+        # The name, a cell a parameter, "avgt", the count, the score, perhaps an error, the unit.
+        # A score that rounds to zero is two cells: an almost-equal sign and a power of ten.
+        name, mode = cells[0].removeprefix("JavaTimeBenchmark."), 1 + len(params)
+        given = {k: v for k, v in zip(params, cells[1:mode]) if v != "N/A"}
+        score = cells[mode + 2]
+        try:
+            value = 0.0 if score == "\u2248" else float(score)
+        except ValueError:
+            sys.exit(f"figures.py: {self.path}: no score in the row: {' '.join(cells)}")
+        key = (name, frozenset(given.items()))
+        if cells[mode] != "avgt" or key in self.rows:
+            sys.exit(f"figures.py: {self.path}: a row of another form, or twice: {' '.join(cells)}")
+        self.rows[key] = (value, cells[-1])
+
+    def need_bits(self, bits):
+        if f"MaxVectorSize={bits // 8}" not in self.fields["Vectors"].split():
+            sys.exit(f"figures.py: {self.path} is not a run at {bits} bits: "
+                     f"{self.fields['Vectors']}")
+
+    def get(self, name, unit="ns/op", **params):
+        """The score of a row, which must be there and in this unit."""
+        key = (name, frozenset((k, str(v)) for k, v in params.items()))
+        if key not in self.rows:
+            sys.exit(f"figures.py: {self.path} has no row JavaTimeBenchmark.{name} with {params}")
+        value, found = self.rows[key]
+        if found != unit or not value >= 0:
+            sys.exit(f"figures.py: {self.path}: {name} with {params} is {value} {found}")
+        return value
+
+
+def same_cpu(a, b):
+    if a.cpu != b.cpu:
+        sys.exit(f"figures.py: no ratio across two CPUs: {a.path} is of {a.cpu}, "
+                 f"{b.path} of {b.cpu}")
+
+
+def gain(slow, fast, size):
+    """How many times less vechrono takes in one file than the plain loop takes in the other."""
+    same_cpu(slow, fast)
+    loop = slow.get("scalarLongsOfInstant", inputs="year", size=size)
+    vector = fast.get("vechronoOfInstant", inputs="year", size=size)
+    if not vector:
+        sys.exit(f"figures.py: {fast.path}: vechronoOfInstant took no time, so no ratio")
+    return loop / vector
+
+
+def numbers(wide, narrow):
+    """Prints N1 to N7, which the comment at the top of the post defines."""
+    wide.need_bits(512)
+    narrow.need_bits(128)
+    # N4 and N7 stand side by side in the post, so both files must be of one CPU.
+    same_cpu(wide, narrow)
+    at = {"inputs": "year", "size": 4096}
+    norm = ":gc.alloc.rate.norm"
+    garbage = wide.get("vechronoOfInstant" + norm, unit="B/op", **at)
+    lines = [
+        ("N1", wide.get("vechronoOfInstant", **at), "ns a value, vechrono"),
+        ("N2", wide.get("javaTimeOfInstant", **at), "ns a value, java.time over objects"),
+        ("N3", wide.get("scalarLongsOfInstant", **at), "ns a value, the best plain loop"),
+        ("N4", gain(wide, wide, 4096), "times, N3 / N1"),
+        ("N5", wide.get("javaTimeOfInstant" + norm, unit="B/op", **at),
+         f"bytes a value, java.time (vechrono: {garbage:.3g})"),
+        ("N6", gain(wide, wide, 64), "times, as N4 at 64 values"),
+        ("N7", gain(narrow, narrow, 4096), "times, as N4 at 128 bits"),
+    ]
+    for name, value, what in lines:
+        print(f"{name}  {value:8.3g}  {what}")
+
+
+def speed(out, wide):
+    wide.need_bits(512)
+    at = {"inputs": "year", "size": 4096}
+    bars = [("java.time, over objects", "javaTimeOfInstant", ORANGE_S),
+            ("the best plain loop, over longs", "scalarLongsOfInstant", GREY),
+            ("vechrono", "vechronoOfInstant", BLUE_S)]
+    values = [wide.get(row, **at) for _, row, _ in bars]
+    f = Fig("speed", "From an instant to local time",
+            "Nanoseconds a value, less is better. 4096 timestamps of one year, 512-bit vectors.",
+            "; ".join(f"{label}: {v:.3g} ns" for (label, _, _), v in zip(bars, values)) + ".")
+    f.out = out
+    y = f.header() + 6
+    # The lengths are true, on a line from 0: a bar too short to see well is the result.
+    room = IW - 90
+    for (label, _, color), v in zip(bars, values):
+        w = room * v / max(values)
+        f.text(M, y, label, size=17, weight=700)
+        f.rect(M, y + 12, w, 24, "none", color, rx=min(4, w / 2))
+        f.text(M + w + 10, y + 30, f"{v:.3g} ns", size=17, weight=700)
+        y += 70
+    cpu = re.sub(r", \d+ threads$", "", wide.fields["CPU"])
+    y = f.caption(y + 4, f"America/New_York, one thread, {cpu}.")
+    f.write(y + 4)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--out", type=pathlib.Path, default=OUT)
+    commands = parser.add_subparsers(dest="command")
+    commands.add_parser("speed").add_argument("wide", metavar="512-bits.txt")
+    both = commands.add_parser("numbers")
+    both.add_argument("wide", metavar="512-bits.txt")
+    both.add_argument("narrow", metavar="128-bits.txt")
+    args = parser.parse_args()
+    if args.command == "numbers":
+        numbers(Results(args.wide), Results(args.narrow))
+        return
+    args.out.mkdir(exist_ok=True)
+    if args.command == "speed":
+        speed(args.out, Results(args.wide))
+    else:
+        one_or_eight(args.out)
+
+
 if __name__ == "__main__":
-    OUT.mkdir(exist_ok=True)
-    one_or_eight()
+    main()

@@ -2,14 +2,16 @@
 
 <!-- DRAFT 2, 25 December 2026, for Spark users and developers. Text in [[double brackets]] waits
      for a number from the release's results files, or for a figure made from them. No number about
-     speed is added by hand. Each is a row of the release's files, from one run on one CPU:
-     N1  OfInstantBenchmark, a new result, one year, 4096 values, 512 bits
-     N2  the same run, LocalDateTime.ofInstant over an array of objects
-     N3  the same run, the best scalar loop over arrays of longs (row to be written)
-     N4  N3 / N1, the headline: over the best scalar loop
-     N5  bytes allocated a value, java.time's row of N2; vechrono's writes into a result
-     N6  as N4 at 64 values (the size is to be added)
-     N7  as N4 at 128 bits (the plan's 128-bit run has no scalar loop yet: add it) -->
+     speed is added by hand. Each is a row of the release's files, all from one CPU:
+     `docs/blog/figures.py numbers <512 bits> <128 bits>` prints them all. The rows are of
+     JavaTimeBenchmark, with inputs = year and size = 4096 where nothing else is said:
+     N1  vechronoOfInstant at 512 bits, into a result that is there
+     N2  javaTimeOfInstant in the same run: LocalDateTime.ofInstant over an array of objects
+     N3  scalarLongsOfInstant in the same run: the best plain loop, over arrays of longs
+     N4  N3 / N1, the headline: over the best plain loop
+     N5  javaTimeOfInstant:gc.alloc.rate.norm of the same run: bytes allocated a value
+     N6  as N4, with size = 64
+     N7  as N4, from the run at 128 bits on the same CPU -->
 
 **In short.** Spark answers many questions about a timestamp by calling `java.time` once for each
 row. [vechrono](https://github.com/vecbricks/vechrono) is `java.time` for arrays: the same names,
