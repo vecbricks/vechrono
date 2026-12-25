@@ -32,7 +32,7 @@ on:
         default: ''
       fuzz-seconds:
         description: 'Seconds to fuzz'
-        default: '1200'
+        default: '2400'
       seed:
         description: 'The seed of the fuzz; blank for the number of the run'
         default: ''
@@ -161,7 +161,7 @@ jobs:
       - name: Fuzz
         env:
           SEED: ${{ inputs.seed || github.run_id }}
-          SECONDS_EACH: ${{ inputs.fuzz-seconds || '1200' }}
+          SECONDS_EACH: ${{ inputs.fuzz-seconds || '2400' }}
           FAULT: ${{ inputs.fault }}
           JVM_ARGS: ${{ matrix.setting.jvm-args }}
           SETTING: ${{ matrix.setting.id }}
