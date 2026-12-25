@@ -198,16 +198,39 @@ class LocalAtZoneTest {
     }
     new SplittableRandom(ZoneFixtures.SEED).longs(67, 0, 1L << 32).forEach(seconds::add);
     long[] second = seconds.stream().mapToLong(s -> s).toArray();
-    var got = new ZonedDateTimeVector(second.length).set(over(second, null), null, rules);
+    var in = over(second, null);
+    var got = new ZonedDateTimeVector(second.length).set(in, null, rules);
     assertEquals(Form.ROWS, Rows.workspace().instants.form());
     for (int i = 0; i < second.length; i++) {
-      expect(rules, second[i], got, i);
+      expect(rules, in, got, i);
     }
   }
 
+  /** Where two overlaps share local times, a nanosecond past the first asks for the second. */
+  @Test
+  void theNanosecondCountsWhereWindowsOverlap() {
+    ZoneOffset six = ZoneOffset.ofHours(6);
+    var first = ZoneOffsetTransition.of(LocalDateTime.of(2020, 12, 11, 19, 15, 49),
+        ZoneOffset.ofHoursMinutesSeconds(17, 0, 49), six);
+    var next = ZoneOffsetTransition.of(
+        LocalDateTime.of(2020, 12, 11, 9, 45), six, ZoneOffset.ofHours(4));
+    var rules = ZoneRules.of(first.getOffsetBefore(), first.getOffsetBefore(), List.of(),
+        List.of(first, next), List.of());
+    assertFalse(Zones.of(rules).served());
+    long end = first.getDateTimeBefore().toEpochSecond(ZoneOffset.UTC);
+    var in = LocalDateTimeVector.wrap(
+        new long[] {end, end, end, end - 1, end + 1}, new long[] {0, 1, 999_999_999, 1, 1});
+    var got = new ZonedDateTimeVector(in.length()).set(in, null, rules);
+    for (int i = 0; i < in.length(); i++) {
+      expect(rules, in, got, i);
+    }
+    assertNotEquals(got.offsetArray()[0], got.offsetArray()[1]);
+  }
+
   /** What {@code atZone} does by its Javadoc, for rules that no {@code ZoneId} has. */
-  private static void expect(ZoneRules rules, long second, ZonedDateTimeVector got, int i) {
-    LocalDateTime local = local(second, 0);
+  private static void expect(
+      ZoneRules rules, LocalDateTimeVector in, ZonedDateTimeVector got, int i) {
+    LocalDateTime local = local(in.secondArray()[i], in.nanoArray()[i]);
     ZoneOffsetTransition change = rules.getTransition(local);
     ZoneOffset offset = rules.getOffset(local);
     if (change != null && change.isGap()) {
@@ -235,12 +258,13 @@ class LocalAtZoneTest {
     for (int count : new int[] {2, 8, 18}) {
       long[] second = changes.subList(0, count).stream().flatMap(c -> beside(c).stream())
           .mapToLong(s -> s).toArray();
-      var got = new ZonedDateTimeVector(second.length).set(over(second, null), null, rules);
+      var in = over(second, null);
+      var got = new ZonedDateTimeVector(second.length).set(in, null, rules);
       if (Zones.of(rules).served()) {
         assertEquals(count <= 8 ? Form.STEPS : Form.ROWS, Rows.workspace().instants.form());
       }
       for (int i = 0; i < second.length; i++) {
-        expect(rules, second[i], got, i);
+        expect(rules, in, got, i);
       }
     }
     assertTrue(Zones.of(rules).served(), Zones.of(rules).check().toString());
