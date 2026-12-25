@@ -96,10 +96,12 @@ class FuzzTest {
     holdsAndReplays(wrong, "Vector.", true);
   }
 
+  /** On a zone of the JDK, or on none: rules made up at random may show more than was planted. */
   private static void holdsAndReplays(Consumer<long[]> tamper, String part, boolean replays)
       throws IOException {
     List<String> lines = run(1, tamper, "--seed", "1", "--cases", "300");
-    String line = lines.stream().filter(l -> l.startsWith("--seed") && l.contains(part))
+    String line = lines.stream()
+        .filter(l -> l.startsWith("--seed") && l.contains(part) && !l.contains(Fuzz.MADE_UP))
         .findFirst().orElseGet(() -> fail("no mismatch of " + part + " in " + lines));
     if (replays) {
       List<String> again = run(1, tamper, line.substring(0, line.indexOf(':')).split(" "));
