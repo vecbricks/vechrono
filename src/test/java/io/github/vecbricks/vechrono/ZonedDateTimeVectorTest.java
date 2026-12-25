@@ -150,6 +150,18 @@ class ZonedDateTimeVectorTest {
     }
   }
 
+  @Test
+  void theBenchmarksRowsAnswerAsJavaTime() {
+    for (String inputs : List.of("fixed", "year", "fouryears", "century", "millennium")) {
+      var benchmark = new AtZoneBenchmark();
+      benchmark.inputs = inputs;
+      benchmark.setUp();
+      assertEquals(benchmark.instants[5].atZone(benchmark.zone), benchmark.atZoneOfInstants()[5]);
+      check(benchmark.in, benchmark.zone, benchmark.atZoneNewResult());
+      check(benchmark.in, benchmark.zone, benchmark.atZonePreferred());
+    }
+  }
+
   /** Rules that no entry serves, which no {@code ZoneId} has, are asked for each row. */
   @Test
   void rulesThatAreNotServed() {
