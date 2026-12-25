@@ -53,7 +53,8 @@ read it before changing anything. The full plan, with every part's sheet, is Var
   that requires one named test case to fail by an assertion. The property and the fault names
   are no part of the API.
 - **Mutants.** `dev/mutants.sh` changes the scalar code one step at a time, with PIT, and lists the
-  changes that no test notices. Run it for the classes a change touches. A survivor gets a test,
+  changes that no test notices. Run it for the classes a change touches: on GitHub, by a dispatch
+  of `mutants.yml` on the pull request's branch, and link the run there. A survivor gets a test,
   or, if no input can show it, a reason in `dev/mutants.txt`. Look for the input first: five of the
   first reasons written there were wrong, and each time the input was a zone nobody had made up.
 - **The night.** `nightly.yml` runs `Sweep` over every form in the four settings of CI's rows, on
