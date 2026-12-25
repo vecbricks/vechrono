@@ -14,6 +14,7 @@ import static io.github.vecbricks.vechrono.InstantVectorTest.on;
 import static io.github.vecbricks.vechrono.InstantVectorTest.over;
 import static io.github.vecbricks.vechrono.InstantVectorTest.refused;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -57,7 +58,9 @@ class OfInstantTest {
   static Map<String, Executable> faultCatchers() {
     var catchers = new LinkedHashMap<String, Executable>();
     Map.<String, Executable>of(
-        "offsets.nineChanges", () -> new OfInstantTest().stepsUpToEightChanges(),
+        // The steps refuse a ninth change, so the call throws.
+        "offsets.nineChanges",
+        () -> assertDoesNotThrow(() -> new OfInstantTest().stepsUpToEightChanges()),
         "offsets.tableUncovered", () -> new OfInstantTest().tableFrom1900To2100(),
         "offsets.zoneKept", () -> new OfInstantTest().zonesInTurn())
         .forEach((fault, check) ->
