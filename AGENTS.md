@@ -47,6 +47,10 @@ read it before changing anything. The full plan, with every part's sheet, is Var
   `fault-<name>` that runs the tests tagged `fault` with `-Dvechrono.fault=<name>`, and a catcher
   that requires one named test case to fail by an assertion. The property and the fault names
   are no part of the API.
+- **Mutants.** `dev/mutants.sh` changes the scalar code one step at a time, with PIT, and lists the
+  changes that no test notices. Run it for the classes a change touches. A survivor gets a test,
+  or, if no input can show it, a reason in `dev/mutants.txt`. Look for the input first: five of the
+  first reasons written there were wrong, and each time the input was a zone nobody had made up.
 - `vfdlibm`'s `SKILLS.md` is the place to read about JMH, C2 and the Vector API (how to tell a
   boxed body from a vector one, which conversions lower at which width). Nothing of it is copied
   here; what a form teaches that is particular to this library is added to a `SKILLS.md` here.

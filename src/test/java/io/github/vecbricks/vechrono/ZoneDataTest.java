@@ -105,6 +105,19 @@ class ZoneDataTest {
         + " stored changes with equal offsets, " + compared + " lookups");
   }
 
+  /** The lookups answer on a refused entry too, so the other tests would not see a refusal. */
+  @Test
+  void everyMadeUpSetIsServed() {
+    ZoneFixtures.eachSet(ZoneFixtures.sets(), (set, wrong) -> {
+      ZoneData data = ZoneData.build(set.rules());
+      if (!data.served()) {
+        wrong.add(data.check().failure());
+      }
+    });
+    // The stored change, July of 2000, and 400 years of two.
+    assertEquals(802, ZoneData.build(ZoneFixtures.storedToNewYear()).size());
+  }
+
   /** What the build reports of itself, on changes made up here. */
   @Test
   void theCheckCounts() {
@@ -126,6 +139,12 @@ class ZoneDataTest {
     // The years' starts too, 401 and 402, and where the three rules' changes of one year begin
     // and end.
     assertEquals(2 * (changes + 401 + 2 * changes + 402 + 2 * 3), yearly.compared());
+
+    // A change to the offset already in force is neither, and only a refused entry has one.
+    ZoneData.Check repeated = ZoneData.build(ZoneFixtures.repeatedChange()).check();
+    assertTrue(repeated.failure().startsWith("a change's offset before"), repeated.failure());
+    assertEquals(400, repeated.gaps());
+    assertEquals(401, repeated.overlaps());
   }
 
   private static void aroundEachChangeBody() {
@@ -350,6 +369,8 @@ class ZoneDataTest {
     assertRefused(
         ZoneFixtures.brokenChain(), "a change's offset before is not the offset in force");
     assertRefused(ZoneFixtures.cyclePastTheLastYear(), "java.time threw DateTimeException");
+    assertRefused(ZoneFixtures.gapOverNewYear(), "java.time differs at local time");
+    assertRefused(ZoneFixtures.gapAtTheEndOfTheYear(), "a rule change outside its cycle at");
   }
 
   private static void assertRefused(ZoneRules rules, String reason) {
