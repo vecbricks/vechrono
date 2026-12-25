@@ -9,6 +9,7 @@
 package io.github.vecbricks.vechrono;
 
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.temporal.ChronoField;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
@@ -53,7 +54,7 @@ public final class InstantVector {
     this.valid = valid;
   }
 
-  private InstantVector(int length) {
+  InstantVector(int length) {
     this(new long[length], new long[length], null);
   }
 
@@ -154,6 +155,11 @@ public final class InstantVector {
   /** As {@link #getNano()}, into {@code result}. */
   public long[] getNano(long[] result) {
     return Rows.copy(nano, result);
+  }
+
+  /** Makes the valid rows those of {@code from}. */
+  void setValid(long[] from) {
+    valid = Rows.and(from, null, valid, length());
   }
 
   /** The array of the seconds itself, not a copy. */
@@ -286,6 +292,19 @@ public final class InstantVector {
     }
     result.valid = Rows.and(valid, null, result.valid, length());
     return result;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // In a zone
+
+  /** {@code Instant.atZone(zone)} of each row. */
+  public ZonedDateTimeVector atZone(ZoneId zone) {
+    return atZone(zone, new ZonedDateTimeVector(length()));
+  }
+
+  /** As {@link #atZone(ZoneId)}, into {@code result}, which takes the zone too. */
+  public ZonedDateTimeVector atZone(ZoneId zone, ZonedDateTimeVector result) {
+    return result.set(this, zone, zone.getRules());
   }
 
   // ---------------------------------------------------------------------------------------------

@@ -52,6 +52,7 @@ class PlantedFaultTest {
     CATCHERS.putAll(InstantVectorTest.faultCatchers());
     CATCHERS.putAll(LocalDateTimeVectorTest.faultCatchers());
     CATCHERS.putAll(OfInstantTest.faultCatchers());
+    CATCHERS.putAll(ZonedDateTimeVectorTest.faultCatchers());
   }
 
   /**

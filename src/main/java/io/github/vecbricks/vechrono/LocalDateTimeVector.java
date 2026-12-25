@@ -46,7 +46,7 @@ public final class LocalDateTimeVector {
     this.valid = valid;
   }
 
-  private LocalDateTimeVector(int length) {
+  LocalDateTimeVector(int length) {
     this(new long[length], new long[length], null);
   }
 
@@ -144,6 +144,18 @@ public final class LocalDateTimeVector {
   static LocalDateTimeVector ofInstant(
       InstantVector instant, ZoneRules rules, LocalDateTimeVector result) {
     Rows.requireLength("result", result.length(), instant.length());
+    toLocal(instant, rules, result.second, result.nano);
+    result.setValid(instant.validArray());
+    return result;
+  }
+
+  /**
+   * Writes the words of {@code LocalDateTime.ofInstant} for each valid row of {@code instant}.
+   *
+   * @throws java.time.DateTimeException before it writes, if a valid row's local time is past
+   *     {@code LocalDateTime.MIN} or {@code LocalDateTime.MAX}
+   */
+  static void toLocal(InstantVector instant, ZoneRules rules, long[] toSecond, long[] toNano) {
     long[] second = instant.secondArray();
     long[] nano = instant.nanoArray();
     long[] valid = instant.validArray();
@@ -156,10 +168,8 @@ public final class LocalDateTimeVector {
                 second[i], (int) nano[i], rules.getOffset(Instant.ofEpochSecond(second[i]))));
       }
       w.offsets.choose(rules, w.least, w.greatest);
-      w.offsets.toLocal(second, nano, valid, result.second, result.nano, w);
+      w.offsets.toLocal(second, nano, valid, toSecond, toNano, w);
     }
-    result.valid = Rows.and(valid, null, result.valid, result.length());
-    return result;
   }
 
   /**
@@ -200,6 +210,11 @@ public final class LocalDateTimeVector {
   /** As {@link #getNano()}, into {@code result}. */
   public long[] getNano(long[] result) {
     return Rows.copy(nano, result);
+  }
+
+  /** Makes the valid rows those of {@code from}. */
+  void setValid(long[] from) {
+    valid = Rows.and(from, null, valid, length());
   }
 
   /** The array of the seconds itself, not a copy. */
@@ -311,7 +326,7 @@ public final class LocalDateTimeVector {
 
   private LocalDateTimeVector finish(long[] nanoOfSecond, long[] from) {
     Rows.copy(nanoOfSecond, nano);
-    valid = Rows.and(from, null, valid, length());
+    setValid(from);
     return this;
   }
 }

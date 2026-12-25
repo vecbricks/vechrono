@@ -660,6 +660,26 @@
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=offsets.zoneKept</argLine>
             </configuration>
           </execution>
+          <execution>
+            <id>fault-zoned.offsetLost</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zoned.offsetLost</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-zoned.zoneKept</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zoned.zoneKept</argLine>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
     </plugins>

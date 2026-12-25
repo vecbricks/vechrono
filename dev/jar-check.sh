@@ -301,7 +301,7 @@ public final class Consumer {
   /** The types the library offers. A public class that is not here must be added, on purpose. */
   private static final Set<String> OFFERED = Set.of("InstantVector", "LocalDateTimeVector",
       "LocalSteps", "Resolve", "VChrono", "ZoneData", "ZoneData$Check", "ZoneSteps",
-      "ZoneSteps$Unit", "ZoneTable", "Zones");
+      "ZoneSteps$Unit", "ZoneTable", "ZonedDateTimeVector", "Zones");
 
   /** Every 6 hours through 2025, so that the changes of the year are among them. */
   private static final long START = 1_735_689_600L;
