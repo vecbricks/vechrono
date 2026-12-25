@@ -60,7 +60,7 @@ final class Rows {
     final ZoneInstants instants = new ZoneInstants();
 
     /** The arrays of a call, and what its loop is to run over: they, up to a row, or buffers. */
-    private final long[][] arrays = new long[5][];
+    final long[][] arrays = new long[5][];
     final long[][] words = new long[5][];
     int end;
 

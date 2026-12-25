@@ -102,3 +102,8 @@ InstantVector.wrap ConditionalsBoundary | boolean outside = w.least < MIN_SECOND
 InstantVector.wrap ConditionalsBoundary | boolean outside = w.least < MIN_SECOND || w.greatest > MAX_SECOND;
 InstantVector.wrap ConditionalsBoundary | if (outside || w.least < 0 || w.greatest > 999_999_999) {
 InstantVector.wrap ConditionalsBoundary | if (outside || w.least < 0 || w.greatest > 999_999_999) {
+
+# The last run of a loop, over the rows after the last whole vector. With no such rows it copies
+# nothing and takes one vector more; and the third buffer it fills is one that the loop writes.
+Rows.again ConditionalsBoundary | if (first && from < length) {
+Rows.again ConditionalsBoundary | for (int i = 0; i < 3; i++) {
