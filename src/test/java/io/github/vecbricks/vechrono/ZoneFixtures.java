@@ -65,6 +65,12 @@ final class ZoneFixtures {
     return yearly(MARCH, JUNE, OCTOBER);
   }
 
+  /** A change at the first second of each year, which is where a cycle of the rules starts. */
+  static ZoneRules newYearRules() {
+    return yearly(rule(Month.JANUARY, 1, null, 0, STD, DST),
+        rule(Month.OCTOBER, -1, DayOfWeek.SUNDAY, 3, DST, STD));
+  }
+
   /** The standard offset changes and the wall offset does not: not fixed, and no change. */
   static ZoneRules standardOnly() {
     ZoneOffset two = ZoneOffset.ofHours(2);
@@ -152,6 +158,7 @@ final class ZoneFixtures {
   static List<RuleSet> sets() {
     var sets = new ArrayList<>(Inputs.sets());
     sets.add(new RuleSet(sets.size(), "made-up/three-rules", threeRules(), List.of()));
+    sets.add(new RuleSet(sets.size(), "made-up/new-year-rules", newYearRules(), List.of()));
     sets.add(new RuleSet(sets.size(), "made-up/standard-only", standardOnly(), List.of()));
     sets.add(new RuleSet(sets.size(), "made-up/far-change", farChange(), List.of()));
     return sets;
