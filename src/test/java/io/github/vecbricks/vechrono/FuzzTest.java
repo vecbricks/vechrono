@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -76,17 +77,23 @@ class FuzzTest {
   /** The options that a mismatch's line starts with are enough to see it again. */
   @Test
   void aCaseIsReplayed() throws IOException {
-    Consumer<long[]> wrong = results -> results[7]++;
+    Consumer<long[]> wrong = results -> results[results.length - 1]++;
     List<String> lines = run(1, wrong, "--seed", "-5", "--cases", "20", "--species", "128");
     var found = lines.stream().filter(line -> line.startsWith("--seed")).toList();
-    assertEquals(20, found.size());
+    // Each part of each case is wrong, and hides no other: 4 of the forms at the least, 8 methods.
+    assertTrue(found.size() >= 20 * 10, () -> found.size() + " lines");
     boolean rules = false;
     for (String line : found) {
-      List<String> again = run(1, wrong, line.substring(0, line.indexOf(':')).split(" "));
-      assertTrue(again.get(1).startsWith(line), () -> again.get(1) + "\n" + line);
-      rules |= again.get(1).contains(", then [");
+      rules |= replayed(wrong, line).contains(", then [");
     }
     assertTrue(rules, "no rules of a zone made up");
+  }
+
+  /** The line that the options at the start of {@code line} give again, with what it has more. */
+  private static String replayed(Consumer<long[]> tamper, String line) throws IOException {
+    List<String> again = run(1, tamper, line.substring(0, line.indexOf(':')).split(" "));
+    return again.stream().filter(l -> l.startsWith(line)).findFirst()
+        .orElseGet(() -> fail(line + "\nis not in\n" + String.join("\n", again)));
   }
 
   /** The arrays have lengths of their own; all the rest is 64 lanes. */
@@ -104,9 +111,21 @@ class FuzzTest {
         .filter(l -> l.startsWith("--seed") && l.contains(part) && !l.contains(Fuzz.MADE_UP))
         .findFirst().orElseGet(() -> fail("no mismatch of " + part + " in " + lines));
     if (replays) {
-      List<String> again = run(1, tamper, line.substring(0, line.indexOf(':')).split(" "));
-      assertTrue(again.get(1).startsWith(line), () -> again.get(1) + "\n" + line);
+      replayed(tamper, line);
     }
+  }
+
+  /** The types over arrays have one width in a JVM, so a case of theirs at another is refused. */
+  @Test
+  void anArrayIsNotReplayedAtAnotherWidth() throws IOException {
+    assumeTrue(Rows.LANES > 2, "a JVM of 128 bits");
+    String[] other = {"--seed", "1", "--case", "3", "--species", "128"};
+    String message = assertThrows(IllegalArgumentException.class,
+        () -> Fuzz.run(System.out, results -> {}, other)).getMessage();
+    assertTrue(message.contains("start it with -XX:MaxVectorSize=16"), message);
+    var forms = Stream.concat(Stream.of(other), Stream.of("--part", "forms"));
+    List<String> lines = run(0, results -> {}, forms.toArray(String[]::new));
+    assertTrue(lines.getFirst().contains(" -XX:MaxVectorSize="), lines.getFirst());
   }
 
   /** Faults that no other part of a case meets first, and what a mismatch of each names. */
@@ -154,7 +173,8 @@ class FuzzTest {
   void refusals() {
     for (String[] args : new String[][] {{}, {"--seed", "1"}, {"--cases", "1"}, {"--seed"},
         {"--seed", "1", "--form", "table"}, {"--seed", "x", "--cases", "1"},
-        {"--seed", "1", "--cases", "1", "--species", "64"}}) {
+        {"--seed", "1", "--cases", "1", "--species", "64"},
+        {"--seed", "1", "--cases", "1", "--part", "all"}}) {
       assertThrows(IllegalArgumentException.class,
           () -> Fuzz.run(System.out, results -> {}, args));
     }

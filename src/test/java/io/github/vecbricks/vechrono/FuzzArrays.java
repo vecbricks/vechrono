@@ -88,28 +88,35 @@ final class FuzzArrays {
     this.counts = counts;
   }
 
-  void run() {
-    List<Runnable> methods = List.of(this::instantOfEpochSecond, this::wraps, this::sums,
-        this::localOfEpochSecond, this::ofInstant, () -> atZone(false), () -> atZone(true),
-        this::toEpochSecond);
-    for (Runnable method : methods) {
-      // The thread keeps its last zone. Another one first, so that what it leaves behind is a
-      // part of the case, and the case alone shows it too.
-      var sets = Inputs.sets();
-      LocalDateTimeVector.ofInstant(InstantVector.wrap(new long[1], new long[1]),
-          ZoneId.of(sets.get(random.nextInt(sets.size())).id()));
-      length = switch (random.nextInt(4)) {
-        case 0 -> random.nextInt(4);
-        case 1 -> random.nextInt(4 * Long.SIZE / Long.BYTES + 1);
-        case 2 -> 64 * random.nextInt(1, 3) + random.nextInt(-1, 2);
-        default -> random.nextInt(200);
-      };
-      valid = bitmap();
-      method.run();
+  /** The number of values that {@link #run} takes. */
+  static final int METHODS = 8;
+
+  void run(int method) {
+    // The thread keeps its last zone. Another one first, so that what it leaves behind is a part of
+    // the case, and the case alone shows it too.
+    var sets = Inputs.sets();
+    LocalDateTimeVector.ofInstant(InstantVector.wrap(new long[1], new long[1]),
+        ZoneId.of(sets.get(random.nextInt(sets.size())).id()));
+    length = switch (random.nextInt(4)) {
+      case 0 -> random.nextInt(4);
+      case 1 -> random.nextInt(4 * Long.SIZE / Long.BYTES + 1);
+      case 2 -> 64 * random.nextInt(1, 3) + random.nextInt(-1, 2);
+      default -> random.nextInt(200);
+    };
+    valid = bitmap();
+    switch (method) {
+      case 0 -> instantOfEpochSecond();
+      case 1 -> wraps();
+      case 2 -> sums();
+      case 3 -> localOfEpochSecond();
+      case 4 -> ofInstant();
+      case 5 -> atZone(false);
+      case 6 -> atZone(true);
+      default -> toEpochSecond();
+      // ZonedDateTimeVector.ofLocal goes here, with offsets from the zone, from none and past 18
+      // hours; withEarlierOffsetAtOverlap and withLaterOffsetAtOverlap go to convert(), which has a
+      // ZonedDateTimeVector of the zone.
     }
-    // ZonedDateTimeVector.ofLocal goes here, with offsets from the zone, from none and past 18
-    // hours; withEarlierOffsetAtOverlap and withLaterOffsetAtOverlap go to convert(), which has a
-    // ZonedDateTimeVector of the zone.
   }
 
   /** Null, or a bitmap with any bits past the last row, and at times a long that no row needs. */
@@ -222,13 +229,22 @@ final class FuzzArrays {
         lanes.first()[i] = junk();
         lanes.second()[i] = junk();
       } else if (!changes.isEmpty() && random.nextInt(4) == 0) {
-        var change = changes.get(random.nextInt(changes.size()));
+        var change = random.nextBoolean() ? changes.get(random.nextInt(changes.size()))
+            : yearly(changes.getLast());
         var side = random.nextBoolean() ? change.getDateTimeBefore() : change.getDateTimeAfter();
         lanes.first()[i] = random.nextInt(-2, 3)
             + (local ? side.toEpochSecond(ZoneOffset.UTC) : change.toEpochSecond());
       }
     }
     return lanes;
+  }
+
+  /** A change that the rules make in a year from that of the last stored one, or that one. */
+  private ZoneOffsetTransition yearly(ZoneOffsetTransition last) {
+    var yearly = rules.getTransitionRules();
+    int later = random.nextBoolean() ? random.nextInt(3) : (int) Fuzz.span(random, 1, 10_000);
+    return yearly.isEmpty() ? last : yearly.get(random.nextInt(yearly.size()))
+        .createTransition(last.getDateTimeBefore().getYear() + later);
   }
 
   /** An object over arrays used before, whose bitmap is all 0 until {@code wrap} has checked it. */
@@ -284,21 +300,28 @@ final class FuzzArrays {
     }
     System.arraycopy(in.first(), 0, to.secondArray(), 0, length);
     System.arraycopy(in.second(), 0, to.nanoArray(), 0, length);
-    long[] own = valid == null ? null : to.validArray();
-    if (own != null) {
-      System.arraycopy(valid, 0, own, 0, own.length);
+    if (valid != null && to.validArray() != null) {
+      System.arraycopy(valid, 0, to.validArray(), 0, to.validArray().length);
+      valid = to.validArray();
     }
-    return new long[][] {to.secondArray(), to.nanoArray(), own == null ? valid : own};
+    return new long[][] {to.secondArray(), to.nanoArray(), valid};
   }
 
   /** Seconds of a type that ends at {@code min} and {@code max}; some are past them. */
   private long[] seconds(long min, long max) {
-    return longs(valid, () -> signed(max / 2), () -> nearEnd(min, max, true));
+    return longs(valid, () -> signed(max / 2), () -> random.nextInt(4) > 0
+        ? nearEnd(min, max, true) : random.nextBoolean() ? Long.MIN_VALUE : Long.MAX_VALUE);
+  }
+
+  /** The longs beside a nanosecond's range, one whose int is in it, or any. */
+  private long badNano() {
+    long[] beside = {-1, SECOND, (1L << 32) + nano(), junk()};
+    return beside[random.nextInt(beside.length)];
   }
 
   private void instantOfEpochSecond() {
     long[] s = seconds(INSTANT_MIN, INSTANT_MAX);
-    long[] n = longs(valid, this::anyNanos, random::nextLong);
+    long[] n = longs(valid, this::anyNanos, this::junk);
     // An adjustment is another word than the nanosecond, so the two share no array.
     hold("InstantVector.ofEpochSecond", valid, null, instantResult(null, s, n.clone()),
         to -> valid == null
@@ -309,9 +332,9 @@ final class FuzzArrays {
   }
 
   private void wraps() {
-    long[] n = longs(valid, this::nano, random::nextLong);
+    long[] n = longs(valid, this::nano, this::badNano);
     long[] s = seconds(INSTANT_MIN, INSTANT_MAX);
-    var instants = hold("InstantVector.wrap", valid, null, (InstantVector) null,
+    var instants = hold(true, "InstantVector.wrap", valid, null, (InstantVector) null,
         none -> valid == null ? InstantVector.wrap(s, n) : InstantVector.wrap(s, n, valid),
         i -> words(Instant.ofEpochSecond(s[i], nanoOfSecond(n[i]))), s, n);
     if (instants != null) {
@@ -320,7 +343,7 @@ final class FuzzArrays {
       getter("InstantVector.getNano", n, instants.getNano(), instants.getNano(new long[length]));
     }
     long[] l = seconds(LOCAL_MIN, LOCAL_MAX);
-    var locals = hold("LocalDateTimeVector.wrap", valid, null, (LocalDateTimeVector) null,
+    var locals = hold(true, "LocalDateTimeVector.wrap", valid, null, (LocalDateTimeVector) null,
         none -> valid == null
             ? LocalDateTimeVector.wrap(l, n) : LocalDateTimeVector.wrap(l, n, valid),
         i -> words(LocalDateTime.ofEpochSecond(l[i], nanoOfSecond(n[i]), ZoneOffset.UTC)), l, n);
@@ -337,14 +360,14 @@ final class FuzzArrays {
     boolean nanos = random.nextBoolean();
     LongSupplier usual = nanos ? this::anyNanos : () -> signed(INSTANT_MAX / 2);
     String form = nanos ? "InstantVector.plusNanos" : "InstantVector.plusSeconds";
-    long one = random.nextInt(8) == 0 ? random.nextLong() : usual.getAsLong();
+    long one = random.nextInt(8) == 0 ? junk() : usual.getAsLong();
     hold(form + " " + one, in.validArray(), null, instantResult(in, s, n),
         to -> nanos ? to == null ? in.plusNanos(one) : in.plusNanos(one, to)
             : to == null ? in.plusSeconds(one) : in.plusSeconds(one, to),
         i -> sum(s[i], n[i], one, nanos), s, n);
     // The receiver may now be the first sum.
     long[] b = bitmap();
-    long[] d = longs(b, usual, random::nextLong);
+    long[] d = longs(b, usual, this::junk);
     hold(form + " of an array", in.validArray(), b, instantResult(in, s, n),
         to -> {
           if (b == null) {
@@ -373,13 +396,13 @@ final class FuzzArrays {
       return LongStream.generate(one::getTotalSeconds).limit(length).toArray();
     }
     return longs(valid, () -> Fuzz.offset(random).getTotalSeconds(),
-        () -> random.nextBoolean() ? random.nextLong()
+        () -> random.nextBoolean() ? junk() : random.nextBoolean() ? 1L << 32
             : (MOST_OFFSET + 1L) * (random.nextBoolean() ? 1 : -1));
   }
 
   private void localOfEpochSecond() {
     long[] s = seconds(LOCAL_MIN, LOCAL_MAX);
-    long[] n = longs(valid, this::nano, random::nextLong);
+    long[] n = longs(valid, this::nano, this::badNano);
     ZoneOffset one = oneOffset();
     long[] o = offsets(valid, one);
     hold("LocalDateTimeVector.ofEpochSecond at " + one, valid, null, localResult(s, n),
@@ -397,10 +420,7 @@ final class FuzzArrays {
               : to == null ? LocalDateTimeVector.ofEpochSecond(s, n, one, valid)
                   : LocalDateTimeVector.ofEpochSecond(s, n, one, valid, to);
         },
-        i -> {
-          ZoneOffset offset = offset(o[i]);
-          return words(LocalDateTime.ofEpochSecond(s[i], nanoOfSecond(n[i]), offset));
-        }, s, n, o);
+        i -> words(LocalDateTime.ofEpochSecond(s[i], nanoOfSecond(n[i]), offset(o[i]))), s, n, o);
   }
 
   private void toEpochSecond() {
@@ -427,14 +447,10 @@ final class FuzzArrays {
     var in = InstantVector.wrap(s, n, valid);
     var got = hold("LocalDateTimeVector.ofInstant, " + name, valid, null,
         localResult(s, n),
-        to -> {
-          if (zone == null) {
-            return LocalDateTimeVector.ofInstant(
-                in, rules, to == null ? new LocalDateTimeVector(length) : to);
-          }
-          return to == null ? LocalDateTimeVector.ofInstant(in, zone)
-              : LocalDateTimeVector.ofInstant(in, zone, to);
-        },
+        to -> zone == null ? LocalDateTimeVector.ofInstant(
+                in, rules, to == null ? new LocalDateTimeVector(length) : to)
+            : to == null ? LocalDateTimeVector.ofInstant(in, zone)
+                : LocalDateTimeVector.ofInstant(in, zone, to),
         i -> words(local(Instant.ofEpochSecond(s[i], n[i]))), s, n);
     if (got != null) {
       count(Rows.workspace().offsets.form());
@@ -568,17 +584,24 @@ final class FuzzArrays {
     }
   }
 
+  private <T> T hold(String form, long[] a, long[] b, T to, UnaryOperator<T> call,
+      IntFunction<long[]> scalar, long[]... inputs) {
+    return hold(false, form, a, b, to, call, scalar, inputs);
+  }
+
   /**
    * Makes a call and holds it to {@code java.time}'s on each row that both bitmaps have: to the
    * exception of the first row that throws, with nothing written, or to the words of every row. The
-   * inputs stay as they are, but for an array that is the result's too.
+   * inputs stay as they are, but for an array that {@code to} had before the call: a result takes
+   * no other array of an input.
    *
+   * @param wraps whether the result is to be over the inputs themselves, as {@code wrap}'s is
    * @param to the result to write into, or null
    * @param scalar the words that {@code java.time} gives a row
    * @param inputs the arrays that the call reads, without the bitmaps
    * @return the result, or null if the call was to throw and did
    */
-  private <T> T hold(String form, long[] a, long[] b, T to, UnaryOperator<T> call,
+  private <T> T hold(boolean wraps, String form, long[] a, long[] b, T to, UnaryOperator<T> call,
       IntFunction<long[]> scalar, long[]... inputs) {
     // All of java.time's answers first, since the call may write over its inputs.
     var want = new long[length][];
@@ -596,7 +619,8 @@ final class FuzzArrays {
     }
     long[][] before = copies(inputs);
     long[][] bitmaps = copies(a, b);
-    long[][] old = to == null ? null : copies(arrays(to));
+    long[][] own = to == null ? new long[0][] : arrays(to);
+    long[][] old = copies(own);
     T got = null;
     RuntimeException thrown = null;
     try {
@@ -626,11 +650,16 @@ final class FuzzArrays {
       throw new Fuzz.Mismatch(form + ": the result is not the one that was given", 0);
     }
     long[][] words = arrays(got);
+    if (wraps ? words[0] != a || words[1] != inputs[0] || words[2] != inputs[1]
+        : Arrays.stream(words).anyMatch(w -> w != null && !isIn(w, own)
+            && (w == a || w == b || isIn(w, inputs)))) {
+      throw new Fuzz.Mismatch(form + (wraps ? ": the result is not over the arrays"
+          : ": the result has taken an array of an input"), 0);
+    }
     // wrap keeps the caller's bitmap, and a plain array has none.
-    boolean noBitmap = got instanceof long[] || to == null && a != null && words[0] == a;
-    rows(form, before, want, words, !noBitmap);
-    unchanged(form, before, inputs, words);
-    unchanged(form, bitmaps, new long[][] {a, b}, words);
+    rows(form, before, want, words, !wraps && !(got instanceof long[]));
+    unchanged(form, before, inputs, own);
+    unchanged(form, bitmaps, new long[][] {a, b}, own);
     return got;
   }
 
@@ -662,11 +691,14 @@ final class FuzzArrays {
     count("rows of arrays", valid.length);
   }
 
-  /** An input stays as it was, unless it is one of the arrays of the result. */
+  private static boolean isIn(long[] array, long[][] arrays) {
+    return Arrays.stream(arrays).anyMatch(other -> other == array);
+  }
+
+  /** An input stays as it was, unless it was one of the arrays of the result to write into. */
   private static void unchanged(String form, long[][] was, long[][] is, long[]... result) {
     for (int k = 0; k < was.length; k++) {
-      long[] now = is[k];
-      if (!Arrays.equals(was[k], now) && Arrays.stream(result).noneMatch(word -> word == now)) {
+      if (!Arrays.equals(was[k], is[k]) && !isIn(is[k], result)) {
         throw new Fuzz.Mismatch(form + ": the call wrote to an input", 0);
       }
     }
