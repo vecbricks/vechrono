@@ -338,7 +338,7 @@ final class Mutants {
   private static void tests() {
     var request = LauncherDiscoveryRequestBuilder.request()
         .selectors(selectClasspathRoots(Set.of(TESTS)))
-        .filters(ClassNameFilter.includeClassNamePatterns(".*Test"), TagFilter.excludeTags("fault"))
+        .filters(ClassNameFilter.includeClassNamePatterns(".*Test"), TagFilter.excludeTags("fault", "alone"))
         .build();
     var passed = new int[1];
     LauncherFactory.create().execute(request, new TestExecutionListener() {

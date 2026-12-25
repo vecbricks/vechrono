@@ -20,9 +20,6 @@ final class ToLocal {
   private static final boolean GT_FOR_GE = Faults.is("toLocal.gtForGe");
   private static final boolean NO_MASK_OFF_BY_ONE = Faults.is("toLocal.noMaskOffByOne");
 
-  private static final VectorOperators.Comparison REACHED =
-      GT_FOR_GE ? VectorOperators.GT : VectorOperators.GE;
-
   static final boolean X86 =
       Set.of("amd64", "x86_64").contains(System.getProperty("os.arch"));
 
@@ -48,18 +45,19 @@ final class ToLocal {
    * rising. A masked add of the difference gives the same lanes and is slower.
    */
   static LongVector maskedOffset(LongVector x, ZoneSteps s) {
+    var reached = GT_FOR_GE ? VectorOperators.GT : VectorOperators.GE;
     LongVector offset = x.broadcast(s.base);
     if (s.count() > 0) {
-      offset = offset.blend(s.after0, x.compare(REACHED, s.at0));
-      offset = offset.blend(s.after1, x.compare(REACHED, s.at1));
+      offset = offset.blend(s.after0, x.compare(reached, s.at0));
+      offset = offset.blend(s.after1, x.compare(reached, s.at1));
     }
     if (s.count() == 8) {
-      offset = offset.blend(s.after2, x.compare(REACHED, s.at2));
-      offset = offset.blend(s.after3, x.compare(REACHED, s.at3));
-      offset = offset.blend(s.after4, x.compare(REACHED, s.at4));
-      offset = offset.blend(s.after5, x.compare(REACHED, s.at5));
-      offset = offset.blend(s.after6, x.compare(REACHED, s.at6));
-      offset = offset.blend(s.after7, x.compare(REACHED, s.at7));
+      offset = offset.blend(s.after2, x.compare(reached, s.at2));
+      offset = offset.blend(s.after3, x.compare(reached, s.at3));
+      offset = offset.blend(s.after4, x.compare(reached, s.at4));
+      offset = offset.blend(s.after5, x.compare(reached, s.at5));
+      offset = offset.blend(s.after6, x.compare(reached, s.at6));
+      offset = offset.blend(s.after7, x.compare(reached, s.at7));
     }
     return offset;
   }

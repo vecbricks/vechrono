@@ -73,7 +73,7 @@ java -cp "$jars" org.pitest.mutationtest.commandline.MutationCoverageReport \
   --classPath "$PWD/target/test-classes,$PWD/target/classes,${jars//:/,}" \
   --mutableCodePaths "$PWD/target/classes" --sourceDirs src/main/java \
   --targetClasses "$(IFS=,; echo "${targets[*]}")" --targetTests "$PACKAGE.*Test" \
-  --excludedGroups fault --mutationUnitSize 1 --threads "$threads" --argLine "${jvm[*]}" \
+  --excludedGroups fault,alone --mutationUnitSize 1 --threads "$threads" --argLine "${jvm[*]}" \
   --features +EXPORT --outputFormats XML --timestampedReports false --reportDir "$OUT" \
   --timeoutConst 20000 --verbosity NO_SPINNER > "$OUT/log" 2>&1 \
   || { tail -20 "$OUT/log" >&2; exit 1; }
