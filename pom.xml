@@ -257,6 +257,7 @@
               <failIfNoTests>true</failIfNoTests>
               <excludes combine.children="append">
                 <exclude>**/ToInstantTest.java</exclude>
+                <exclude>**/OfLocalTest.java</exclude>
               </excludes>
             </configuration>
           </execution>
@@ -269,6 +270,19 @@
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/ToInstantTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <!-- OfLocalTest has the same loops. -->
+          <execution>
+            <id>alone-ofLocal</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/OfLocalTest.java</include>
               </includes>
             </configuration>
           </execution>
@@ -715,6 +729,16 @@
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=instants.nineChanges</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-localSteps.gapLeftAtEnd</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=localSteps.gapLeftAtEnd</argLine>
             </configuration>
           </execution>
         </executions>

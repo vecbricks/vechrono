@@ -50,8 +50,8 @@ import org.junit.jupiter.api.function.Executable;
 class LocalAtZoneTest {
 
   private static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
-  private static final long MIN = LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC);
-  private static final long MAX = LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC);
+  static final long MIN = LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC);
+  static final long MAX = LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC);
 
   static Map<String, Executable> faultCatchers() {
     return Map.<String, Executable>of(
@@ -63,11 +63,11 @@ class LocalAtZoneTest {
             e -> () -> PlantedFaultTest.assertCaught(e.getKey(), e.getValue())));
   }
 
-  private static LocalDateTime local(long second, long nano) {
+  static LocalDateTime local(long second, long nano) {
     return LocalDateTime.ofEpochSecond(second, (int) nano, ZoneOffset.UTC);
   }
 
-  private static LocalDateTimeVector over(long[] second, long[] valid) {
+  static LocalDateTimeVector over(long[] second, long[] valid) {
     return LocalDateTimeVector.wrap(second, new long[second.length], valid);
   }
 
@@ -90,7 +90,7 @@ class LocalAtZoneTest {
   }
 
   /** The local seconds at both sides of a change, and those beside them. */
-  private static List<Long> beside(ZoneOffsetTransition change) {
+  static List<Long> beside(ZoneOffsetTransition change) {
     var seconds = new ArrayList<Long>();
     for (LocalDateTime side : List.of(change.getDateTimeBefore(), change.getDateTimeAfter())) {
       for (int by = -1; by <= 1; by++) {
@@ -218,9 +218,8 @@ class LocalAtZoneTest {
     assertEquals(local.toEpochSecond(offset), got.secondArray()[i], "row " + i);
   }
 
-  /** A local time that a gap moves past the next change keeps the offset of the gap's end. */
-  @Test
-  void aChangeSoonAfterAGap() {
+  /** Six times a gap, another three hours later, and an overlap the same day. */
+  static List<ZoneOffsetTransition> changesSoonAfterGaps() {
     var changes = new ArrayList<ZoneOffsetTransition>();
     for (int i = 0; i < 6; i++) {
       ZoneOffset base = ZoneOffset.ofHours(-i);
@@ -231,6 +230,13 @@ class LocalAtZoneTest {
       changes.add(ZoneOffsetTransition.of(day.plusHours(3), two, three));
       changes.add(ZoneOffsetTransition.of(day.plusHours(20), three, ZoneOffset.ofHours(-1 - i)));
     }
+    return changes;
+  }
+
+  /** A local time that a gap moves past the next change keeps the offset of the gap's end. */
+  @Test
+  void aChangeSoonAfterAGap() {
+    List<ZoneOffsetTransition> changes = changesSoonAfterGaps();
     var rules = ZoneRules.of(ZoneOffset.UTC, ZoneOffset.UTC, List.of(), changes, List.of());
     for (int count : new int[] {2, 8, 18}) {
       long[] second = changes.subList(0, count).stream().flatMap(c -> beside(c).stream())
@@ -258,7 +264,7 @@ class LocalAtZoneTest {
   }
 
   /** The rules of a gap on a day of each December, at the day's end if {@code time} is null. */
-  private static ZoneRules yearEndGap(
+  static ZoneRules yearEndGap(
       int day, LocalTime time, ZoneOffset before, ZoneOffset after) {
     boolean endOfDay = time == null;
     // java.time reads the yearly rules only after a change that is stored.

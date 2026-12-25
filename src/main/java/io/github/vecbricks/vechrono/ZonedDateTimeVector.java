@@ -18,8 +18,8 @@ import java.time.zone.ZoneRules;
  *
  * <p>Results, bitmaps and exceptions are as in {@link InstantVector}. A result takes the zone of
  * the call, whatever zone it had. {@link InstantVector#atZone(ZoneId)} and {@link
- * LocalDateTimeVector#atZone(ZoneId)} make one. There is no {@code wrap}, since a caller's offsets
- * might not be the zone's.
+ * LocalDateTimeVector#atZone(ZoneId)} make one, and so does {@link #ofLocal(LocalDateTimeVector,
+ * ZoneId, long[])}. There is no {@code wrap}, since a caller's offsets might not be the zone's.
  */
 public final class ZonedDateTimeVector {
 
@@ -56,9 +56,43 @@ public final class ZonedDateTimeVector {
 
   /** The local times in a zone. */
   ZonedDateTimeVector set(LocalDateTimeVector local, ZoneId of, ZoneRules rules) {
+    return set(local, of, rules, null);
+  }
+
+  /** The local times in a zone, with the offsets they prefer in an overlap, or null. */
+  ZonedDateTimeVector set(
+      LocalDateTimeVector local, ZoneId of, ZoneRules rules, long[] preferredOffset) {
     Rows.requireLength("result", length(), local.length());
-    local.atZone(rules, second, nano, offset);
+    if (preferredOffset != null) {
+      Rows.requireLength("preferredOffset", preferredOffset.length, local.length());
+    }
+    local.atZone(rules, preferredOffset, second, nano, offset);
     return finish(local.validArray(), of);
+  }
+
+  /**
+   * {@code ZonedDateTime.ofLocal(local, zone, preferredOffset)} of each row, with the offset in
+   * seconds. In an overlap a row takes the offset it prefers if that is one of the two, else the
+   * earlier one. Elsewhere the zone alone decides, as {@link LocalDateTimeVector#atZone(ZoneId)}
+   * does.
+   *
+   * @param preferredOffset an offset a row, or null for none, which is {@code atZone}. A row
+   *     without a preference may give any offset that is not one of the two
+   * @throws java.time.DateTimeException if a valid row prefers an offset that no {@code ZoneOffset}
+   *     holds, as {@code ZoneOffset.ofTotalSeconds} does, or as {@code atZone} does
+   */
+  public static ZonedDateTimeVector ofLocal(
+      LocalDateTimeVector local, ZoneId zone, long[] preferredOffset) {
+    return ofLocal(local, zone, preferredOffset, new ZonedDateTimeVector(local.length()));
+  }
+
+  /**
+   * As {@link #ofLocal(LocalDateTimeVector, ZoneId, long[])}, into {@code result}, which takes the
+   * zone too. {@code preferredOffset} may be its {@link #offsetArray()}.
+   */
+  public static ZonedDateTimeVector ofLocal(LocalDateTimeVector local, ZoneId zone,
+      long[] preferredOffset, ZonedDateTimeVector result) {
+    return result.set(local, zone, zone.getRules(), preferredOffset);
   }
 
   private ZonedDateTimeVector finish(long[] from, ZoneId of) {

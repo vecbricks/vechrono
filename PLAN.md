@@ -123,7 +123,9 @@ seconds, the nanoseconds of the second, and a bitmap of the valid rows. All arra
 `ZoneOffset` or a `long[]` of seconds; one outside 18 hours either way throws `DateTimeException`,
 as `ZoneOffset.ofTotalSeconds` does. A null `preferredOffset` means the earlier offset, as in
 `java.time`. A nanosecond adjustment may be any `long`; a nanosecond of the second may not. Each
-method that takes arrays has an overload with a bitmap of their valid rows after them.
+method that takes arrays has an overload with a bitmap of their valid rows after them, but for
+`ofLocal`, whose valid rows are those of `local`. Its `preferredOffset` is a `long[]` or null, and
+has no `ZoneOffset` overload, since a null would fit both.
 
 **The result.** Each method has two forms. The first creates its result, as `java.time` does, so
 scalar code ports line for line. The second takes the result to write into as its last argument
@@ -140,7 +142,9 @@ and returns it.
   and for a zone other than the last call's, whose entry is looked up. A workspace for each thread holds the numbers of
   the steps, the table's scratch, the last zone with its entry, and a buffer of one vector for each
   word. The rows after the last whole vector go through that buffer, so there is no scalar tail and
-  no mask. An object that gets its first bitmap allocates it once and keeps it.
+  no mask. An object that gets its first bitmap allocates it once and keeps it. On x86 with vectors
+  of 128 bits `ofLocal` does allocate, as `toInstantKept` does: with 8 steps, and with fewer once a
+  loop of 8 has run.
 
 **Rows that are not valid.** The bitmap has one bit a row, the lowest bit of the first `long` first,
 and at least `(length + 63) / 64` longs. Bits past the last row are ignored in an input and 0 in a

@@ -30,6 +30,8 @@ final class ZoneInstants {
   private ZoneData zone;
   private Form form;
   private final LocalSteps steps = new LocalSteps();
+  /** The steps for the offsets of {@link #ofLocal}, whose instants take the ones above. */
+  private final LocalSteps offsetSteps = new LocalSteps();
   private final long[] args = new long[LocalSteps.NUMBERS];
   private final long[] widest = new long[LocalSteps.WIDEST];
 
@@ -37,13 +39,19 @@ final class ZoneInstants {
    * Prepares for the local times from {@code least} to {@code greatest}, which are not crossed.
    *
    * @param entry the entry of {@code of}
+   * @param preferred whether for {@link #ofLocal}, and not for {@link #atZone}
    */
-  void choose(ZoneData entry, ZoneRules of, long least, long greatest) {
+  void choose(
+      ZoneData entry, ZoneRules of, boolean preferred, long least, long greatest) {
     zone = entry;
     rules = of;
     int changes = zone.served() ? zone.localChanges(least, greatest) : ZoneData.MANY;
     if (changes <= MOST_CHANGES) {
-      steps.fill(zone, Resolve.GAP_END, least, greatest, ZoneSteps.stepsFor(changes), args, widest);
+      steps.fill(zone, preferred ? Resolve.KEPT : Resolve.GAP_END, least, greatest,
+          ZoneSteps.stepsFor(changes), args, widest);
+      if (preferred) {
+        offsetSteps.fillOffsets(steps, args);
+      }
       form = Form.STEPS;
     } else {
       form = Form.ROWS;
@@ -83,6 +91,56 @@ final class ZoneInstants {
     }
   }
 
+  /**
+   * As {@link #atZone}, for {@code ZonedDateTime.ofLocal} with the offsets of {@code preferred},
+   * which may be {@code toOffset}.
+   */
+  void ofLocal(long[] second, long[] nano, long[] preferred, long[] valid, long[] toSecond,
+      long[] toNano, long[] toOffset, Rows.Workspace w) {
+    if (form == Form.ROWS) {
+      for (int i = 0; i < second.length; i++) {
+        if (Rows.isValid(valid, i)) {
+          long local = second[i];
+          long offset = preferred[i];
+          boolean later = isLaterOffset(local, offset);
+          toOffset[i] = later ? offset : offsetOf(local);
+          toSecond[i] = later ? local - offset : instantOf(local);
+        }
+      }
+    } else {
+      // The offsets first, while both inputs are there. The second loop prefers the offsets just
+      // found, not the caller's, which they may have replaced: in an overlap they are the choice
+      // made, and elsewhere no offset is read.
+      kept(second, preferred, offsetSteps, toOffset, w);
+      for (int i = 0; i < second.length; i++) {
+        toOffset[i] = second[i] - toOffset[i];
+      }
+      kept(second, toOffset, steps, toSecond, w);
+    }
+    Rows.copy(nano, toNano);
+  }
+
+  /** Each local time less its offset by {@code by}. Both loops run here, so C2 has one copy. */
+  private static void kept(
+      long[] second, long[] preferred, LocalSteps by, long[] to, Rows.Workspace w) {
+    w.start(second, preferred, null, to, null);
+    for (boolean more = true; more; more = w.again()) {
+      kept(w.words[0], w.words[1], by, w.words[3], w.end);
+    }
+  }
+
+  /** Whether {@code offset} is the later one of an overlap that {@code local} is in. */
+  private boolean isLaterOffset(long local, long offset) {
+    if (zone.served()) {
+      return zone.instantOf(Resolve.KEPT, local, offset)
+          != zone.instantOf(Resolve.EARLIER, local, 0);
+    }
+    ZoneOffsetTransition change =
+        rules.getTransition(LocalDateTime.ofEpochSecond(local, 0, ZoneOffset.UTC));
+    return change != null && change.isOverlap()
+        && change.getOffsetAfter().getTotalSeconds() == offset;
+  }
+
   private long offsetOf(long local) {
     if (zone.served()) {
       return zone.offsetOf(local);
@@ -120,6 +178,15 @@ final class ZoneInstants {
           ToInstant.earlier(LongVector.fromArray(Rows.SPECIES, second, i), steps);
       instant.intoArray(toSecond, i);
       n.intoArray(toNano, i);
+    }
+  }
+
+  private static void kept(
+      long[] second, long[] preferred, LocalSteps steps, long[] to, int end) {
+    for (int i = 0; i < end; i += Rows.LANES) {
+      LongVector instant = ToInstant.kept(LongVector.fromArray(Rows.SPECIES, second, i),
+          LongVector.fromArray(Rows.SPECIES, preferred, i), steps);
+      instant.intoArray(to, i);
     }
   }
 }

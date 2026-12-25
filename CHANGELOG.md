@@ -37,6 +37,8 @@ lane's value is unspecified, and nothing is checked or thrown.
 - `ZonedDateTimeVector`, an array of date-times in one zone with the getters of `ZonedDateTime`,
   `toInstant` and `toLocalDateTime`. `InstantVector.atZone` and `LocalDateTimeVector.atZone`
   make one.
+- `ZonedDateTimeVector.ofLocal`, local times in a zone, where a row in an overlap takes the offset
+  it prefers.
 - `VChrono.splitNanos` and `splitNanosNano`, the seconds and the nanosecond of a count of
   nanoseconds.
 - The same for values of one long of nanoseconds: the conversions of `VChrono` whose names end in
