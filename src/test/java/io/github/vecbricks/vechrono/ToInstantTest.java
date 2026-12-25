@@ -514,20 +514,30 @@ class ToInstantTest {
     }
   }
 
-  /** As {@code OfInstantTest.aCallAllocatesNothing}: the rules and the ranges follow each other. */
+  /**
+   * As {@code OfInstantTest.aCallAllocatesNothing}: the rules and the ranges follow each other. Two
+   * lanes on x86 take the arm with no mask, and there the loops of {@code GAP_END} and {@code KEPT}
+   * with 8 steps are past C2's limit on a loop's graph ({@code PLAN.md}, "The API's two levels").
+   */
   @Test
   @Tag("alone")
   void aCallAllocatesNothing() {
     var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
     assumeTrue(bean.isThreadAllocatedMemorySupported());
+    boolean narrow = ToLocal.X86 && LongVector.SPECIES_PREFERRED.length() == 2;
+    var lengths = new ArrayList<Long>(List.of(1000L, YEAR, 4 * YEAR));
+    if (!narrow) {
+      // A short range again. After the loops past the limit it may allocate too.
+      lengths.add(1000L);
+    }
     long id = Thread.currentThread().threadId();
     var random = new SplittableRandom(ZoneFixtures.SEED);
     ZoneData zone = Zones.of(LOS_ANGELES.getRules());
     long[] kept = random.longs(64, 7, 9).map(hours -> -hours * 3600).toArray();
     long[] out = new long[64];
-    var allocating = new ArrayList<String>();
-    for (Resolve rule : Resolve.values()) {
-      for (long length : new long[] {1000, YEAR, 4 * YEAR}) {
+    var allocating = new LinkedHashMap<String, Long>();
+    for (long length : lengths) {
+      for (Resolve rule : Resolve.values()) {
         long[] in = random.longs(64, YEAR_2025, YEAR_2025 + length).toArray();
         LocalSteps steps = LocalSteps.of(zone, rule, YEAR_2025, YEAR_2025 + length);
         // The JIT compiles beside this thread, so the calls run until it is done or time is up.
@@ -545,10 +555,11 @@ class ToInstantTest {
           allocated = bean.getThreadAllocatedBytes(id) - before;
         } while (allocated > 8192 && System.nanoTime() < until);
         if (allocated > 8192) {
-          allocating.add(rule + ", " + steps.count() + " steps: " + allocated);
+          allocating.put(rule + ", " + steps.count() + " steps", allocated);
         }
       }
     }
-    assertEquals(List.of(), allocating, "bytes in 1000 calls");
+    assertEquals(narrow ? List.of("GAP_END, 8 steps", "KEPT, 8 steps") : List.of(),
+        List.copyOf(allocating.keySet()), "bytes in 1000 calls: " + allocating);
   }
 }
