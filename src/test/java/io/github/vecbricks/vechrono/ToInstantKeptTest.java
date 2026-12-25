@@ -229,7 +229,7 @@ class ToInstantKeptTest {
     long year = YEAR * Shape.NANOS.perSecond;
     ZoneData data = Zones.of(LOS_ANGELES.getRules());
     for (long[] range : new long[][] {{-most - 1, -most - 1 + year}, {most - year, most}}) {
-      long[] in = {range[0], range[0] + 1, range[1] - year / 2, range[1] - 1, range[1]};
+      long[] in = ZoneFixtures.nanosOf(data, range[0], range[1]);
       for (int count : new int[] {2, 8}) {
         var steps = LocalSteps.ofNanos(data, Resolve.KEPT, range[0], range[1], count);
         for (long local : in) {

@@ -323,11 +323,11 @@ class ToInstantTest {
     for (long[] range : ranges) {
       // A zone with yearly rules has too many changes in the whole range.
       ZoneId zone = range[1] - range[0] == year ? LOS_ANGELES : ZoneOffset.ofHours(2);
-      long[] in = {range[0], range[0] + 1, range[1] - year / 2, range[1] - 1, range[1]};
+      ZoneData data = Zones.of(zone.getRules());
+      long[] in = ZoneFixtures.nanosOf(data, range[0], range[1]);
       for (Resolve rule : RULES) {
         for (int count : new int[] {2, 8}) {
-          var steps = LocalSteps.ofNanos(
-              Zones.of(zone.getRules()), rule, range[0], range[1], count);
+          var steps = LocalSteps.ofNanos(data, rule, range[0], range[1], count);
           check(width.species(), zone, steps, new Lanes(Shape.NANOS, in, new long[in.length]),
               null);
         }
