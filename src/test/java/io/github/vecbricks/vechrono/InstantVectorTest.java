@@ -50,7 +50,7 @@ class InstantVectorTest {
 
   /** A method: the call with a result to write to, or null for a new one, and the scalar row. */
   record Method(String name, Function<InstantVector, InstantVector> call,
-      IntFunction<Instant> scalar) {}
+      IntFunction<String> values, IntFunction<Instant> scalar) {}
 
   static boolean on(long[] valid, int row) {
     return valid == null || (valid[row / 64] >> row % 64 & 1) != 0;
@@ -70,7 +70,8 @@ class InstantVectorTest {
           var thrown = assertThrows(RuntimeException.class, () -> method.call.apply(to), what);
           assertSame(e.getClass(), thrown.getClass(), what);
           String why = e instanceof ArithmeticException ? "long overflow" : e.getMessage();
-          assertEquals("row " + i + ": " + why, thrown.getMessage(), what);
+          assertEquals("row " + i + ", " + method.values.apply(i) + ": " + why, thrown.getMessage(),
+              what);
           assertSame(e.getClass(), thrown.getCause().getClass(), what);
           if (to != null) {
             assertArrayEquals(before, to.secondArray(), what + ", after it threw");
@@ -136,7 +137,7 @@ class InstantVectorTest {
                     : InstantVector.ofEpochSecond(s, n, to)
                 : to == null ? InstantVector.ofEpochSecond(s, n, valid)
                     : InstantVector.ofEpochSecond(s, n, valid, to),
-            i -> Instant.ofEpochSecond(s[i], n[i]));
+            i -> s[i] + " s and " + n[i] + " ns", i -> Instant.ofEpochSecond(s[i], n[i]));
         check(method, length, valid, null, null);
         check(method, length, valid, null,
             InstantVector.wrap(new long[length], new long[length]));
@@ -164,7 +165,7 @@ class InstantVectorTest {
           for (long[] valid : new long[][] {null, {~(1L << length - 1)}, {~(1L << at)}}) {
             var method = new Method("ofEpochSecond",
                 to -> InstantVector.ofEpochSecond(s, n, valid, to),
-                i -> Instant.ofEpochSecond(s[i], n[i]));
+                i -> s[i] + " s and " + n[i] + " ns", i -> Instant.ofEpochSecond(s[i], n[i]));
             check(method, length, valid, null,
                 InstantVector.wrap(new long[length], new long[length]));
           }
@@ -181,7 +182,7 @@ class InstantVectorTest {
     s[69] = MIN;
     long[] valid = {-1L << 1, ~(1L << 5)};
     long[] calls = {0};
-    Rows.check(70, valid, null, i -> calls[0]++);
+    Rows.check(70, valid, null, i -> "", i -> calls[0]++);
     assertEquals(68, calls[0]);
     var w = Rows.workspace();
     Rows.range(s, valid, null, w);
@@ -195,6 +196,10 @@ class InstantVectorTest {
     var made = InstantVector.ofEpochSecond(new long[5], new long[5], valid);
     assertArrayEquals(new long[] {0b11111}, made.validArray());
     assertArrayEquals(new long[] {-1}, valid, "the input's bitmap is not touched");
+    // Also in the longs that the rows do not need.
+    var longer = InstantVector.wrap(new long[64], new long[64], new long[] {0, -1, -1});
+    InstantVector.ofEpochSecond(new long[64], new long[64], longer);
+    assertArrayEquals(new long[] {-1, 0, 0}, longer.validArray());
   }
 
   /** A result has a bitmap of its own, and one that is there gets every row back. */
@@ -233,13 +238,15 @@ class InstantVectorTest {
     for (long bad : new long[] {MIN - 1, MAX + 1, Long.MIN_VALUE, Long.MAX_VALUE}) {
       long[] s = new long[20];
       s[18] = bad;
-      refused("row 18: ", DateTimeException.class, () -> InstantVector.wrap(s, ok));
+      refused("row 18, " + bad + " s and 0 ns: ", DateTimeException.class,
+          () -> InstantVector.wrap(s, ok));
       InstantVector.wrap(s, ok, new long[] {~(1L << 18)});
     }
     for (long bad : new long[] {-1, SECOND, Long.MIN_VALUE, Long.MAX_VALUE}) {
       long[] n = new long[20];
       n[3] = bad;
-      refused("row 3: ", DateTimeException.class, () -> InstantVector.wrap(ok, n));
+      refused("row 3, 0 s and " + bad + " ns: ", DateTimeException.class,
+          () -> InstantVector.wrap(ok, n));
       InstantVector.wrap(ok, n, new long[] {~(1L << 3)});
     }
     InstantVector.wrap(new long[] {MIN, MAX}, new long[] {0, SECOND - 1});
