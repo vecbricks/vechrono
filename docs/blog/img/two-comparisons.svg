@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 540" width="560" height="540" role="img" aria-labelledby="t-two-comparisons d-two-comparisons">
+  <title id="t-two-comparisons">Eight answers from two comparisons</title>
+  <desc id="d-two-comparisons">Eight instants of 2025. Each is compared with the change of 9 March and with that of 2 November, and the two answers give its offset, 4 or 5 hours behind UTC.</desc>
+  <defs><marker id="arrow-two-comparisons" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+  <rect x="1" y="1" width="558" height="538" rx="16" fill="#fbfbfa" stroke="#d6d6d6" stroke-width="2"/>
+  <text x="24.0" y="46.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="24" font-weight="700" fill="#1d1d1f" text-anchor="start">Eight answers from two comparisons</text>
+  <text x="24.0" y="76.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="16" font-weight="400" fill="#5a5a5a" text-anchor="start">A 512-bit register holds eight instants, here of 2025 in</text>
+  <text x="24.0" y="98.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="16" font-weight="400" fill="#5a5a5a" text-anchor="start">New York.</text>
+  <text x="24.0" y="130.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="16" font-weight="700" fill="#4a7fd0" text-anchor="start">the instants</text>
+  <rect x="26.0" y="142.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#4a7fd0" stroke-width="2"/>
+  <text x="56.0" y="168.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">14 Jan</text>
+  <rect x="90.0" y="142.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#4a7fd0" stroke-width="2"/>
+  <text x="120.0" y="168.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">4 Jul</text>
+  <rect x="154.0" y="142.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#4a7fd0" stroke-width="2"/>
+  <text x="184.0" y="168.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">8 Mar</text>
+  <rect x="218.0" y="142.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#4a7fd0" stroke-width="2"/>
+  <text x="248.0" y="168.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">3 Nov</text>
+  <rect x="282.0" y="142.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#4a7fd0" stroke-width="2"/>
+  <text x="312.0" y="168.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">10 Mar</text>
+  <rect x="346.0" y="142.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#4a7fd0" stroke-width="2"/>
+  <text x="376.0" y="168.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">1 Nov</text>
+  <rect x="410.0" y="142.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#4a7fd0" stroke-width="2"/>
+  <text x="440.0" y="168.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">24 Dec</text>
+  <rect x="474.0" y="142.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#4a7fd0" stroke-width="2"/>
+  <text x="504.0" y="168.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">30 Jun</text>
+  <text x="24.0" y="222.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="16" font-weight="700" fill="#5a5a5a" text-anchor="start">at or after 9 March, 07:00 UTC?</text>
+  <rect x="26.0" y="234.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#5a5a5a" stroke-width="2"/>
+  <text x="56.0" y="260.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">no</text>
+  <rect x="90.0" y="234.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#5a5a5a" stroke-width="2"/>
+  <text x="120.0" y="260.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">yes</text>
+  <rect x="154.0" y="234.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#5a5a5a" stroke-width="2"/>
+  <text x="184.0" y="260.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">no</text>
+  <rect x="218.0" y="234.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#5a5a5a" stroke-width="2"/>
+  <text x="248.0" y="260.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">yes</text>
+  <rect x="282.0" y="234.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#5a5a5a" stroke-width="2"/>
+  <text x="312.0" y="260.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">yes</text>
+  <rect x="346.0" y="234.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#5a5a5a" stroke-width="2"/>
+  <text x="376.0" y="260.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">yes</text>
+  <rect x="410.0" y="234.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#5a5a5a" stroke-width="2"/>
+  <text x="440.0" y="260.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">yes</text>
+  <rect x="474.0" y="234.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#5a5a5a" stroke-width="2"/>
+  <text x="504.0" y="260.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">yes</text>
+  <text x="24.0" y="314.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="16" font-weight="700" fill="#5a5a5a" text-anchor="start">at or after 2 November, 06:00 UTC?</text>
+  <rect x="26.0" y="326.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#5a5a5a" stroke-width="2"/>
+  <text x="56.0" y="352.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">no</text>
+  <rect x="90.0" y="326.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#5a5a5a" stroke-width="2"/>
+  <text x="120.0" y="352.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">no</text>
+  <rect x="154.0" y="326.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#5a5a5a" stroke-width="2"/>
+  <text x="184.0" y="352.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">no</text>
+  <rect x="218.0" y="326.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#5a5a5a" stroke-width="2"/>
+  <text x="248.0" y="352.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">yes</text>
+  <rect x="282.0" y="326.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#5a5a5a" stroke-width="2"/>
+  <text x="312.0" y="352.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">no</text>
+  <rect x="346.0" y="326.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#5a5a5a" stroke-width="2"/>
+  <text x="376.0" y="352.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">no</text>
+  <rect x="410.0" y="326.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#5a5a5a" stroke-width="2"/>
+  <text x="440.0" y="352.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">yes</text>
+  <rect x="474.0" y="326.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#5a5a5a" stroke-width="2"/>
+  <text x="504.0" y="352.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">no</text>
+  <text x="24.0" y="406.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="16" font-weight="700" fill="#e08a2e" text-anchor="start">the offsets</text>
+  <rect x="26.0" y="418.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#e08a2e" stroke-width="2"/>
+  <text x="56.0" y="444.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">-5 h</text>
+  <rect x="90.0" y="418.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#e08a2e" stroke-width="2"/>
+  <text x="120.0" y="444.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">-4 h</text>
+  <rect x="154.0" y="418.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#e08a2e" stroke-width="2"/>
+  <text x="184.0" y="444.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">-5 h</text>
+  <rect x="218.0" y="418.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#e08a2e" stroke-width="2"/>
+  <text x="248.0" y="444.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">-5 h</text>
+  <rect x="282.0" y="418.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#e08a2e" stroke-width="2"/>
+  <text x="312.0" y="444.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">-4 h</text>
+  <rect x="346.0" y="418.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#e08a2e" stroke-width="2"/>
+  <text x="376.0" y="444.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">-4 h</text>
+  <rect x="410.0" y="418.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#e08a2e" stroke-width="2"/>
+  <text x="440.0" y="444.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">-5 h</text>
+  <rect x="474.0" y="418.0" width="60.0" height="40.0" rx="8" fill="none" stroke="#e08a2e" stroke-width="2"/>
+  <text x="504.0" y="444.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="middle">-4 h</text>
+  <text x="24.0" y="494.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#5a5a5a" text-anchor="start">Each row of boxes is one step of the loop, for all eight at</text>
+  <text x="24.0" y="514.0" font-family="Inter, &#x27;IBM Plex Sans&#x27;, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="15" font-weight="400" fill="#5a5a5a" text-anchor="start">once.</text>
+</svg>
