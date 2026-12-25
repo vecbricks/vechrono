@@ -31,6 +31,12 @@ public final class LocalSteps {
   private final long least;
   private final long greatest;
 
+  /**
+   * Whether the difference of any local time of the range and any threshold is a long. A threshold
+   * is in the range or within 36 hours of it, the widest window there can be.
+   */
+  final boolean noMaskExact;
+
   // Fields and not an array, as in ZoneSteps.
   final long base;
   final long hi0, hi1, hi2, hi3, hi4, hi5, hi6, hi7;
@@ -44,6 +50,9 @@ public final class LocalSteps {
     this.count = count;
     this.least = least;
     this.greatest = greatest;
+    this.noMaskExact = least <= greatest
+        && greatest - least >= 0
+        && greatest - least <= Long.MAX_VALUE - 2 * 86_400 * unit.perSecond;
     this.base = args[0];
     this.hi0 = args[1];
     this.lo0 = args[2];
@@ -137,22 +146,23 @@ public final class LocalSteps {
     zone.toInstantArgs(rule, ZoneSteps.second(least, unit), ZoneSteps.second(greatest, unit),
         steps, filled, 0);
     long[] args = new long[1 + WIDTH * 8];
-    Arrays.fill(args, Long.MAX_VALUE);
+    // A step that stands for no change has a threshold that no local time of the range reaches.
+    Arrays.fill(args, greatest + 1);
     args[0] = filled[0] * unit.perSecond;
     for (int i = 0; i < steps; i++) {
       int from = 1 + width * i;
       int to = 1 + WIDTH * i;
-      args[to] = scaled(filled[from], unit);
-      args[to + 1] = rule == Resolve.EARLIER ? Long.MAX_VALUE : scaled(filled[from + 1], unit);
-      args[to + 2] = (i == 0 ? args[0] : args[to - 1]) + scaled(filled[from + width - 1], unit);
+      args[to] = scaled(filled[from], greatest, unit);
+      args[to + 1] =
+          rule == Resolve.EARLIER ? greatest + 1 : scaled(filled[from + 1], greatest, unit);
+      args[to + 2] = (i == 0 ? args[0] : args[to - 1]) + filled[from + width - 1] * unit.perSecond;
     }
     return new LocalSteps(rule, unit, steps, least, greatest, args);
   }
 
-  /** A threshold that no local time reaches stays one. */
-  private static long scaled(long seconds, Unit unit) {
+  private static long scaled(long seconds, long greatest, Unit unit) {
     return seconds == Long.MAX_VALUE
-        ? seconds : Math.multiplyExact(seconds, unit.perSecond);
+        ? greatest + 1 : Math.multiplyExact(seconds, unit.perSecond);
   }
 
   /** The rule for a local time in a gap or an overlap. */

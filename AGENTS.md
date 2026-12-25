@@ -12,7 +12,8 @@ read it before changing anything. The full plan, with every part's sheet, is Var
   cctz, and never open those sources, a local copy of the JDK's source included. Read
   `java.time` through its Javadoc and its behaviour alone; call it from tests as the oracle. A
   fact about what `java.time` does is held by a test through the public API, never by a citation
-  of its source.
+  of its source. The one exception is the test files of ThreeTen's `threetenbp` (BSD 3-clause):
+  they may be ported, with their notice (`PLAN.md`, "The rules"). The JDK's tests may not.
 - **The contract.** Each live lane of each method of the API equals the result of the
   `java.time` method of the same name on that lane's value, with the running JVM's rules, to the
   nanosecond, and a call throws what `java.time` throws when any live lane would (`PLAN.md`,
@@ -22,7 +23,8 @@ read it before changing anything. The full plan, with every part's sheet, is Var
   meaning of the `java.time` method it mirrors; a new form does too. A name with no `java.time`
   counterpart belongs to the layer below.
 - **The time-zone data.** The library ships no zone data: it reads the rules of the JVM it runs
-  in. So no committed file holds an expected result (a hard-case file holds inputs only), no test
+  in. So no committed file holds an expected result (a hard-case file holds inputs only; the
+  ported tests are the exception, `PLAN.md`, "Testing"), no test
   asserts a count of the JDK's zones, rules or changes, and every test run, nightly run and
   results file names its JDK build and its tzdb version
   (`ZoneRulesProvider.getVersions("UTC").lastKey()`). A hard-case zone the running JVM does not
@@ -51,6 +53,11 @@ read it before changing anything. The full plan, with every part's sheet, is Var
   changes that no test notices. Run it for the classes a change touches. A survivor gets a test,
   or, if no input can show it, a reason in `dev/mutants.txt`. Look for the input first: five of the
   first reasons written there were wrong, and each time the input was a zone nobody had made up.
+- **The night.** `nightly.yml` runs `Sweep` over every form in the four settings of CI's rows, on
+  every second around every change of every zone, in three shards a setting (the Javadoc of `Sweep`
+  has the command for one form by hand). A failure opens an issue labelled `nightly-failure` that
+  counts the mismatches and shows the first ones. Each line names the form, the zone and the input:
+  add the input to that form's test before fixing the form.
 - `vfdlibm`'s `SKILLS.md` is the place to read about JMH, C2 and the Vector API (how to tell a
   boxed body from a vector one, which conversions lower at which width). Nothing of it is copied
   here; what a form teaches that is particular to this library is added to a `SKILLS.md` here.
@@ -63,6 +70,8 @@ read it before changing anything. The full plan, with every part's sheet, is Var
   the run, the JDK build and its tzdb version, the CPU and its flags, the vector flags, the
   kernel, the load at start and end, the JMH options and the command, then JMH's output. The
   laptop's numbers are never quoted.
+- `gh workflow run benchmark.yml -f benchmarks=<regex>` makes the run and `bench/record.py save`
+  the file, which is named after the CPU. Two files are compared only when they name the same one.
 - A ratio under 1.3 is run again and compared by minimums, and both files are kept.
 
 ## Changes

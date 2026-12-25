@@ -124,6 +124,19 @@ public final class VChrono {
     return addWhere(epochMicro, offset(epochMicro, table, scratch, ZoneSteps.Unit.MICROS), live);
   }
 
+  /** As {@link #toLocal(LongVector, ZoneTable, int[])}, for instants of one long of nanoseconds. */
+  public static LongVector toLocalNanos(LongVector epochNano, ZoneTable table, int[] scratch) {
+    Objects.requireNonNull(epochNano, "epochNano");
+    return epochNano.add(offset(epochNano, table, scratch, ZoneSteps.Unit.NANOS));
+  }
+
+  /** As {@link #toLocalNanos(LongVector, ZoneTable, int[])}, for the lanes set in {@code live}. */
+  public static LongVector toLocalNanos(
+      LongVector epochNano, ZoneTable table, int[] scratch, VectorMask<Long> live) {
+    Objects.requireNonNull(epochNano, "epochNano");
+    return addWhere(epochNano, offset(epochNano, table, scratch, ZoneSteps.Unit.NANOS), live);
+  }
+
   private static LongVector offset(
       LongVector x, ZoneTable table, int[] scratch, ZoneSteps.Unit unit) {
     Objects.requireNonNull(table, "table");
@@ -131,7 +144,7 @@ public final class VChrono {
     if (table.unit() != unit) {
       throw new IllegalArgumentException("the table is in " + table.unit() + ", not " + unit);
     }
-    return TableLookup.gather(x, table, scratch);
+    return TableLookup.offset(x, table, scratch);
   }
 
   /** The local time of one instant in seconds, for the values left after a loop over vectors. */

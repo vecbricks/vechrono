@@ -75,25 +75,12 @@ class ToLocalTest {
     };
   }
 
-  /** The steps of a range of seconds, both ends included, in the shape's unit. */
   private static ZoneSteps steps(ZoneData zone, Shape shape, long least, long greatest, int count) {
-    long from = Math.multiplyExact(least, shape.perSecond);
-    long to = Math.multiplyExact(greatest, shape.perSecond) + shape.perSecond - 1;
-    return switch (shape) {
-      case SECONDS -> ZoneSteps.of(zone, from, to, count);
-      case MICROS -> ZoneSteps.ofMicros(zone, from, to, count);
-      case NANOS -> ZoneSteps.ofNanos(zone, from, to, count);
-    };
+    return ZoneFixtures.zoneSteps(zone, shape, least, greatest, count);
   }
 
   private static ZoneSteps steps(ZoneData zone, Shape shape, long least, long greatest) {
-    long from = Math.multiplyExact(least, shape.perSecond);
-    long to = Math.multiplyExact(greatest, shape.perSecond) + shape.perSecond - 1;
-    return switch (shape) {
-      case SECONDS -> ZoneSteps.of(zone, from, to);
-      case MICROS -> ZoneSteps.ofMicros(zone, from, to);
-      case NANOS -> ZoneSteps.ofNanos(zone, from, to);
-    };
+    return ZoneFixtures.zoneSteps(zone, shape, least, greatest, -1);
   }
 
   /** The seconds as lanes of the shape; in a finer unit also the last one of each second. */

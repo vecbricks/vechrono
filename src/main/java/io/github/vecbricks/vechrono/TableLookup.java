@@ -14,13 +14,27 @@ import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorOperators;
 import jdk.incubator.vector.VectorSpecies;
 
-/** The offset of each lane from a {@link ZoneTable}. */
+/** The offset of each lane from a {@link ZoneTable}, in the table's unit. */
 final class TableLookup {
 
-  private static final boolean UNCLAMPED_INDEX = Faults.is("table.unclampedIndex");
-  private static final boolean HALVES_SWAPPED = Faults.is("table.halvesSwapped");
-
   private TableLookup() {}
+
+  /** Two lanes take two loads, since on x86 C2 compiles no gather of two and allocates. */
+  static LongVector offset(LongVector x, ZoneTable table, int[] scratch) {
+    if (x.length() == 2) {
+      requireScratch(scratch, 4);
+      return LongVector.broadcast(x.species(), table.offsetAt(x.lane(0)))
+          .withLane(1, table.offsetAt(x.lane(1)));
+    }
+    return gather(x, table, scratch);
+  }
+
+  private static void requireScratch(int[] scratch, int ints) {
+    if (scratch.length < ints) {
+      throw new IllegalArgumentException(
+          "scratch holds " + scratch.length + " ints, the species needs " + ints);
+    }
+  }
 
   /**
    * By two gathers. A gather takes its indices from an array, and one that is allocated here would
@@ -28,27 +42,27 @@ final class TableLookup {
    */
   static LongVector gather(LongVector x, ZoneTable table, int[] scratch) {
     VectorSpecies<Integer> ints = ints(x);
-    if (scratch.length < ints.length()) {
-      throw new IllegalArgumentException(
-          "scratch holds " + scratch.length + " ints, the species needs " + ints.length());
-    }
+    requireScratch(scratch, ints.length());
     words(x, table, ints).intoArray(scratch, 0);
     VectorSpecies<Long> longs = x.species();
     var change = LongVector.fromArray(longs, table.words, 0, scratch, 0);
     var offsets = LongVector.fromArray(longs, table.words, 1, scratch, 0);
     VectorMask<Long> reached = x.compare(VectorOperators.GE, change);
     LongVector before = offsets.lanewise(VectorOperators.LSHR, 32);
-    LongVector half = HALVES_SWAPPED
+    LongVector half = ZoneTable.HALVES_SWAPPED
         ? offsets.blend(before, reached) : before.blend(offsets, reached);
-    return half.lanewise(VectorOperators.LSHL, 32)
+    LongVector offset = half.lanewise(VectorOperators.LSHL, 32)
         .lanewise(VectorOperators.ASHR, table.offsetShift);
+    // A table in nanoseconds holds its offsets in seconds.
+    return table.unit() == ZoneSteps.Unit.NANOS
+        ? offset.mul(ZoneSteps.Unit.NANOS.perSecond) : offset;
   }
 
   /** The index of the first word of each lane's bucket, in the low half of the vector. */
   private static IntVector words(LongVector x, ZoneTable table, VectorSpecies<Integer> ints) {
     LongVector bucket = x.sub(table.origin).lanewise(VectorOperators.LSHR, table.bucketShift);
     // A lane that is not live may hold any long. Clamped, it reads some bucket and not past them.
-    LongVector inside = UNCLAMPED_INDEX ? bucket : bucket.min(table.lastBucket);
+    LongVector inside = ZoneTable.UNCLAMPED_INDEX ? bucket : bucket.min(table.lastBucket);
     return (IntVector) inside.lanewise(VectorOperators.LSHL, 1)
         .convertShape(VectorOperators.L2I, ints, 0);
   }
