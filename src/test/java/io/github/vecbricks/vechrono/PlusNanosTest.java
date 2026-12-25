@@ -65,7 +65,7 @@ class PlusNanosTest {
     };
   }
 
-  private static Lanes run(
+  static Lanes run(
       VectorSpecies<Long> species, Lanes in, Lanes delta, VectorMask<Long> live) {
     Lanes got = in.copy();
     for (int i = 0; i < in.length(); i += species.length()) {

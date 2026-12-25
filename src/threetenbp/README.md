@@ -18,6 +18,12 @@ three shapes, at each width, in each lane, live and not live.
 | the same in a gap | `toInstant`, `insideGap`, and `GAP_END` gives the instant of the change |
 | the same in an overlap | `toInstant`; `KEPT` takes each valid offset and no other |
 
+## What the tests of `Instant` become
+
+`plus(Duration)`, `plus(long, TemporalUnit)`, `plusSeconds`, `plusMillis` and `plusNanos` are all
+sums with a delta of two words, so their cases run through `plusNanos` and `plusNanosNano`. The
+finer shapes take the cases that a long of theirs holds, and each test names how many.
+
 ## What is left out
 
 Every test of a file is either ported under its name or listed here.
@@ -51,6 +57,16 @@ From `TestFixedZoneRules`:
 - They test the object, or a null argument, which no lane holds: `test_data_nullInput`,
   `test_equalsHashCode`, `test_serialization`, `test_getTransitions_immutable`,
   `test_getTransitionRules_immutable`.
+
+From `TestInstant`:
+
+- Ported in `plusMillis_long_max`: `plusMillis_long_min`.
+- They expect an exception, and the forms have a domain instead: every `plus*_overflow*`.
+- The library has no such method: `minus*`, `test_truncatedTo`, `test_toEpochMilli*`, `now*`,
+  `factory_*`, `test_get*`, `test_query*`, `test_parse*`, and the comparisons (`test_comparisons`,
+  `test_compareTo_*`, `test_isBefore_*`, `test_isAfter_*`, `compareToNonInstant`).
+- They test the object: `constant_*`, `test_equals*`, `test_hashCode`, `test_toString`,
+  `test_serialization*`.
 
 Whole files of the package `zone`: `TestZoneOffsetTransition` and `TestZoneOffsetTransitionRule`
 test classes that the library reads and does not mirror, `TestZoneRulesProvider` tests how rules are
