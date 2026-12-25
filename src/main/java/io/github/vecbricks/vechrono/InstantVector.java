@@ -143,7 +143,7 @@ public final class InstantVector {
 
   /** As {@link #getEpochSecond()}, into {@code result}. */
   public long[] getEpochSecond(long[] result) {
-    return copy(second, result);
+    return Rows.copy(second, result);
   }
 
   /** {@code Instant.getNano()} of each row, in a new array. */
@@ -153,13 +153,7 @@ public final class InstantVector {
 
   /** As {@link #getNano()}, into {@code result}. */
   public long[] getNano(long[] result) {
-    return copy(nano, result);
-  }
-
-  private static long[] copy(long[] word, long[] result) {
-    Rows.requireLength("result", result.length, word.length);
-    System.arraycopy(word, 0, result, 0, word.length);
-    return result;
+    return Rows.copy(nano, result);
   }
 
   /** The array of the seconds itself, not a copy. */

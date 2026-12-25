@@ -571,6 +571,26 @@
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=rows.unchecked</argLine>
             </configuration>
           </execution>
+          <execution>
+            <id>fault-local.offsetAdded</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=local.offsetAdded</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-local.endsUnchecked</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=local.endsUnchecked</argLine>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
     </plugins>

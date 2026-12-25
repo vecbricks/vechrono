@@ -1,0 +1,276 @@
+/*
+ * Licensed to the vecbricks contributors under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy of the
+ * License at http://www.apache.org/licenses/LICENSE-2.0. Software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.vecbricks.vechrono;
+
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoField;
+import java.util.function.IntToLongFunction;
+
+/**
+ * An array of {@code LocalDateTime}s: for each row the seconds since the epoch of the local time as
+ * if it were at UTC, {@code LocalDateTime.toEpochSecond(ZoneOffset.UTC)}, and the nanosecond of the
+ * second, and a bitmap of the rows that are valid. A method does to each valid row what the {@code
+ * LocalDateTime} method of its name does.
+ *
+ * <p>Results, bitmaps and exceptions are as in {@link InstantVector}. An offset is a {@code
+ * ZoneOffset}, or an array of seconds, each from 18 hours before UTC to 18 after.
+ */
+public final class LocalDateTimeVector {
+
+  private static final boolean OFFSET_ADDED = Faults.is("local.offsetAdded");
+  private static final boolean ENDS_UNCHECKED = Faults.is("local.endsUnchecked");
+
+  private static final long MIN_SECOND = LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC);
+  private static final long MAX_SECOND = LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC);
+  private static final int MOST_OFFSET = ZoneOffset.MAX.getTotalSeconds();
+
+  private final long[] second;
+  private final long[] nano;
+
+  /** Null until the object has a row that is not valid, unless it was made over a bitmap. */
+  private long[] valid;
+
+  private LocalDateTimeVector(long[] second, long[] nano, long[] valid) {
+    this.second = second;
+    this.nano = nano;
+    this.valid = valid;
+  }
+
+  private LocalDateTimeVector(int length) {
+    this(new long[length], new long[length], null);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Making one
+
+  /** {@code LocalDateTime.ofEpochSecond(epochSecond, nanoOfSecond, offset)} for each row. */
+  public static LocalDateTimeVector ofEpochSecond(
+      long[] epochSecond, long[] nanoOfSecond, ZoneOffset offset) {
+    return ofEpochSecond(epochSecond, nanoOfSecond, offset, (long[]) null);
+  }
+
+  /** As {@link #ofEpochSecond(long[], long[], ZoneOffset)}, into {@code result}. */
+  public static LocalDateTimeVector ofEpochSecond(
+      long[] epochSecond, long[] nanoOfSecond, ZoneOffset offset, LocalDateTimeVector result) {
+    return ofEpochSecond(epochSecond, nanoOfSecond, offset, null, result);
+  }
+
+  /**
+   * As {@link #ofEpochSecond(long[], long[], ZoneOffset)}, where {@code valid} is the bitmap of the
+   * arrays.
+   */
+  public static LocalDateTimeVector ofEpochSecond(
+      long[] epochSecond, long[] nanoOfSecond, ZoneOffset offset, long[] valid) {
+    return ofEpochSecond(epochSecond, nanoOfSecond, offset, valid,
+        new LocalDateTimeVector(epochSecond.length));
+  }
+
+  /**
+   * As {@link #ofEpochSecond(long[], long[], ZoneOffset, long[])}, into {@code result}.
+   */
+  public static LocalDateTimeVector ofEpochSecond(long[] epochSecond, long[] nanoOfSecond,
+      ZoneOffset offset, long[] valid, LocalDateTimeVector result) {
+    int length = require(epochSecond, nanoOfSecond, valid, result);
+    long seconds = offset.getTotalSeconds();
+    if (refuses(epochSecond, nanoOfSecond, valid)) {
+      check(epochSecond, nanoOfSecond, i -> seconds, valid);
+    }
+    for (int i = 0; i < length; i++) {
+      result.second[i] = epochSecond[i] + seconds;
+    }
+    return result.finish(nanoOfSecond, valid);
+  }
+
+  /** {@code LocalDateTime.ofEpochSecond} for each row, with an offset of its own. */
+  public static LocalDateTimeVector ofEpochSecond(
+      long[] epochSecond, long[] nanoOfSecond, long[] offset) {
+    return ofEpochSecond(epochSecond, nanoOfSecond, offset, (long[]) null);
+  }
+
+  /** As {@link #ofEpochSecond(long[], long[], long[])}, into {@code result}. */
+  public static LocalDateTimeVector ofEpochSecond(
+      long[] epochSecond, long[] nanoOfSecond, long[] offset, LocalDateTimeVector result) {
+    return ofEpochSecond(epochSecond, nanoOfSecond, offset, null, result);
+  }
+
+  /**
+   * As {@link #ofEpochSecond(long[], long[], long[])}, where {@code valid} is the bitmap of the
+   * arrays.
+   */
+  public static LocalDateTimeVector ofEpochSecond(
+      long[] epochSecond, long[] nanoOfSecond, long[] offset, long[] valid) {
+    return ofEpochSecond(epochSecond, nanoOfSecond, offset, valid,
+        new LocalDateTimeVector(epochSecond.length));
+  }
+
+  /**
+   * As {@link #ofEpochSecond(long[], long[], long[], long[])}, into {@code result}.
+   */
+  public static LocalDateTimeVector ofEpochSecond(long[] epochSecond, long[] nanoOfSecond,
+      long[] offset, long[] valid, LocalDateTimeVector result) {
+    int length = require(epochSecond, nanoOfSecond, valid, result);
+    Rows.requireLength("offset", offset.length, length);
+    if (offsetOutside(offset, valid, null) || refuses(epochSecond, nanoOfSecond, valid)) {
+      check(epochSecond, nanoOfSecond, i -> offset[i], valid);
+    }
+    for (int i = 0; i < length; i++) {
+      result.second[i] = epochSecond[i] + offset[i];
+    }
+    return result.finish(nanoOfSecond, valid);
+  }
+
+  /**
+   * An object over the arrays themselves, with no copy: what is written to one is seen in the
+   * other. The seconds are those of the local time as if it were at UTC.
+   *
+   * @throws java.time.DateTimeException if a nanosecond is not from 0 to 999,999,999, or the
+   *     seconds are past {@code LocalDateTime.MIN} or {@code LocalDateTime.MAX}. Whoever writes to
+   *     the arrays later keeps to that: past it, the results are unspecified
+   */
+  public static LocalDateTimeVector wrap(long[] second, long[] nano) {
+    return wrap(second, nano, null);
+  }
+
+  /** As {@link #wrap(long[], long[])}, where {@code valid} is the bitmap of both. */
+  public static LocalDateTimeVector wrap(long[] second, long[] nano, long[] valid) {
+    Rows.requireLength("nano", nano.length, second.length);
+    Rows.requireValid(valid, second.length);
+    if (refuses(second, nano, valid)) {
+      check(second, nano, i -> 0, valid);
+    }
+    return new LocalDateTimeVector(second, nano, valid);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The rows
+
+  /** The number of rows. */
+  public int length() {
+    return second.length;
+  }
+
+  /** {@code LocalDateTime.getNano()} of each row, in a new array. */
+  public long[] getNano() {
+    return nano.clone();
+  }
+
+  /** As {@link #getNano()}, into {@code result}. */
+  public long[] getNano(long[] result) {
+    return Rows.copy(nano, result);
+  }
+
+  /** The array of the seconds itself, not a copy. */
+  public long[] secondArray() {
+    return second;
+  }
+
+  /** The array of the nanoseconds itself, not a copy. */
+  public long[] nanoArray() {
+    return nano;
+  }
+
+  /** The bitmap itself, not a copy, or null when the object has none and every row is valid. */
+  public long[] validArray() {
+    return valid;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // To the seconds since the epoch
+
+  /** {@code LocalDateTime.toEpochSecond(offset)} of each row, in a new array. */
+  public long[] toEpochSecond(ZoneOffset offset) {
+    return toEpochSecond(offset, new long[length()]);
+  }
+
+  /** As {@link #toEpochSecond(ZoneOffset)}, into {@code result}. */
+  public long[] toEpochSecond(ZoneOffset offset, long[] result) {
+    Rows.requireLength("result", result.length, length());
+    long seconds = OFFSET_ADDED ? -offset.getTotalSeconds() : offset.getTotalSeconds();
+    for (int i = 0; i < result.length; i++) {
+      result[i] = second[i] - seconds;
+    }
+    return result;
+  }
+
+  /** {@code LocalDateTime.toEpochSecond} of each row, with an offset of its own. */
+  public long[] toEpochSecond(long[] offset) {
+    return toEpochSecond(offset, null);
+  }
+
+  /** As {@link #toEpochSecond(long[])}, where {@code valid} is the bitmap of {@code offset}. */
+  public long[] toEpochSecond(long[] offset, long[] valid) {
+    return toEpochSecond(offset, valid, new long[length()]);
+  }
+
+  /** As {@link #toEpochSecond(long[], long[])}, into {@code result}; {@code valid} may be null. */
+  public long[] toEpochSecond(long[] offset, long[] valid, long[] result) {
+    Rows.requireLength("offset", offset.length, length());
+    Rows.requireValid(valid, length());
+    Rows.requireLength("result", result.length, length());
+    if (offsetOutside(offset, this.valid, valid)) {
+      Rows.check(length(), this.valid, valid, i -> "offset " + offset[i] + " s",
+          i -> offsetOf(offset[i]));
+    }
+    for (int i = 0; i < result.length; i++) {
+      result[i] = second[i] - offset[i];
+    }
+    return result;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The checks
+
+  private static int require(
+      long[] epochSecond, long[] nanoOfSecond, long[] valid, LocalDateTimeVector result) {
+    int length = epochSecond.length;
+    Rows.requireLength("nanoOfSecond", nanoOfSecond.length, length);
+    Rows.requireValid(valid, length);
+    Rows.requireLength("result", result.length(), length);
+    return length;
+  }
+
+  /** Whether an offset could take a valid row past an end, or its nanosecond is out of range. */
+  private static boolean refuses(long[] second, long[] nano, long[] valid) {
+    Rows.Workspace w = Rows.workspace();
+    Rows.range(second, valid, null, w);
+    boolean near = w.least < MIN_SECOND + MOST_OFFSET || w.greatest > MAX_SECOND - MOST_OFFSET;
+    Rows.range(nano, valid, null, w);
+    return near && !ENDS_UNCHECKED || w.least < 0 || w.greatest > 999_999_999;
+  }
+
+  private static boolean offsetOutside(long[] offset, long[] a, long[] b) {
+    Rows.Workspace w = Rows.workspace();
+    Rows.range(offset, a, b, w);
+    return w.least < -MOST_OFFSET || w.greatest > MOST_OFFSET;
+  }
+
+  /** An offset is made before the call that takes it, so its exception comes first in a row. */
+  private static ZoneOffset offsetOf(long seconds) {
+    // Any int past the range is refused as the long would be.
+    return ZoneOffset.ofTotalSeconds((int) Math.clamp(seconds, -MOST_OFFSET - 1, MOST_OFFSET + 1));
+  }
+
+  private static void check(
+      long[] second, long[] nano, IntToLongFunction offset, long[] valid) {
+    Rows.check(second.length, valid, null,
+        i -> second[i] + " s and " + nano[i] + " ns, offset " + offset.applyAsLong(i) + " s",
+        i -> {
+          ZoneOffset zoneOffset = offsetOf(offset.applyAsLong(i));
+          LocalDateTime.ofEpochSecond(
+              second[i], ChronoField.NANO_OF_SECOND.checkValidIntValue(nano[i]), zoneOffset);
+        });
+  }
+
+  private LocalDateTimeVector finish(long[] nanoOfSecond, long[] from) {
+    Rows.copy(nanoOfSecond, nano);
+    valid = Rows.and(from, null, valid, length());
+    return this;
+  }
+}
