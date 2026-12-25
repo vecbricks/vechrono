@@ -7,7 +7,9 @@
      JavaTimeBenchmark, with inputs = year and size = 4096 where nothing else is said:
      N1  vechronoOfInstant at 512 bits, into a result that is there
      N2  javaTimeOfInstant in the same run: LocalDateTime.ofInstant over an array of objects
-     N3  scalarLongsOfInstant in the same run: the best plain loop, over arrays of longs
+     N3  the best plain loop over arrays of longs in the same run: the faster of
+         scalarLongsOfInstant, which asks ZoneRules, and scalarSearchOfInstant, which searches the
+         zone's changes; the script chooses it for each ratio and prints its name
      N4  N3 / N1, the headline: over the best plain loop
      N5  javaTimeOfInstant:gc.alloc.rate.norm of the same run: bytes allocated a value
      N6  as N4, with size = 64

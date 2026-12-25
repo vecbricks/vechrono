@@ -214,14 +214,21 @@ def same_cpu(a, b):
                  f"{b.path} of {b.cpu}")
 
 
+def best_loop(results, size):
+    """The time and the name of the faster plain loop: the one that asks ZoneRules or the search."""
+    rows = ("scalarLongsOfInstant", "scalarSearchOfInstant")
+    return min((results.get(row, inputs="year", size=size), row) for row in rows)
+
+
 def gain(slow, fast, size):
-    """How many times less vechrono takes in one file than the plain loop takes in the other."""
+    """How many times less vechrono takes in one file than the best plain loop in the other, and
+    the name of that loop."""
     same_cpu(slow, fast)
-    loop = slow.get("scalarLongsOfInstant", inputs="year", size=size)
+    loop, row = best_loop(slow, size)
     vector = fast.get("vechronoOfInstant", inputs="year", size=size)
     if not vector:
         sys.exit(f"figures.py: {fast.path}: vechronoOfInstant took no time, so no ratio")
-    return loop / vector
+    return loop / vector, row
 
 
 def numbers(wide, narrow):
@@ -233,15 +240,19 @@ def numbers(wide, narrow):
     at = {"inputs": "year", "size": 4096}
     norm = ":gc.alloc.rate.norm"
     garbage = wide.get("vechronoOfInstant" + norm, unit="B/op", **at)
+    loop, row = best_loop(wide, 4096)
+    n4, _ = gain(wide, wide, 4096)
+    n6, row6 = gain(wide, wide, 64)
+    n7, row7 = gain(narrow, narrow, 4096)
     lines = [
         ("N1", wide.get("vechronoOfInstant", **at), "ns a value, vechrono"),
         ("N2", wide.get("javaTimeOfInstant", **at), "ns a value, java.time over objects"),
-        ("N3", wide.get("scalarLongsOfInstant", **at), "ns a value, the best plain loop"),
-        ("N4", gain(wide, wide, 4096), "times, N3 / N1"),
+        ("N3", loop, f"ns a value, the best plain loop: {row}"),
+        ("N4", n4, "times, N3 / N1"),
         ("N5", wide.get("javaTimeOfInstant" + norm, unit="B/op", **at),
          f"bytes a value, java.time (vechrono: {garbage:.3g})"),
-        ("N6", gain(wide, wide, 64), "times, as N4 at 64 values"),
-        ("N7", gain(narrow, narrow, 4096), "times, as N4 at 128 bits"),
+        ("N6", n6, f"times, as N4 at 64 values, over {row6}"),
+        ("N7", n7, f"times, as N4 at 128 bits, over {row7}"),
     ]
     for name, value, what in lines:
         print(f"{name}  {value:8.3g}  {what}")
@@ -250,8 +261,10 @@ def numbers(wide, narrow):
 def speed(out, wide):
     wide.need_bits(512)
     at = {"inputs": "year", "size": 4096}
+    _, loop = best_loop(wide, 4096)
+    print(f"the best plain loop is {loop}")
     bars = [("java.time, over objects", "javaTimeOfInstant", ORANGE_S),
-            ("the best plain loop, over longs", "scalarLongsOfInstant", GREY),
+            ("the best plain loop, over longs", loop, GREY),
             ("vechrono", "vechronoOfInstant", BLUE_S)]
     values = [wide.get(row, **at) for _, row, _ in bars]
     f = Fig("speed", "From an instant to local time",
