@@ -663,10 +663,16 @@ public final class ZoneData {
       return points;
     }
 
+    /**
+     * Compares each point and the nanosecond before it. That one stands for all the time since the
+     * point before: {@code java.time} reads the rules from a nanosecond after the last stored
+     * change, so its answer can step inside a second, where an entry's cannot.
+     */
     private String localFailure(ZoneData data, long[] points) {
       for (long point : points) {
         for (long second = point - 1; second <= point; second++) {
-          LocalDateTime local = LocalDateTime.ofEpochSecond(second, 0, ZoneOffset.UTC);
+          int nano = second < point ? 999_999_999 : 0;
+          LocalDateTime local = LocalDateTime.ofEpochSecond(second, nano, ZoneOffset.UTC);
           if (!sameLocal(data, second, local)) {
             return "java.time differs at local time " + local;
           }
