@@ -30,9 +30,9 @@ cd "$(dirname "$0")/.."
 PIT=1.30.0
 PLUGIN=1.2.3
 OUT=target/mutants
-SCALAR=(InstantVector LocalDateTimeVector LocalSteps VChrono ZoneData ZoneInstants ZoneOffsets
+SCALAR=(InstantVector LocalDateTimeVector LocalSteps Rows VChrono ZoneData ZoneInstants ZoneOffsets
   ZoneSteps ZoneTable ZonedDateTimeVector Zones)
-VECTOR=(PlusNanos TableLookup ToInstant ToLocal VChrono)
+VECTOR=(PlusNanos Rows SplitNanos TableLookup ToInstant ToLocal VChrono)
 PACKAGE=io.github.vecbricks.vechrono
 JUNIT=$(sed -n 's|.*<junit.version>\(.*\)</junit.version>.*|\1|p' pom.xml)
 
