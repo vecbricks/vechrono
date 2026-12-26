@@ -104,8 +104,8 @@ read it before changing anything. The full plan, with every part's sheet, is Var
 
 ## Changes
 
-Changes go through pull requests on branches, never straight to `main`; the founding commit and
-the owner's release commits are the exceptions. Each form comes in its own pull request, paired
+Changes go through pull requests on branches, never straight to `main`, a release's
+too; the founding commit was the one exception. Each form comes in its own pull request, paired
 with the Varka pull request that lowers it (`PLAN.md`, "How it grows").
 
 A pull request's title reads `[VECHRONO-<issue number>] <what the change achieves>` when it
@@ -128,5 +128,5 @@ what a client sees adds one line under `Unreleased`, in Added, Changed or Fixed.
 - **0.1.0** holds the first scope of `PLAN.md` and is cut when its parts have merged, the last
   night is green and the first benchmark results are committed.
 - **The release is owner-run, from a tag,** on his machine with his key. No workflow publishes
-  and the repository holds no secret.
+  and the repository holds no secret. `docs/RELEASING.md` has every step.
 - **Varka pins a released version and never a snapshot.**

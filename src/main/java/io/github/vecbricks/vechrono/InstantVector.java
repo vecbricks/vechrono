@@ -21,8 +21,11 @@ import jdk.incubator.vector.LongVector;
  * {@code Instant} method of its name does.
  *
  * <p>Each method has a form that makes its result and one that writes it into its last argument,
- * which must have as many rows and may be the receiver. After warm-up the second allocates nothing,
- * but for the bitmap that a result without one needs once.
+ * which must have as many rows and may be the receiver: another length throws {@code
+ * IllegalArgumentException}. Where one array holds two different words of a call, the result is
+ * unspecified. After warm-up this form allocates nothing, but for the bitmap that a result without
+ * one needs once, what a call in another zone than the last looks up, and what {@code ZoneRules}
+ * makes for a zone that {@link ZoneData#served} says is not served.
  *
  * <p>A bitmap has a bit a row, the lowest bit of the first {@code long} first; null means that
  * every row is valid. A row of a result is valid where it is in each input. The words of a row that
@@ -30,7 +33,7 @@ import jdk.incubator.vector.LongVector;
  *
  * <p>A call throws what the {@code Instant} method throws for the first valid row it throws for:
  * {@code DateTimeException} past {@code Instant.MIN} or {@code Instant.MAX}, and {@code
- * ArithmeticException} where a long overflows. The arrays of the result are then as they were.
+ * ArithmeticException} where a long overflows. The arrays of the result are then unspecified.
  *
  * <p>An object is as safe to share between threads as its arrays are.
  */
