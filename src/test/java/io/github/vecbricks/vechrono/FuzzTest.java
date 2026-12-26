@@ -52,8 +52,9 @@ class FuzzTest {
     assertTrue(madeUp > 100 && madeUp < 400, lines.get(1));
     assertTrue(Integer.parseInt(counts[2]) < madeUp / 2, lines.get(1));
     // The arrays had rows, calls that throw, and each form that finds an offset.
-    for (String count : List.of("ROWS", "STEPS", "TABLE", "calls that threw", "rows of arrays")) {
-      assertTrue(lines.get(1).contains(count + "="), lines.get(1));
+    for (String count : List.of("ROWS", "STEPS", "TABLE", "ofLocal ROWS", "ofLocal STEPS",
+        "atOverlap ROWS", "atOverlap STEPS", "calls that threw", "rows of arrays")) {
+      assertTrue(lines.get(1).matches(".*(\\{|, )" + count + "=.*"), lines.get(1));
     }
   }
 
@@ -80,8 +81,8 @@ class FuzzTest {
     Consumer<long[]> wrong = results -> results[results.length - 1]++;
     List<String> lines = run(1, wrong, "--seed", "-5", "--cases", "20", "--species", "128");
     var found = lines.stream().filter(line -> line.startsWith("--seed")).toList();
-    // Each part of each case is wrong, and hides no other: 4 of the forms at the least, 8 methods.
-    assertTrue(found.size() >= 20 * 10, () -> found.size() + " lines");
+    // Each part of each case is wrong, and hides no other: 4 of the forms at the least, 9 methods.
+    assertTrue(found.size() >= 20 * 11, () -> found.size() + " lines");
     boolean rules = false;
     for (String line : found) {
       rules |= replayed(wrong, line).contains(", then [");
@@ -140,6 +141,7 @@ class FuzzTest {
       Map.entry("offsets.tableUncovered", "LocalDateTimeVector.ofInstant"),
       Map.entry("offsets.zoneKept", "LocalDateTimeVector.ofInstant"),
       Map.entry("instants.nineChanges", "LocalDateTimeVector.atZone"),
+      Map.entry("instants.preferredInGap", "ZonedDateTimeVector.ofLocal"),
       Map.entry("toInstant.gapOffsetBefore", "LocalDateTimeVector.atZone"),
       Map.entry("zoned.offsetLost", "ZonedDateTimeVector.toLocalDateTime"),
       Map.entry("zoned.zoneKept", "ZonedDateTimeVector.getZone"));
