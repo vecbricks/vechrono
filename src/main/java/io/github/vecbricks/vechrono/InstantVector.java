@@ -36,6 +36,7 @@ import jdk.incubator.vector.LongVector;
  */
 public final class InstantVector {
 
+  private static final long NANOS_PER_SECOND = 1_000_000_000;
   private static final long MIN_SECOND = Instant.MIN.getEpochSecond();
   private static final long MAX_SECOND = Instant.MAX.getEpochSecond();
 
@@ -236,8 +237,8 @@ public final class InstantVector {
   /** As {@link #plusNanos(long)}, into {@code result}. */
   public InstantVector plusNanos(long nanosToAdd, InstantVector result) {
     Rows.requireLength("result", result.length(), length());
-    long seconds = Math.floorDiv(nanosToAdd, 1_000_000_000L);
-    long nanos = Math.floorMod(nanosToAdd, 1_000_000_000L);
+    long seconds = Math.floorDiv(nanosToAdd, NANOS_PER_SECOND);
+    long nanos = Math.floorMod(nanosToAdd, NANOS_PER_SECOND);
     if (leaves(seconds, nanos)) {
       check(null, i -> nanosToAdd + " ns", i -> instant(i).plusNanos(nanosToAdd));
     }
@@ -337,13 +338,17 @@ public final class InstantVector {
 
   private static void addNanos(long[] second, long[] nano, long[] delta,
       long[] toSecond, long[] toNano, int end) {
+    // Not by VChrono.plusNanos and plusNanosNano, which each work out the carry. With both of them
+    // and the split, C2 reaches its limit on the size of a graph and puts vectors on the heap.
     for (int i = 0; i < end; i += Rows.LANES) {
-      LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
       LongVector nanos = LongVector.fromArray(Rows.SPECIES, delta, i);
       LongVector d = VChrono.splitNanos(nanos);
-      LongVector dn = VChrono.splitNanosNano(nanos, d);
-      LongVector sum = VChrono.plusNanos(LongVector.fromArray(Rows.SPECIES, second, i), n, d, dn);
-      LongVector sumNano = VChrono.plusNanosNano(n, dn);
+      LongVector over = PlusNanos.overUnit(LongVector.fromArray(Rows.SPECIES, nano, i),
+          VChrono.splitNanosNano(nanos, d), NANOS_PER_SECOND);
+      LongVector borrow = PlusNanos.borrow(over);
+      LongVector sum =
+          PlusNanos.first(LongVector.fromArray(Rows.SPECIES, second, i), d, borrow);
+      LongVector sumNano = over.add(borrow.and(NANOS_PER_SECOND));
       sum.intoArray(toSecond, i);
       sumNano.intoArray(toNano, i);
     }
