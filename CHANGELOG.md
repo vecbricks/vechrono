@@ -18,11 +18,12 @@ lane's value is unspecified, and nothing is checked or thrown.
 - `Resolve`, the four rules that turn a local time in a gap or an overlap into an instant.
 - `ZoneData`, one set of zone rules laid out for vector code: the changes of its offset in
   seconds, and the numbers a loop over lanes needs to turn an instant into a local time, or a
-  local time into an instant under one of the three rules. `ZoneData.build` makes one, and `served`,
-  `fixed` and `check` say what it is; `ZoneData.Check` has `stored`, `ruleChanges`, `gaps`,
+  local time into an instant under one of the four rules. `ZoneData.build` makes one. `served` says
+  whether it may be used and `fixed` whether the zone has one offset for ever. `check` gives a
+  `ZoneData.Check`, what the build compared with `java.time`: `stored`, `ruleChanges`, `gaps`,
   `overlaps`, `closestWindowsSeconds`, `compared` and `failure`. The changes are read with `size`,
-  `bytes`, `offsetSecondsAt`, `changes`, `localChanges`, `changesAt` and `changeOffsets`, and the
-  numbers of a loop with `toLocalArgs` and `toInstantArgs`.
+  `offsetSecondsAt`, `changes`, `localChanges`, `changesAt` and `changeOffsets`, and the numbers of
+  a loop with `toLocalArgs` and `toInstantArgs`. `bytes` is the size of the entry in memory.
 - `Zones`, which keeps one `ZoneData` for each distinct set of rules a JVM asks for: `Zones.of`
   gives it, and `Zones.cached` is their number.
 - `VChrono.toLocal`, the local time of each instant of a vector, and `ZoneSteps`, the few numbers it
