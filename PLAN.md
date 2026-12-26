@@ -238,7 +238,8 @@ value with `java.time`.
   from scripts and are no part of the pom.
 - **Allocation.** The benchmarks of the forms must not allocate, but each runs one shape of input,
   and C2 decides what to inline from what ran before. So a test tagged `alone`, in a JVM of its
-  own, also gives one thread zones and ranges in turn.
+  own, also gives one thread zones and ranges in turn. C2 also decides by which method it compiled
+  first, so each night counts the starts of the JVM in which such a test fails.
 - **Fuzzing, every night (#37).** Beside the sweep, a seeded program draws made-up rules, ranges,
   masks and second words, with a fresh seed each night. The log and the failure's issue print the
   seed, which replays the failure. A mismatch on a zone of the JDK becomes a hard-case line; one on

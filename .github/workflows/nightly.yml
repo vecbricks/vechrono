@@ -5,8 +5,10 @@ name: Nightly
 # third of the zones, run the five forms one after another.
 #
 # Beside it, random zones, ranges and values (Fuzz.java) for a fixed time, in one job a setting. The
-# seed is the run's number, so each night has its own; the log and each mismatch's line hold it. A
-# night holds sixteen of the organization's runners.
+# seed is the run's number, so each night has its own; the log and each mismatch's line hold it.
+#
+# Three more jobs, one for each x86 setting, count the JVM starts in which a call allocates
+# (dev/alloc-starts.sh). A night holds nineteen of the organization's runners.
 #
 # When a job fails, the job `alert` opens an issue labelled nightly-failure, or comments on the open
 # one, with the mismatches. A dispatch with a planted fault shows that it does, under a label of its
@@ -178,8 +180,44 @@ jobs:
           path: nightly/
           if-no-files-found: ignore
 
+  alloc-starts:
+    name: alloc starts (${{ matrix.setting.name }})
+    # A planted fault is for the alert, which the other jobs raise.
+    if: >-
+      (github.event_name != 'schedule' || github.repository == 'vecbricks/vechrono')
+      && inputs.fault == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The x86 settings of ci.yml.
+        setting:
+          - name: x86 as drawn
+            jvm-args: ""
+          - name: x86 as AVX2
+            jvm-args: -XX:UseAVX=2 -XX:MaxVectorSize=32
+          - name: x86 128 bits
+            jvm-args: -XX:MaxVectorSize=16
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: zulu
+          java-version: 25
+      - name: Record the JDK
+        run: java -version
+      - name: The count sees a planted fault
+        run: dev/alloc-starts.sh self-test
+      - name: No start allocates
+        env:
+          JVM_ARGS: ${{ matrix.setting.jvm-args }}
+        run: |
+          # shellcheck disable=SC2086 # the options are words
+          dev/alloc-starts.sh 30 $JVM_ARGS
+
   alert:
-    needs: [sweep, fuzz]
+    needs: [sweep, fuzz, alloc-starts]
     if: >-
       always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
