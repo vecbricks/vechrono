@@ -101,15 +101,20 @@ class FuzzTest {
   @Test
   void aWrongRowOfAnArrayIsReplayed() throws IOException {
     Consumer<long[]> wrong = results -> results[0] += results.length == 64 ? 0 : 1;
-    holdsAndReplays(wrong, "Vector.", true);
+    holdsAndReplays(wrong, "Vector.", false, true);
   }
 
-  /** On a zone of the JDK, or on none: rules made up at random may show more than was planted. */
-  private static void holdsAndReplays(Consumer<long[]> tamper, String part, boolean replays)
-      throws IOException {
-    List<String> lines = run(1, tamper, "--seed", "1", "--cases", "300");
+  /**
+   * On a zone of the JDK, or on none: rules made up at random may show more than was planted. With
+   * {@code madeUp} it is on such rules, for a fault that no zone of the JDK shows. Few of them do,
+   * so there are more cases.
+   */
+  private static void holdsAndReplays(Consumer<long[]> tamper, String part, boolean madeUp,
+      boolean replays) throws IOException {
+    List<String> lines = run(1, tamper, "--seed", "1", "--cases", madeUp ? "3000" : "300");
     String line = lines.stream()
-        .filter(l -> l.startsWith("--seed") && l.contains(part) && !l.contains(Fuzz.MADE_UP))
+        .filter(l -> l.startsWith("--seed") && l.contains(part)
+            && l.contains(Fuzz.MADE_UP) == madeUp)
         .findFirst().orElseGet(() -> fail("no mismatch of " + part + " in " + lines));
     if (replays) {
       replayed(tamper, line);
@@ -142,6 +147,7 @@ class FuzzTest {
       Map.entry("offsets.zoneKept", "LocalDateTimeVector.ofInstant"),
       Map.entry("instants.nineChanges", "LocalDateTimeVector.atZone"),
       Map.entry("instants.preferredInGap", "ZonedDateTimeVector.ofLocal"),
+      Map.entry("instants.closeBySteps", "OffsetAtOverlap, "),
       Map.entry("toInstant.gapOffsetBefore", "LocalDateTimeVector.atZone"),
       Map.entry("zoned.offsetLost", "ZonedDateTimeVector.toLocalDateTime"),
       Map.entry("zoned.zoneKept", "ZonedDateTimeVector.getZone"));
@@ -153,7 +159,10 @@ class FuzzTest {
     String part = FAULTS.get(Faults.planted());
     assumeTrue(part != null, "a fault of another part");
     // The first zone that a thread asked for stays under this fault, so the case alone differs.
-    holdsAndReplays(results -> {}, part, !Faults.planted().equals("offsets.zoneKept"));
+    boolean replays = !Faults.planted().equals("offsets.zoneKept");
+    // It needs changes closer than a gap may be long. No zone of the JDK is known to have them.
+    boolean madeUp = Faults.planted().equals("instants.closeBySteps");
+    holdsAndReplays(results -> {}, part, madeUp, replays);
   }
 
   /** A case that throws is a mismatch, and the others are still checked. */
