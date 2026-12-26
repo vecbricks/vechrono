@@ -36,10 +36,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.DateTimeException;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
@@ -47,7 +51,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The cases of threetenbp's {@code TestLocalDateTime} for the methods of {@link
- * LocalDateTimeVector}, under its test names. Each loop of the source is one call.
+ * LocalDateTimeVector}, under its test names. Each loop of the source is one call, and
+ * {@link PortedRows} brings every other case to each lane.
  */
 class PortedLocalDateTimeVectorTest {
 
@@ -57,17 +62,19 @@ class PortedLocalDateTimeVectorTest {
   private static final LocalDateTime EPOCH = LocalDateTime.of(1970, 1, 1, 0, 0);
 
   private static LocalDateTimeVector vector(IntFunction<LocalDateTime> row) {
-    LocalDateTime[] rows = IntStream.range(0, COUNT).mapToObj(row).toArray(LocalDateTime[]::new);
-    return LocalDateTimeVector.wrap(
-        Arrays.stream(rows).mapToLong(r -> r.toEpochSecond(ZoneOffset.UTC)).toArray(),
-        Arrays.stream(rows).mapToLong(LocalDateTime::getNano).toArray());
+    return PortedRows.locals(IntStream.range(0, COUNT).mapToObj(row).toList());
   }
 
   private static void ofInstant(long second, int nano, ZoneId zone, LocalDateTime expected) {
-    var got = LocalDateTimeVector.ofInstant(
-        InstantVector.wrap(new long[] {second}, new long[] {nano}), zone);
-    assertEquals(expected.toEpochSecond(ZoneOffset.UTC), got.secondArray()[0]);
-    assertEquals(expected.getNano(), got.nanoArray()[0]);
+    Instant instant = Instant.ofEpochSecond(second, nano);
+    assertEquals(expected, LocalDateTime.ofInstant(instant, zone), "java.time");
+    PortedRows.aroundInstants(zone, List.of(instant), rows -> {
+      var got = LocalDateTimeVector.ofInstant(PortedRows.instants(rows), zone);
+      var want = PortedRows.locals(
+          rows.stream().map(row -> LocalDateTime.ofInstant(row, zone)).toList());
+      assertArrayEquals(want.secondArray(), got.secondArray());
+      assertArrayEquals(want.nanoArray(), got.nanoArray());
+    });
   }
 
   @Test
@@ -87,21 +94,29 @@ class PortedLocalDateTimeVectorTest {
     ofInstant(-86_400 + 4, 500, OFFSET_PTWO, LocalDateTime.of(1969, 12, 31, 2, 0, 4, 500));
   }
 
-  /** The source's instant is one second past what a {@code LocalDateTime} holds. */
+  /**
+   * The source takes {@code Long.MAX_VALUE} and {@code Long.MIN_VALUE}, which {@code Instant} and
+   * {@link InstantVector} refuse already. These are the seconds next to the ends of {@code
+   * LocalDateTime}, which they hold, so that {@code ofInstant} is what refuses them.
+   */
+  private static void refusedInstant(long second) {
+    Instant instant = Instant.ofEpochSecond(second);
+    assertThrows(DateTimeException.class,
+        () -> LocalDateTime.ofInstant(instant, ZoneOffset.UTC), "java.time");
+    PortedRows.refused(second, 0, (seconds, nanos) -> {
+      var in = InstantVector.wrap(seconds, nanos);
+      return () -> LocalDateTimeVector.ofInstant(in, ZoneOffset.UTC);
+    });
+  }
+
   @Test
   void factory_ofInstant_instantTooBig() {
-    var in = InstantVector.wrap(
-        new long[] {LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC) + 1}, new long[1]);
-    assertThrows(
-        DateTimeException.class, () -> LocalDateTimeVector.ofInstant(in, ZoneOffset.UTC));
+    refusedInstant(LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC) + 1);
   }
 
   @Test
   void factory_ofInstant_instantTooSmall() {
-    var in = InstantVector.wrap(
-        new long[] {LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC) - 1}, new long[1]);
-    assertThrows(
-        DateTimeException.class, () -> LocalDateTimeVector.ofInstant(in, ZoneOffset.UTC));
+    refusedInstant(LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC) - 1);
   }
 
   @Test
@@ -118,13 +133,9 @@ class PortedLocalDateTimeVectorTest {
 
   private static void atZone(LocalDateTime local, ZoneId zone, LocalDateTime expected,
       ZoneOffset offset) {
-    var in = LocalDateTimeVector.wrap(
-        new long[] {local.toEpochSecond(ZoneOffset.UTC)}, new long[] {local.getNano()});
-    ZonedDateTimeVector got = in.atZone(zone);
-    assertEquals(zone, got.getZone());
-    assertEquals(offset.getTotalSeconds(), got.getOffset()[0]);
-    assertEquals(expected.toEpochSecond(ZoneOffset.UTC), got.toLocalDateTime().secondArray()[0]);
-    assertEquals(expected.getNano(), got.getNano()[0]);
+    assertEquals(ZonedDateTime.ofStrict(expected, offset, zone), local.atZone(zone), "java.time");
+    PortedRows.aroundLocals(zone, List.of(local), rows -> ZonedDateTimeVectorTest.check(rows.size(),
+        null, zone, i -> rows.get(i).atZone(zone), PortedRows.locals(rows).atZone(zone)));
   }
 
   @Test
@@ -158,6 +169,20 @@ class PortedLocalDateTimeVectorTest {
     assertThrows(NullPointerException.class, () -> in.atZone(null));
   }
 
+  /** Of the source's getters the type has {@code getNano}. */
+  @Test
+  void test_get_times() {
+    List<LocalDateTime> cases = new ArrayList<>();
+    // The source's table: each of the four is 0 or 1, the last one the fastest.
+    for (int i = 0; i < 16; i++) {
+      cases.add(LocalDateTime.of(2007, 7, 15, i >> 3, i >> 2 & 1, i >> 1 & 1, i & 1));
+    }
+    PortedRows.everyRow(cases, rows -> {
+      long[] expected = rows.stream().mapToLong(row -> cases.indexOf(row) & 1).toArray();
+      assertArrayEquals(expected, PortedRows.locals(rows).getNano());
+    });
+  }
+
   private static void ofEpochSecond(int sign) {
     LocalDateTime base = LocalDateTime.of(1970, 1, 1, 2, 0, 0, 500);
     long[] nano = new long[COUNT];
@@ -179,9 +204,11 @@ class PortedLocalDateTimeVectorTest {
     ofEpochSecond(-1);
   }
 
-  private static void refused(long second, long nano) {
-    assertThrows(DateTimeException.class, () -> LocalDateTimeVector.ofEpochSecond(
-        new long[] {second}, new long[] {nano}, OFFSET_PONE));
+  private static void refused(long second, int nano) {
+    assertThrows(DateTimeException.class,
+        () -> LocalDateTime.ofEpochSecond(second, nano, OFFSET_PONE), "java.time");
+    PortedRows.refused(second, nano, (seconds, nanos) ->
+        () -> LocalDateTimeVector.ofEpochSecond(seconds, nanos, OFFSET_PONE));
   }
 
   @Test
