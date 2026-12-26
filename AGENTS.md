@@ -135,6 +135,6 @@ what a client sees adds one line under `Unreleased`, in Added, Changed or Fixed.
 - **The release is owner-run, from a tag,** on the owner's machine with their key.
   `docs/RELEASING.md` has every step. `dev/release.sh <version>` commits and tags it;
   `.github/workflows/release.yml` is a dry run, which builds, signs with a key of its own and
-  checks, and publishes nothing; The repository
+  checks, and publishes nothing; `dev/readme-check.sh` runs the README's code. The repository
   holds no secret.
 - **Varka pins a released version and never a snapshot.**
