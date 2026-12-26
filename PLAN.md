@@ -123,7 +123,9 @@ seconds, the nanoseconds of the second, and a bitmap of the valid rows. All arra
 `ZoneOffset` or a `long[]` of seconds; one outside 18 hours either way throws `DateTimeException`,
 as `ZoneOffset.ofTotalSeconds` does. A null `preferredOffset` means the earlier offset, as in
 `java.time`. A nanosecond adjustment may be any `long`; a nanosecond of the second may not. Each
-method that takes arrays has an overload with a bitmap of their valid rows after them.
+method that takes arrays has an overload with a bitmap of their valid rows after them, but for
+`ofLocal`, whose valid rows are those of `local`. Its `preferredOffset` is a `long[]` or null, and
+has no `ZoneOffset` overload, since a null would fit both.
 
 **The result.** Each method has two forms. The first creates its result, as `java.time` does, so
 scalar code ports line for line. The second takes the result to write into as its last argument
@@ -166,6 +168,10 @@ the first of these that serves it: the steps, for at most 8 changes; the table, 
 one and it covers the range; a scalar answer a row, from the zone's entry, which equals `java.time`. **From a local time to an instant**
 there is no table before a later release: the steps, then the scalar answer. A zone that `ZoneData`
 does not serve always takes the scalar answer, from its `ZoneRules`. So no call throws where `java.time` does not.
+
+**The preferred offset.** `ofLocal` does not use `toInstantKept`, which follows two values and so
+allocates at 128 bits on x86. It takes the instants of the earlier and of the later offset in a loop
+each, a block of rows at a time, and then chooses for each row.
 
 **A gap.** `atZone` and `ofLocal` take the instant with the offset before the gap, and the result has
 the offset after it. So a local time in a gap moves later by the length of the gap, as in

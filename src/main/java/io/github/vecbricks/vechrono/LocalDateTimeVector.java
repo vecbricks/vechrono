@@ -294,18 +294,27 @@ public final class LocalDateTimeVector {
   }
 
   /**
-   * Writes the words of {@code atZone(zone)} for each valid row.
+   * Writes the words of {@code atZone(zone)} for each valid row, or those of {@code
+   * ZonedDateTime.ofLocal} if {@code preferred}, the offsets it prefers, is not null.
    *
    * @throws java.time.DateTimeException before it writes, if a gap moves a valid row past {@code
-   *     LocalDateTime.MAX}, or {@code java.time} cannot work out the changes of the row's year
+   *     LocalDateTime.MAX}, {@code java.time} cannot work out the changes of the row's year, or no
+   *     {@code ZoneOffset} holds the offset that the row prefers
    */
-  void atZone(ZoneRules rules, long[] toSecond, long[] toNano, long[] toOffset) {
+  void atZone(ZoneRules rules, long[] preferred, long[] toSecond, long[] toNano,
+      long[] toOffset) {
     Rows.Workspace w = Rows.workspace();
     Rows.range(second, valid, null, w);
     if (w.least <= w.greatest) {
+      long least = w.least;
+      long greatest = w.greatest;
       // ZoneRules works out every change of a row's year, and the last year's may be past the end.
-      if (within(w, LAST_YEAR)) {
-        Rows.check(length(), valid, null, i -> second[i] + " s and " + nano[i] + " ns", i -> {
+      if (within(w, LAST_YEAR) || preferred != null && offsetOutside(preferred, valid, null)) {
+        Rows.check(length(), valid, null, i -> second[i] + " s and " + nano[i] + " ns"
+            + (preferred == null ? "" : ", preferred offset " + preferred[i] + " s"), i -> {
+          if (preferred != null) {
+            offsetOf(preferred[i]);
+          }
           var local = LocalDateTime.ofEpochSecond(second[i], (int) nano[i], ZoneOffset.UTC);
           ZoneOffsetTransition change = rules.getTransition(local);
           if (change != null && change.isGap()) {
@@ -313,8 +322,12 @@ public final class LocalDateTimeVector {
           }
         });
       }
-      w.instants.choose(w.offsets.zone(rules), rules, w.least, w.greatest);
-      w.instants.atZone(second, nano, valid, toSecond, toNano, toOffset, w);
+      w.instants.choose(w.offsets.zone(rules), rules, preferred != null, least, greatest);
+      if (preferred == null) {
+        w.instants.atZone(second, nano, valid, toSecond, toNano, toOffset, w);
+      } else {
+        w.instants.ofLocal(second, nano, preferred, valid, toSecond, toNano, toOffset, w);
+      }
     }
   }
 

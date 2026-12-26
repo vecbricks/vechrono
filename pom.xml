@@ -257,6 +257,8 @@
               <failIfNoTests>true</failIfNoTests>
               <excludes combine.children="append">
                 <exclude>**/ToInstantTest.java</exclude>
+                <exclude>**/OfLocalTest.java</exclude>
+                <exclude>**/ZonedCallsTest.java</exclude>
               </excludes>
             </configuration>
           </execution>
@@ -270,6 +272,50 @@
               <includes>
                 <include>**/ToInstantTest.java</include>
               </includes>
+            </configuration>
+          </execution>
+          <!-- OfLocalTest runs the loops of LocalAtZoneTest under a rule more. -->
+          <execution>
+            <id>alone-ofLocal</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/OfLocalTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <!-- The methods that share loops, called in turn: a JVM for each order. -->
+          <execution>
+            <id>alone-atZoneFirst</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/ZonedCallsTest.java</include>
+              </includes>
+              <argLine>
+                ${vechrono.test.argLine} -Dvechrono.test.order=atZone,earlier,later,ofLocal
+              </argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-ofLocalFirst</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/ZonedCallsTest.java</include>
+              </includes>
+              <argLine>
+                ${vechrono.test.argLine} -Dvechrono.test.order=ofLocal,later,earlier,atZone
+              </argLine>
             </configuration>
           </execution>
           <!-- The fault runs (PLAN.md, "Testing"): one forked JVM per planted fault, running only
@@ -725,6 +771,16 @@
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=instants.closeBySteps</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-instants.preferredInGap</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=instants.preferredInGap</argLine>
             </configuration>
           </execution>
         </executions>
