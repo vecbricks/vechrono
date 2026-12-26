@@ -34,8 +34,8 @@
 #   4. A consumer in a package of its own, compiled against the jar alone, gets java.time's answers
 #      from the base level (toLocal by steps and by table, toInstant) and from the upper one
 #      (plusNanos), once with the jar on the class path and once with both as modules. It fails
-#      too if the jar's public classes are not those it lists, so a class made public by mistake
-#      is found before it is published.
+#      too if the jar's public classes and their public methods are not those it lists, so a
+#      class or a method made public by mistake is found before it is published.
 #
 # The consumer is no test of a form: the suite is. It shows that the jar loads and links for
 # somebody who has nothing else of this project. It is compiled at the Java release the jar's own
@@ -283,13 +283,17 @@ import io.github.vecbricks.vechrono.ZoneData;
 import io.github.vecbricks.vechrono.ZoneSteps;
 import io.github.vecbricks.vechrono.ZoneTable;
 import io.github.vecbricks.vechrono.Zones;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import jdk.incubator.vector.LongVector;
 
@@ -298,10 +302,32 @@ public final class Consumer {
 
   private static final String PACKAGE = "io.github.vecbricks.vechrono.";
 
-  /** The types the library offers. A public class that is not here must be added, on purpose. */
-  private static final Set<String> OFFERED = Set.of("InstantVector", "LocalDateTimeVector",
-      "LocalSteps", "Resolve", "VChrono", "ZoneData", "ZoneData$Check", "ZoneSteps",
-      "ZoneSteps$Unit", "ZoneTable", "ZonedDateTimeVector", "Zones");
+  /**
+   * The types the library offers and the names of their methods, without those that every enum or
+   * record has. A public class or method that is not here must be added, on purpose.
+   */
+  private static final String OFFERED = """
+      InstantVector: atZone getEpochSecond getNano length nanoArray ofEpochSecond plusNanos \
+          plusSeconds secondArray validArray wrap
+      LocalDateTimeVector: atZone getNano length nanoArray ofEpochSecond ofInstant secondArray \
+          toEpochSecond validArray wrap
+      LocalSteps: count greatest least of ofMicros ofNanos rule unit
+      Resolve:
+      VChrono: insideGap plusNanos plusNanosMicros plusNanosMicrosNano plusNanosNano \
+          plusNanosOneLong splitNanos splitNanosNano toInstant toInstantGapEnd \
+          toInstantGapEndMicros toInstantGapEndNanos toInstantKept toInstantKeptMicros \
+          toInstantKeptNanos toInstantMicros toInstantNanos toLocal toLocalMicros toLocalNanos
+      ZoneData: build bytes changeOffsets changes changesAt check fixed localChanges \
+          offsetSecondsAt served size toInstantArgs toLocalArgs
+      ZoneData$Check: closestWindowsSeconds compared failure gaps overlaps ruleChanges stored
+      ZoneSteps: count greatest least of ofMicros ofNanos unit
+      ZoneSteps$Unit:
+      ZoneTable: covers has hasMicros hasNanos of ofMicros ofNanos unit
+      ZonedDateTimeVector: getNano getOffset getZone length nanoArray ofLocal offsetArray \
+          secondArray toEpochSecond toInstant toLocalDateTime validArray \
+          withEarlierOffsetAtOverlap withLaterOffsetAtOverlap
+      Zones: cached of
+      """;
 
   /** Every 6 hours through 2025, so that the changes of the year are among them. */
   private static final long START = 1_735_689_600L;
@@ -367,9 +393,35 @@ public final class Consumer {
     }
   }
 
-  /** The jar's classes that a consumer can name: public ones, nested only in public ones. */
-  private static Set<String> publicClasses(String[] names) throws Exception {
+  private static Map<String, Set<String>> offered() {
+    var offered = new TreeMap<String, Set<String>>();
+    for (String line : OFFERED.lines().toList()) {
+      String[] words = line.split(":? +|:");
+      offered.put(words[0], new TreeSet<>(List.of(words).subList(1, words.length)));
+    }
+    return offered;
+  }
+
+  /** The names of the public methods, without those that every enum or record has. */
+  private static Set<String> publicMethods(Class<?> type) {
+    Set<String> own = type.isEnum() ? Set.of("values", "valueOf")
+        : type.isRecord() ? Set.of("equals", "hashCode", "toString") : Set.of();
     var found = new TreeSet<String>();
+    for (Method method : type.getDeclaredMethods()) {
+      if (Modifier.isPublic(method.getModifiers()) && !method.isSynthetic()
+          && !own.contains(method.getName())) {
+        found.add(method.getName());
+      }
+    }
+    return found;
+  }
+
+  /**
+   * The jar's classes that a consumer can name, public ones nested only in public ones, each with
+   * its methods.
+   */
+  private static Map<String, Set<String>> publicClasses(String[] names) throws Exception {
+    var found = new TreeMap<String, Set<String>>();
     for (int i = 1; i < names.length; i++) {
       Class<?> type = Class.forName(names[i], false, VChrono.class.getClassLoader());
       boolean reachable = true;
@@ -377,7 +429,7 @@ public final class Consumer {
         reachable &= Modifier.isPublic(c.getModifiers());
       }
       if (reachable) {
-        found.add(names[i].substring(PACKAGE.length()));
+        found.put(names[i].substring(PACKAGE.length()), publicMethods(type));
       }
     }
     return found;
@@ -401,10 +453,17 @@ public final class Consumer {
       System.out.printf("expected the library in module \"%s\"%n", args[0]);
       System.exit(1);
     }
-    Set<String> found = publicClasses(args);
-    if (!found.equals(OFFERED)) {
-      System.out.printf("the jar's public classes are %s, and dev/jar-check.sh lists %s%n", found,
-          new TreeSet<>(OFFERED));
+    Map<String, Set<String>> found = publicClasses(args);
+    Map<String, Set<String>> offered = offered();
+    if (!found.equals(offered)) {
+      var types = new TreeSet<>(found.keySet());
+      types.addAll(offered.keySet());
+      for (String type : types) {
+        if (!Objects.equals(found.get(type), offered.get(type))) {
+          System.out.printf("the public methods of %s are %s, and dev/jar-check.sh lists %s%n",
+              type, found.get(type), offered.get(type));
+        }
+      }
       System.exit(1);
     }
     System.exit(wrong == 0 && lanes > 0 ? 0 : 1);
