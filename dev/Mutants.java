@@ -23,7 +23,9 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import javax.tools.ToolProvider;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.platform.engine.TestExecutionResult;
@@ -49,7 +51,8 @@ import org.w3c.dom.Element;
  *
  * <p>PIT also counts a change as detected when its JVM died or ran out of time. Every change that
  * no failed test speaks for is a candidate too, and here only a failed test counts: a change whose
- * tests ran out of time is listed as one, and a JVM that ended in any other way fails the run.
+ * tests ran out of time is listed as one, and a JVM that ended in any other way fails the run. A
+ * test that ran out of memory has failed too, but JUnit throws that error on and reports no test.
  *
  * <p>The arguments are PIT's report or {@code --vector=<class>,...}, the file of reasons, the
  * number of JVMs at a time, and the options of each JVM. The exit status is 1 if a survivor has no
@@ -121,8 +124,10 @@ final class Mutants {
   private static final Pattern LEFT_OUT = Pattern.compile("(?s)/\\*.*?\\*/|//[^\n]*|import [^\n]*"
       + "|private static final boolean [^;]*;|\\b[A-Z][A-Z_]{4,}\\s*\\?[^:]*:");
 
+  /** The start of a method, also of a static one of a nested class. */
   private static final Pattern METHOD =
-      Pattern.compile("(?m)^  (?:(?:public|private|static) )*[\\w<>\\[\\]]+ (\\w+)\\(");
+      Pattern.compile("(?m)^  (?:  (?=(?:public|private|static) ))?"
+          + "(?:(?:public|private|static) )*[\\w<>\\[\\]]+ (\\w+)\\(");
 
   /** A change: where it is, PIT's name for its kind, and the text of its line. */
   private record Mutant(String file, String method, String kind, int line, String source,
@@ -342,7 +347,8 @@ final class Mutants {
     int status = process.exitValue();
     if (status != 0 && status != FAILED) {
       throw new IllegalStateException(
-          "the tests did not run to an end: exit " + status + ", see " + log + ", " + mutant);
+          "the tests did not run to an end: exit " + status + ", see " + log + ", " + mutant + "\n"
+              + Files.lines(log).limit(20).collect(Collectors.joining("\n")));
     }
     Files.delete(log);
     return status;
@@ -355,8 +361,14 @@ final class Mutants {
         .filters(ClassNameFilter.includeClassNamePatterns(".*Test"),
             TagFilter.excludeTags("fault", "alone"))
         .build();
+    var started = new AtomicBoolean();
     var passed = new int[1];
-    LauncherFactory.create().execute(request, new TestExecutionListener() {
+    var listener = new TestExecutionListener() {
+      @Override
+      public void executionStarted(TestIdentifier test) {
+        started.compareAndSet(false, test.isTest());
+      }
+
       @Override
       public void executionFinished(TestIdentifier test, TestExecutionResult result) {
         if (result.getStatus() == TestExecutionResult.Status.FAILED) {
@@ -364,7 +376,17 @@ final class Mutants {
         }
         passed[0] += test.isTest() ? 1 : 0;
       }
-    });
+    };
+    try {
+      LauncherFactory.create().execute(request, listener);
+    } catch (OutOfMemoryError e) {
+      // With no change the tests fit in the memory, which the first run shows. An error before the
+      // first test is no answer of a test.
+      if (started.get()) {
+        Runtime.getRuntime().halt(FAILED);
+      }
+      throw e;
+    }
     Runtime.getRuntime().halt(passed[0] == 0 ? 3 : 0);
   }
 }
