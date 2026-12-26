@@ -214,7 +214,7 @@ jobs:
           JVM_ARGS: ${{ matrix.setting.jvm-args }}
         run: |
           # shellcheck disable=SC2086 # the options are words
-          dev/alloc-starts.sh 30 $JVM_ARGS
+          dev/alloc-starts.sh 100 $JVM_ARGS
 
   alert:
     needs: [sweep, fuzz, alloc-starts]

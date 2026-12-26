@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.SplittableRandom;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorSpecies;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -45,6 +46,7 @@ class GapEndPairTest {
 
   @Test
   @Tag("alone")
+  @DisplayName("A loop that calls toInstantGapEnd and insideGap allocates nothing")
   void aCallAllocatesNothing() {
     var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
     assumeTrue(bean.isThreadAllocatedMemorySupported());
