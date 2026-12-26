@@ -76,6 +76,10 @@ read it before changing anything. The full plan, with every part's sheet, is Var
 - `dev/jar-check.sh` checks the jars as a consumer has them, after `mvn -B -Prelease
   -Dgpg.skip=true -DskipTests package`. A new public class or
   method goes into the list in its consumer.
+- `dev/alloc-starts.sh <starts> [JVM options]` counts the JVM starts in which a test tagged `alone`
+  fails. Run it when a change touches a loop or a form: what C2 inlines depends on which method it
+  compiles first, so a loop may allocate in one start of a hundred. The night runs it at the three
+  x86 settings.
 - `dev/widths.sh` runs `verify` in the settings of CI's three x86 rows at once.
 
 ## Reviewed before it opens

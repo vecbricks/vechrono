@@ -374,7 +374,10 @@ final class Sweep {
       check(arm, zone, in, second, expected, false, form);
       check(arm + ", a mask", zone, in, second, expected, true, form);
       for (boolean noMask : steps.noMaskExact ? BOTH : MASKS) {
-        check(arm + (noMask ? ", signs" : ", compares"), zone, in, second, expected, false,
+        Body inside = rule != Resolve.GAP_END ? null : (x, i, live) ->
+            LongVector.fromArray(species, in.second(), i)
+                .blend(0, ToInstant.insideGap(x, steps, noMask));
+        check(arm + (noMask ? ", signs" : ", compares"), zone, in, inside, expected, false,
             (x, i, live) -> rule == Resolve.GAP_END ? ToInstant.gapEnd(x, steps, noMask)
                 : ToInstant.earlier(x, steps, noMask));
       }

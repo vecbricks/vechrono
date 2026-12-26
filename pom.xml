@@ -263,7 +263,11 @@
               <failIfNoTests>true</failIfNoTests>
               <excludes combine.children="append">
                 <exclude>**/ToInstantTest.java</exclude>
+                <exclude>**/GapEndPairTest.java</exclude>
+                <exclude>**/MixedBitmapsTest.java</exclude>
+                <exclude>**/OfInstantCallerTest.java</exclude>
                 <exclude>**/OfLocalTest.java</exclude>
+                <exclude>**/SumsCallerTest.java</exclude>
                 <exclude>**/ZonedCallsTest.java</exclude>
               </excludes>
             </configuration>
@@ -277,6 +281,57 @@
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/ToInstantTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <!-- A loop with two calls comes near C2's limit, and other loops would take it past. -->
+          <execution>
+            <id>alone-gapEndPair</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/GapEndPairTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <!-- C2 compiles the range by its first calls, which are to be those of this test. -->
+          <execution>
+            <id>alone-mixedBitmaps</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/MixedBitmapsTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <!-- One method that makes several calls, which C2 compiles with all that it inlines. -->
+          <execution>
+            <id>alone-ofInstantCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/OfInstantCallerTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-sumsCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/SumsCallerTest.java</include>
               </includes>
             </configuration>
           </execution>

@@ -98,17 +98,24 @@ class ToInstantTest {
     new Oracle.Call("toInstant " + steps.rule(), zone, in).withLive(isLive)
         .check(got, lane -> Oracle.toInstant(zone, lane.value(), steps.rule()));
     // Each arm by itself, whichever one the host took.
-    long[] arm = new long[in.length()];
+    Lanes arm = in.copy();
     for (boolean noMask : new boolean[] {false, true}) {
       if (live != null || noMask && !steps.noMaskExact) {
         continue;
       }
-      for (int i = 0; i < arm.length; i += species.length()) {
+      for (int i = 0; i < in.length(); i += species.length()) {
         var x = LongVector.fromArray(species, in.first(), i);
-        (steps.rule() == Resolve.GAP_END ? ToInstant.gapEnd(x, steps, noMask)
-            : ToInstant.earlier(x, steps, noMask)).intoArray(arm, i);
+        if (steps.rule() == Resolve.GAP_END) {
+          ToInstant.gapEnd(x, steps, noMask).intoArray(arm.first(), i);
+          LongVector.fromArray(species, in.second(), i)
+              .blend(0, ToInstant.insideGap(x, steps, noMask)).intoArray(arm.second(), i);
+        } else {
+          ToInstant.earlier(x, steps, noMask).intoArray(arm.first(), i);
+        }
       }
-      assertArrayEquals(got.first(), arm, () -> "with no mask: " + noMask + ", " + zone);
+      assertArrayEquals(got.first(), arm.first(), () -> "with no mask: " + noMask + ", " + zone);
+      assertArrayEquals(
+          got.second(), arm.second(), () -> "inside a gap, no mask: " + noMask + ", " + zone);
     }
   }
 

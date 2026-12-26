@@ -90,8 +90,12 @@ For a caller that writes the loop and knows its range. Varka's kernels mirror it
 value. Its forms with no mask allocate nothing in the loop, with two exceptions, both on x86 with
 vectors of 128 bits: `toInstantGapEnd` and `toInstantKept` with 8 steps follow two values, which is
 more than C2 takes into one loop, and once a loop of 8 steps has run, under any rule, one of theirs
-with fewer steps may allocate too. The forms with a mask also allocate there, since C2 has no mask of two lanes on x86. The lanes
-are right in every case.
+with fewer steps may allocate too. The forms with a mask also allocate there, since C2 has no mask
+of two lanes on x86. The lanes are right in every case.
+
+That is for a method with one loop, which calls one form, or `toInstantGapEnd` and `insideGap`. C2
+limits the size of all it compiles together, a caller's other loops included, so a method that runs
+several loops of 8 steps has no such promise. `toInstantKept` takes the most of that size.
 
 - `ZoneData`: one zone's offset changes in seconds, built at run time from the running JVM's
   `ZoneRules`, on the instant line and on the local line. `Zones`: the cache of `ZoneData`.
@@ -143,6 +147,10 @@ and returns it.
   the steps, the table's scratch, the last zone with its entry, and a buffer of one vector for each
   word. The rows after the last whole vector go through that buffer, so there is no scalar tail and
   no mask. An object that gets its first bitmap allocates it once and keeps it.
+- C2 stops inlining at a limit on the size of all it compiles together, and a vector that meets a
+  call past it is an object. So each loop over vectors is a method of a class that C2 does not inline
+  into a caller (`NotInlined`), and has the whole limit to itself, however many calls the caller's
+  method makes.
 
 **Rows that are not valid.** The bitmap has one bit a row, the lowest bit of the first `long` first,
 and at least `(length + 63) / 64` longs. Bits past the last row are ignored in an input and 0 in a
@@ -234,7 +242,9 @@ value with `java.time`.
   from scripts and are no part of the pom.
 - **Allocation.** The benchmarks of the forms must not allocate, but each runs one shape of input,
   and C2 decides what to inline from what ran before. So a test tagged `alone`, in a JVM of its
-  own, also gives one thread zones and ranges in turn.
+  own, also gives one thread zones and ranges in turn. C2 also decides by which method it compiled
+  first, so each night counts the starts of the JVM in which such a test fails. Some of these tests
+  make several calls from one method, which C2 may compile together.
 - **Fuzzing, every night (#37).** Beside the sweep, a seeded program draws made-up rules, ranges,
   masks and second words, with a fresh seed each night. The log and the failure's issue print the
   seed, which replays the failure. A mismatch on a zone of the JDK becomes a hard-case line; one on
