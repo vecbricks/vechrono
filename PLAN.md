@@ -269,7 +269,7 @@ is run again and compared by minimums. The laptop's numbers are never quoted.
   GPL v2.
 - **The time-zone data.** The library reads the rules of the JVM it runs in, so its answers move
   with that JVM's tzdb exactly as `java.time`'s do. That is the contract, not a defect.
-- **Changes** go through pull requests on branches, a release's too; the founding commit was the
-  one exception. Every part is under 1000 changed lines.
+- **Changes** go through pull requests on branches. The exceptions are the founding commit and the
+  two commits of `dev/release.sh`. Every part is under 1000 changed lines.
 - **Releases** are owner-run, from a tag, to Maven Central as `io.github.vecbricks:vechrono`.
   0.1.x supports JDK 25 only, since the Vector API is incubating.
