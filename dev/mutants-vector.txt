@@ -7,11 +7,9 @@
 ToInstant.earlierOffset count() > 0>count() >= 0 | if (s.count() > 0) {
 ToInstant.laterOffset count() > 0>count() >= 0 | if (s.count() > 0) {
 ToInstant.end count() > 0>count() >= 0 | if (s.count() > 0) {
-ToInstant.gapEndByMasks count() > 0>count() >= 0 | if (s.count() > 0) {
 ToInstant.earlierOffset count() == 8>count() > 0 | if (s.count() == 8) {
 ToInstant.laterOffset count() == 8>count() > 0 | if (s.count() == 8) {
 ToInstant.end count() == 8>count() > 0 | if (s.count() == 8) {
-ToInstant.gapEndByMasks count() == 8>count() > 0 | if (s.count() == 8) {
 ToInstant.earlierOffsetNoMask count() > 0>count() >= 0 | if (s.count() > 0) {
 ToInstant.laterOffsetNoMask count() > 0>count() >= 0 | if (s.count() > 0) {
 ToInstant.endNoMask count() > 0>count() >= 0 | if (s.count() > 0) {
