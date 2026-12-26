@@ -34,8 +34,9 @@
 #   4. A consumer in a package of its own, compiled against the jar alone, gets java.time's answers
 #      from the base level (toLocal by steps and by table, toInstant) and from the upper one
 #      (plusNanos), once with the jar on the class path and once with both as modules. It fails
-#      too if the jar's public classes and their public methods are not those it lists, so a
-#      class or a method made public by mistake is found before it is published.
+#      too if the jar's public classes, the names of their public methods and the number of
+#      public overloads of each are not those it lists, so a class or a method made public by
+#      mistake is found before it is published, whatever its name.
 #
 # The consumer is no test of a form: the suite is. It shows that the jar loads and links for
 # somebody who has nothing else of this project. It is compiled at the Java release the jar's own
@@ -304,28 +305,31 @@ public final class Consumer {
 
   /**
    * The types the library offers and the names of their methods, without those that every enum or
-   * record has. A public class or method that is not here must be added, on purpose.
+   * record has. {@code atZone*2} is two public methods of that name. A public class or method that
+   * is not here must be added, on purpose, and a new overload counted.
    */
   private static final String OFFERED = """
-      InstantVector: atZone getEpochSecond getNano length nanoArray ofEpochSecond plusNanos \
-          plusSeconds secondArray validArray wrap
-      LocalDateTimeVector: atZone getNano length nanoArray ofEpochSecond ofInstant secondArray \
-          toEpochSecond validArray wrap
-      LocalSteps: count greatest least of ofMicros ofNanos rule unit
+      InstantVector: atZone*2 getEpochSecond*2 getNano*2 length nanoArray \
+          ofEpochSecond*4 plusNanos*6 plusSeconds*6 secondArray validArray wrap*2
+      LocalDateTimeVector: atZone*2 getNano*2 length nanoArray ofEpochSecond*8 \
+          ofInstant*2 secondArray toEpochSecond*4 validArray wrap*2
+      LocalSteps: count greatest least of*2 ofMicros*2 ofNanos*2 rule unit
       Resolve:
-      VChrono: insideGap plusNanos plusNanosMicros plusNanosMicrosNano plusNanosNano \
-          plusNanosOneLong splitNanos splitNanosNano toInstant toInstantGapEnd \
-          toInstantGapEndMicros toInstantGapEndNanos toInstantKept toInstantKeptMicros \
-          toInstantKeptNanos toInstantMicros toInstantNanos toLocal toLocalMicros toLocalNanos
+      VChrono: insideGap plusNanos*2 plusNanosMicros*2 plusNanosMicrosNano*2 \
+          plusNanosNano*2 plusNanosOneLong*2 splitNanos splitNanosNano toInstant*3 \
+          toInstantGapEnd*2 toInstantGapEndMicros*2 toInstantGapEndNanos*2 \
+          toInstantKept*3 toInstantKeptMicros*3 toInstantKeptNanos*3 toInstantMicros*3 \
+          toInstantNanos*3 toLocal*5 toLocalMicros*5 toLocalNanos*5
       ZoneData: build bytes changeOffsets changes changesAt check fixed localChanges \
           offsetSecondsAt served size toInstantArgs toLocalArgs
-      ZoneData$Check: closestWindowsSeconds compared failure gaps overlaps ruleChanges stored
-      ZoneSteps: count greatest least of ofMicros ofNanos unit
+      ZoneData$Check: closestWindowsSeconds compared failure gaps overlaps ruleChanges \
+          stored
+      ZoneSteps: count greatest least of*2 ofMicros*2 ofNanos*2 unit
       ZoneSteps$Unit:
       ZoneTable: covers has hasMicros hasNanos of ofMicros ofNanos unit
-      ZonedDateTimeVector: getNano getOffset getZone length nanoArray ofLocal offsetArray \
-          secondArray toEpochSecond toInstant toLocalDateTime validArray \
-          withEarlierOffsetAtOverlap withLaterOffsetAtOverlap
+      ZonedDateTimeVector: getNano*2 getOffset*2 getZone length nanoArray ofLocal*2 \
+          offsetArray secondArray toEpochSecond*2 toInstant*2 toLocalDateTime*2 \
+          validArray withEarlierOffsetAtOverlap*2 withLaterOffsetAtOverlap*2
       Zones: cached of
       """;
 
@@ -402,17 +406,19 @@ public final class Consumer {
     return offered;
   }
 
-  /** The names of the public methods, without those that every enum or record has. */
+  /** The public methods as {@link #OFFERED} has them. */
   private static Set<String> publicMethods(Class<?> type) {
     Set<String> own = type.isEnum() ? Set.of("values", "valueOf")
         : type.isRecord() ? Set.of("equals", "hashCode", "toString") : Set.of();
-    var found = new TreeSet<String>();
+    var overloads = new TreeMap<String, Integer>();
     for (Method method : type.getDeclaredMethods()) {
       if (Modifier.isPublic(method.getModifiers()) && !method.isSynthetic()
           && !own.contains(method.getName())) {
-        found.add(method.getName());
+        overloads.merge(method.getName(), 1, Integer::sum);
       }
     }
+    var found = new TreeSet<String>();
+    overloads.forEach((name, count) -> found.add(count == 1 ? name : name + "*" + count));
     return found;
   }
 
