@@ -80,3 +80,51 @@ form put its masks on the heap wherever the range held a change.
 Some rows still allocate at 128 bits. Over four years, a kept offset takes 312 bytes a value and
 28.4 ns, and the end of a gap 48 bytes and 11.0 ns. Every call with a mask of live lanes takes 104
 to 200 bytes and 10.9 to 24.6 ns, on every span.
+
+## The array types against `java.time`
+
+`JavaTimeBenchmark`, 4096 values a call into a result that is there, from the files
+`array-types-*`. The library is not forced inline here. The row of `java.time` makes the objects
+that a program would hold. The plain loop is over arrays of longs, the faster of two: one asks
+`ZoneRules` for each value, the other searches the zone's changes in an array.
+
+`LocalDateTimeVector.ofInstant`:
+
+| the values span | form | EPYC 9V74, 512 bits | EPYC 9V74, 128 bits | EPYC 7763, 256 bits | EPYC 7763, 128 bits |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| a year | `java.time` | 39.7 | 38.3 | 46.9 | 47.0 |
+| a year | plain loop | 10.3 | 10.4 | 17.1 | 16.9 |
+| a year | vechrono | 0.41 | 1.03 | 0.80 | 2.02 |
+| four years | `java.time` | 38.5 | 36.7 | 46.8 | 46.1 |
+| four years | plain loop | 10.3 | 10.3 | 21.1 | 20.8 |
+| four years | vechrono | 0.63 | 2.45 | 1.28 | 4.32 |
+| ten years | `java.time` | 38.5 | 39.8 | 47.5 | 47.7 |
+| ten years | plain loop | 10.3 | 10.3 | 21.7 | 21.6 |
+| ten years | vechrono | 1.58 | 2.13 | 2.62 | 2.98 |
+
+`LocalDateTimeVector.atZone`, then `toInstant`:
+
+| the values span | form | EPYC 9V74, 512 bits | EPYC 9V74, 128 bits | EPYC 7763, 256 bits | EPYC 7763, 128 bits |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| a year | `java.time` | 49.5 | 49.6 | 62.0 | 61.6 |
+| a year | plain loop | 22.8 | 22.7 | 29.5 | 29.5 |
+| a year | vechrono | 1.04 | 1.84 | 1.54 | 3.32 |
+| four years | `java.time` | 48.6 | 49.3 | 63.2 | 62.9 |
+| four years | plain loop | 23.2 | 22.6 | 38.6 | 38.1 |
+| four years | vechrono | 1.34 | 4.85 | 2.99 | 8.37 |
+| ten years | `java.time` | 47.5 | 49.4 | 63.8 | 63.1 |
+| ten years | plain loop | 23.1 | 22.5 | 42.4 | 42.3 |
+| ten years | vechrono | 27.0 | 24.7 | 49.2 | 41.3 |
+
+A range with more than 8 changes of the offset is done a value at a time by `atZone`, and there a
+plain loop is about as fast or faster.
+
+`InstantVector.plusNanos` with a delta for each value:
+
+| the values span | form | EPYC 9V74, 512 bits | EPYC 9V74, 128 bits | EPYC 7763, 256 bits | EPYC 7763, 128 bits |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| any | `java.time` | 4.83 | 4.85 | 6.30 | 6.08 |
+| any | plain loop | 2.12 | 2.37 | 2.35 | 2.59 |
+| any | vechrono | 0.75 | 2.30 | 2.47 | 5.38 |
+
+At 128 bits on the EPYC 7763 the plain loop is twice as fast as the library.

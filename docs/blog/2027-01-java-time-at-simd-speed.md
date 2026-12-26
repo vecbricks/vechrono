@@ -1,28 +1,14 @@
 # java.time at SIMD speed: the same answers, a whole vector at a time
 
-<!-- DRAFT 3, 26 December 2026, for Spark users and developers. Text in [[double brackets]] waits
-     for a number from the release's results files, or for a figure made from them. No number about
-     speed is added by hand. Each is a row of the release's files, all from one CPU:
-     `docs/blog/figures.py numbers <512 bits> <128 bits>` prints them all. The rows are of
-     JavaTimeBenchmark, with inputs = year and size = 4096 where nothing else is said:
-     N1  vechronoOfInstant at 512 bits, into a result that is there
-     N2  javaTimeOfInstant in the same run: LocalDateTime.ofInstant over an array of objects
-     N3  the best plain loop over arrays of longs in the same run: the faster of
-         scalarLongsOfInstant, which asks ZoneRules, and scalarSearchOfInstant, which searches the
-         zone's changes; the script chooses it for each ratio and prints its name
-     N4  N3 / N1, the headline: over the best plain loop
-     N5  javaTimeOfInstant:gc.alloc.rate.norm of the same run: bytes allocated a value
-     N6  as N4, with size = 64
-     N7  as N4, from the run at 128 bits on the same CPU
-     N8  as N4, with inputs = decade
-     N9  javaTimeAtZone / vechronoAtZone with inputs = decade, at 512 bits; scalarSearchAtZone is
-         the faster of the two there, which the sentence says: check it with the final files -->
+<!-- DRAFT 4, 26 December 2026. The numbers are rows of bench/results/array-types-*epyc9v74*.txt, as
+     `docs/blog/figures.py numbers <512 bits> <128 bits>` prints them, rounded.
+     Before publishing: the nightly fuzz of the array types must be on main and green. -->
 
 **In short.** Spark answers many questions about a timestamp by calling `java.time` once for each
 row. [vechrono](https://github.com/vecbricks/vechrono) is `java.time` for arrays: the same names,
 the same answers to the nanosecond, and a whole vector of values at a time. Converting timestamps to
-local time takes [[N1]] ns a value on a CPU with 512-bit vectors, [[N4]] times less than the best
-plain loop.
+local time takes 0.4 ns a value on a CPU with 512-bit vectors, 25 times less than the best plain
+loop.
 
 ## What hour(ts) costs
 
@@ -98,21 +84,20 @@ The times below do not include this step.
 
 **Speed.** On an array of 4096 timestamps from one year:
 
-[[Figure: ns a value for java.time over objects (N2), the best plain loop (N3) and vechrono (N1),
-at 512 bits.]]
+[![From an instant to local time: java.time takes 40 ns a value, the best plain loop 10 ns, vechrono 0.4 ns.](img/speed.svg)](img/speed.svg)
 
 The gain can be above eight, even with eight longs in a vector: the plain loop searches for the
 zone's offset again for each row. vechrono finds the clock changes in the array's range once, so no
 row has to search.
 
-**No garbage.** The loop over `java.time` makes [[N5]] bytes of objects for each value. vechrono
+**No garbage.** The loop over `java.time` makes 92 bytes of objects for each value. vechrono
 writes into arrays that you can use again, so there is nothing to collect.
 
 **The same answers.** Fast date code is easy to write if it may be wrong twice a year. vechrono's
 promise is that each row equals what `java.time` returns on your JVM, to the nanosecond, in every
 time zone the JDK has. I do not ask you to trust that: a job compares the two every night. It checks
 the conversions underneath around every clock change of about 600 time zones, and the array types
-you see here on random values. [[CHECK: fuzz of the array types merged]]
+you see here on random values.
 
 **Nothing to tune.** You give it an array and a time zone. How to go through it fastest is its
 problem.
@@ -122,12 +107,12 @@ problem.
 Timings of a loop are not timings of a query. A query gains as much as it spends in date functions,
 and reading the data may cost more. Beyond that:
 
-- **Short arrays** gain less, since each call has some work to do first: [[N6]] times at 64 values.
+- **Short arrays** gain less, since each call has some work to do first: 4.6 times at 64 values.
 - **Timestamps spread over many years** gain less, since the clocks change twice in most of them.
-  Over ten years, the way to local time is still [[N8]] times faster than the best plain loop. The
-  way back is about [[N9]] times faster than `java.time` there, and a good plain loop is a
+  Over ten years, the way to local time is still 6.5 times faster than the best plain loop. The
+  way back is about 1.8 times faster than `java.time` there, and a good plain loop is a
   little faster than vechrono.
-- **Older or smaller CPUs** have narrower vectors. With two longs in a vector it is [[N7]] times. I
+- **Older or smaller CPUs** have narrower vectors. With two longs in a vector it is 10 times. I
   measured that on the same CPU, limited to 128-bit vectors, so a real smaller CPU may differ.
 - **Not all of `java.time` is there.** 0.1.0 has instants, local and zoned date-times, the
   conversions between them, and adding seconds and nanoseconds. **It has no `getHour` yet.** So it
@@ -159,6 +144,10 @@ If you find a row that differs from `java.time`, that is a bug, and I would like
 
 ## How these were measured
 
-[[The CPU, the JDK, the commit, and links to the release's results files. The best plain loop is the
-faster of two over arrays of longs: one asks `rules.getOffset(Instant.ofEpochSecond(second))` for
-each row, the other searches the zone's changes in an array. No number is from a laptop.]]
+One thread of an AMD EPYC 9V74 in a GitHub runner, OpenJDK 25.0.5, the zone America/New_York, 4096
+values a call where nothing else is said. vechrono writes into a result that is there. The loop over
+`java.time` runs over an array of `Instant` and makes the `LocalDateTime` objects. The best plain
+loop is the faster of two over arrays of longs: one asks
+`rules.getOffset(Instant.ofEpochSecond(second))` for each row, the other searches the zone's changes
+in an array. The files, with an EPYC 7763 beside it, are in
+[bench/results](https://github.com/vecbricks/vechrono/tree/main/bench/results).
