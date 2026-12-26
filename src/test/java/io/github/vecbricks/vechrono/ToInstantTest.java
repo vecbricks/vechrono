@@ -327,6 +327,24 @@ class ToInstantTest {
     }
   }
 
+  /** With no mask the first lane would be past the last change. */
+  @ParameterizedTest
+  @DisplayName("the offset is read with masks in a range whose ends are more than a long apart")
+  @EnumSource(VectorWidth.class)
+  void theOffsetInTheWidestRange(VectorWidth width) {
+    ZoneData data = Zones.of(ZoneId.of("Asia/Kathmandu").getRules());
+    long end = Long.MAX_VALUE / 1_000_000 - 3 * DAY;
+    int last = data.size() - 1;
+    long[][] cases = {{-end, data.secondsOf(0)}, {data.loOf(last) - 1, data.secondsOf(last)},
+        {data.loOf(last), data.secondsOf(last + 1)}, {end, data.secondsOf(last + 1)}};
+    LocalSteps steps = steps(data, Shape.MICROS, Resolve.GAP_END, -end, end, -1);
+    assertFalse(steps.noMaskExact);
+    for (long[] c : cases) {
+      var x = LongVector.broadcast(width.species(), c[0] * 1_000_000);
+      assertEquals(x.broadcast(c[1] * 1_000_000), ToInstant.offset(x, steps), "at " + c[0]);
+    }
+  }
+
   /** Nanoseconds in one long, to the first and the last that a range may have: 1677 to 2262. */
   @ParameterizedTest
   @DisplayName("a long of nanoseconds matches java.time to both ends, 1677 and 2262")

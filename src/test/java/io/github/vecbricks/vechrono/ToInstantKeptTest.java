@@ -10,6 +10,7 @@ package io.github.vecbricks.vechrono;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -223,6 +224,22 @@ class ToInstantKeptTest {
             seconds, offsets(shape, -7 * 3600, -8 * 3600), null);
       }
     }
+  }
+
+  /** With no mask the first lane would be past the last change. */
+  @ParameterizedTest
+  @DisplayName("toInstantKept takes masks in a range whose ends are more than a long apart")
+  @EnumSource(VectorWidth.class)
+  void theWidestRange(VectorWidth width) {
+    ZoneId zone = ZoneId.of("Asia/Kathmandu");
+    ZoneData data = Zones.of(zone.getRules());
+    long end = Long.MAX_VALUE / 1_000_000 - 3 * DAY;
+    int last = data.size() - 1;
+    LocalSteps steps = steps(data, Shape.MICROS, -end, end, -1);
+    assertFalse(steps.noMaskExact);
+    check(width.species(), zone, steps, Shape.MICROS,
+        new long[] {-end, data.loOf(last) - 1, data.loOf(last), data.hiOf(last), end},
+        offsets(Shape.MICROS, data.secondsOf(last), data.secondsOf(last + 1)), null);
   }
 
   /** Nanoseconds in one long, to the first and the last that a range may have: 1677 to 2262. */

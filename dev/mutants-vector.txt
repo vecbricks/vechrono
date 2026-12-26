@@ -1,11 +1,15 @@
 # The changes to the vector code that no test can notice (dev/mutants.sh --vector), and why. A line
 # is <class>.<method> <the change> | <the source line>, once for each such change.
 
-# The steps past a count stand for no change. Their threshold is the greatest long, and a lane of an
-# instant that reaches it gets the offset it has. No lane of a local time does, since a range so near
-# the end is refused. So running them costs time and gives the same lanes. In ToLocal.noMaskOffset it
-# does not: the steps that a thread fills again keep the differences of an earlier call past their
-# count, and a lane before 1970 is so far below the greatest long that it takes them. Fuzz sees that.
+# The steps past a count stand for no change, so running them costs time and gives the same lanes.
+# In LocalSteps their thresholds are one past the greatest local time of the range, also in an array
+# that a thread fills again, since each fill clears it. So no lane of the range reaches them, and the
+# arms with no mask run only where the distance to them is a long. What such a step would add is not
+# 0. In ZoneSteps the threshold is the greatest long, and a lane that reaches it gets the offset it
+# has. ToLocal.noMaskOffset is not here: a fill of ZoneSteps leaves the differences of an earlier
+# call past the count, and a lane before 1970 is so far below the greatest long that the arm with no
+# mask takes them. Fuzz sees that. The arm with masks could take them only at the greatest long,
+# which is past the last Instant, and the types that fill steps again refuse such a row.
 ToInstant.earlierOffset count() > 0>count() >= 0 | if (s.count() > 0) {
 ToInstant.laterOffset count() > 0>count() >= 0 | if (s.count() > 0) {
 ToInstant.end count() > 0>count() >= 0 | if (s.count() > 0) {
