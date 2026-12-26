@@ -395,8 +395,7 @@ class HarnessSelfTest {
     try (var files = Files.list(classes.getParent())) {
       for (String file : files.map(path -> path.getFileName().toString()).sorted().toList()) {
         // As Surefire, which runs no nested class: those below are wrong on purpose.
-        // The tests of src/threetenbp have no names yet.
-        if (file.endsWith("Test.class") && !file.contains("$") && !file.startsWith("Ported")) {
+        if (file.endsWith("Test.class") && !file.contains("$")) {
           String name = HarnessSelfTest.class.getPackageName() + "."
               + file.substring(0, file.length() - ".class".length());
           bad.addAll(badNames(Class.forName(name)));

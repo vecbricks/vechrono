@@ -47,6 +47,7 @@ import java.util.List;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -54,6 +55,8 @@ import org.junit.jupiter.api.Test;
  * LocalDateTimeVector}, under its test names. Each loop of the source is one call, and
  * {@link PortedRows} brings every other case to each lane.
  */
+@DisplayName(
+    "PortedLocalDateTimeVectorTest: the cases of TestLocalDateTime, through LocalDateTimeVector")
 class PortedLocalDateTimeVectorTest {
 
   private static final int COUNT = 100_000;
@@ -78,18 +81,21 @@ class PortedLocalDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("ofInstant gives the local time of a zone, Paris")
   void factory_ofInstant_zone() {
     ofInstant(86_400 + 3600 + 120 + 4, 500, ZoneId.of("Europe/Paris"),
         LocalDateTime.of(1970, 1, 2, 2, 2, 4, 500));
   }
 
   @Test
+  @DisplayName("ofInstant gives the local time of an offset, on the day before")
   void factory_ofInstant_offset() {
     ofInstant(86_400 + 3600 + 120 + 4, 500, ZoneOffset.ofHours(-2),
         LocalDateTime.of(1970, 1, 1, 23, 2, 4, 500));
   }
 
   @Test
+  @DisplayName("ofInstant gives the local time of an offset before 1970")
   void factory_ofInstant_offsetBeforeEpoch() {
     ofInstant(-86_400 + 4, 500, OFFSET_PTWO, LocalDateTime.of(1969, 12, 31, 2, 0, 4, 500));
   }
@@ -110,22 +116,26 @@ class PortedLocalDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("ofInstant throws for an instant past the last local time")
   void factory_ofInstant_instantTooBig() {
     refusedInstant(LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC) + 1);
   }
 
   @Test
+  @DisplayName("ofInstant throws for an instant before the first local time")
   void factory_ofInstant_instantTooSmall() {
     refusedInstant(LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC) - 1);
   }
 
   @Test
+  @DisplayName("ofInstant throws for null instants")
   void factory_ofInstant_nullInstant() {
     assertThrows(
         NullPointerException.class, () -> LocalDateTimeVector.ofInstant(null, ZoneOffset.UTC));
   }
 
   @Test
+  @DisplayName("ofInstant throws for a null zone")
   void factory_ofInstant_nullZone() {
     var in = InstantVector.wrap(new long[1], new long[1]);
     assertThrows(NullPointerException.class, () -> LocalDateTimeVector.ofInstant(in, null));
@@ -139,18 +149,21 @@ class PortedLocalDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("atZone gives Paris its summer offset in June")
   void test_atZone() {
     LocalDateTime local = LocalDateTime.of(2008, 6, 30, 11, 30);
     atZone(local, ZoneId.of("Europe/Paris"), local, OFFSET_PTWO);
   }
 
   @Test
+  @DisplayName("atZone takes a fixed offset as the zone")
   void test_atZone_Offset() {
     LocalDateTime local = LocalDateTime.of(2008, 6, 30, 11, 30);
     atZone(local, OFFSET_PTWO, local, OFFSET_PTWO);
   }
 
   @Test
+  @DisplayName("atZone moves the start of a gap of Gaza to its end")
   void test_atZone_dstGap() {
     ZoneId gaza = ZoneId.of("Asia/Gaza");
     LocalDateTime end = LocalDateTime.of(2007, 4, 1, 1, 0);
@@ -158,12 +171,14 @@ class PortedLocalDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("atZone takes the earlier offset in an overlap of Paris")
   void test_atZone_dstOverlap() {
     LocalDateTime local = LocalDateTime.of(2007, 10, 28, 2, 30);
     atZone(local, ZoneId.of("Europe/Paris"), local, OFFSET_PTWO);
   }
 
   @Test
+  @DisplayName("atZone throws for a null zone")
   void test_atZone_nullTimeZone() {
     var in = LocalDateTimeVector.wrap(new long[1], new long[1]);
     assertThrows(NullPointerException.class, () -> in.atZone(null));
@@ -171,6 +186,7 @@ class PortedLocalDateTimeVectorTest {
 
   /** Of the source's getters the type has {@code getNano}. */
   @Test
+  @DisplayName("getNano gives the nanosecond of each row, whatever its time")
   void test_get_times() {
     List<LocalDateTime> cases = new ArrayList<>();
     // The source's table: each of the four is 0 or 1, the last one the fastest.
@@ -195,11 +211,13 @@ class PortedLocalDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("ofEpochSecond is right for 100,000 seconds from 1970 on")
   void factory_ofEpochSecond_longOffset_afterEpoch() {
     ofEpochSecond(1);
   }
 
   @Test
+  @DisplayName("ofEpochSecond is right for 100,000 seconds back from 1970")
   void factory_ofEpochSecond_longOffset_beforeEpoch() {
     ofEpochSecond(-1);
   }
@@ -212,32 +230,38 @@ class PortedLocalDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("ofEpochSecond throws for the greatest long of seconds")
   void factory_ofEpochSecond_longOffset_tooBig() {
     refused(Long.MAX_VALUE, 500);
   }
 
   @Test
+  @DisplayName("ofEpochSecond throws for the least long of seconds")
   void factory_ofEpochSecond_longOffset_tooSmall() {
     refused(Long.MIN_VALUE, 500);
   }
 
   @Test
+  @DisplayName("ofEpochSecond throws for a nanosecond of a whole second")
   void factory_ofEpochSecond_badNanos_toBig() {
     refused(0, 1000000000);
   }
 
   @Test
+  @DisplayName("ofEpochSecond throws for a nanosecond of -1")
   void factory_ofEpochSecond_badNanos_toSmall() {
     refused(0, -1);
   }
 
   @Test
+  @DisplayName("ofEpochSecond throws for a null offset")
   void factory_ofEpochSecond_longOffset_nullOffset() {
     assertThrows(NullPointerException.class, () -> LocalDateTimeVector.ofEpochSecond(
         new long[] {0}, new long[] {500}, (ZoneOffset) null));
   }
 
   @Test
+  @DisplayName("toEpochSecond is right for 100,000 seconds from 1970 on, at ten offsets")
   void test_toEpochSecond_afterEpoch() {
     var in = vector(EPOCH::plusSeconds);
     for (int hours = -5; hours < 5; hours++) {
@@ -248,6 +272,7 @@ class PortedLocalDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("toEpochSecond is right for 100,000 seconds back from 1970, at UTC")
   void test_toEpochSecond_beforeEpoch() {
     assertArrayEquals(LongStream.range(0, COUNT).map(i -> -i).toArray(),
         vector(EPOCH::minusSeconds).toEpochSecond(ZoneOffset.UTC));
