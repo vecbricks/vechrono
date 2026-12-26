@@ -56,12 +56,15 @@ final class Rows {
     /** How the call finds the offsets of a zone, if it needs any. */
     final ZoneOffsets offsets = new ZoneOffsets();
 
+    /** How it finds the instants of local times. */
+    final ZoneInstants instants = new ZoneInstants();
+
     /** The arrays of a call, and what its loop is to run over: they, up to a row, or buffers. */
     private final long[][] arrays = new long[5][];
     final long[][] words = new long[5][];
     int end;
 
-    /** A loop of whole vectors over two or three words in, {@code c} or null, and two out. */
+    /** A loop of whole vectors over one to three words in and one or two out, the rest null. */
     void start(long[] a, long[] b, long[] c, long[] first, long[] second) {
       arrays[0] = a;
       arrays[1] = b;
@@ -97,7 +100,9 @@ final class Rows {
       }
       if (!first) {
         System.arraycopy(buffers[3], 0, arrays[3], from, length - from);
-        System.arraycopy(buffers[4], 0, arrays[4], from, length - from);
+        if (arrays[4] != null) {
+          System.arraycopy(buffers[4], 0, arrays[4], from, length - from);
+        }
       }
       // The thread is not to keep the arrays of a caller alive.
       Arrays.fill(arrays, null);

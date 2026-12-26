@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoField;
+import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneRules;
 import java.util.function.IntToLongFunction;
 
@@ -32,6 +33,8 @@ public final class LocalDateTimeVector {
 
   private static final long MIN_SECOND = LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC);
   private static final long MAX_SECOND = LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC);
+  /** The days of a year, and one for the offset. */
+  private static final long LAST_YEAR = 367 * 86_400L;
   private static final int MOST_OFFSET = ZoneOffset.MAX.getTotalSeconds();
 
   private final long[] second;
@@ -162,7 +165,7 @@ public final class LocalDateTimeVector {
     Rows.Workspace w = Rows.workspace();
     Rows.range(second, valid, null, w);
     if (w.least <= w.greatest) {
-      if (nearAnEnd(w)) {
+      if (within(w, LAST_YEAR)) {
         Rows.check(second.length, valid, null, i -> second[i] + " s and " + nano[i] + " ns",
             i -> LocalDateTime.ofEpochSecond(
                 second[i], (int) nano[i], rules.getOffset(Instant.ofEpochSecond(second[i]))));
@@ -275,6 +278,47 @@ public final class LocalDateTimeVector {
   }
 
   // ---------------------------------------------------------------------------------------------
+  // In a zone
+
+  /**
+   * {@code LocalDateTime.atZone(zone)} of each row. In an overlap it takes the earlier offset, and
+   * a local time in a gap moves later by the gap's length.
+   */
+  public ZonedDateTimeVector atZone(ZoneId zone) {
+    return atZone(zone, new ZonedDateTimeVector(length()));
+  }
+
+  /** As {@link #atZone(ZoneId)}, into {@code result}, which takes the zone too. */
+  public ZonedDateTimeVector atZone(ZoneId zone, ZonedDateTimeVector result) {
+    return result.set(this, zone, zone.getRules());
+  }
+
+  /**
+   * Writes the words of {@code atZone(zone)} for each valid row.
+   *
+   * @throws java.time.DateTimeException before it writes, if a gap moves a valid row past {@code
+   *     LocalDateTime.MAX}, or {@code java.time} cannot work out the changes of the row's year
+   */
+  void atZone(ZoneRules rules, long[] toSecond, long[] toNano, long[] toOffset) {
+    Rows.Workspace w = Rows.workspace();
+    Rows.range(second, valid, null, w);
+    if (w.least <= w.greatest) {
+      // ZoneRules works out every change of a row's year, and the last year's may be past the end.
+      if (within(w, LAST_YEAR)) {
+        Rows.check(length(), valid, null, i -> second[i] + " s and " + nano[i] + " ns", i -> {
+          var local = LocalDateTime.ofEpochSecond(second[i], (int) nano[i], ZoneOffset.UTC);
+          ZoneOffsetTransition change = rules.getTransition(local);
+          if (change != null && change.isGap()) {
+            local.plusSeconds(change.getDuration().getSeconds());
+          }
+        });
+      }
+      w.instants.choose(w.offsets.zone(rules), rules, w.least, w.greatest);
+      w.instants.atZone(second, nano, valid, toSecond, toNano, toOffset, w);
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
   // The checks
 
   private static int require(
@@ -297,8 +341,13 @@ public final class LocalDateTimeVector {
 
   /** Whether an offset could take a second of the range that was found past an end. */
   private static boolean nearAnEnd(Rows.Workspace w) {
+    return within(w, MOST_OFFSET);
+  }
+
+  /** Whether the range that was found comes nearer to an end than {@code seconds}. */
+  private static boolean within(Rows.Workspace w, long seconds) {
     return !ENDS_UNCHECKED
-        && (w.least < MIN_SECOND + MOST_OFFSET || w.greatest > MAX_SECOND - MOST_OFFSET);
+        && (w.least < MIN_SECOND + seconds || w.greatest > MAX_SECOND - seconds);
   }
 
   private static boolean offsetOutside(long[] offset, long[] a, long[] b) {

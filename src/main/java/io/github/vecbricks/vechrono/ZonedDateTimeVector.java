@@ -17,8 +17,9 @@ import java.time.zone.ZoneRules;
  * valid. A method does to each valid row what the {@code ZonedDateTime} method of its name does.
  *
  * <p>Results, bitmaps and exceptions are as in {@link InstantVector}. A result takes the zone of
- * the call, whatever zone it had. {@link InstantVector#atZone(ZoneId)} makes one. There is no
- * {@code wrap}, since a caller's offsets might not be the zone's.
+ * the call, whatever zone it had. {@link InstantVector#atZone(ZoneId)} and {@link
+ * LocalDateTimeVector#atZone(ZoneId)} make one. There is no {@code wrap}, since a caller's offsets
+ * might not be the zone's.
  */
 public final class ZonedDateTimeVector {
 
@@ -50,7 +51,18 @@ public final class ZonedDateTimeVector {
       offset[i] -= from[i];
     }
     Rows.copy(from, second);
-    valid = Rows.and(instant.validArray(), null, valid, length());
+    return finish(instant.validArray(), of);
+  }
+
+  /** The local times in a zone. */
+  ZonedDateTimeVector set(LocalDateTimeVector local, ZoneId of, ZoneRules rules) {
+    Rows.requireLength("result", length(), local.length());
+    local.atZone(rules, second, nano, offset);
+    return finish(local.validArray(), of);
+  }
+
+  private ZonedDateTimeVector finish(long[] from, ZoneId of) {
+    valid = Rows.and(from, null, valid, length());
     zone = ZONE_KEPT && zone != null ? zone : of;
     return this;
   }

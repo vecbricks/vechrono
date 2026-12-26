@@ -19,6 +19,7 @@ import jdk.incubator.vector.VectorOperators;
 final class ToInstant {
 
   private static final boolean GAP_END_AS_EARLIER = Faults.is("toInstant.gapEndAsEarlier");
+  private static final boolean GAP_OFFSET_BEFORE = Faults.is("toInstant.gapOffsetBefore");
   private static final boolean KEPT_IGNORED = Faults.is("toInstant.keptIgnored");
 
   private static final boolean NO_MASK_OFF_BY_ONE = Faults.is("toInstant.noMaskOffByOne");
@@ -53,6 +54,18 @@ final class ToInstant {
     return GAP_END_AS_EARLIER ? earlier(x, s, noMask)
         : noMask ? x.max(endNoMask(x, s)).sub(laterOffsetNoMask(x, s))
         : x.max(end(x, s)).sub(laterOffset(x, s));
+  }
+
+  /**
+   * The offset that a local time has once {@code java.time} has moved it out of a gap: the one
+   * after the gap, which {@link #earlier} does not take. It is not read at the instant, since the
+   * offset may change again before the moved time. The steps are those of {@link Resolve#GAP_END},
+   * where the window of an overlap is empty.
+   */
+  static LongVector offset(LongVector x, LocalSteps s) {
+    boolean noMask = noMask(x, s);
+    return GAP_OFFSET_BEFORE ? x.sub(earlier(x, s, noMask))
+        : noMask ? laterOffsetNoMask(x, s) : laterOffset(x, s);
   }
 
   /** The lanes in a gap: those before the end of the last window they have reached. */

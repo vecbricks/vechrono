@@ -245,7 +245,9 @@
             </configuration>
           </execution>
           <!-- The tests of what C2 makes of a call, tagged `alone`: they need a JVM in which no
-               other test has run the same methods with vectors of three widths. -->
+               other test has run the same methods with vectors of three widths. ToInstantTest has
+               one of its own, since C2 inlines by what has run before: after steps of another rule
+               its loops of two lanes may allocate. -->
           <execution>
             <id>alone</id>
             <phase>${vechrono.fault.phase}</phase>
@@ -253,6 +255,21 @@
             <configuration>
               <groups>alone</groups>
               <failIfNoTests>true</failIfNoTests>
+              <excludes combine.children="append">
+                <exclude>**/ToInstantTest.java</exclude>
+              </excludes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-toInstant</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/ToInstantTest.java</include>
+              </includes>
             </configuration>
           </execution>
           <!-- The fault runs (PLAN.md, "Testing"): one forked JVM per planted fault, running only
@@ -678,6 +695,26 @@
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=zoned.zoneKept</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-toInstant.gapOffsetBefore</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=toInstant.gapOffsetBefore</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-instants.nineChanges</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=instants.nineChanges</argLine>
             </configuration>
           </execution>
         </executions>
