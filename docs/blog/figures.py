@@ -278,7 +278,7 @@ def speed(out, wide):
     values = [wide.get(row, **at) for _, row, _ in bars]
     f = Fig("speed", "From an instant to local time",
             "Nanoseconds a value, less is better. 4096 timestamps of one year, 512-bit vectors.",
-            "; ".join(f"{label}: {v:.3g} ns" for (label, _, _), v in zip(bars, values)) + ".")
+            "; ".join(f"{label}: {v:.2g} ns" for (label, _, _), v in zip(bars, values)) + ".")
     f.out = out
     y = f.header() + 6
     # The lengths are true, on a line from 0: a bar too short to see well is the result.
@@ -287,7 +287,7 @@ def speed(out, wide):
         w = room * v / max(values)
         f.text(M, y, label, size=17, weight=700)
         f.rect(M, y + 12, w, 24, "none", color, rx=min(4, w / 2))
-        f.text(M + w + 10, y + 30, f"{v:.3g} ns", size=17, weight=700)
+        f.text(M + w + 10, y + 30, f"{v:.2g} ns", size=17, weight=700)
         y += 70
     cpu = re.sub(r", \d+ threads$", "", wide.fields["CPU"])
     y = f.caption(y + 4, f"America/New_York, one thread, {cpu}.")
