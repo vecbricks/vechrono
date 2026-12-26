@@ -36,9 +36,9 @@ has timestamps, you pay for it many times a day.
 
 For twenty years CPUs have had instructions that do one thing to several numbers together. They are
 called SIMD: single instruction, multiple data. On a server with AVX-512, one addition adds eight
-longs.
+longs. Say you want the New York time of eight events:
 
-[![Eight timestamps make eight trips through java.time, or one trip through vechrono, side by side in a vector.](img/one-or-eight.svg)](img/one-or-eight.svg)
+[![Eight UTC times become New York times: one after another with java.time, or all together with vechrono.](img/one-or-eight.svg)](img/one-or-eight.svg)
 
 Engines written in C++ are built on this. Java can do it too now, with the
 [Vector API](https://openjdk.org/jeps/508). What was missing is a date library that uses it.

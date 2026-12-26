@@ -19,10 +19,12 @@ not there, another width or another CPU ends the script: a number is right or it
 """
 
 import argparse
+import datetime
 import html
 import pathlib
 import re
 import sys
+import zoneinfo
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE / "img"
@@ -120,39 +122,50 @@ class Fig:
         (self.out / f"{self.name}.svg").write_text(svg)
 
 
+# The events of the diagram: 15 January 2027, UTC.
+EVENTS = ("08:14", "09:02", "11:37", "12:45", "14:05", "15:58", "17:20", "19:41")
+
+
+def in_new_york(utc):
+    at = datetime.datetime.fromisoformat(f"2027-01-15T{utc}+00:00")
+    return at.astimezone(zoneinfo.ZoneInfo("America/New_York")).strftime("%H:%M")
+
+
 def one_or_eight(out):
-    f = Fig("one-or-eight", "One row at a time, or eight",
-            "The same eight timestamps, on a CPU with 512-bit vectors.",
-            "With java.time each of eight timestamps makes its own trip and gets its own answer. "
-            "With vechrono the eight lie side by side in one vector and make one trip.")
+    local = [in_new_york(e) for e in EVENTS]
+    f = Fig("one-or-eight", "From UTC to New York time",
+            "Eight events of one winter day, 512-bit vectors.",
+            "The UTC times of eight events become New York times: "
+            + ", ".join(f"{u} is {n}" for u, n in zip(EVENTS, local))
+            + ". java.time converts them one after another, in eight calls. vechrono holds the "
+            "eight side by side in one vector and converts them together.")
     f.out = out
     y = f.header()
-    f.text(M, y + 6, "java.time: eight trips", size=17, weight=700, fill=ORANGE_T)
+    f.text(M, y + 6, "java.time: one event at a time, eight times", size=17, weight=700,
+           fill=ORANGE_T)
     y += 22
-    for i in range(8):
-        x = M + (i % 4) * (IW / 4)
-        top = y + (i // 4) * 58
-        f.rect(x + 2, top, 36, 40, "none", ORANGE_S, rx=8)
-        f.text(x + 20, top + 26, str(i + 1), size=16, weight=700, anchor="middle")
-        f.arrow(x + 44, top + 20, x + 74, top + 20)
-        f.rect(x + 80, top, 36, 40, "none", ORANGE_S, rx=8)
-        f.text(x + 98, top + 26, str(i + 1), size=16, weight=700, anchor="middle")
-    y += 58 * 2 + 34
-    f.text(M, y, "vechrono: one trip", size=17, weight=700, fill=BLUE_T)
-    y += 16
+    for i, (utc, there) in enumerate(zip(EVENTS, local)):
+        x = M + i // 4 * (IW / 2 + 14)
+        top = y + i % 4 * 46
+        f.rect(x, top, 64, 36, "none", ORANGE_S, rx=8)
+        f.text(x + 32, top + 24, utc, size=15, weight=700, anchor="middle")
+        f.arrow(x + 72, top + 18, x + 166, top + 18)
+        f.rect(x + 174, top, 64, 36, "none", ORANGE_S, rx=8)
+        f.text(x + 206, top + 24, there, size=15, weight=700, anchor="middle")
+    y += 46 * 4 + 30
+    f.text(M, y, "vechrono: all eight at once", size=17, weight=700, fill=BLUE_T)
+    y += 28
     cell = IW / 8
-    for top in (y, y + 84):
-        f.rect(M, top, IW, 44, "none", BLUE_S, rx=8)
-        for i in range(8):
-            f.text(M + (i + 0.5) * cell, top + 28, str(i + 1), size=16, weight=700,
-                   anchor="middle")
+    for top, name, times in ((y, "UTC", EVENTS), (y + 94, "New York", local)):
+        f.text(M, top, name, size=15, fill=GREY)
+        f.rect(M, top + 8, IW, 42, "none", BLUE_S, rx=8)
+        for i, time in enumerate(times):
+            f.text(M + (i + 0.5) * cell, top + 35, time, size=15, weight=700, anchor="middle")
             if i:
-                f.add(f'<path d="M{M + i * cell},{top} v44" stroke="{BLUE_S}" '
+                f.add(f'<path d="M{M + i * cell},{top + 8} v42" stroke="{BLUE_S}" '
                       f'stroke-width="1.5"/>')
-    f.arrow(W / 2, y + 50, W / 2, y + 78)
-    y = f.caption(y + 160, "Above, a timestamp goes in and its local time comes out, eight times. "
-                           "Below, all eight do at once.")
-    f.write(y + 4)
+    f.arrow(W / 2, y + 55, W / 2, y + 96)
+    f.write(y + 94 + 50 + 24)
 
 
 class Results:
