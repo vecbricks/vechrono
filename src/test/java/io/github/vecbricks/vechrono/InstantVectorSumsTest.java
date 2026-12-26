@@ -31,10 +31,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.SplittableRandom;
 import java.util.function.IntFunction;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The sums of {@link InstantVector} against {@code Instant}, row by row. */
+@DisplayName("InstantVectorSumsTest: the sums of InstantVector")
 class InstantVectorSumsTest {
 
   /** Every method that adds to {@code in}, whose second bitmap is {@code valid}. */
@@ -64,6 +66,7 @@ class InstantVectorSumsTest {
   }
 
   @Test
+  @DisplayName("the sums match Instant across lengths and bitmaps, into the receiver too")
   void sumsAtEveryLength() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     for (int length : LENGTHS) {
@@ -96,6 +99,7 @@ class InstantVectorSumsTest {
 
   /** Values on and beside both ends, with deltas that stay, leave by one, and overflow a long. */
   @Test
+  @DisplayName("the first row whose sum Instant refuses throws, and its exception names the row")
   void firstRowThatThrows() {
     long[] deltas = {0, 1, -1, 2, -2, SECOND - 1, SECOND, SECOND + 1, -SECOND, 1 - SECOND,
         MAX - MIN, MIN - MAX, MAX - MIN + 1, MIN - MAX - 1, Long.MAX_VALUE, Long.MIN_VALUE};
@@ -128,6 +132,7 @@ class InstantVectorSumsTest {
 
   /** A sum has a bitmap of its own; one into the receiver clears what is past the rows. */
   @Test
+  @DisplayName("a sum has a bitmap of its own, and one into the receiver clears bits past the rows")
   void bitmapsAreNotShared() {
     long[] valid = {5, 7};
     var in = InstantVector.wrap(new long[3], new long[3], valid);
@@ -144,6 +149,7 @@ class InstantVectorSumsTest {
   }
 
   @Test
+  @DisplayName("the benchmark's rows add as Instant does")
   void theBenchmarksRowsAdd() {
     for (String rows : List.of("all", "most")) {
       var benchmark = new InstantVectorBenchmark();
@@ -167,6 +173,7 @@ class InstantVectorSumsTest {
    * is for {@code bench/alloc-check.py}.
    */
   @Test
+  @DisplayName("the sums and ofEpochSecond into a given result allocate nothing after warm-up")
   @Tag("alone")
   void aCallAllocatesNothing() {
     var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
@@ -204,6 +211,7 @@ class InstantVectorSumsTest {
   }
 
   @Test
+  @DisplayName("results, deltas and bitmaps of another length are refused")
   void lengthsMustAgree() {
     var in = InstantVector.wrap(new long[65], new long[65]);
     var other = InstantVector.wrap(new long[64], new long[64]);

@@ -25,6 +25,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.SplittableRandom;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
@@ -133,6 +134,7 @@ class LocalDateTimeVectorTest {
 
   /** Rows that are not valid hold any longs, the offsets too. */
   @Test
+  @DisplayName("ofEpochSecond and toEpochSecond match java.time across lengths and bitmaps")
   void everyLength() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     for (int length : LENGTHS) {
@@ -157,6 +159,7 @@ class LocalDateTimeVectorTest {
 
   /** Seconds beside both ends, nanoseconds and offsets beside both of theirs, and any longs. */
   @Test
+  @DisplayName("the first valid row that java.time refuses throws, and nothing is written")
   void firstRowThatThrows() {
     int length = 11;
     for (int at : new int[] {0, 5, 10}) {
@@ -185,6 +188,7 @@ class LocalDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("an offset or a nanosecond out of range is refused, past an int too, in a valid row")
   void offsetsAndNanosecondsPastAnInt() {
     Class<DateTimeException> e = DateTimeException.class;
     for (long bad : new long[] {MOST + 1, -MOST - 1, 1L << 32, Long.MIN_VALUE, Long.MAX_VALUE}) {
@@ -206,6 +210,7 @@ class LocalDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("wrap shares the arrays, and getNano and ofEpochSecond copy theirs")
   void wrapSharesAndGetNanoCopies() {
     long[] s = {MIN, MAX};
     long[] n = {0, 999_999_999};
@@ -226,6 +231,7 @@ class LocalDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("arrays, results and bitmaps of another length are refused")
   void lengthsMustAgree() {
     Class<IllegalArgumentException> e = IllegalArgumentException.class;
     ZoneOffset utc = ZoneOffset.UTC;

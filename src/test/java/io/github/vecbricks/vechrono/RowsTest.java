@@ -13,18 +13,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.SplittableRandom;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
  * What the results of the array types do not show: a range that is too wide only sends the call to
  * its rows one at a time, and an array that the workspace keeps only costs memory.
  */
+@DisplayName("RowsTest: what the calls over arrays share")
 class RowsTest {
 
   private static final long SEED = 20_261_226;
 
   /** The range over the rows that both bitmaps have, for words of one sign and of both. */
   @Test
+  @DisplayName("the range is the least and the greatest of the rows that both bitmaps have")
   void rangeOfTheValidRows() {
     var random = new SplittableRandom(SEED);
     for (int length : new int[] {0, 1, 7, 8, 9, 64, 67, 130}) {
@@ -52,6 +55,7 @@ class RowsTest {
 
   /** A thread must not keep the arrays of its last call alive. */
   @Test
+  @DisplayName("a call leaves no array in the workspace")
   void aCallLeavesNoArrayInTheWorkspace() {
     var workspace = new Rows.Workspace();
     for (int length : new int[] {0, 1, 8, 9, 67}) {

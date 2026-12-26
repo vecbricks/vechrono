@@ -29,6 +29,7 @@ import java.util.stream.LongStream;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorSpecies;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,6 +37,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.opentest4j.AssertionFailedError;
 
 /** {@link VChrono#toLocal(LongVector, ZoneTable, int[])}, in each unit, against java.time. */
+@DisplayName("TableTest: toLocal by table")
 class TableTest {
 
   private static final long YEAR_1900 = -2_208_988_800L;
@@ -162,6 +164,7 @@ class TableTest {
   }
 
   @ParameterizedTest
+  @DisplayName("the table matches java.time around every change, and a zone has one where it can")
   @EnumSource(VectorWidth.class)
   void everyZone(VectorWidth width) {
     everyZoneBody(width.species());
@@ -169,12 +172,14 @@ class TableTest {
 
   /** The host's widest species is not equal to the one of its width by name. */
   @Test
+  @DisplayName("the table matches java.time for every zone at the host's widest species")
   void everyZoneAtTheMaxSpecies() {
     everyZoneBody(LongVector.SPECIES_MAX);
   }
 
   /** The ends of the buckets, which are not the ends of anything in the zone. */
   @ParameterizedTest
+  @DisplayName("the table matches java.time on both sides of the start of each bucket")
   @EnumSource(VectorWidth.class)
   void edgesOfBuckets(VectorWidth width) {
     for (ZoneId zone : Inputs.hardZones()) {
@@ -186,6 +191,7 @@ class TableTest {
 
   /** No zone changes at the first instant of a bucket; these rules do, and at the range's start. */
   @ParameterizedTest
+  @DisplayName("a change at the first instant of a bucket counts from that instant on")
   @EnumSource(VectorWidth.class)
   void aChangeAtTheFirstInstantOfABucket(VectorWidth width) {
     long second = YEAR_1900 + 1000L * (1 << 19);
@@ -208,6 +214,7 @@ class TableTest {
 
   /** The words that Varka's kernels read: the change, and the offsets before and after it. */
   @Test
+  @DisplayName("a bucket holds its change and the offsets before and after it")
   void layout() {
     long change = 1_741_514_400L; // 2025-03-09T10:00Z, from -08:00 to -07:00
     long[] seconds = table(LOS_ANGELES, Shape.SECONDS).words;
@@ -259,12 +266,15 @@ class TableTest {
   }
 
   @ParameterizedTest
+  @DisplayName(
+      "a lane that is not live may hold any long: it reads nothing past the table and stays")
   @EnumSource(VectorWidth.class)
   void lanesOutsideTheTable(VectorWidth width) {
     lanesOutsideTheTableBody(width.species());
   }
 
   @Test
+  @DisplayName("a table covers 1900 to 2099, and nothing before or after")
   void covers() {
     for (Shape shape : SHAPES) {
       ZoneTable table = table(LOS_ANGELES, shape);
@@ -277,6 +287,7 @@ class TableTest {
   }
 
   @Test
+  @DisplayName("the entry of a zone keeps its tables, one a unit, of the expected lengths")
   void anEntryKeepsItsTables() {
     ZoneData data = Zones.of(LOS_ANGELES.getRules());
     assertSame(ZoneTable.of(data), ZoneTable.of(data));
@@ -288,6 +299,8 @@ class TableTest {
   }
 
   @Test
+  @DisplayName(
+      "the table refuses zones it cannot hold, wrong units, short scratch arrays and nulls")
   void refusals() {
     LongVector x = LongVector.zero(LongVector.SPECIES_PREFERRED);
     int needs = 2 * x.length();

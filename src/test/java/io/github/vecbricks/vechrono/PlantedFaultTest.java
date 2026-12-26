@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -33,6 +34,7 @@ import org.opentest4j.AssertionFailedError;
  * shows that a fault run's failure comes from the fault, and {@link #everyFaultHasAnExecution}
  * proves each listed fault has its execution.
  */
+@DisplayName("PlantedFaultTest: the planted faults")
 class PlantedFaultTest {
 
   /** Every fault, with the check that must fail while it is planted. */
@@ -68,6 +70,7 @@ class PlantedFaultTest {
   }
 
   @Test
+  @DisplayName("the check of the planted fault fails while the fault is planted")
   @Tag("fault")
   void plantedFaultIsCaught() throws Throwable {
     String name = Faults.planted();
@@ -82,11 +85,13 @@ class PlantedFaultTest {
   }
 
   @Test
+  @DisplayName("no fault is planted in the normal run")
   void noFaultInTheNormalRun() {
     assertNull(Faults.planted(), "the normal run plants no fault");
   }
 
   @Test
+  @DisplayName("every fault has an execution in pom.xml, which fails if it runs no test")
   void everyFaultHasAnExecution() throws Exception {
     String pom = Files.readString(Path.of("pom.xml"));
     for (String name : CATCHERS.keySet()) {
@@ -107,6 +112,7 @@ class PlantedFaultTest {
   }
 
   @Test
+  @DisplayName("assertCaught fails when the check passes")
   void assertCaughtFailsWhenTheCheckPasses() {
     AssertionFailedError e = assertThrows(
         AssertionFailedError.class, () -> assertCaught("selftest.notRead", () -> {}));

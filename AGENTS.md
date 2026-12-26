@@ -47,6 +47,9 @@ read it before changing anything. The full plan, with every part's sheet, is Var
 - `-Dvechrono.test.jvmArgs=...` passes options to the test JVM: `-XX:MaxVectorSize=32` makes an
   AVX-512 host behave as an AVX2 one, and `=16` runs every case at 128 bits. CI runs four rows:
   x86 as drawn, x86 as AVX2, x86 at 128 bits and Arm at 128 bits.
+- **Test names.** Every test has a `@DisplayName` that no other test of its class has: a sentence of
+  what holds, in simple words, of at most about 90 characters, lower case at the start unless it
+  starts with a name of code, with no final dot, that claims no more than the test checks.
 - **Planted faults.** A fault is one line, `static final boolean X = Faults.is("<name>");`, read
   where the fault goes wrong, so an unplanted fault folds away. Each has a surefire execution
   `fault-<name>` that runs the tests tagged `fault` with `-Dvechrono.fault=<name>`, and a catcher
