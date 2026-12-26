@@ -53,7 +53,29 @@ final class ToInstant {
   static LongVector gapEnd(LongVector x, LocalSteps s, boolean noMask) {
     return GAP_END_AS_EARLIER ? earlier(x, s, noMask)
         : noMask ? x.max(endNoMask(x, s)).sub(laterOffsetNoMask(x, s))
-        : x.max(end(x, s)).sub(laterOffset(x, s));
+        : gapEndByMasks(x, s);
+  }
+
+  /**
+   * The instant goes through the steps, and not the end and the offset, which a loop at 512 bits
+   * put on the heap in some JVM starts. Each step gives a lane that has reached its window the
+   * instant by that window, so the last one reached decides.
+   */
+  private static LongVector gapEndByMasks(LongVector x, LocalSteps s) {
+    LongVector r = x.sub(s.base);
+    if (s.count() > 0) {
+      r = r.blend(x.max(s.hi0).sub(s.after0), x.compare(GE, s.lo0));
+      r = r.blend(x.max(s.hi1).sub(s.after1), x.compare(GE, s.lo1));
+    }
+    if (s.count() == 8) {
+      r = r.blend(x.max(s.hi2).sub(s.after2), x.compare(GE, s.lo2));
+      r = r.blend(x.max(s.hi3).sub(s.after3), x.compare(GE, s.lo3));
+      r = r.blend(x.max(s.hi4).sub(s.after4), x.compare(GE, s.lo4));
+      r = r.blend(x.max(s.hi5).sub(s.after5), x.compare(GE, s.lo5));
+      r = r.blend(x.max(s.hi6).sub(s.after6), x.compare(GE, s.lo6));
+      r = r.blend(x.max(s.hi7).sub(s.after7), x.compare(GE, s.lo7));
+    }
+    return r;
   }
 
   /**
