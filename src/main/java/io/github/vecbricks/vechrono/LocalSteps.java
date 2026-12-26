@@ -221,6 +221,7 @@ public final class LocalSteps {
     return rule;
   }
 
+  /** The unit of the values these are for. */
   public Unit unit() {
     return unit;
   }
