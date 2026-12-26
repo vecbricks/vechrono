@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.function.Function;
 import java.util.function.IntFunction;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
@@ -125,6 +126,7 @@ class InstantVectorTest {
   }
 
   @Test
+  @DisplayName("ofEpochSecond matches Instant for any adjustment, across lengths and bitmaps")
   void ofEpochSecondTakesAnyAdjustment() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     for (int length : LENGTHS) {
@@ -147,6 +149,7 @@ class InstantVectorTest {
 
   /** Seconds near and past both ends, with adjustments that stay, leave by one, and overflow. */
   @Test
+  @DisplayName("the first valid row that Instant refuses throws, and its exception names the row")
   void firstRowThatThrows() {
     long[] ends = {MIN - 1, MIN, MIN + 1, MIN + 9_223_372_037L, MAX - 9_223_372_037L, MAX - 1, MAX,
         MAX + 1, Long.MIN_VALUE, Long.MAX_VALUE};
@@ -176,6 +179,7 @@ class InstantVectorTest {
 
   /** The range leaves such rows out, so that they do not start the scalar check. */
   @Test
+  @DisplayName("rows that are not valid are left out of the range and of the scalar check")
   void rowsThatAreNotValidDoNotThrow() {
     long[] s = new long[70];
     s[0] = MAX;
@@ -191,6 +195,7 @@ class InstantVectorTest {
   }
 
   @Test
+  @DisplayName("bits past the last row are cleared in the result, and not in the input")
   void bitsPastTheLastRowAreCleared() {
     long[] valid = {-1};
     var made = InstantVector.ofEpochSecond(new long[5], new long[5], valid);
@@ -204,6 +209,7 @@ class InstantVectorTest {
 
   /** A result has a bitmap of its own, and one that is there gets every row back. */
   @Test
+  @DisplayName("a result has a bitmap of its own, which gets every row when the input has none")
   void bitmapsAreNotShared() {
     long[] valid = {5, 7};
     var made = InstantVector.ofEpochSecond(new long[3], new long[3], valid);
@@ -215,6 +221,7 @@ class InstantVectorTest {
   }
 
   @Test
+  @DisplayName("wrap shares the arrays, and the getters copy them")
   void wrapSharesAndTheGettersCopy() {
     long[] s = {1, 2, 3};
     long[] n = {4, 5, 6};
@@ -233,6 +240,7 @@ class InstantVectorTest {
   }
 
   @Test
+  @DisplayName("wrap refuses a valid row that no Instant holds")
   void wrapRefusesWhatNoInstantHolds() {
     long[] ok = new long[20];
     for (long bad : new long[] {MIN - 1, MAX + 1, Long.MIN_VALUE, Long.MAX_VALUE}) {
@@ -253,6 +261,7 @@ class InstantVectorTest {
   }
 
   @Test
+  @DisplayName("arrays, results and bitmaps of another length are refused")
   void lengthsMustAgree() {
     var in = InstantVector.wrap(new long[65], new long[65]);
     Class<IllegalArgumentException> e = IllegalArgumentException.class;

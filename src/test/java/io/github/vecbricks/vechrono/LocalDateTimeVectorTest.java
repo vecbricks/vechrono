@@ -14,6 +14,7 @@ import static io.github.vecbricks.vechrono.InstantVectorTest.on;
 import static io.github.vecbricks.vechrono.InstantVectorTest.refused;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -25,6 +26,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.SplittableRandom;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
@@ -63,16 +65,21 @@ class LocalDateTimeVectorTest {
         try {
           want[i] = scalar(second[i], nano[i], offset[i]);
         } catch (DateTimeException e) {
-          long[] before = to.secondArray().clone();
+          // What a row would write differs from all of these.
+          long[] before = new long[length];
+          Arrays.fill(before, 9);
+          var kept = LocalDateTimeVector.wrap(before.clone(), before.clone(), new long[] {2});
           String message = "row " + i + ", " + second[i] + " s and " + nano[i] + " ns, offset "
               + offset[i] + " s: " + e.getMessage();
           refusedWith(message,
-              () -> LocalDateTimeVector.ofEpochSecond(second, nano, offset, valid, to));
+              () -> LocalDateTimeVector.ofEpochSecond(second, nano, offset, valid, kept));
           if (one != null) {
             refusedWith(message,
-                () -> LocalDateTimeVector.ofEpochSecond(second, nano, one, valid, to));
+                () -> LocalDateTimeVector.ofEpochSecond(second, nano, one, valid, kept));
           }
-          assertArrayEquals(before, to.secondArray());
+          assertArrayEquals(before, kept.secondArray());
+          assertArrayEquals(before, kept.nanoArray());
+          assertArrayEquals(new long[] {2}, kept.validArray());
           return;
         }
       }
@@ -133,6 +140,7 @@ class LocalDateTimeVectorTest {
 
   /** Rows that are not valid hold any longs, the offsets too. */
   @Test
+  @DisplayName("ofEpochSecond and toEpochSecond match java.time across lengths and bitmaps")
   void everyLength() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     for (int length : LENGTHS) {
@@ -157,6 +165,7 @@ class LocalDateTimeVectorTest {
 
   /** Seconds beside both ends, nanoseconds and offsets beside both of theirs, and any longs. */
   @Test
+  @DisplayName("the first valid row that java.time refuses throws, and nothing is written")
   void firstRowThatThrows() {
     int length = 11;
     for (int at : new int[] {0, 5, 10}) {
@@ -185,6 +194,7 @@ class LocalDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("an offset or a nanosecond out of range is refused, past an int too, in a valid row")
   void offsetsAndNanosecondsPastAnInt() {
     Class<DateTimeException> e = DateTimeException.class;
     for (long bad : new long[] {MOST + 1, -MOST - 1, 1L << 32, Long.MIN_VALUE, Long.MAX_VALUE}) {
@@ -206,6 +216,7 @@ class LocalDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("wrap shares the arrays, and getNano and ofEpochSecond copy theirs")
   void wrapSharesAndGetNanoCopies() {
     long[] s = {MIN, MAX};
     long[] n = {0, 999_999_999};
@@ -219,13 +230,16 @@ class LocalDateTimeVectorTest {
     assertArrayEquals(n, in.getNano(new long[2]));
     refused("row 0, " + (MIN - 1), DateTimeException.class,
         () -> LocalDateTimeVector.wrap(new long[] {MIN - 1}, new long[1]));
-    var made = LocalDateTimeVector.ofEpochSecond(s.clone(), n, ZoneOffset.UTC, valid);
+    var made = LocalDateTimeVector.ofEpochSecond(s, n, ZoneOffset.UTC, valid);
+    assertNotSame(s, made.secondArray());
+    assertNotSame(n, made.nanoArray());
     made.validArray()[0] = 0;
     assertArrayEquals(new long[] {3}, valid);
     assertNull(LocalDateTimeVector.ofEpochSecond(s, n, ZoneOffset.UTC).validArray());
   }
 
   @Test
+  @DisplayName("arrays, results and bitmaps of another length are refused")
   void lengthsMustAgree() {
     Class<IllegalArgumentException> e = IllegalArgumentException.class;
     ZoneOffset utc = ZoneOffset.UTC;

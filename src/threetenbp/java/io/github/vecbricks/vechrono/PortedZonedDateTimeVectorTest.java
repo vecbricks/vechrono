@@ -46,6 +46,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -53,6 +54,8 @@ import org.junit.jupiter.api.Test;
  * ZonedDateTimeVector} and for its own, under its test names. Each loop of the source is one call,
  * and {@link PortedRows} brings every other case to each lane.
  */
+@DisplayName(
+    "PortedZonedDateTimeVectorTest: the cases of TestZonedDateTime, through ZonedDateTimeVector")
 class PortedZonedDateTimeVectorTest {
 
   private static final int COUNT = 100_000;
@@ -80,12 +83,14 @@ class PortedZonedDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("a local time in June gets the summer offset of Paris")
   void factory_of_LocalDateTime() {
     LocalDateTime base = LocalDateTime.of(2008, 6, 30, 11, 30, 10, 500);
     ofLocal(PARIS, List.of(ZonedDateTime.ofStrict(base, OFFSET_0200, PARIS)));
   }
 
   @Test
+  @DisplayName("a local time with a null zone throws")
   void factory_of_LocalDateTime_nullZone() {
     var in = PortedRows.locals(List.of(LocalDateTime.of(2008, 6, 30, 11, 30, 10, 500)));
     assertThrows(NullPointerException.class, () -> in.atZone(null));
@@ -110,12 +115,14 @@ class PortedZonedDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("an instant in June gets the summer offset of Paris")
   void factory_ofInstant_Instant_ZR() {
     LocalDateTime local = LocalDateTime.of(2008, 6, 30, 11, 30, 10, 35);
     ofInstant(PARIS, local.toInstant(OFFSET_0200), local, OFFSET_0200);
   }
 
   @Test
+  @DisplayName("an instant gets a fixed offset")
   void factory_ofInstant_Instant_ZO() {
     LocalDateTime local = LocalDateTime.of(2008, 6, 30, 11, 30, 10, 45);
     ofInstant(OFFSET_0200, local.toInstant(OFFSET_0200), local, OFFSET_0200);
@@ -123,29 +130,34 @@ class PortedZonedDateTimeVectorTest {
 
   /** The local time is one hour later, with the offset of summer. */
   @Test
+  @DisplayName("an instant after a gap of Paris starts is an hour later in local time")
   void factory_ofInstant_Instant_inGap() {
     ofInstant(PARIS, PARIS_GAP.toInstant(OFFSET_0100), LocalDateTime.of(2008, 3, 30, 3, 30),
         OFFSET_0200);
   }
 
   @Test
+  @DisplayName("an instant early in an overlap of Paris has the earlier offset")
   void factory_ofInstant_Instant_inOverlap_earlier() {
     ofInstant(PARIS, PARIS_OVERLAP.toInstant(OFFSET_0200), PARIS_OVERLAP, OFFSET_0200);
   }
 
   @Test
+  @DisplayName("an instant late in an overlap of Paris has the later offset")
   void factory_ofInstant_Instant_inOverlap_later() {
     ofInstant(PARIS, PARIS_OVERLAP.toInstant(OFFSET_0100), PARIS_OVERLAP, OFFSET_0100);
   }
 
   /** Paris is not at the offset the instant is made with, so the local time is another one. */
   @Test
+  @DisplayName("an instant made with an offset that Paris lacks gets the one of Paris")
   void factory_ofInstant_Instant_invalidOffset() {
     ofInstant(PARIS, LocalDateTime.of(2008, 6, 30, 11, 30, 10, 500).toInstant(OFFSET_0130),
         LocalDateTime.of(2008, 6, 30, 12, 0, 10, 500), OFFSET_0200);
   }
 
   @Test
+  @DisplayName("atZone is right for every second of a day")
   void factory_ofInstant_allSecsInDay() {
     List<Instant> in = new ArrayList<>();
     List<ZonedDateTime> expected = new ArrayList<>();
@@ -159,6 +171,7 @@ class PortedZonedDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("atZone is right for every day of a 400-year cycle")
   void factory_ofInstant_allDaysInCycle() {
     List<Instant> in = new ArrayList<>();
     List<ZonedDateTime> expected = new ArrayList<>();
@@ -194,21 +207,25 @@ class PortedZonedDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("atZone reaches the first midnight at -18:00")
   void factory_ofInstant_minWithMinOffset() {
     min(OFFSET_MIN);
   }
 
   @Test
+  @DisplayName("atZone reaches the first midnight at +18:00")
   void factory_ofInstant_minWithMaxOffset() {
     min(OFFSET_MAX);
   }
 
   @Test
+  @DisplayName("atZone reaches the last second at -18:00")
   void factory_ofInstant_maxWithMinOffset() {
     max(OFFSET_MIN);
   }
 
   @Test
+  @DisplayName("atZone reaches the last second at +18:00")
   void factory_ofInstant_maxWithMaxOffset() {
     max(OFFSET_MAX);
   }
@@ -222,11 +239,13 @@ class PortedZonedDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("the greatest long of seconds is refused before atZone, at +18:00")
   void factory_ofInstant_maxInstantWithMaxOffset() {
     maxInstant(OFFSET_MAX);
   }
 
   @Test
+  @DisplayName("the greatest long of seconds is refused before atZone, at -18:00")
   void factory_ofInstant_maxInstantWithMinOffset() {
     maxInstant(OFFSET_MIN);
   }
@@ -242,16 +261,19 @@ class PortedZonedDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("atZone throws in the year after the last one")
   void factory_ofInstant_tooBig() {
     outside(Year.MAX_VALUE + 1L);
   }
 
   @Test
+  @DisplayName("atZone throws in the year before the first one")
   void factory_ofInstant_tooLow() {
     outside(Year.MIN_VALUE - 1);
   }
 
   @Test
+  @DisplayName("an instant with a null zone throws")
   void factory_ofInstant_Instant_nullZone() {
     var in = PortedRows.instants(List.of(Instant.EPOCH));
     assertThrows(NullPointerException.class, () -> in.atZone(null));
@@ -268,6 +290,7 @@ class PortedZonedDateTimeVectorTest {
 
   /** Of the source's getters the type has {@code getNano} and {@code toLocalDateTime}. */
   @Test
+  @DisplayName("getNano and toLocalDateTime give back the local time, at an offset and in Paris")
   void test_get() {
     ofLocal(OFFSET_0100, List.of(
         sample(2008, 11, 30, 20, 500, OFFSET_0100),
@@ -314,16 +337,19 @@ class PortedZonedDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("toInstant is right around 1970 at UTC")
   void test_toInstant_UTC() {
     toInstant(ZoneOffset.UTC, 0);
   }
 
   @Test
+  @DisplayName("toInstant is right around 1970 at +01:00")
   void test_toInstant_P0100() {
     toInstant(OFFSET_0100, -3600);
   }
 
   @Test
+  @DisplayName("toInstant is right around 1970 at -01:00")
   void test_toInstant_M0100() {
     toInstant(OFFSET_M0100, 3600);
   }
@@ -340,11 +366,13 @@ class PortedZonedDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("toEpochSecond is right for 100,000 seconds from 1970 on, in Paris")
   void test_toEpochSecond_afterEpoch() {
     toEpochSecond(1);
   }
 
   @Test
+  @DisplayName("toEpochSecond is right for 100,000 seconds back from 1970, in Paris")
   void test_toEpochSecond_beforeEpoch() {
     toEpochSecond(-1);
   }
@@ -359,16 +387,19 @@ class PortedZonedDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("toEpochSecond is right around 1970 at UTC")
   void test_toEpochSecond_UTC() {
     toEpochSecond(ZoneOffset.UTC, 0);
   }
 
   @Test
+  @DisplayName("toEpochSecond is right around 1970 at +01:00")
   void test_toEpochSecond_P0100() {
     toEpochSecond(OFFSET_0100, -3600);
   }
 
   @Test
+  @DisplayName("toEpochSecond is right around 1970 at -01:00")
   void test_toEpochSecond_M0100() {
     toEpochSecond(OFFSET_M0100, 3600);
   }

@@ -23,6 +23,7 @@ import java.util.stream.LongStream;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorSpecies;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -136,6 +137,7 @@ class ToInstantKeptTest {
   }
 
   @ParameterizedTest
+  @DisplayName("toInstantKept matches java.time around every gap and overlap of every zone")
   @EnumSource(VectorWidth.class)
   void everyZoneAtEveryWindow(VectorWidth width) {
     atEveryWindowBody(width.species());
@@ -143,6 +145,7 @@ class ToInstantKeptTest {
 
   /** An instant's own offset brings it back, in an overlap too. */
   @Test
+  @DisplayName("a local time with its own offset kept leads back to the instant")
   void thereAndBack() {
     var species = LongVector.SPECIES_PREFERRED;
     ZoneFixtures.eachSet(Inputs.sets(), (set, wrong) -> {
@@ -166,6 +169,7 @@ class ToInstantKeptTest {
 
   /** The same lanes under every number of steps that holds the range's changes. */
   @ParameterizedTest
+  @DisplayName("every number of steps that holds the changes of a range matches java.time")
   @EnumSource(VectorWidth.class)
   void everyCount(VectorWidth width) {
     int eights = 0;
@@ -203,6 +207,7 @@ class ToInstantKeptTest {
 
   /** Every number of changes that 8 steps hold, at the edges of each window. */
   @ParameterizedTest
+  @DisplayName("8 steps hold a range of 1 to 8 changes, at the edges of each gap and overlap")
   @EnumSource(VectorWidth.class)
   void everyNumberOfChanges(VectorWidth width) {
     ZoneData data = Zones.of(LOS_ANGELES.getRules());
@@ -222,6 +227,7 @@ class ToInstantKeptTest {
 
   /** Nanoseconds in one long, to the first and the last that a range may have: 1677 to 2262. */
   @ParameterizedTest
+  @DisplayName("a long of nanoseconds matches java.time to both ends, 1677 and 2262")
   @EnumSource(VectorWidth.class)
   void nanosToBothEnds(VectorWidth width) {
     var species = width.species();
@@ -247,6 +253,7 @@ class ToInstantKeptTest {
   }
 
   @ParameterizedTest
+  @DisplayName("only the live lanes get the instant, and the others stay as they were")
   @EnumSource(VectorWidth.class)
   void maskedLanes(VectorWidth width) {
     var species = width.species();
@@ -264,6 +271,7 @@ class ToInstantKeptTest {
 
   /** Years that only the yearly rules answer: one inside the cycle held, one far past it. */
   @ParameterizedTest
+  @DisplayName("toInstantKept matches java.time in 2437 and 9999, which only yearly rules answer")
   @EnumSource(VectorWidth.class)
   void yearsPastTheStoredChanges(VectorWidth width) {
     for (var set : Inputs.sets()) {
@@ -285,6 +293,7 @@ class ToInstantKeptTest {
   }
 
   @Test
+  @DisplayName("the scalar forms match java.time at every gap and overlap of the hard zones")
   void scalarTwins() {
     for (ZoneId zone : Inputs.hardZones()) {
       ZoneData data = Zones.of(zone.getRules());
@@ -309,6 +318,7 @@ class ToInstantKeptTest {
   }
 
   @Test
+  @DisplayName("toInstantKept refuses other rules, wrong units and nulls, and says what is wrong")
   void refusals() {
     ZoneData zone = Zones.of(LOS_ANGELES.getRules());
     LongVector x = LongVector.zero(LongVector.SPECIES_PREFERRED);

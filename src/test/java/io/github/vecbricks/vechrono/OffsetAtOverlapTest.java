@@ -44,11 +44,13 @@ import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.TreeMap;
 import java.util.stream.LongStream;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /** {@code withEarlierOffsetAtOverlap} and {@code withLaterOffsetAtOverlap}, row by row. */
+@DisplayName("OffsetAtOverlapTest: withEarlierOffsetAtOverlap and withLaterOffsetAtOverlap")
 class OffsetAtOverlapTest {
 
   private static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
@@ -105,6 +107,7 @@ class OffsetAtOverlapTest {
   }
 
   @Test
+  @DisplayName("both methods match java.time beside the changes of six zones from 2005 on")
   void besideEveryChange() {
     for (String id : List.of("America/Los_Angeles", "Europe/Berlin", "Australia/Lord_Howe",
         "Pacific/Apia", "Africa/Casablanca", "Asia/Gaza")) {
@@ -122,6 +125,7 @@ class OffsetAtOverlapTest {
   }
 
   @Test
+  @DisplayName("both methods match java.time across lengths, bitmaps and forms")
   void everyLengthAndForm() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     // The hours about the overlap of 2 November 2008, a few years, and as many as need the rows.
@@ -141,6 +145,7 @@ class OffsetAtOverlapTest {
   }
 
   @Test
+  @DisplayName("up to eight changes take the steps, and more go a row at a time")
   void stepsUpToEightChanges() {
     long[] changes =
         Zones.of(LOS_ANGELES.getRules()).changesAt(1_000_000_000L, 1_500_000_000L);
@@ -228,6 +233,7 @@ class OffsetAtOverlapTest {
   }
 
   @Test
+  @DisplayName("a change that follows a gap sooner than the gap is long gets the right offset")
   void changesCloserThanAGapIsLong() {
     ZoneRules rules = close();
     assertTrue(Zones.of(rules).served(), Zones.of(rules).check().toString());
@@ -239,6 +245,7 @@ class OffsetAtOverlapTest {
 
   /** A row that {@code atZone} moved into the next gap, by the search of {@code java.time}. */
   @Test
+  @DisplayName("a change soon after a gap is right under rules that are not served too")
   void changesCloserThanAGapIsLongAndNotServed() {
     ZoneRules rules = closeAndNotServed();
     assertFalse(Zones.of(rules).served());
@@ -255,6 +262,7 @@ class OffsetAtOverlapTest {
   }
 
   @Test
+  @DisplayName("rules that are not served are answered a row at a time, as ZoneRules says")
   void rulesThatAreNotServed() {
     ZoneRules rules = ZoneFixtures.outOfYear();
     assertFalse(Zones.of(rules).served());
@@ -267,6 +275,7 @@ class OffsetAtOverlapTest {
   }
 
   @Test
+  @DisplayName("the nanosecond decides the offset where two overlaps share local times")
   void theNanosecondCountsWhereWindowsOverlap() {
     ZoneRules rules = LocalAtZoneTest.windowsOverlap(LocalTime.of(20, 0));
     assertFalse(Zones.of(rules).served());
@@ -283,6 +292,8 @@ class OffsetAtOverlapTest {
   }
 
   @Test
+  @DisplayName(
+      "a valid row of the last year throws where java.time cannot make that year's changes")
   void aLastYearWithNoChanges() {
     ZoneRules rules = newYearOverlap();
     long second = LocalDateTime.of(999_999_998, 12, 31, 23, 30).toEpochSecond(ZoneOffset.UTC);
@@ -333,6 +344,7 @@ class OffsetAtOverlapTest {
    * the JVM ends and other tests list its zones, so this one is not in their JVM.
    */
   @Test
+  @DisplayName("close changes and the last year match ZonedDateTime itself, under made-up zone ids")
   @Tag("alone")
   void asJavaTime() {
     ZoneRulesProvider.registerProvider(new Provider());
@@ -359,6 +371,7 @@ class OffsetAtOverlapTest {
   }
 
   @Test
+  @DisplayName("both methods match java.time at the first and the last date-times")
   void theEnds() {
     for (String id : List.of("Z", "+18:00", "-18:00", "America/Los_Angeles")) {
       ZoneId zone = ZoneId.of(id);
@@ -371,6 +384,8 @@ class OffsetAtOverlapTest {
   }
 
   @Test
+  @DisplayName(
+      "a result takes the bitmap and the zone; a wrong length, a null or no zone is refused")
   void bitmapsLengthsAndZones() {
     var in = InstantVector.wrap(new long[3], new long[3], new long[] {~2L}).atZone(LOS_ANGELES);
     var all = instants(0, 0, 0).atZone(LOS_ANGELES);
@@ -395,6 +410,7 @@ class OffsetAtOverlapTest {
 
   /** As {@code OfInstantTest.aCallAllocatesNothing}: the zones and the ranges follow each other. */
   @Test
+  @DisplayName("a call allocates nothing after warm-up, for each zone and range")
   @Tag("alone")
   void aCallAllocatesNothing() {
     var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();

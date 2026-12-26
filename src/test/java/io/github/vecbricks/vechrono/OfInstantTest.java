@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -48,6 +49,7 @@ import org.junit.jupiter.api.function.Executable;
  * {@code LocalDateTimeVector.ofInstant} against {@code LocalDateTime.ofInstant}, row by row. Each
  * form gives the same answers, so the tests also hold the form that a call took.
  */
+@DisplayName("OfInstantTest: LocalDateTimeVector.ofInstant")
 class OfInstantTest {
 
   private static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
@@ -121,6 +123,7 @@ class OfInstantTest {
 
   /** Two rows or more take the form of the range; one row always takes steps. */
   @Test
+  @DisplayName("ofInstant matches java.time across lengths, bitmaps and forms")
   void everyLengthAndForm() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     ZoneRules rules = LOS_ANGELES.getRules();
@@ -150,6 +153,7 @@ class OfInstantTest {
   }
 
   @Test
+  @DisplayName("up to eight changes take the steps, and more take the table")
   void stepsUpToEightChanges() {
     for (String id : List.of("America/Los_Angeles", "Europe/Berlin", "Australia/Lord_Howe")) {
       ZoneRules rules = ZoneId.of(id).getRules();
@@ -162,6 +166,7 @@ class OfInstantTest {
   }
 
   @Test
+  @DisplayName("the table serves 1900 to 2099, and other ranges go by steps or by rows")
   void tableFrom1900To2100() {
     ZoneRules rules = LOS_ANGELES.getRules();
     ends(rules, Y1900, Y2100 - 1, Form.TABLE);
@@ -176,6 +181,7 @@ class OfInstantTest {
 
   /** Rules that no table and no steps can hold, and ones that ZoneData does not serve. */
   @Test
+  @DisplayName("rules that neither a table nor steps can hold are answered a row at a time")
   void rowsForTheRulesThatNothingElseServes() {
     var changes = new ArrayList<ZoneOffsetTransition>();
     ZoneOffset one = ZoneOffset.ofHours(1);
@@ -202,6 +208,7 @@ class OfInstantTest {
 
   /** A thread keeps the last zone, and the steps of its last call. */
   @Test
+  @DisplayName("calls for one zone after another each use their own zone")
   void zonesInTurn() {
     for (int i = 0; i < 2; i++) {
       for (String id : List.of("America/Los_Angeles", "Asia/Kolkata", "+05:45", "Z",
@@ -215,6 +222,7 @@ class OfInstantTest {
 
   /** An {@code Instant} reaches a year further than a {@code LocalDateTime} either way. */
   @Test
+  @DisplayName("the first valid row that LocalDateTime cannot hold throws, and nothing is written")
   void firstRowThatThrows() {
     for (String id : List.of("Z", "+18:00", "-18:00", "America/Los_Angeles")) {
       ZoneId zone = ZoneId.of(id);
@@ -224,7 +232,9 @@ class OfInstantTest {
           long[] second = {0, end + beside, 5, end + beside};
           long[] nano = {0, 999_999_999, 0, 0};
           var in = InstantVector.wrap(second, nano);
-          LocalDateTimeVector to = made(4);
+          // What a row would write differs from all of these.
+          long[] before = {9, 9, 9, 9};
+          var to = LocalDateTimeVector.wrap(before.clone(), before.clone(), new long[] {2});
           try {
             LocalDateTime.ofInstant(Instant.ofEpochSecond(second[1], nano[1]), zone);
             check(zone.getRules(), in, to, id.contains("/") ? Form.ROWS : Form.STEPS);
@@ -233,7 +243,9 @@ class OfInstantTest {
                 DateTimeException.class, () -> LocalDateTimeVector.ofInstant(in, zone, to));
             assertEquals("row 1, " + second[1] + " s and 999999999 ns: " + e.getMessage(),
                 thrown.getMessage());
-            assertArrayEquals(new long[4], to.secondArray());
+            assertArrayEquals(before, to.secondArray());
+            assertArrayEquals(before, to.nanoArray());
+            assertArrayEquals(new long[] {2}, to.validArray());
             // The rows that throw are not valid.
             check(zone.getRules(), InstantVector.wrap(second, nano, new long[] {5}), to,
                 Form.STEPS);
@@ -244,6 +256,7 @@ class OfInstantTest {
   }
 
   @Test
+  @DisplayName("the benchmark's rows match java.time, each by the form it is meant to time")
   void theBenchmarksRowsAnswerAsJavaTime() {
     for (var taken : Map.of("fixed", Form.STEPS, "year", Form.STEPS, "fouryears", Form.STEPS,
         "century", Form.TABLE, "millennium", Form.ROWS).entrySet()) {
@@ -262,6 +275,7 @@ class OfInstantTest {
   }
 
   @Test
+  @DisplayName("a result has a bitmap of its own; a wrong length or a null zone is refused")
   void bitmapsLengthsAndNulls() {
     var in = InstantVector.wrap(new long[3], new long[3], new long[] {~2L});
     var got = LocalDateTimeVector.ofInstant(in, LOS_ANGELES);
@@ -283,6 +297,7 @@ class OfInstantTest {
    * calls in place of inlining it at a step that seldom ran shows only then.
    */
   @Test
+  @DisplayName("a call allocates nothing after warm-up, for each zone and range")
   @Tag("alone")
   void aCallAllocatesNothing() {
     var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();

@@ -26,6 +26,7 @@ import java.util.stream.LongStream;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorSpecies;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -131,6 +132,7 @@ class ToLocalTest {
   }
 
   @ParameterizedTest
+  @DisplayName("toLocal matches java.time around every change of every zone")
   @EnumSource(VectorWidth.class)
   void atEveryChange(VectorWidth width) {
     atEveryChange(width.species(), ToLocalTest::publicForm);
@@ -138,6 +140,7 @@ class ToLocalTest {
 
   /** Each arm by itself, whichever one the host takes. */
   @ParameterizedTest
+  @DisplayName("the arm with masks and the one without match java.time around every change")
   @EnumSource(VectorWidth.class)
   void eachArmAtEveryChange(VectorWidth width) {
     atEveryChange(width.species(), ToLocalTest::masked);
@@ -171,6 +174,7 @@ class ToLocalTest {
   }
 
   @ParameterizedTest
+  @DisplayName("every number of steps that holds the changes of a range matches java.time")
   @EnumSource(VectorWidth.class)
   void everyCount(VectorWidth width) {
     everyCountBody(width.species(), ToLocalTest::masked);
@@ -179,6 +183,7 @@ class ToLocalTest {
 
   /** Every number of changes that 8 steps hold, on both sides of each change. */
   @ParameterizedTest
+  @DisplayName("8 steps hold a range of 1 to 8 changes, on both sides of each change")
   @EnumSource(VectorWidth.class)
   void everyNumberOfChanges(VectorWidth width) {
     ZoneData data = Zones.of(LOS_ANGELES.getRules());
@@ -203,6 +208,7 @@ class ToLocalTest {
    * unit but the second has one, and java.time has no such second, so the entry's offsets answer.
    */
   @ParameterizedTest
+  @DisplayName("both arms are right over half of a long below a change by odd seconds")
   @EnumSource(VectorWidth.class)
   void farBelowAnOddChange(VectorWidth width) {
     var species = width.species();
@@ -229,6 +235,7 @@ class ToLocalTest {
 
   /** The same for each of 8 steps. */
   @ParameterizedTest
+  @DisplayName("both arms are right over half of a long below eight changes by odd seconds")
   @EnumSource(VectorWidth.class)
   void farBelowEightOddChanges(VectorWidth width) {
     ZoneData data = Zones.of(ZoneFixtures.eightOddChanges());
@@ -244,6 +251,7 @@ class ToLocalTest {
 
   /** The caller keeps the second word: the whole value is then java.time's, to the nanosecond. */
   @ParameterizedTest
+  @DisplayName("toLocal is right to the nanosecond when the caller keeps the second word")
   @EnumSource(VectorWidth.class)
   void secondWordIsLeftAlone(VectorWidth width) {
     var species = width.species();
@@ -280,6 +288,7 @@ class ToLocalTest {
   }
 
   @ParameterizedTest
+  @DisplayName("only the live lanes get the local time, and the others stay as they were")
   @EnumSource(VectorWidth.class)
   void maskedLanes(VectorWidth width) {
     maskedLanesBody(width.species());
@@ -287,6 +296,7 @@ class ToLocalTest {
 
   /** Years that only the yearly rules answer: one inside the cycle held, one far past it. */
   @ParameterizedTest
+  @DisplayName("toLocal matches java.time in 2437 and 9999, which only yearly rules answer")
   @EnumSource(VectorWidth.class)
   void yearsPastTheStoredChanges(VectorWidth width) {
     var species = width.species();
@@ -304,6 +314,7 @@ class ToLocalTest {
   }
 
   @ParameterizedTest
+  @DisplayName("toLocal matches java.time at both ends of the range of each shape")
   @EnumSource(VectorWidth.class)
   void endsOfTheRange(VectorWidth width) {
     var species = width.species();
@@ -328,6 +339,7 @@ class ToLocalTest {
 
   /** A range whose width is no long, where the arm with no mask may not be taken. */
   @Test
+  @DisplayName("the arm with no mask is not taken for a range whose width is no long")
   void aRangeWiderThanALong() {
     ZoneData data = ZoneData.build(ZoneOffset.ofHours(1).getRules());
     assertFalse(ZoneSteps.of(data, Long.MIN_VALUE, Long.MAX_VALUE).noMaskExact());
@@ -338,6 +350,7 @@ class ToLocalTest {
 
   /** The widest range of a zone with a change: the arm with no mask is wrong at its end. */
   @Test
+  @DisplayName("toLocal is right where the arm with no mask would be wrong")
   void theArmWithNoMaskIsNotTakenWhereItIsWrong() {
     ZoneId zone = ZoneId.of("Africa/Addis_Ababa");
     long margin = 2 * Inputs.MAX_OFFSET * Shape.MICROS.perSecond;
@@ -351,6 +364,7 @@ class ToLocalTest {
   }
 
   @Test
+  @DisplayName("the scalar forms match java.time, to the ends of a long of nanoseconds")
   void scalarTwins() {
     for (ZoneId zone : Inputs.hardZones()) {
       ZoneData data = Zones.of(zone.getRules());
@@ -377,6 +391,7 @@ class ToLocalTest {
 
   /** The microsecond before a change of 1883 belongs to the second before it, not after it. */
   @Test
+  @DisplayName("the microsecond before a change of 1883 belongs to the second before it")
   void theMicrosecondBeforeAChangeBefore1970() {
     ZoneData data = Zones.of(LOS_ANGELES.getRules());
     long at = data.atOf(0);
@@ -390,6 +405,7 @@ class ToLocalTest {
   }
 
   @Test
+  @DisplayName("0 to 4 changes take 0, 2 or 8 steps, the fewest that hold them")
   void theFewestSteps() {
     int[] steps = {0, 2, 2, 8, 8};
     for (int changes = 0; changes < steps.length; changes++) {
@@ -398,6 +414,7 @@ class ToLocalTest {
   }
 
   @Test
+  @DisplayName("steps give back the range they were made for")
   void stepsNameTheirRange() {
     ZoneData zone = Zones.of(LOS_ANGELES.getRules());
     for (ZoneSteps s : List.of(ZoneSteps.of(zone, -7, 5), ZoneSteps.ofMicros(zone, -7, 5),
@@ -408,6 +425,7 @@ class ToLocalTest {
   }
 
   @Test
+  @DisplayName("toLocal refuses wrong units, ranges, counts and nulls, and says what is wrong")
   void refusals() {
     ZoneData zone = Zones.of(LOS_ANGELES.getRules());
     LongVector x = LongVector.zero(LongVector.SPECIES_PREFERRED);

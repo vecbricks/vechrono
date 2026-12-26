@@ -21,6 +21,7 @@ import java.util.SplittableRandom;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorSpecies;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -109,6 +110,7 @@ class PlusNanosTest {
   }
 
   @ParameterizedTest
+  @DisplayName("the nanoseconds carry into the first word exactly where they reach a unit")
   @EnumSource(VectorWidth.class)
   void edges(VectorWidth width) {
     edgesBody(width.species());
@@ -121,6 +123,7 @@ class PlusNanosTest {
   }
 
   @ParameterizedTest
+  @DisplayName("sums of random values match Instant")
   @EnumSource(VectorWidth.class)
   void randomValues(VectorWidth width) {
     var random = new SplittableRandom(ZoneFixtures.SEED);
@@ -133,6 +136,7 @@ class PlusNanosTest {
 
   /** One long: every sum of two of these that is a long, the ends of the long among them. */
   @ParameterizedTest
+  @DisplayName("a sum in one long is right wherever it fits, at both ends of a long too")
   @EnumSource(VectorWidth.class)
   void oneLongToBothEnds(VectorWidth width) {
     long[] ends = {Long.MIN_VALUE, Long.MIN_VALUE + 1, -1, 0, 1, Long.MAX_VALUE - 1,
@@ -171,6 +175,7 @@ class PlusNanosTest {
   }
 
   @ParameterizedTest
+  @DisplayName("only the live lanes get the sum, and the others stay as they were")
   @EnumSource(VectorWidth.class)
   void masked(VectorWidth width) {
     maskedBody(width.species());
@@ -178,6 +183,7 @@ class PlusNanosTest {
 
   /** The delta's Javadoc: a count of nanoseconds is split by floor, whatever its sign. */
   @Test
+  @DisplayName("a negative count of nanoseconds, split by floor, adds as Instant.plusNanos does")
   void aNegativeCountIsSplitByFloor() {
     var species = LongVector.SPECIES_PREFERRED;
     long[] counts = {-1, -999, -1000, -1001, -999_999_999, -1_000_000_000, -1_000_000_001};
@@ -202,6 +208,7 @@ class PlusNanosTest {
   }
 
   @Test
+  @DisplayName("each null argument of the sums is refused by its name")
   void refusals() {
     LongVector x = LongVector.zero(LongVector.SPECIES_PREFERRED);
     isNull("epochSecond", () -> VChrono.plusNanos(null, x, x, x));
