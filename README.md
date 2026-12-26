@@ -86,19 +86,25 @@ module example {
 ## Speed
 
 Nanoseconds a value, on 4096 values of one year in America/New_York. The plain loop is the faster of
-two over arrays of longs, one with `ZoneRules` and one with a search of the zone's changes.
+two over arrays of longs, one with `ZoneRules` and one with a search of the zone's changes. vechrono
+starts from an `InstantVector` or a `LocalDateTimeVector` that is there, and writes into a result
+that is there.
 
 | | `java.time` | plain loop | vechrono |
 | :--- | ---: | ---: | ---: |
 | instant to local time, EPYC 9V74, 512 bits | 40 | 10 | 0.42 |
-| local time to instant, EPYC 9V74, 512 bits | 49 | 23 | 0.90 |
+| local time to instant, EPYC 9V74, 512 bits | 48 | 22 | 0.90 |
 | instant to local time, EPYC 7763, 256 bits | 47 | 16 | 0.99 |
-| local time to instant, EPYC 7763, 256 bits | 62 | 30 | 1.5 |
+| local time to instant, EPYC 7763, 256 bits | 61 | 30 | 1.5 |
 
 Each number is a median over many starts of the JVM, since the speed differs from start to start. A
-plain loop is as fast or faster in three cases: `atZone` over a range with more than 8 changes of
-the offset, `ofInstant` over such a range that also leaves the years 1900 to 2100, and `plusNanos`
-on the EPYC 7763. See [all the results](bench/results/README.md) and their files.
+plain loop is as fast or faster in these cases:
+
+- `LocalDateTimeVector.atZone` over a range with more than 8 changes of the offset,
+- `LocalDateTimeVector.ofInstant` over such a range that also leaves the years 1900 to 2100,
+- `InstantVector.plusNanos` with vectors of less than 512 bits.
+
+See [all the results](bench/results/README.md) and their files.
 
 ## What it has
 

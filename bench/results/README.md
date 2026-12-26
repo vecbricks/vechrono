@@ -93,9 +93,9 @@ iterations. The speed differs between starts: on the EPYC 9V74 `ofInstant` over 
 0.46 ns in 14 of the 20 starts of the `-starts-` file, and 0.55 to 1.03 ns in the other 6. The rows
 of a year and vechrono's of ten years have 12 to 22 starts, except the plain loop of `atZone` that
 asks `ZoneRules`; it and all other rows have 2. The files are `array-types-release-*`, `-starts-*`
-and `-rivals-*`; the columns at 128 bits are from `array-types-128bit-*`, 2 starts of slightly older
-code, except vechrono's `ofInstant` over a year on the EPYC 9V74, which is from the 10 starts of
-`array-types-128bit-starts-epyc9v74-2026-12-26.txt`.
+and `-rivals-*`; the columns at 128 bits are from `array-types-128bit-*`, 2 starts of older code
+that was a third slower in the one row measured again, except vechrono's `ofInstant` over a year on
+the EPYC 9V74, which is from the 10 starts of `array-types-128bit-starts-epyc9v74-2026-12-26.txt`.
 
 `LocalDateTimeVector.ofInstant`:
 
@@ -131,10 +131,10 @@ code, except vechrono's `ofInstant` over a year on the EPYC 9V74, which is from 
 | two centuries | plain loop | 21.9 | 23.0 | 48.2 | 47.5 |
 | two centuries | vechrono | 24.8 | 25.0 | 52.7 | 51.5 |
 
-A range with more than 8 changes of the offset is done a value at a time by `atZone`, and there a
-plain loop is about as fast or faster.
-The same holds for `ofInstant` if such a range also goes outside 1900 to 2100, the years of its
-table, as the two centuries do.
+A range with more than 8 changes of the offset is done a value at a time by
+`LocalDateTimeVector.atZone`, and there a plain loop is about as fast or faster. The same holds for
+`ofInstant` if such a range also goes outside 1900 to 2100, the years of its table, as the two
+centuries do.
 
 `InstantVector.plusNanos` with a delta for each value:
 

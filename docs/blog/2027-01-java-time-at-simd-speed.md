@@ -118,8 +118,8 @@ and reading the data may cost more. Beyond that:
   little slower than the plain loop, and 1.6 times slower on an older CPU, an EPYC 7763.
 - **Older or smaller CPUs** have narrower vectors. With two longs in a vector it is 13 times. I
   measured that on the same CPU, limited to 128-bit vectors, so a real smaller CPU may differ.
-- **JVM starts differ.** Most numbers here are medians over 12 to 22 starts, the rest over 2. In 6 of 20
-  starts the conversion in the figure took 0.55 to 1.03 ns instead of about 0.42.
+- **JVM starts differ.** The three times in the figure are medians over 12 to 22 starts. In 7 of 22, vechrono
+  took 0.55 to 1.03 ns instead of about 0.42. The comparisons in this list rest on fewer starts.
 - **Not all of `java.time` is there.** 0.1.0 has instants, local and zoned date-times, the
   conversions between them, and adding seconds and nanoseconds. **It has no `getHour` yet.** So it
   does the first part of `hour(ts)`, finding the local time, and leaves the last step to you.
