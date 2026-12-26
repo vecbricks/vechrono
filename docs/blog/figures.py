@@ -299,7 +299,7 @@ def speed(out, wide):
     for (label, _, color), v in zip(bars, values):
         w = room * v / max(values)
         f.text(M, y, label, size=17, weight=700)
-        f.rect(M, y + 12, w, 24, "none", color, rx=min(4, w / 2))
+        f.rect(M, y + 12, w, 24, color, color, rx=min(4, w / 2), sw=0)
         f.text(M + w + 10, y + 30, f"{v:.2g} ns", size=17, weight=700)
         y += 70
     cpu = re.sub(r", \d+ threads$", "", wide.fields["CPU"])
