@@ -34,6 +34,12 @@ ZoneTable.<init> Math | this.lastBucket = (int) ((limit - 1 - origin) >>> bucket
 # A range of one instant: the two ranks are equal, and their difference is 0.
 ZoneData.changesBetween ConditionalsBoundary | return greatest <= least
 
+# Two changes exactly as far apart as the longest gap: by steps and by rows the answer is the same.
+ZoneInstants.chooseAtOverlap ConditionalsBoundary | && (zone.check().closestWindowsSeconds() >= LONGEST_GAP || CLOSE_BY_STEPS);
+
+# Outside a gap or an overlap the two offsets are equal, so it does not matter which one is taken.
+ZoneInstants.rows ConditionalsBoundary | boolean later = preferred != null && after < before && preferred[i] == after;
+
 # Only a planted fault runs what is changed.
 ZonedDateTimeVector.finish NegateConditionals | zone = ZONE_KEPT && zone != null ? zone : of;
 LocalDateTimeVector.toEpochSecond InvertNegs | long seconds = OFFSET_ADDED ? -offset.getTotalSeconds() : offset.getTotalSeconds();
