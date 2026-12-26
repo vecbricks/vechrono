@@ -123,7 +123,9 @@ seconds, the nanoseconds of the second, and a bitmap of the valid rows. All arra
 `ZoneOffset` or a `long[]` of seconds; one outside 18 hours either way throws `DateTimeException`,
 as `ZoneOffset.ofTotalSeconds` does. A null `preferredOffset` means the earlier offset, as in
 `java.time`. A nanosecond adjustment may be any `long`; a nanosecond of the second may not. Each
-method that takes arrays has an overload with a bitmap of their valid rows after them.
+method that takes arrays has an overload with a bitmap of their valid rows after them, but for
+`ofLocal`, whose valid rows are those of `local`. Its `preferredOffset` is a `long[]` or null, and
+has no `ZoneOffset` overload, since a null would fit both.
 
 **The result.** Each method has two forms. The first creates its result, as `java.time` does, so
 scalar code ports line for line. The second takes the result to write into as its last argument
@@ -167,10 +169,21 @@ one and it covers the range; a scalar answer a row, from the zone's entry, which
 there is no table before a later release: the steps, then the scalar answer. A zone that `ZoneData`
 does not serve always takes the scalar answer, from its `ZoneRules`. So no call throws where `java.time` does not.
 
+**The preferred offset.** `ofLocal` does not use `toInstantKept`, which follows two values and so
+allocates at 128 bits on x86. It takes the instants of the earlier and of the later offset in a loop
+each, a block of rows at a time, and then chooses for each row.
+
 **A gap.** `atZone` and `ofLocal` take the instant with the offset before the gap, and the result has
 the offset after it. So a local time in a gap moves later by the length of the gap, as in
 `java.time`, and is not the one that was given. The offset is not looked up at the instant: a zone's
 offset may change again before the time that the gap moved to.
+
+**An overlap.** `withEarlierOffsetAtOverlap` and `withLaterOffsetAtOverlap` find the new offset
+from the local time, by the steps or a row at a time as `atZone` does. The steps give each local
+time an offset that the zone has there. A gap may have moved a row past the start of the next
+change, and then `java.time` keeps an offset that the zone does not have there. So a zone with two
+changes nearer than 36 hours, the longest gap there can be, takes the scalar answer; no zone of
+tzdb is known to have them.
 
 ## 5. The contract
 
@@ -189,12 +202,14 @@ For a lane `(s, n)`, `instantOf(s, n)` is `Instant.ofEpochSecond(s, n)` and `loc
 | :--- | :--- |
 | `toLocal` | `LocalDateTime.ofInstant(instantOf(s, n), zone)` |
 | `toInstant`, earlier offset | `localOf(s, n).atZone(zone).toInstant()` |
-| `toInstant`, later offset | `localOf(s, n).atZone(zone).withLaterOffsetAtOverlap().toInstant()` |
+| `toInstant`, later offset | in an overlap, `localOf(s, n).toInstant(later)` with the offset after it, else as for the earlier offset |
 | `toInstantGapEnd` | the gap's instant when `localOf(s, n)` is in a gap, else as for the earlier offset |
 | `toInstantKept` | `ZonedDateTime.ofLocal(localOf(s, n), zone, kept).toInstant()` |
 | `plusNanos` | `instantOf(s, n).plusSeconds(ds).plusNanos(dn)`, for a delta of two words `(ds, dn)` |
 
-The gap's end is a rule of Spark's, not a `java.time` method, so it is in the base level only.
+The later offset is that of `withLaterOffsetAtOverlap`, but for one case that no zone of the JDK
+has: a gap that moves the local time to or past the next change. The gap's end is a rule of Spark's,
+not a `java.time` method, so it is in the base level only.
 
 ## 6. Testing
 

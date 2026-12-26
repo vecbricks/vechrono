@@ -395,10 +395,27 @@ public final class ZoneData {
         && loOf(r) <= local && secondsOf(r + 1) > secondsOf(r);
   }
 
-  /** The offset that one local time has once it is moved out of a gap. */
-  int offsetOf(long local) {
+  /**
+   * The offset after the change whose gap or overlap {@code local} is in, or the one in force if it
+   * is in neither; {@code r} is its {@link #localRank}.
+   */
+  int secondsAfterWindow(long r, long local) {
+    return secondsOf((block > 0 || r < at.length) && loOf(r) <= local ? r + 1 : r);
+  }
+
+  /**
+   * The offset that {@code ZonedDateTime} has after {@code withEarlierOffsetAtOverlap}, for {@code
+   * EARLIER}, or {@code withLaterOffsetAtOverlap}, for {@code LATER}, if it was {@code held}. A
+   * local time in a gap, which only a longer gap just before can make, takes the later offset too.
+   */
+  long offsetAtOverlap(Resolve rule, long local, long held) {
     long r = localRank(local);
-    return secondsOf(insideGap(local) ? r + 1 : r);
+    if (block == 0 && r >= at.length || loOf(r) > local) {
+      return held;
+    }
+    int before = secondsOf(r);
+    int after = secondsOf(r + 1);
+    return rule == Resolve.LATER ? after : after < before ? before : held;
   }
 
   /** The instant of one local time under {@code rule}; {@code kept} is read by {@code KEPT}. */
