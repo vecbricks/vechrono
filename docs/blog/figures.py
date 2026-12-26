@@ -214,10 +214,10 @@ def same_cpu(a, b):
                  f"{b.path} of {b.cpu}")
 
 
-def best_loop(results, size):
+def best_loop(results, size, inputs="year"):
     """The time and the name of the faster plain loop: the one that asks ZoneRules or the search."""
     rows = ("scalarLongsOfInstant", "scalarSearchOfInstant")
-    return min((results.get(row, inputs="year", size=size), row) for row in rows)
+    return min((results.get(row, inputs=inputs, size=size), row) for row in rows)
 
 
 def gain(slow, fast, size):
@@ -232,7 +232,7 @@ def gain(slow, fast, size):
 
 
 def numbers(wide, narrow):
-    """Prints N1 to N7, which the comment at the top of the post defines."""
+    """Prints N1 to N9, which the comment at the top of the post defines."""
     wide.need_bits(512)
     narrow.need_bits(128)
     # N4 and N7 stand side by side in the post, so both files must be of one CPU.
@@ -244,6 +244,10 @@ def numbers(wide, narrow):
     n4, _ = gain(wide, wide, 4096)
     n6, row6 = gain(wide, wide, 64)
     n7, row7 = gain(narrow, narrow, 4096)
+    ten = {"inputs": "decade", "size": 4096}
+    loop10, row10 = best_loop(wide, 4096, "decade")
+    back = wide.get("vechronoAtZone", **ten)
+    plain = min(wide.get(row, **ten) for row in ("scalarLongsAtZone", "scalarSearchAtZone"))
     lines = [
         ("N1", wide.get("vechronoOfInstant", **at), "ns a value, vechrono"),
         ("N2", wide.get("javaTimeOfInstant", **at), "ns a value, java.time over objects"),
@@ -253,6 +257,10 @@ def numbers(wide, narrow):
          f"bytes a value, java.time (vechrono: {garbage:.3g})"),
         ("N6", n6, f"times, as N4 at 64 values, over {row6}"),
         ("N7", n7, f"times, as N4 at 128 bits, over {row7}"),
+        ("N8", loop10 / wide.get("vechronoOfInstant", **ten),
+         f"times, as N4 over ten years, over {row10}"),
+        ("N9", wide.get("javaTimeAtZone", **ten) / back,
+         f"times, atZone over ten years against java.time (the best plain loop: {plain / back:.3g})"),
     ]
     for name, value, what in lines:
         print(f"{name}  {value:8.3g}  {what}")

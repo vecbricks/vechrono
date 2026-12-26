@@ -13,7 +13,10 @@
      N4  N3 / N1, the headline: over the best plain loop
      N5  javaTimeOfInstant:gc.alloc.rate.norm of the same run: bytes allocated a value
      N6  as N4, with size = 64
-     N7  as N4, from the run at 128 bits on the same CPU -->
+     N7  as N4, from the run at 128 bits on the same CPU
+     N8  as N4, with inputs = decade
+     N9  javaTimeAtZone / vechronoAtZone with inputs = decade, at 512 bits; scalarSearchAtZone is
+         as fast as vechronoAtZone there, which the sentence says -->
 
 **In short.** Spark answers many questions about a timestamp by calling `java.time` once for each
 row. [vechrono](https://github.com/vecbricks/vechrono) is `java.time` for arrays: the same names,
@@ -120,6 +123,10 @@ Timings of a loop are not timings of a query. A query gains as much as it spends
 and reading the data may cost more. Beyond that:
 
 - **Short arrays** gain less, since each call has some work to do first: [[N6]] times at 64 values.
+- **Timestamps spread over many years** gain less, since the clocks change twice in most of them.
+  Over ten years, the way to local time is still [[N8]] times faster than the best plain loop. The
+  way back is about [[N9]] times faster than `java.time` there, and no faster than a good plain
+  loop.
 - **Older or smaller CPUs** have narrower vectors. With two longs in a vector it is [[N7]] times. I
   measured that on the same CPU, limited to 128-bit vectors, so a real smaller CPU may differ.
 - **Not all of `java.time` is there.** 0.1.0 has instants, local and zoned date-times, the
