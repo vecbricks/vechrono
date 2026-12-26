@@ -20,13 +20,18 @@ import static io.github.vecbricks.vechrono.InstantVectorTest.refused;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.vecbricks.vechrono.InstantVectorTest.Method;
+import java.lang.management.ManagementFactory;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.SplittableRandom;
 import java.util.function.IntFunction;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The sums of {@link InstantVector} against {@code Instant}, row by row. */
@@ -154,6 +159,47 @@ class InstantVectorSumsTest {
           }
         }
       }
+    }
+  }
+
+  /**
+   * A call into a result that is there makes no object. What C2 makes of the loops after long runs
+   * is for {@code bench/alloc-check.py}.
+   */
+  @Test
+  @Tag("alone")
+  void aCallAllocatesNothing() {
+    var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+    assumeTrue(bean.isThreadAllocatedMemorySupported());
+    long id = Thread.currentThread().threadId();
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    for (int length : new int[] {4096, 67}) {
+      long[] s = random.longs(length, -(1L << 33), 1L << 33).toArray();
+      long[] n = random.longs(length, 0, SECOND).toArray();
+      long[] deltas = random.longs(length, -(1L << 50), 1L << 50).toArray();
+      var in = InstantVector.wrap(s, n);
+      var to = InstantVector.wrap(new long[length], new long[length]);
+      // The longest loop first: what has run before it changes what C2 inlines.
+      var calls = new LinkedHashMap<String, Runnable>();
+      calls.put("plusNanos(long[])", () -> in.plusNanos(deltas, to));
+      calls.put("ofEpochSecond", () -> InstantVector.ofEpochSecond(s, deltas, to));
+      calls.put("plusNanos(long)", () -> in.plusNanos(7, to));
+      calls.put("plusSeconds(long[])", () -> in.plusSeconds(deltas, to));
+      calls.put("plusSeconds(long)", () -> in.plusSeconds(7, to));
+      calls.forEach((name, call) -> {
+        // The JIT compiles beside this thread, so the calls run until it is done or time is up.
+        long until = System.nanoTime() + 5_000_000_000L;
+        long allocated;
+        do {
+          long before = bean.getThreadAllocatedBytes(id);
+          for (int i = 0; i < 1000; i++) {
+            call.run();
+          }
+          allocated = bean.getThreadAllocatedBytes(id) - before;
+        } while (allocated > 8192 && System.nanoTime() < until);
+        assertTrue(allocated <= 8192,
+            name + " of " + length + " rows: 1000 calls allocated " + allocated);
+      });
     }
   }
 
