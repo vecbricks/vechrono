@@ -58,6 +58,7 @@ ZoneData.build NullReturnVals | return refused("a change outside a long of secon
 ZoneData.insideGap ConditionalsBoundary | && loOf(r) <= local && secondsOf(r + 1) > secondsOf(r);
 ZoneData.instantOf ConditionalsBoundary | if (rule == Resolve.GAP_END && after > before) {
 ZoneData.instantOf ConditionalsBoundary | if (after < before && (rule == Resolve.LATER || rule == Resolve.KEPT && kept == after)) {
+ZoneData.offsetAtOverlap ConditionalsBoundary | return rule == Resolve.LATER ? after : after < before ? before : held;
 ZoneData.toInstantArgs ConditionalsBoundary | args[next++] = rule == Resolve.LATER && delta < 0 && !LATER_AS_EARLIER ? lo : hi;
 ZoneData.toInstantArgs ConditionalsBoundary | case GAP_END -> args[next++] = delta > 0 || GAP_END_LO_FOR_OVERLAP ? lo : hi;
 ZoneData.toInstantArgs ConditionalsBoundary | args[next++] = delta < 0 || KEPT_LO_FOR_GAP ? lo : hi;
