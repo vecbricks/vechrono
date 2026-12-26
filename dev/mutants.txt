@@ -102,3 +102,9 @@ InstantVector.wrap ConditionalsBoundary | boolean outside = w.least < MIN_SECOND
 InstantVector.wrap ConditionalsBoundary | boolean outside = w.least < MIN_SECOND || w.greatest > MAX_SECOND;
 InstantVector.wrap ConditionalsBoundary | if (outside || w.least < 0 || w.greatest > 999_999_999) {
 InstantVector.wrap ConditionalsBoundary | if (outside || w.least < 0 || w.greatest > 999_999_999) {
+
+# Two changes exactly as far apart as the longest gap: by steps and by rows the answer is the same.
+ZoneInstants.chooseAtOverlap ConditionalsBoundary | && (zone.check().closestWindowsSeconds() >= LONGEST_GAP || CLOSE_BY_STEPS);
+
+# Outside a gap or an overlap the two offsets are equal, so it does not matter which one is taken.
+ZoneInstants.rows ConditionalsBoundary | boolean later = preferred != null && after < before && preferred[i] == after;
