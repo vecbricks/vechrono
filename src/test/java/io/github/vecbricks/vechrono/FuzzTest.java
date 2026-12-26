@@ -52,8 +52,9 @@ class FuzzTest {
     assertTrue(madeUp > 100 && madeUp < 400, lines.get(1));
     assertTrue(Integer.parseInt(counts[2]) < madeUp / 2, lines.get(1));
     // The arrays had rows, calls that throw, and each form that finds an offset.
-    for (String count : List.of("ROWS", "STEPS", "TABLE", "calls that threw", "rows of arrays")) {
-      assertTrue(lines.get(1).contains(count + "="), lines.get(1));
+    for (String count : List.of("ROWS", "STEPS", "TABLE", "ofLocal ROWS", "ofLocal STEPS",
+        "atOverlap ROWS", "atOverlap STEPS", "calls that threw", "rows of arrays")) {
+      assertTrue(lines.get(1).matches(".*(\\{|, )" + count + "=.*"), lines.get(1));
     }
   }
 
@@ -80,8 +81,8 @@ class FuzzTest {
     Consumer<long[]> wrong = results -> results[results.length - 1]++;
     List<String> lines = run(1, wrong, "--seed", "-5", "--cases", "20", "--species", "128");
     var found = lines.stream().filter(line -> line.startsWith("--seed")).toList();
-    // Each part of each case is wrong, and hides no other: 4 of the forms at the least, 8 methods.
-    assertTrue(found.size() >= 20 * 10, () -> found.size() + " lines");
+    // Each part of each case is wrong, and hides no other: 4 of the forms at the least, 9 methods.
+    assertTrue(found.size() >= 20 * 11, () -> found.size() + " lines");
     boolean rules = false;
     for (String line : found) {
       rules |= replayed(wrong, line).contains(", then [");
@@ -100,15 +101,20 @@ class FuzzTest {
   @Test
   void aWrongRowOfAnArrayIsReplayed() throws IOException {
     Consumer<long[]> wrong = results -> results[0] += results.length == 64 ? 0 : 1;
-    holdsAndReplays(wrong, "Vector.", true);
+    holdsAndReplays(wrong, "Vector.", false, true);
   }
 
-  /** On a zone of the JDK, or on none: rules made up at random may show more than was planted. */
-  private static void holdsAndReplays(Consumer<long[]> tamper, String part, boolean replays)
-      throws IOException {
-    List<String> lines = run(1, tamper, "--seed", "1", "--cases", "300");
+  /**
+   * On a zone of the JDK, or on none: rules made up at random may show more than was planted. With
+   * {@code madeUp} it is on such rules, for a fault that no zone of the JDK shows. Few of them do,
+   * so there are more cases.
+   */
+  private static void holdsAndReplays(Consumer<long[]> tamper, String part, boolean madeUp,
+      boolean replays) throws IOException {
+    List<String> lines = run(1, tamper, "--seed", "1", "--cases", madeUp ? "3000" : "300");
     String line = lines.stream()
-        .filter(l -> l.startsWith("--seed") && l.contains(part) && !l.contains(Fuzz.MADE_UP))
+        .filter(l -> l.startsWith("--seed") && l.contains(part)
+            && l.contains(Fuzz.MADE_UP) == madeUp)
         .findFirst().orElseGet(() -> fail("no mismatch of " + part + " in " + lines));
     if (replays) {
       replayed(tamper, line);
@@ -140,6 +146,8 @@ class FuzzTest {
       Map.entry("offsets.tableUncovered", "LocalDateTimeVector.ofInstant"),
       Map.entry("offsets.zoneKept", "LocalDateTimeVector.ofInstant"),
       Map.entry("instants.nineChanges", "LocalDateTimeVector.atZone"),
+      Map.entry("instants.preferredInGap", "ZonedDateTimeVector.ofLocal"),
+      Map.entry("instants.closeBySteps", "OffsetAtOverlap, "),
       Map.entry("toInstant.gapOffsetBefore", "LocalDateTimeVector.atZone"),
       Map.entry("zoned.offsetLost", "ZonedDateTimeVector.toLocalDateTime"),
       Map.entry("zoned.zoneKept", "ZonedDateTimeVector.getZone"));
@@ -151,7 +159,10 @@ class FuzzTest {
     String part = FAULTS.get(Faults.planted());
     assumeTrue(part != null, "a fault of another part");
     // The first zone that a thread asked for stays under this fault, so the case alone differs.
-    holdsAndReplays(results -> {}, part, !Faults.planted().equals("offsets.zoneKept"));
+    boolean replays = !Faults.planted().equals("offsets.zoneKept");
+    // It needs changes closer than a gap may be long. No zone of the JDK is known to have them.
+    boolean madeUp = Faults.planted().equals("instants.closeBySteps");
+    holdsAndReplays(results -> {}, part, madeUp, replays);
   }
 
   /** A case that throws is a mismatch, and the others are still checked. */

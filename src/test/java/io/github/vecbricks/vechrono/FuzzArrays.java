@@ -89,7 +89,7 @@ final class FuzzArrays {
   }
 
   /** The number of values that {@link #run} takes. */
-  static final int METHODS = 8;
+  static final int METHODS = 9;
 
   void run(int method) {
     // The thread keeps its last zone. Another one first, so that what it leaves behind is a part of
@@ -103,6 +103,10 @@ final class FuzzArrays {
       case 2 -> 64 * random.nextInt(1, 3) + random.nextInt(-1, 2);
       default -> random.nextInt(200);
     };
+    if (method == 8 && random.nextInt(4) == 0) {
+      // ofLocal does a block of rows at a time, so some calls are to have more than one.
+      length = ZoneInstants.BLOCK * random.nextInt(1, 3) + random.nextInt(-9, 10);
+    }
     valid = bitmap();
     switch (method) {
       case 0 -> instantOfEpochSecond();
@@ -112,10 +116,8 @@ final class FuzzArrays {
       case 4 -> ofInstant();
       case 5 -> atZone(false);
       case 6 -> atZone(true);
-      default -> toEpochSecond();
-      // ZonedDateTimeVector.ofLocal goes here, with offsets from the zone, from none and past 18
-      // hours; withEarlierOffsetAtOverlap and withLaterOffsetAtOverlap go to convert(), which has a
-      // ZonedDateTimeVector of the zone.
+      case 7 -> toEpochSecond();
+      default -> ofLocal();
     }
   }
 
@@ -453,7 +455,7 @@ final class FuzzArrays {
                 : LocalDateTimeVector.ofInstant(in, zone, to),
         i -> words(local(Instant.ofEpochSecond(s[i], n[i]))), s, n);
     if (got != null) {
-      count(Rows.workspace().offsets.form());
+      count("", Rows.workspace().offsets.form());
     }
   }
 
@@ -478,9 +480,61 @@ final class FuzzArrays {
             : atZone(Instant.ofEpochSecond(s[i], n[i])), s, n);
     if (got != null) {
       var w = Rows.workspace();
-      count(local ? w.instants.form() : w.offsets.form());
+      count("", local ? w.instants.form() : w.offsets.form());
       convert(got);
     }
+  }
+
+  private void ofLocal() {
+    ZonedDateTimeVector to = zonedResult();
+    long[][] from = input(values(true), to);
+    long[] s = from[0];
+    long[] n = from[1];
+    long[] p = preferred(s, n, to);
+    var in = LocalDateTimeVector.wrap(s, n, from[2]);
+    boolean none = p == null;
+    var got = hold("ZonedDateTimeVector.ofLocal" + (none ? " with no offsets, " : ", ") + name,
+        from[2], null, to,
+        r -> zone == null
+            ? (r == null ? new ZonedDateTimeVector(length) : r).set(in, NO_ID, rules, p)
+            : r == null ? ZonedDateTimeVector.ofLocal(in, zone, p)
+                : ZonedDateTimeVector.ofLocal(in, zone, p, r),
+        i -> ofLocal(LocalDateTime.ofEpochSecond(s[i], (int) n[i], ZoneOffset.UTC),
+            none ? null : offset(p[i])),
+        none ? new long[][] {s, n} : new long[][] {s, n, p});
+    if (got != null) {
+      count("ofLocal ", Rows.workspace().instants.form());
+      convert(got);
+    }
+  }
+
+  /** Null, or offsets for local times, at times in the array of the result. */
+  private long[] preferred(long[] s, long[] n, ZonedDateTimeVector to) {
+    if (random.nextInt(8) == 0) {
+      return null;
+    }
+    // In an overlap nearly all of these are neither of the two.
+    long[] p = offsets(valid, null);
+    for (int i = 0; i < length; i++) {
+      if (Rows.isValid(valid, i) && random.nextInt(4) > 0) {
+        LocalDateTime local = LocalDateTime.ofEpochSecond(s[i], (int) n[i], ZoneOffset.UTC);
+        ZoneOffsetTransition change;
+        try {
+          change = rules.getTransition(local);
+        } catch (DateTimeException e) {
+          continue; // The call is to throw this too.
+        }
+        // One of the two offsets of a gap or an overlap, and at times a second from it.
+        ZoneOffset side = change == null ? rules.getOffset(local)
+            : random.nextBoolean() ? change.getOffsetBefore() : change.getOffsetAfter();
+        p[i] = side.getTotalSeconds() + (random.nextInt(8) == 0 ? random.nextInt(-1, 2) : 0);
+      }
+    }
+    if (to == null || random.nextBoolean()) {
+      return p;
+    }
+    System.arraycopy(p, 0, to.offsetArray(), 0, length);
+    return to.offsetArray();
   }
 
   private void count(String what, long n) {
@@ -488,9 +542,9 @@ final class FuzzArrays {
   }
 
   /** Counts the form of a call; one with no valid row took none. */
-  private void count(ZoneOffsets.Form form) {
+  private void count(String call, ZoneOffsets.Form form) {
     if (IntStream.range(0, length).anyMatch(i -> Rows.isValid(valid, i))) {
-      count(form.name(), 1);
+      count(call + form.name(), 1);
     }
   }
 
@@ -514,13 +568,31 @@ final class FuzzArrays {
         : words(local, rules.getOffset(local));
   }
 
+  private long[] ofLocal(LocalDateTime local, ZoneOffset preferred) {
+    if (zone != null) {
+      return words(ZonedDateTime.ofLocal(local, zone, preferred));
+    }
+    // No offset is valid in a gap.
+    return preferred != null && rules.isValidOffset(local, preferred)
+        ? words(local, preferred) : atZone(local);
+  }
+
+  private long[] atOverlap(boolean later, long s, long n, ZoneOffset held) {
+    if (zone != null) {
+      ZonedDateTime at = Instant.ofEpochSecond(s, n).atZone(zone);
+      return words(later ? at.withLaterOffsetAtOverlap() : at.withEarlierOffsetAtOverlap());
+    }
+    LocalDateTime local = LocalDateTime.ofEpochSecond(s, (int) n, held);
+    ZoneOffsetTransition change = rules.getTransition(local);
+    // A gap may have moved the local time into another gap. OffsetAtOverlapTest.asJavaTime shows
+    // what java.time does there.
+    return change == null || change.isGap() && !later ? words(local, held)
+        : words(local, later ? change.getOffsetAfter() : change.getOffsetBefore());
+  }
+
   /** What a result of the zone gives, once its rows are known to be right. */
   private void convert(ZonedDateTimeVector in) {
-    ZoneId want = zone == null ? NO_ID : zone;
-    if (!want.equals(in.getZone())) {
-      throw new Fuzz.Mismatch("ZonedDateTimeVector.getZone, " + name + ": expected " + want
-          + " got " + in.getZone(), 0);
-    }
+    zoneOf(in);
     long[] s = in.secondArray();
     long[] n = in.nanoArray();
     long[] o = in.offsetArray();
@@ -531,10 +603,49 @@ final class FuzzArrays {
     hold("ZonedDateTimeVector.toInstant, " + name, in.validArray(), null,
         instantResult(null, s, n), to -> to == null ? in.toInstant() : in.toInstant(to),
         i -> words(Instant.ofEpochSecond(s[i], n[i])), s, n);
+    // From one of the offsets to the other: the rows of atZone(local) all have the earlier.
+    boolean later = random.nextBoolean();
+    var first = atOverlap(in, later);
+    if (first != null) {
+      atOverlap(first, !later);
+    }
     // The last, since the result may be in the arrays of the receiver.
     hold("ZonedDateTimeVector.toLocalDateTime, " + name, in.validArray(), null,
         localResult(s, n), to -> to == null ? in.toLocalDateTime() : in.toLocalDateTime(to),
         i -> words(LocalDateTime.ofEpochSecond(s[i], (int) n[i], offset(o[i]))), s, n, o);
+  }
+
+  /** Into a new result, one used before, or the receiver, whose rows are right after it too. */
+  private ZonedDateTimeVector atOverlap(ZonedDateTimeVector in, boolean later) {
+    long[] s = in.secondArray();
+    long[] n = in.nanoArray();
+    long[] o = in.offsetArray();
+    var got = hold("ZonedDateTimeVector.with" + (later ? "Later" : "Earlier")
+            + "OffsetAtOverlap, " + name,
+        in.validArray(), null, random.nextInt(3) == 0 ? in : zonedResult(),
+        r -> {
+          if (zone == null) {
+            return in.atOverlap(later ? Resolve.LATER : Resolve.EARLIER, rules,
+                r == null ? new ZonedDateTimeVector(length) : r);
+          }
+          return later
+              ? r == null ? in.withLaterOffsetAtOverlap() : in.withLaterOffsetAtOverlap(r)
+              : r == null ? in.withEarlierOffsetAtOverlap() : in.withEarlierOffsetAtOverlap(r);
+        },
+        i -> atOverlap(later, s[i], n[i], offset(o[i])), s, n, o);
+    if (got != null) {
+      zoneOf(got);
+      count("atOverlap ", Rows.workspace().instants.form());
+    }
+    return got;
+  }
+
+  private void zoneOf(ZonedDateTimeVector got) {
+    ZoneId want = zone == null ? NO_ID : zone;
+    if (!want.equals(got.getZone())) {
+      throw new Fuzz.Mismatch("ZonedDateTimeVector.getZone, " + name + ": expected " + want
+          + " got " + got.getZone(), 0);
+    }
   }
 
   private static long[] words(Instant instant) {

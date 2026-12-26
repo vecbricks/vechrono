@@ -18,31 +18,51 @@ lane's value is unspecified, and nothing is checked or thrown.
 - `Resolve`, the four rules that turn a local time in a gap or an overlap into an instant.
 - `ZoneData`, one set of zone rules laid out for vector code: the changes of its offset in
   seconds, and the numbers a loop over lanes needs to turn an instant into a local time, or a
-  local time into an instant under one of the three rules.
-- `Zones`, which keeps one `ZoneData` for each distinct set of rules a JVM asks for.
+  local time into an instant under one of the four rules. `ZoneData.build` makes one. `served` says
+  whether it may be used and `fixed` whether the zone has one offset for ever. `check` gives a
+  `ZoneData.Check`, what the build compared with `java.time`: `stored`, `ruleChanges`, `gaps`,
+  `overlaps`, `closestWindowsSeconds`, `compared` and `failure`. The changes are read with `size`,
+  `offsetSecondsAt`, `changes`, `localChanges`, `changesAt` and `changeOffsets`, and the numbers of
+  a loop with `toLocalArgs` and `toInstantArgs`. `bytes` is the size of the entry in memory.
+- `Zones`, which keeps one `ZoneData` for each distinct set of rules a JVM asks for: `Zones.of`
+  gives it, and `Zones.cached` is their number.
 - `VChrono.toLocal`, the local time of each instant of a vector, and `ZoneSteps`, the few numbers it
-  needs for a range of instants. `toLocalMicros` is the same for microseconds.
+  needs for a range of instants. `toLocalMicros` is the same for microseconds. `ZoneSteps.of` and
+  `ZoneSteps.ofMicros` make the steps, whose `count`, `unit`, `least` and `greatest` can be read;
+  `ZoneSteps.Unit` names the units.
 - `VChrono.toInstant`, the instant of each local time of a vector, and `LocalSteps`, the numbers it
   needs. `VChrono.toInstantGapEnd` is the same for the rule `GAP_END`, and `VChrono.insideGap` is
-  the lanes whose local time is in a gap.
-- `VChrono.toInstantKept`, the same with the offset each value had, which wins in an overlap.
+  the lanes whose local time is in a gap. `LocalSteps.of` and `LocalSteps.ofMicros` make the steps,
+  whose `rule`, `count`, `unit`, `least` and `greatest` can be read. `VChrono.toInstantMicros` and
+  `VChrono.toInstantGapEndMicros` are the same for microseconds.
+- `VChrono.toInstantKept`, the same with the offset each value had, which wins in an overlap, and
+  `VChrono.toInstantKeptMicros`.
 - `ZoneTable`, the offsets of a zone from 1900 to 2100, and `VChrono.toLocal` over it, for a batch
-  that holds more changes than `ZoneSteps` does.
+  that holds more changes than `ZoneSteps` does. `ZoneTable.has` and `ZoneTable.hasMicros` say
+  whether a zone has a table, `ZoneTable.of` and `ZoneTable.ofMicros` give it, `covers` says
+  whether it holds a range, and `unit` is its unit.
 - `VChrono.plusNanos` and `plusNanosNano`, the two words of a value plus a delta, and their forms in
-  microseconds.
+  microseconds, `plusNanosMicros` and `plusNanosMicrosNano`.
 - `LocalDateTimeVector`, an array of local times with `ofEpochSecond`, `ofInstant`,
   `toEpochSecond` and `getNano` of `LocalDateTime`.
-- `InstantVector`, an array of instants with `ofEpochSecond`, `plusSeconds`, `plusNanos` and the
-  getters of `Instant`, its exceptions, and a bitmap of the rows that are valid.
-- `ZonedDateTimeVector`, an array of date-times in one zone with the getters of `ZonedDateTime`,
-  `toInstant` and `toLocalDateTime`. `InstantVector.atZone` and `LocalDateTimeVector.atZone`
-  make one.
+- `InstantVector`, an array of instants with `ofEpochSecond`, `plusSeconds`, `plusNanos`,
+  `getEpochSecond` and `getNano` of `Instant`, its exceptions, and a bitmap of the rows that are
+  valid.
+- `ZonedDateTimeVector`, an array of date-times in one zone with `getZone`, `getOffset`, `getNano`,
+  `toEpochSecond`, `toInstant` and `toLocalDateTime` of `ZonedDateTime`. `InstantVector.atZone` and
+  `LocalDateTimeVector.atZone` make one.
+- `length`, `secondArray`, `nanoArray` and `validArray` of `InstantVector`, `LocalDateTimeVector`
+  and `ZonedDateTimeVector`, which give out the arrays themselves, and `offsetArray` of
+  `ZonedDateTimeVector`. `InstantVector.wrap` and `LocalDateTimeVector.wrap` make an object over
+  the caller's arrays with no copy.
 - `ZonedDateTimeVector.ofLocal`, local times in a zone, where a row in an overlap takes the offset
   it prefers.
 - `ZonedDateTimeVector.withEarlierOffsetAtOverlap` and `withLaterOffsetAtOverlap`, which give each
   date-time in an overlap the earlier or the later of its two offsets.
 - `VChrono.splitNanos` and `splitNanosNano`, the seconds and the nanosecond of a count of
   nanoseconds.
-- The same for values of one long of nanoseconds: the conversions of `VChrono` whose names end in
-  `Nanos`, the sum `plusNanosOneLong`, `ZoneSteps.ofNanos` and `LocalSteps.ofNanos`.
-- `ZoneTable.ofNanos` and `VChrono.toLocalNanos` over it, for values of one long of nanoseconds.
+- The same for values of one long of nanoseconds: `VChrono.toLocalNanos`, `toInstantNanos`,
+  `toInstantGapEndNanos` and `toInstantKeptNanos`, the sum `plusNanosOneLong`, `ZoneSteps.ofNanos`
+  and `LocalSteps.ofNanos`.
+- `ZoneTable.ofNanos` and `ZoneTable.hasNanos`, and `VChrono.toLocalNanos` over such a table, for
+  values of one long of nanoseconds.

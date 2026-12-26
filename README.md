@@ -92,7 +92,7 @@ module example {
 | :--- | :--- | :--- |
 | `InstantVector` | an `Instant` | `ofEpochSecond`, `plusSeconds`, `plusNanos`, `atZone`, `getEpochSecond`, `getNano` |
 | `LocalDateTimeVector` | a `LocalDateTime` | `ofEpochSecond`, `ofInstant`, `atZone`, `toEpochSecond`, `getNano` |
-| `ZonedDateTimeVector` | a `ZonedDateTime`, with one zone for all rows | `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getNano`, `getOffset`, `getZone` |
+| `ZonedDateTimeVector` | a `ZonedDateTime`, with one zone for all rows | `ofLocal`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getNano`, `getOffset`, `getZone` |
 
 A few methods have no twin in `java.time`: `length`, `wrap`, which makes an object over your arrays
 with no copy, and `secondArray`, `nanoArray`, `offsetArray` and `validArray`, which give out the
@@ -101,6 +101,18 @@ arrays themselves.
 Below these types is `VChrono`, for code that writes its own vector loop and knows the range of
 its values, such as the kernels of a query engine. Its methods take a `LongVector` and check no
 value. They also have forms for microseconds, and for one long of nanoseconds.
+
+| type | what it is | methods |
+| :--- | :--- | :--- |
+| `VChrono` | the conversions and sums on one vector; some conversions also take one value | `toLocal`, `toLocalMicros`, `toLocalNanos`, `toInstant`, `toInstantMicros`, `toInstantNanos`, `toInstantGapEnd`, `toInstantGapEndMicros`, `toInstantGapEndNanos`, `insideGap`, `toInstantKept`, `toInstantKeptMicros`, `toInstantKeptNanos`, `plusNanos`, `plusNanosNano`, `plusNanosMicros`, `plusNanosMicrosNano`, `plusNanosOneLong`, `splitNanos`, `splitNanosNano` |
+| `Zones` | the cache of `ZoneData` | `of`, `cached` |
+| `ZoneData` | the offset changes of one zone | `build`, `fixed`, `served`, `check`, `size`, `bytes`, `offsetSecondsAt`, `changes`, `localChanges`, `changesAt`, `changeOffsets`, `toLocalArgs`, `toInstantArgs` |
+| `ZoneData.Check` | what the check of a `ZoneData` against `java.time` found | `stored`, `ruleChanges`, `gaps`, `overlaps`, `closestWindowsSeconds`, `compared`, `failure` |
+| `ZoneSteps` | what `toLocal` needs for a range of instants | `of`, `ofMicros`, `ofNanos`, `count`, `unit`, `least`, `greatest` |
+| `LocalSteps` | what `toInstant` needs for a range of local times | `of`, `ofMicros`, `ofNanos`, `rule`, `count`, `unit`, `least`, `greatest` |
+| `ZoneTable` | the offsets of a zone from 1900 to 2100 | `has`, `hasMicros`, `hasNanos`, `of`, `ofMicros`, `ofNanos`, `unit`, `covers` |
+
+`Resolve` names the rules for a local time in a gap or an overlap, and `ZoneSteps.Unit` the units.
 
 ## What it does not do yet
 

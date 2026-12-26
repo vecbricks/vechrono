@@ -71,7 +71,8 @@ read it before changing anything. The full plan, with every part's sheet, is Var
   here; what a form teaches that is particular to this library is added to a `SKILLS.md` here.
 
 - `dev/jar-check.sh` checks the jars as a consumer has them, after `mvn -B -Prelease
-  -Dgpg.skip=true -DskipTests package`. A new public class goes into the list in its consumer.
+  -Dgpg.skip=true -DskipTests package`. A new public class or
+  method goes into the list in its consumer.
 - `dev/alloc-starts.sh <starts> [JVM options]` counts the JVM starts in which a test tagged `alone`
   fails. Run it when a change touches a loop or a form: what C2 inlines depends on which method it
   compiles first, so a loop may allocate in one start of a hundred. The night runs it at the three
