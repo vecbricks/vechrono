@@ -18,7 +18,8 @@ name: Release dry run
 #   bundle    What a release would upload, built with the release profile and signed with a key
 #             made for the run (never the owner's): the jar, the sources jar, the Javadoc jar and
 #             the pom, each with a signature that gpg then verifies, and dev/jar-check.sh
-#             --release on the jars. The files are kept seven days as `dry-run-bundle`; they are never a release.
+#             --release on the jars, and the README's code against them. The files are kept
+#             seven days as `dry-run-bundle`; they are never a release.
 #
 # It runs on a push of a tag v*, when dispatched by hand, and on every pull request that touches
 # the files below. On a pull request `ci` is skipped: the pull request's own CI
@@ -44,6 +45,8 @@ on:
       - LICENSE
       - NOTICE
       - src/main/**
+      - README.md
+      - dev/readme-check.sh
 
 permissions:
   contents: read
@@ -149,6 +152,10 @@ jobs:
       # --release: the sources jar and the Javadoc jar must be there, with the licence files.
       - name: Check the jar from outside
         run: dev/jar-check.sh --release
+      - name: Compile and run the README's code against the jar
+        run: |
+          dev/readme-check.sh --self-test
+          dev/readme-check.sh --jar "target/vechrono-$(dev/release-version.sh --version).jar"
       - name: Keep what was built
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

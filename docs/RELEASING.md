@@ -58,7 +58,8 @@ dev/merge_pr.py <number>
 ```
 
 Then run the dry run on `main` and wait until it is green. It does what a release does with a key
-made for the run: it builds, signs and checks the jars, and runs every job of CI. It uploads nothing.
+made for the run: it builds, signs and checks the jars, runs the README's code against them, and
+runs every job of CI. It uploads nothing.
 
 ```sh
 gh workflow run release.yml -R vecbricks/vechrono --ref main
@@ -183,7 +184,13 @@ local repository. Give such a build an empty one: `-Dmaven.repo.local=$(mktemp -
 
 ## 7. After it
 
-Close the release's issue. `main` is already at `0.1.1-SNAPSHOT`. Varka may now pin
+```sh
+gh workflow run readme-check.yml -R vecbricks/vechrono -f version=0.1.0
+```
+
+It compiles and runs the README's code with this version from Central, and fails if it is not there
+yet. A run every week does the same with the latest release. When
+it is green, close the release's issue. `main` is already at `0.1.1-SNAPSHOT`. Varka may now pin
 0.1.0; it never pins a snapshot.
 
 ## Going back
