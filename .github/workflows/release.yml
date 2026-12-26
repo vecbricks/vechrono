@@ -15,11 +15,11 @@ name: Release dry run
 #             on main. With no tag it prints the pom's version and passes.
 #   ci        ci.yml's own jobs, called as they are: verify in its four rows with the jar check,
 #             the scripts' checks and the allocation check. A tag does not start ci.yml by itself.
-#   bundle    What a release would upload, built with the release profile and signed with a key
-#             made for the run (never the owner's): the jar, the sources jar, the Javadoc jar and
-#             the pom, each with a signature that gpg then verifies, and dev/jar-check.sh
-#             --release on the jars, and the README's code against them. The files are kept
-#             seven days as `dry-run-bundle`; they are never a release.
+#   bundle    What a release would upload, built with the release profile and signed with a key made
+#             for the run (never the owner's): the jar, the sources jar, the Javadoc jar and the
+#             pom, each with a signature that gpg then verifies, and dev/jar-check.sh --release on
+#             the jars, and the README's code against them. The files are kept seven days as
+#             `dry-run-bundle`; they are never a release.
 #
 # It runs on a push of a tag v*, when dispatched by hand, and on every pull request that touches
 # the files below. On a pull request `ci` is skipped: the pull request's own CI
