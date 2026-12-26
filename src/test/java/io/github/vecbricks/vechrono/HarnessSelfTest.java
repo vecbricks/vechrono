@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.DateTimeException;
@@ -30,16 +31,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorSpecies;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.platform.commons.annotation.Testable;
 import org.junit.platform.commons.support.AnnotationSupport;
+import org.junit.platform.commons.support.HierarchyTraversalMode;
+import org.junit.platform.commons.support.ReflectionSupport;
 import org.opentest4j.AssertionFailedError;
 
 /**
@@ -367,21 +373,42 @@ class HarnessSelfTest {
   // ---------------------------------------------------------------------------------------------
   // The names of the tests
 
-  /** Each test method of a class with no display name, or with that of another one of it. */
+  /**
+   * The classes under {@code root} that Surefire runs: those of its default patterns, less the ones
+   * that {@code pom.xml} excludes.
+   */
+  private static List<String> testClasses(Path root) throws IOException {
+    var pattern = Pattern.compile("(.*/)?(Test[^/]*|[^/]*(Test|Tests|TestCase))\\.class");
+    try (var files = Files.walk(root)) {
+      return files.map(file -> root.relativize(file).toString().replace('\\', '/'))
+          .filter(file -> pattern.matcher(file).matches())
+          .filter(file -> !file.contains("$") && !file.contains("jmh_generated/"))
+          .map(file -> file.substring(0, file.length() - ".class".length()).replace('/', '.'))
+          .sorted().toList();
+    }
+  }
+
+  /**
+   * Each test method that Jupiter runs for a class, an inherited one and one of a {@code @Nested}
+   * class too, with no display name or with that of another one of its class.
+   */
   private static List<String> badNames(Class<?> tests) {
     var bad = new ArrayList<String>();
     var methods = new HashMap<String, String>();
-    for (var method : tests.getDeclaredMethods()) {
-      if (!AnnotationSupport.isAnnotated(method, Testable.class)) {
-        continue;
-      }
+    for (var method : ReflectionSupport.findMethods(tests,
+        m -> AnnotationSupport.isAnnotated(m, Testable.class), HierarchyTraversalMode.TOP_DOWN)) {
       String test = tests.getSimpleName() + "." + method.getName();
-      var name = method.getAnnotation(DisplayName.class);
-      if (name == null || name.value().isBlank()) {
+      String name = AnnotationSupport.findAnnotation(method, DisplayName.class)
+          .map(DisplayName::value).orElse("");
+      if (name.isBlank()) {
         bad.add(test + " has no @DisplayName");
-      } else if (methods.putIfAbsent(name.value(), test) != null) {
-        bad.add(test + " shares its name with another test: " + name.value());
+      } else if (methods.putIfAbsent(name, test) != null) {
+        bad.add(test + " shares its name with another test: " + name);
       }
+    }
+    for (var nested : ReflectionSupport.findNestedClasses(
+        tests, type -> AnnotationSupport.isAnnotated(type, Nested.class))) {
+      bad.addAll(badNames(nested));
     }
     return bad;
   }
@@ -389,22 +416,29 @@ class HarnessSelfTest {
   @Test
   @DisplayName("every test has a display name, which no other test of its class has")
   void everyTestHasAName() throws Exception {
-    Path classes = Path.of(HarnessSelfTest.class.getResource("HarnessSelfTest.class").toURI());
-    var bad = new ArrayList<String>();
-    int checked = 0;
-    try (var files = Files.list(classes.getParent())) {
-      for (String file : files.map(path -> path.getFileName().toString()).sorted().toList()) {
-        // As Surefire, which runs no nested class: those below are wrong on purpose.
-        if (file.endsWith("Test.class") && !file.contains("$")) {
-          String name = HarnessSelfTest.class.getPackageName() + "."
-              + file.substring(0, file.length() - ".class".length());
-          bad.addAll(badNames(Class.forName(name)));
-          checked++;
-        }
-      }
+    Path root = Path.of(HarnessSelfTest.class.getResource("HarnessSelfTest.class").toURI());
+    for (String part : HarnessSelfTest.class.getName().split("\\.")) {
+      root = root.getParent();
     }
-    assertTrue(checked > 1, "only this class was found");
+    List<String> classes = testClasses(root);
+    assertTrue(classes.contains(HarnessSelfTest.class.getName()), classes::toString);
+    var bad = new ArrayList<String>();
+    for (String name : classes) {
+      bad.addAll(badNames(Class.forName(name)));
+    }
     assertEquals(List.of(), bad);
+  }
+
+  @Test
+  @DisplayName("the check of the names takes the classes that Surefire takes, in every package")
+  void testClassesAreFound(@TempDir Path root) throws IOException {
+    Files.createDirectories(root.resolve("a/b/jmh_generated"));
+    for (String file : List.of("TestOne", "a/TwoTest", "a/b/ThreeTests", "a/b/FourTestCase",
+        "a/Testing", "a/Latest", "a/TwoTest$In", "a/b/jmh_generated/FiveTest", "a/TwoTestData")) {
+      Files.createFile(root.resolve(file + ".class"));
+    }
+    assertEquals(List.of("TestOne", "a.Testing", "a.TwoTest", "a.b.FourTestCase", "a.b.ThreeTests"),
+        testClasses(root));
   }
 
   /** No test: nothing runs the methods of a nested class that is not {@code @Nested}. */
@@ -417,7 +451,7 @@ class HarnessSelfTest {
     void named() {}
   }
 
-  /** No test either. */
+  /** No test either, nor are the ones below. */
   private static class SameName {
     @Test
     @DisplayName("one name")
@@ -429,10 +463,24 @@ class HarnessSelfTest {
     void two(Shape shape) {}
   }
 
+  /** It inherits a test with no name. */
+  private static class Heir extends NoName {}
+
+  /** Jupiter would run the class in it, were it to run this one. */
+  private static class Outer {
+    @Nested
+    class Inner {
+      @Test
+      void unnamed() {}
+    }
+  }
+
   @Test
-  @DisplayName("the check of the names finds a test with none and two tests with the same one")
+  @DisplayName("the check of the names finds equal ones, and a test, inherited or nested too, with none")
   void badNamesAreFound() {
     assertEquals(List.of("NoName.unnamed has no @DisplayName"), badNames(NoName.class));
+    assertEquals(List.of("Heir.unnamed has no @DisplayName"), badNames(Heir.class));
+    assertEquals(List.of("Inner.unnamed has no @DisplayName"), badNames(Outer.class));
     List<String> same = badNames(SameName.class);
     assertEquals(1, same.size());
     assertTrue(same.getFirst().endsWith(" shares its name with another test: one name"),
