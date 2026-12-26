@@ -15,6 +15,7 @@ import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.openjdk.jmh.annotations.Benchmark;
 
@@ -22,6 +23,7 @@ import org.openjdk.jmh.annotations.Benchmark;
 class ShapesBenchmarkTest {
 
   @Test
+  @DisplayName("each benchmark row matches java.time, and the three shapes hold the same values")
   void everyRowAnswersAsJavaTime() throws Exception {
     ZoneId zone = ToLocalBenchmark.ZONE;
     List<Method> rows = Arrays.stream(ShapesBenchmark.class.getDeclaredMethods())

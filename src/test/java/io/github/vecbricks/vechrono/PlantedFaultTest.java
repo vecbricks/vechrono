@@ -8,6 +8,7 @@
  */
 package io.github.vecbricks.vechrono;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -15,7 +16,11 @@ import static org.junit.jupiter.api.Assertions.fail;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -33,6 +38,7 @@ import org.opentest4j.AssertionFailedError;
  * shows that a fault run's failure comes from the fault, and {@link #everyFaultHasAnExecution}
  * proves each listed fault has its execution.
  */
+@DisplayName("PlantedFaultTest: the planted faults")
 class PlantedFaultTest {
 
   /** Every fault, with the check that must fail while it is planted. */
@@ -68,6 +74,7 @@ class PlantedFaultTest {
   }
 
   @Test
+  @DisplayName("the check of the planted fault fails while the fault is planted")
   @Tag("fault")
   void plantedFaultIsCaught() throws Throwable {
     String name = Faults.planted();
@@ -82,11 +89,28 @@ class PlantedFaultTest {
   }
 
   @Test
+  @DisplayName("no fault is planted in the normal run")
   void noFaultInTheNormalRun() {
     assertNull(Faults.planted(), "the normal run plants no fault");
   }
 
   @Test
+  @DisplayName("every fault named in src/main or src/test has a catcher, and no other name has")
+  void everyFaultHasACatcher() throws Exception {
+    var named = new TreeSet<String>();
+    Pattern read = Pattern.compile("Faults\\.is\\(\\s*\"([^\"]*)\"");
+    for (String dir : List.of("src/main/java", "src/test/java")) {
+      try (var files = Files.walk(Path.of(dir))) {
+        for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
+          read.matcher(Files.readString(file)).results().forEach(at -> named.add(at.group(1)));
+        }
+      }
+    }
+    assertEquals(named, new TreeSet<>(CATCHERS.keySet()));
+  }
+
+  @Test
+  @DisplayName("every fault has an execution in pom.xml, which fails if it runs no test")
   void everyFaultHasAnExecution() throws Exception {
     String pom = Files.readString(Path.of("pom.xml"));
     for (String name : CATCHERS.keySet()) {
@@ -107,6 +131,7 @@ class PlantedFaultTest {
   }
 
   @Test
+  @DisplayName("assertCaught fails when the check passes")
   void assertCaughtFailsWhenTheCheckPasses() {
     AssertionFailedError e = assertThrows(
         AssertionFailedError.class, () -> assertCaught("selftest.notRead", () -> {}));

@@ -33,10 +33,12 @@ import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /** {@link ZoneData} on the instant line against {@code ZoneRules}, over every zone of the JVM. */
+@DisplayName("ZoneDataTest: ZoneData by instants")
 class ZoneDataTest {
 
   /** The seconds java.time gives a local time for in every zone. */
@@ -81,6 +83,7 @@ class ZoneDataTest {
   }
 
   @Test
+  @DisplayName("every zone of the JVM is served, and the counts of its changes add up")
   void everyZoneIsServed() {
     var changes = new AtomicLong();
     var compared = new AtomicLong();
@@ -108,6 +111,7 @@ class ZoneDataTest {
 
   /** The lookups answer on a refused entry too, so the other tests would not see a refusal. */
   @Test
+  @DisplayName("every set of the made-up rules that these tests add is served")
   void everyMadeUpSetIsServed() {
     ZoneFixtures.eachSet(ZoneFixtures.sets(), (set, wrong) -> {
       ZoneData data = ZoneData.build(set.rules());
@@ -121,6 +125,7 @@ class ZoneDataTest {
 
   /** What the build reports of itself, on changes made up here. */
   @Test
+  @DisplayName("the build counts gaps, overlaps and the lookups that it compared")
   void theCheckCounts() {
     ZoneOffset one = ZoneOffset.ofHours(1);
     var gap = ZoneOffsetTransition.of(LocalDateTime.of(2000, 3, 26, 2, 0), ZoneOffset.UTC, one);
@@ -160,11 +165,13 @@ class ZoneDataTest {
   }
 
   @Test
+  @DisplayName("the offset is java.time's a second before, at and a second after each change")
   void offsetAroundEachChange() {
     aroundEachChangeBody();
   }
 
   @Test
+  @DisplayName("the offset is java.time's at both ends of its range, and any long is answered")
   void offsetAtTheEnds() {
     ZoneFixtures.eachSet(ZoneFixtures.sets(), (set, wrong) -> {
       ZoneData data = ZoneData.build(set.rules());
@@ -180,6 +187,7 @@ class ZoneDataTest {
   }
 
   @Test
+  @DisplayName("the offset is java.time's at the yearly changes of later 400-year cycles")
   void offsetInLaterCycles() {
     var withRules = new AtomicInteger();
     ZoneFixtures.eachSet(ZoneFixtures.sets(), (set, wrong) -> {
@@ -203,6 +211,7 @@ class ZoneDataTest {
   }
 
   @Test
+  @DisplayName("the offset is java.time's at random instants")
   void offsetAtRandomInstants() {
     ZoneFixtures.eachSet(ZoneFixtures.sets(), (set, wrong) -> {
       ZoneData data = ZoneData.build(set.rules());
@@ -216,6 +225,7 @@ class ZoneDataTest {
   }
 
   @Test
+  @DisplayName("the offset is java.time's each second within 2 hours of a change, 2026 to 2040")
   void everySecondAroundTheNextYears() {
     long from = Instant.parse("2026-01-01T00:00:00Z").getEpochSecond();
     long until = Instant.parse("2041-01-01T00:00:00Z").getEpochSecond();
@@ -273,6 +283,7 @@ class ZoneDataTest {
   }
 
   @Test
+  @DisplayName("changes counts what java.time's own walk finds in the range")
   void changesCountsTheRange() {
     changesCountsTheRangeBody();
   }
@@ -343,6 +354,7 @@ class ZoneDataTest {
 
   /** The cap of {@code changes} must not hide changes that do not fit. */
   @Test
+  @DisplayName("a range with more changes than the count goes to is refused")
   void argsRefuseMoreChangesThanMany() {
     ZoneData data = ZoneData.build(ZoneId.of("America/New_York").getRules());
     assertEquals(ZoneData.MANY, data.changes(0, YEAR_2500 * 6));
@@ -351,6 +363,8 @@ class ZoneDataTest {
   }
 
   @Test
+  @DisplayName(
+      "the arguments of toLocal give java.time's local time, and the unused ones are padding")
   void argsGiveTheLocalTime() {
     argsGiveTheLocalTimeBody();
   }
@@ -381,6 +395,7 @@ class ZoneDataTest {
   }
 
   @Test
+  @DisplayName("rules that an entry cannot hold are refused with a reason, and null rules throw")
   void refusesWhatItCannotHold() {
     refusesWhatItCannotHoldBody();
     assertEquals("rules",
@@ -389,6 +404,7 @@ class ZoneDataTest {
 
   /** The reason names the first difference, not one a little later. */
   @Test
+  @DisplayName("the reason names the first difference from java.time")
   void theReasonNamesTheFirstDifference() {
     assertRefused(ZoneFixtures.outOfYear(), "java.time differs at instant 2001-01-01T00:00:00Z");
     assertRefused(ZoneFixtures.overlapBeforeNewYear(),
@@ -397,6 +413,7 @@ class ZoneDataTest {
 
   /** The years that the build reads the rules for, at both ends of java.time's years. */
   @Test
+  @DisplayName("rules at the first and the last year are served, or refused for the right reason")
   void theFirstAndTheLastYear() {
     // The year before this one is the least, and the build reads no year before that.
     ZoneData early = ZoneData.build(ZoneFixtures.storedToNewYear(Year.MIN_VALUE + 1));
@@ -416,6 +433,7 @@ class ZoneDataTest {
   }
 
   @Test
+  @DisplayName("a zone with no change is served, with the one offset that java.time gives")
   void zonesWithNoChange() {
     long[] instants = {LEAST, 0, 1_751_328_000L, 1_893_456_000L, GREATEST};
     // The premise: java.time does not read rules that follow no stored change.
@@ -451,11 +469,14 @@ class ZoneDataTest {
   }
 
   @Test
+  @DisplayName(
+      "a cycle is 400 years in whole weeks, and an entry holds one cycle of yearly changes")
   void cycleIsWholeWeeks() {
     cycleIsWholeWeeksBody();
   }
 
   @Test
+  @DisplayName("the offset at each stored change is the one that Instant.atZone gives")
   void answersAsTheRowPathDoes() {
     for (ZoneId zone : Inputs.hardZones()) {
       ZoneData data = ZoneData.build(zone.getRules());

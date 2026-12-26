@@ -40,11 +40,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /** {@code ZonedDateTimeVector.ofLocal} against {@code ZonedDateTime.ofLocal}, row by row. */
+@DisplayName("OfLocalTest: ZonedDateTimeVector.ofLocal")
 class OfLocalTest {
 
   private static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
@@ -119,6 +121,8 @@ class OfLocalTest {
 
   /** Two changes at a time, so that the steps take them, and then all of them. */
   @Test
+  @DisplayName(
+      "ofLocal matches java.time beside the changes of six zones, for valid and other offsets")
   void besideEveryChange() {
     for (String id : List.of("America/Los_Angeles", "Europe/Berlin", "Australia/Lord_Howe",
         "Pacific/Apia", "Africa/Casablanca", "Asia/Gaza")) {
@@ -142,6 +146,7 @@ class OfLocalTest {
   }
 
   @Test
+  @DisplayName("ofLocal matches java.time across lengths, bitmaps and forms")
   void everyLengthAndForm() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     // The hours around the overlap of 1970-10-25, and two ranges for the steps and the rows.
@@ -174,6 +179,7 @@ class OfLocalTest {
   }
 
   @Test
+  @DisplayName("ofLocal with no preferred offsets answers as atZone")
   void noPreferenceIsAtZone() {
     long[] second = new SplittableRandom(ZoneFixtures.SEED).longs(67, 0, 1L << 31).toArray();
     var in = over(second, new long[] {-1, 5});
@@ -210,6 +216,7 @@ class OfLocalTest {
   }
 
   @Test
+  @DisplayName("rules that are not served are answered a row at a time, as ZoneRules says")
   void rulesThatAreNotServed() {
     ZoneRules rules = ZoneFixtures.outOfYear();
     assertFalse(Zones.of(rules).served());
@@ -218,6 +225,7 @@ class OfLocalTest {
 
   /** A nanosecond past the window of the first change asks for the second. */
   @Test
+  @DisplayName("the nanosecond decides the offset where two overlaps share local times")
   void theNanosecondCountsWhereWindowsOverlap() {
     long end = LocalDateTime.of(2020, 12, 11, 19, 15, 49).toEpochSecond(ZoneOffset.UTC);
     // The offset before both changes, the one between them and the one after them.
@@ -232,6 +240,7 @@ class OfLocalTest {
   }
 
   @Test
+  @DisplayName("a local time that a gap moves past the next change keeps the gap's later offset")
   void aChangeSoonAfterAGap() {
     List<ZoneOffsetTransition> changes = LocalAtZoneTest.changesSoonAfterGaps();
     var rules = ZoneRules.of(ZoneOffset.UTC, ZoneOffset.UTC, List.of(), changes, List.of());
@@ -245,6 +254,7 @@ class OfLocalTest {
 
   /** Rules made at random, whose windows touch or are a few hours apart, gaps up to 36 hours. */
   @Test
+  @DisplayName("random rules whose changes are close together are answered as ZoneRules says")
   void changesCloseToEachOther() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     int served = 0;
@@ -284,6 +294,7 @@ class OfLocalTest {
   }
 
   @Test
+  @DisplayName("ofLocal matches java.time at the first and the last local times")
   void theEnds() {
     for (String id : List.of("Z", "+18:00", "-18:00", "America/Los_Angeles")) {
       ZoneId zone = ZoneId.of(id);
@@ -298,6 +309,7 @@ class OfLocalTest {
 
   /** The number is refused as {@code ZoneOffset.ofTotalSeconds} refuses it, in a valid row only. */
   @Test
+  @DisplayName("a preferred offset of more than 18 hours is refused, in a valid row only")
   void anOffsetThatNoZoneOffsetHolds() {
     for (long bad : new long[] {
         64_801, -64_801, 1L << 32, -(1L << 32), Long.MAX_VALUE, Long.MIN_VALUE}) {
@@ -318,6 +330,7 @@ class OfLocalTest {
 
   /** A row of the last year that a gap moves past the end throws, whatever offset it prefers. */
   @Test
+  @DisplayName("a row that a gap moves past the last year throws, and a bad offset throws first")
   void aGapAtTheEndOfTheLastYear() {
     ZoneRules rules = LocalAtZoneTest.yearEndGap(
         31, LocalTime.of(22, 30), ZoneOffset.UTC, ZoneOffset.ofHours(1));
@@ -341,6 +354,7 @@ class OfLocalTest {
 
   /** Every array of the input may be the result's, one of them or all at once. */
   @Test
+  @DisplayName("any of the input arrays may be the result's own")
   void theInputsMayShareTheResultsArrays() {
     Pairs pairs = Pairs.of(LOS_ANGELES.getRules());
     long[] seconds = pairs.seconds();
@@ -365,6 +379,7 @@ class OfLocalTest {
   }
 
   @Test
+  @DisplayName("a result or preferred offsets of another length are refused")
   void lengths() {
     var in = over(new long[3], null);
     for (int length : new int[] {2, 4}) {
@@ -378,6 +393,7 @@ class OfLocalTest {
 
   /** As {@code LocalAtZoneTest.aCallAllocatesNothing}, and names each case that allocates. */
   @Test
+  @DisplayName("a call allocates nothing after warm-up, for each zone, range and length")
   @Tag("alone")
   void aCallAllocatesNothing() {
     var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();

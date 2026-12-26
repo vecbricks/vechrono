@@ -13,6 +13,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -21,19 +24,28 @@ import java.time.ZoneOffset;
 import java.time.zone.ZoneOffsetTransition;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorSpecies;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.platform.commons.annotation.Testable;
+import org.junit.platform.commons.support.AnnotationSupport;
+import org.junit.platform.commons.support.HierarchyTraversalMode;
+import org.junit.platform.commons.support.ReflectionSupport;
 import org.opentest4j.AssertionFailedError;
 
 /**
@@ -44,6 +56,7 @@ import org.opentest4j.AssertionFailedError;
  * <p>The form under test is a stand-in, {@code toLocal} in a zone of the fixed offset +01:00. It
  * reads {@link Faults} as a form does; the fault runs are {@link PlantedFaultTest}'s.
  */
+@DisplayName("HarnessSelfTest: the harness of the tests")
 class HarnessSelfTest {
 
   private static final boolean OFF_BY_ONE = Faults.is("selftest.offByOne");
@@ -110,12 +123,14 @@ class HarnessSelfTest {
   }
 
   @ParameterizedTest
+  @DisplayName("the check passes a correct form in every shape")
   @EnumSource(VectorWidth.class)
   void fakePasses(VectorWidth width) {
     fakePassesBody(width.species());
   }
 
   @ParameterizedTest
+  @DisplayName("the check passes a correct masked form in every shape")
   @EnumSource(VectorWidth.class)
   void fakeMaskedPasses(VectorWidth width) {
     fakeMaskedPassesBody(width.species());
@@ -142,6 +157,7 @@ class HarnessSelfTest {
   }
 
   @ParameterizedTest
+  @DisplayName("the check fails on one wrong word, and names its lane and input")
   @EnumSource(Shape.class)
   void checkFailsOnOneWord(Shape shape) {
     Lanes in = inputs(shape);
@@ -165,6 +181,7 @@ class HarnessSelfTest {
   }
 
   @ParameterizedTest
+  @DisplayName("the check reads the kept offsets, the deltas and the live lanes")
   @EnumSource(Shape.class)
   void checkReadsKeptDeltaAndLive(Shape shape) {
     Lanes in = inputs(shape);
@@ -208,6 +225,7 @@ class HarnessSelfTest {
   // One value in three shapes
 
   @ParameterizedTest
+  @DisplayName("a value goes through a shape and back, and one that does not fit is refused")
   @EnumSource(Shape.class)
   void shapesHoldOneValue(Shape shape) {
     // Every long is a value of the two arms, and the second at java.time's ends is one of theirs.
@@ -237,6 +255,7 @@ class HarnessSelfTest {
   // The oracle
 
   @Test
+  @DisplayName("the oracle leads a local time with one offset back to its instant")
   void oracleAgreesWithItself() {
     int compared = 0;
     for (ZoneId zone : Inputs.hardZones()) {
@@ -268,6 +287,7 @@ class HarnessSelfTest {
   }
 
   @Test
+  @DisplayName("the oracle resolves gaps and overlaps by each rule and by a kept offset")
   void oracleResolvesGapsAndOverlaps() {
     int gaps = 0;
     int overlaps = 0;
@@ -311,6 +331,7 @@ class HarnessSelfTest {
   // The inputs
 
   @Test
+  @DisplayName("the sets of rules are distinct and hold every zone id once")
   void setsAreDistinctRules() {
     var rules = new HashSet<Object>();
     var ids = new ArrayList<String>();
@@ -326,6 +347,7 @@ class HarnessSelfTest {
   }
 
   @Test
+  @DisplayName("a hard zone that the JVM lacks is skipped, and over a quarter of them is a failure")
   void hardZonesSkipRule() {
     var oneOfFour = List.of("# a comment", "UTC", "No/Such # why", "", "+01:00", "Europe/Paris");
     assertEquals(3, Inputs.hardZones(oneOfFour).size());
@@ -337,6 +359,7 @@ class HarnessSelfTest {
   }
 
   @ParameterizedTest
+  @DisplayName("the masks have one with every lane, one with none and others")
   @EnumSource(VectorWidth.class)
   void masksCoverBothEnds(VectorWidth width) {
     VectorSpecies<Long> species = width.species();
@@ -345,5 +368,126 @@ class HarnessSelfTest {
     assertTrue(masks.get(0).allTrue());
     assertEquals(0, masks.get(1).trueCount());
     assertTrue(masks.stream().map(VectorMask::toLong).distinct().count() > 2);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The names of the tests
+
+  /**
+   * The classes under {@code root} that Surefire runs: those of its default patterns, less the ones
+   * that {@code pom.xml} excludes.
+   */
+  private static List<String> testClasses(Path root) throws IOException {
+    var pattern = Pattern.compile("(.*/)?(Test[^/]*|[^/]*(Test|Tests|TestCase))\\.class");
+    try (var files = Files.walk(root)) {
+      return files.map(file -> root.relativize(file).toString().replace('\\', '/'))
+          .filter(file -> pattern.matcher(file).matches())
+          .filter(file -> !file.contains("$") && !file.contains("jmh_generated/"))
+          .map(file -> file.substring(0, file.length() - ".class".length()).replace('/', '.'))
+          .sorted().toList();
+    }
+  }
+
+  /**
+   * Each test method that Jupiter runs for a class, an inherited one and one of a {@code @Nested}
+   * class too, with no display name or with that of another one of its class.
+   */
+  private static List<String> badNames(Class<?> tests) {
+    var bad = new ArrayList<String>();
+    var methods = new HashMap<String, String>();
+    for (var method : ReflectionSupport.findMethods(tests,
+        m -> AnnotationSupport.isAnnotated(m, Testable.class), HierarchyTraversalMode.TOP_DOWN)) {
+      String test = tests.getSimpleName() + "." + method.getName();
+      String name = AnnotationSupport.findAnnotation(method, DisplayName.class)
+          .map(DisplayName::value).orElse("");
+      if (name.isBlank()) {
+        bad.add(test + " has no @DisplayName");
+      } else if (methods.putIfAbsent(name, test) != null) {
+        bad.add(test + " shares its name with another test: " + name);
+      }
+    }
+    for (var nested : ReflectionSupport.findNestedClasses(
+        tests, type -> AnnotationSupport.isAnnotated(type, Nested.class))) {
+      bad.addAll(badNames(nested));
+    }
+    return bad;
+  }
+
+  @Test
+  @DisplayName("every test has a display name, which no other test of its class has")
+  void everyTestHasAName() throws Exception {
+    Path root = Path.of(HarnessSelfTest.class.getResource("HarnessSelfTest.class").toURI());
+    for (String part : HarnessSelfTest.class.getName().split("\\.")) {
+      root = root.getParent();
+    }
+    List<String> classes = testClasses(root);
+    assertTrue(classes.contains(HarnessSelfTest.class.getName()), classes::toString);
+    var bad = new ArrayList<String>();
+    for (String name : classes) {
+      // The tests of src/threetenbp have no names yet.
+      if (!name.contains(".Ported")) {
+        bad.addAll(badNames(Class.forName(name)));
+      }
+    }
+    assertEquals(List.of(), bad);
+  }
+
+  @Test
+  @DisplayName("the check of the names takes the classes that Surefire takes, in every package")
+  void testClassesAreFound(@TempDir Path root) throws IOException {
+    Files.createDirectories(root.resolve("a/b/jmh_generated"));
+    for (String file : List.of("TestOne", "a/TwoTest", "a/b/ThreeTests", "a/b/FourTestCase",
+        "a/Testing", "a/Latest", "a/TwoTest$In", "a/b/jmh_generated/FiveTest", "a/TwoTestData")) {
+      Files.createFile(root.resolve(file + ".class"));
+    }
+    assertEquals(List.of("TestOne", "a.Testing", "a.TwoTest", "a.b.FourTestCase", "a.b.ThreeTests"),
+        testClasses(root));
+  }
+
+  /** No test: nothing runs the methods of a nested class that is not {@code @Nested}. */
+  private static class NoName {
+    @Test
+    void unnamed() {}
+
+    @Test
+    @DisplayName("named")
+    void named() {}
+  }
+
+  /** No test either, nor are the ones below. */
+  private static class SameName {
+    @Test
+    @DisplayName("one name")
+    void one() {}
+
+    @ParameterizedTest
+    @DisplayName("one name")
+    @EnumSource(Shape.class)
+    void two(Shape shape) {}
+  }
+
+  /** It inherits a test with no name. */
+  private static class Heir extends NoName {}
+
+  /** Jupiter would run the class in it, were it to run this one. */
+  private static class Outer {
+    @Nested
+    class Inner {
+      @Test
+      void unnamed() {}
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "the check of the names finds a test with none, inherited or nested too, and equal ones")
+  void badNamesAreFound() {
+    assertEquals(List.of("NoName.unnamed has no @DisplayName"), badNames(NoName.class));
+    assertEquals(List.of("Heir.unnamed has no @DisplayName"), badNames(Heir.class));
+    assertEquals(List.of("Inner.unnamed has no @DisplayName"), badNames(Outer.class));
+    List<String> same = badNames(SameName.class);
+    assertEquals(1, same.size());
+    assertTrue(same.getFirst().endsWith(" shares its name with another test: one name"),
+        same::toString);
   }
 }
