@@ -257,6 +257,7 @@
               <failIfNoTests>true</failIfNoTests>
               <excludes combine.children="append">
                 <exclude>**/ToInstantTest.java</exclude>
+                <exclude>**/GapEndPairTest.java</exclude>
                 <exclude>**/OfLocalTest.java</exclude>
                 <exclude>**/ZonedCallsTest.java</exclude>
               </excludes>
@@ -271,6 +272,19 @@
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/ToInstantTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <!-- A loop with two calls comes near C2's limit, and other loops would take it past. -->
+          <execution>
+            <id>alone-gapEndPair</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/GapEndPairTest.java</include>
               </includes>
             </configuration>
           </execution>

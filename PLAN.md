@@ -90,8 +90,12 @@ For a caller that writes the loop and knows its range. Varka's kernels mirror it
 value. Its forms with no mask allocate nothing in the loop, with two exceptions, both on x86 with
 vectors of 128 bits: `toInstantGapEnd` and `toInstantKept` with 8 steps follow two values, which is
 more than C2 takes into one loop, and once a loop of 8 steps has run, under any rule, one of theirs
-with fewer steps may allocate too. The forms with a mask also allocate there, since C2 has no mask of two lanes on x86. The lanes
-are right in every case.
+with fewer steps may allocate too. The forms with a mask also allocate there, since C2 has no mask
+of two lanes on x86. The lanes are right in every case.
+
+That is for a method with one loop, which calls one form, or `toInstantGapEnd` and `insideGap`. C2
+limits the size of all it compiles together, a caller's other loops included, so a method that runs
+several loops of 8 steps has no such promise. `toInstantKept` takes the most of that size.
 
 - `ZoneData`: one zone's offset changes in seconds, built at run time from the running JVM's
   `ZoneRules`, on the instant line and on the local line. `Zones`: the cache of `ZoneData`.

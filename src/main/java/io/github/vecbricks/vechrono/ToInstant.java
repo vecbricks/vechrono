@@ -26,10 +26,12 @@ final class ToInstant {
 
   private ToInstant() {}
 
-  // C2 inlines a method of at most 325 bytes of code into a hot loop, and stops inlining when a
-  // loop's graph is too large. A caller's vector is an object past either limit, so each method
-  // here follows one value through the steps. C2 finds the compares that two of them share. A step
-  // is written in place and is no method, for the reason that ToLocal gives.
+  // C2 inlines a method of at most 325 bytes of code into a hot loop, and stops inlining when the
+  // graph of what it compiles, the caller's other loops included, is too large. A caller's vector
+  // is an object past either limit. So a method here follows one value through the steps, or two
+  // that share their compares: two values in two methods take more of the graph, and C2 may inline
+  // the first of them alone. A step is written in place and is no method, for the reason that
+  // ToLocal gives.
 
   // Each rule has two arms that give the same lanes. The one with no mask is for two lanes on x86,
   // as in ToLocal, and only for steps that are noMaskExact.
@@ -57,25 +59,42 @@ final class ToInstant {
   }
 
   /**
-   * The instant goes through the steps, and not the end and the offset, which a loop at 512 bits
-   * put on the heap in some JVM starts. Each step gives a lane that has reached its window the
-   * instant by that window, so the last one reached decides.
+   * As {@code x.max(end(x, s)).sub(laterOffset(x, s))}, with one compare a step for the two. Its
+   * code is 323 bytes.
    */
   private static LongVector gapEndByMasks(LongVector x, LocalSteps s) {
-    LongVector r = x.sub(s.base);
+    LongVector end = x.broadcast(Long.MIN_VALUE);
+    LongVector offset = x.broadcast(s.base);
+    VectorMask<Long> reached;
     if (s.count() > 0) {
-      r = r.blend(x.max(s.hi0).sub(s.after0), x.compare(GE, s.lo0));
-      r = r.blend(x.max(s.hi1).sub(s.after1), x.compare(GE, s.lo1));
+      reached = x.compare(GE, s.lo0);
+      end = end.blend(s.hi0, reached);
+      offset = offset.blend(s.after0, reached);
+      reached = x.compare(GE, s.lo1);
+      end = end.blend(s.hi1, reached);
+      offset = offset.blend(s.after1, reached);
     }
     if (s.count() == 8) {
-      r = r.blend(x.max(s.hi2).sub(s.after2), x.compare(GE, s.lo2));
-      r = r.blend(x.max(s.hi3).sub(s.after3), x.compare(GE, s.lo3));
-      r = r.blend(x.max(s.hi4).sub(s.after4), x.compare(GE, s.lo4));
-      r = r.blend(x.max(s.hi5).sub(s.after5), x.compare(GE, s.lo5));
-      r = r.blend(x.max(s.hi6).sub(s.after6), x.compare(GE, s.lo6));
-      r = r.blend(x.max(s.hi7).sub(s.after7), x.compare(GE, s.lo7));
+      reached = x.compare(GE, s.lo2);
+      end = end.blend(s.hi2, reached);
+      offset = offset.blend(s.after2, reached);
+      reached = x.compare(GE, s.lo3);
+      end = end.blend(s.hi3, reached);
+      offset = offset.blend(s.after3, reached);
+      reached = x.compare(GE, s.lo4);
+      end = end.blend(s.hi4, reached);
+      offset = offset.blend(s.after4, reached);
+      reached = x.compare(GE, s.lo5);
+      end = end.blend(s.hi5, reached);
+      offset = offset.blend(s.after5, reached);
+      reached = x.compare(GE, s.lo6);
+      end = end.blend(s.hi6, reached);
+      offset = offset.blend(s.after6, reached);
+      reached = x.compare(GE, s.lo7);
+      end = end.blend(s.hi7, reached);
+      offset = offset.blend(s.after7, reached);
     }
-    return r;
+    return x.max(end).sub(offset);
   }
 
   /**
@@ -92,7 +111,11 @@ final class ToInstant {
 
   /** The lanes in a gap: those before the end of the last window they have reached. */
   static VectorMask<Long> insideGap(LongVector x, LocalSteps s) {
-    return x.compare(VectorOperators.LT, noMask(x, s) ? endNoMask(x, s) : end(x, s));
+    return insideGap(x, s, noMask(x, s));
+  }
+
+  static VectorMask<Long> insideGap(LongVector x, LocalSteps s, boolean noMask) {
+    return x.compare(VectorOperators.LT, noMask ? endNoMask(x, s) : end(x, s));
   }
 
   /**

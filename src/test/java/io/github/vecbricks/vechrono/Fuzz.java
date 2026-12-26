@@ -576,9 +576,12 @@ final class Fuzz {
     check(random, form, in, second, expected,
         (x, i, live) -> ZoneFixtures.toInstant(x, steps, live));
     for (boolean noMask : arms(steps)) {
-      arm(form + (noMask ? ", signs" : ", compares"), in, expected, (x, i, live) ->
+      Body inside = rule != Resolve.GAP_END ? null : (x, i, live) ->
+          LongVector.fromArray(species, in.second(), i)
+              .blend(0, ToInstant.insideGap(x, steps, noMask));
+      vectors(form + (noMask ? ", signs" : ", compares"), in, inside, expected, (x, i, live) ->
           rule == Resolve.GAP_END ? ToInstant.gapEnd(x, steps, noMask)
-              : ToInstant.earlier(x, steps, noMask));
+              : ToInstant.earlier(x, steps, noMask), null);
     }
     scalar(form, in, expected, i -> switch (shape) {
       case SECONDS -> VChrono.toInstant(in.first()[i], data, rule);
