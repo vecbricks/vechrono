@@ -110,3 +110,10 @@ InstantVector.wrap ConditionalsBoundary | if (outside || w.least < 0 || w.greate
 # nothing and takes one vector more; and the third buffer it fills is one that the loop writes.
 Rows.again ConditionalsBoundary | if (first && from < length) {
 Rows.again ConditionalsBoundary | for (int i = 0; i < 3; i++) {
+
+# ToLocal is vector code, and is here for its choice of an arm and its count of steps, which PIT
+# changes too: dev/mutants-vector.txt gives the reasons. The JVMs have 128 bits on any CPU, so the
+# survivors are the same on each.
+ToLocal.maskedOffset ConditionalsBoundary | if (s.count() > 0) {
+ToLocal.offset NegateConditionals | return X86 && x.length() == 2 && s.noMaskExact() ? noMaskOffset(x, s) : maskedOffset(x, s);
+ToLocal.offset NegateConditionals | return X86 && x.length() == 2 && s.noMaskExact() ? noMaskOffset(x, s) : maskedOffset(x, s);

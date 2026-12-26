@@ -3,7 +3,9 @@
 
 # The steps past a count stand for no change. Their threshold is the greatest long, and a lane of an
 # instant that reaches it gets the offset it has. No lane of a local time does, since a range so near
-# the end is refused. So running them costs time and gives the same lanes.
+# the end is refused. So running them costs time and gives the same lanes. In ToLocal.noMaskOffset it
+# does not: the steps that a thread fills again keep the differences of an earlier call past their
+# count, and a lane before 1970 is so far below the greatest long that it takes them. Fuzz sees that.
 ToInstant.earlierOffset count() > 0>count() >= 0 | if (s.count() > 0) {
 ToInstant.laterOffset count() > 0>count() >= 0 | if (s.count() > 0) {
 ToInstant.end count() > 0>count() >= 0 | if (s.count() > 0) {
@@ -19,9 +21,7 @@ ToInstant.earlierOffsetNoMask count() == 8>count() > 0 | if (s.count() == 8) {
 ToInstant.laterOffsetNoMask count() == 8>count() > 0 | if (s.count() == 8) {
 ToInstant.endNoMask count() == 8>count() > 0 | if (s.count() == 8) {
 ToLocal.maskedOffset count() > 0>count() >= 0 | if (s.count() > 0) {
-ToLocal.noMaskOffset count() > 0>count() >= 0 | if (s.count() > 0) {
 ToLocal.maskedOffset count() == 8>count() > 0 | if (s.count() == 8) {
-ToLocal.noMaskOffset count() == 8>count() > 0 | if (s.count() == 8) {
 
 # Both arms give the same lanes; which one runs is a matter of speed.
 ToInstant.noMask length() == 2>length() != 2 | return ToLocal.X86 && x.length() == 2 && s.noMaskExact;
