@@ -229,6 +229,12 @@
         <version>${maven.surefire.version}</version>
         <configuration>
           <argLine>${vechrono.test.argLine}</argLine>
+          <!-- The XML reports name a test by its @DisplayName, and still name its class. No option
+               of Surefire puts it in the console: FailedTestName prints it for a test that fails. -->
+          <statelessTestsetReporter
+              implementation="org.apache.maven.plugin.surefire.extensions.junit5.JUnit5Xml30StatelessReporter">
+            <usePhrasedTestCaseMethodName>true</usePhrasedTestCaseMethodName>
+          </statelessTestsetReporter>
           <excludes>
             <!-- JMH's generated *_jmhTest classes are benchmarks, not tests. -->
             <exclude>**/jmh_generated/**</exclude>

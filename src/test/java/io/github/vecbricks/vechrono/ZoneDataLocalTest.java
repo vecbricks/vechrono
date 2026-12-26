@@ -29,10 +29,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /** {@link ZoneData} on the local line against {@code java.time}, over every zone of the JVM. */
+@DisplayName("ZoneDataLocalTest: ZoneData by local times")
 class ZoneDataLocalTest {
 
   private static final long DAY = 86_400;
@@ -132,6 +134,7 @@ class ZoneDataLocalTest {
   // ---------------------------------------------------------------------------------------------
 
   @Test
+  @DisplayName("each window is the gap or the overlap that java.time has there")
   void windowsAreGapsAndOverlaps() {
     ZoneFixtures.eachSet(ZoneFixtures.sets(), (set, wrong) -> {
       ZoneRules rules = set.rules();
@@ -161,27 +164,33 @@ class ZoneDataLocalTest {
   }
 
   @Test
+  @DisplayName("EARLIER answers as atZone around every gap and overlap")
   void earlierIsAtZone() {
     atEveryWindow(Resolve.EARLIER);
   }
 
   @Test
+  @DisplayName("LATER takes the later offset at every overlap, and is as java.time beside them")
   void laterIsTheLaterOffsetAtAnOverlap() {
     atEveryWindow(Resolve.LATER);
   }
 
   @Test
+  @DisplayName("KEPT answers as ofLocal around every gap and overlap")
   void keptIsOfLocal() {
     atEveryWindow(Resolve.KEPT);
   }
 
   @Test
+  @DisplayName(
+      "GAP_END gives the instant of the change in every gap, and is as java.time beside them")
   void gapEndIsTheChange() {
     atEveryWindow(Resolve.GAP_END);
   }
 
   /** The rule by which java.time starts a day, over the two midnights nearest to each window. */
   @Test
+  @DisplayName("GAP_END at midnight gives the instant of atStartOfDay, inside a gap too")
   void gapEndStartsTheDay() {
     var insideAGap = new AtomicInteger();
     ZoneFixtures.eachSet(Inputs.sets(), (set, wrong) -> {
@@ -207,6 +216,7 @@ class ZoneDataLocalTest {
   }
 
   @Test
+  @DisplayName("every rule matches java.time in later 400-year cycles and at far local times")
   void laterCyclesAndFarTimes() {
     long[] far = {-62_135_596_800L, -12_219_292_800L, 253_402_300_799L};
     ZoneFixtures.eachSet(Inputs.sets(), (set, wrong) -> {
@@ -226,6 +236,7 @@ class ZoneDataLocalTest {
   }
 
   @Test
+  @DisplayName("every rule matches java.time at random local times")
   void randomLocalTimes() {
     ZoneFixtures.eachSet(Inputs.sets(), (set, wrong) -> {
       ZoneData data = ZoneData.build(set.rules());
@@ -266,6 +277,8 @@ class ZoneDataLocalTest {
   }
 
   @Test
+  @DisplayName(
+      "a local range within 36 hours of an end of a long is refused, and the next one is not")
   void endsOfALong() {
     endsOfALongBody();
   }
@@ -285,6 +298,7 @@ class ZoneDataLocalTest {
   }
 
   @Test
+  @DisplayName("localChanges counts the windows that java.time's own walk finds in the range")
   void localChangesCountsTheWindows() {
     ZoneFixtures.eachSet(ZoneFixtures.sets(), (set, wrong) -> {
       ZoneData data = ZoneData.build(set.rules());
@@ -312,6 +326,7 @@ class ZoneDataLocalTest {
 
   /** The order of the numbers, which a caller reads by position. */
   @Test
+  @DisplayName("the arguments of toInstant are in the documented order for each rule")
   void argumentsInTheirOrder() {
     ZoneData data = ZoneData.build(ZoneId.of("America/Los_Angeles").getRules());
     long least = 1_735_689_600L;
@@ -383,6 +398,7 @@ class ZoneDataLocalTest {
   }
 
   @Test
+  @DisplayName("the changes and the offsets from 1900 to 2100 are java.time's")
   void changesOfTheTable() {
     changesOfTheTableBody();
   }
@@ -394,6 +410,7 @@ class ZoneDataLocalTest {
   }
 
   @Test
+  @DisplayName("rules whose windows share local times are refused, and no zone of the JVM has such")
   void refusesWindowsThatMeet() {
     refusesWindowsThatMeetBody();
     long closest = Inputs.sets().stream().map(set -> ZoneData.build(set.rules()).check())
@@ -403,6 +420,7 @@ class ZoneDataLocalTest {
   }
 
   @Test
+  @DisplayName("rules whose windows touch are served")
   void servesWindowsThatTouch() {
     ZoneData data = ZoneData.build(ZoneFixtures.touchingWindows());
     assertTrue(data.served(), data.check().failure());
@@ -410,6 +428,7 @@ class ZoneDataLocalTest {
   }
 
   @Test
+  @DisplayName("a rule that java.time reads for local times alone is refused")
   void refusesARuleReadForLocalTimesAlone() {
     ZoneData data = ZoneData.build(ZoneFixtures.ruleBeforeTheStoredChange());
     assertFalse(data.served());
@@ -418,6 +437,7 @@ class ZoneDataLocalTest {
   }
 
   @Test
+  @DisplayName("a difference from java.time inside a second is found, and the rules are refused")
   void refusesARuleReadInsideASecond() {
     // The stored overlap ends at 08:00 and the rule's a second later. At both whole seconds
     // java.time has one offset, and between them two.
@@ -432,6 +452,7 @@ class ZoneDataLocalTest {
   }
 
   @Test
+  @DisplayName("localChanges stops counting at its cap")
   void localChangesIsCapped() {
     ZoneData data = ZoneData.build(ZoneId.of("Europe/Paris").getRules());
     assertEquals(ZoneData.MANY, data.localChanges(0, 1_000_000_000_000L));

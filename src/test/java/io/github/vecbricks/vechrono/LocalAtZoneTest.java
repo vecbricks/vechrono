@@ -43,11 +43,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /** {@code LocalDateTimeVector.atZone} against {@code LocalDateTime.atZone}, row by row. */
+@DisplayName("LocalAtZoneTest: LocalDateTimeVector.atZone")
 class LocalAtZoneTest {
 
   private static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
@@ -105,6 +107,7 @@ class LocalAtZoneTest {
 
   /** Two years of changes at a time, so that the steps take them. */
   @Test
+  @DisplayName("atZone matches java.time beside the changes of six zones from 2005 on")
   void besideEveryChange() {
     for (String id : List.of("America/Los_Angeles", "Europe/Berlin", "Australia/Lord_Howe",
         "Pacific/Apia", "Africa/Casablanca", "Asia/Gaza")) {
@@ -128,6 +131,7 @@ class LocalAtZoneTest {
   }
 
   @Test
+  @DisplayName("atZone matches java.time across lengths, bitmaps and forms")
   void everyLengthAndForm() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     for (Form form : List.of(Form.STEPS, Form.ROWS)) {
@@ -155,6 +159,7 @@ class LocalAtZoneTest {
   }
 
   @Test
+  @DisplayName("up to eight changes take the steps, and more go a row at a time")
   void stepsUpToEightChanges() {
     for (String id : List.of("America/Los_Angeles", "Europe/Berlin", "Australia/Lord_Howe")) {
       ZoneId zone = ZoneId.of(id);
@@ -174,6 +179,7 @@ class LocalAtZoneTest {
 
   /** The thread's steps and its zone are filled again by each call. */
   @Test
+  @DisplayName("calls for one zone after another each use their own zone")
   void zonesInTurn() {
     long[] second = new SplittableRandom(ZoneFixtures.SEED)
         .longs(67, 1_300_000_000L, 1_400_000_000L).toArray();
@@ -188,6 +194,7 @@ class LocalAtZoneTest {
 
   /** Rules that no entry serves, which no {@code ZoneId} has. */
   @Test
+  @DisplayName("rules that are not served are answered a row at a time, as ZoneRules says")
   void rulesThatAreNotServed() {
     ZoneRules rules = ZoneFixtures.outOfYear();
     assertFalse(Zones.of(rules).served());
@@ -220,6 +227,7 @@ class LocalAtZoneTest {
 
   /** A nanosecond past the window of the first change asks for the second. */
   @Test
+  @DisplayName("the nanosecond decides the offset where two overlaps share local times")
   void theNanosecondCountsWhereWindowsOverlap() {
     ZoneRules rules = windowsOverlap(LocalTime.of(9, 45));
     assertFalse(Zones.of(rules).served());
@@ -264,6 +272,7 @@ class LocalAtZoneTest {
 
   /** A local time that a gap moves past the next change keeps the offset of the gap's end. */
   @Test
+  @DisplayName("a local time that a gap moves past the next change keeps the gap's later offset")
   void aChangeSoonAfterAGap() {
     List<ZoneOffsetTransition> changes = changesSoonAfterGaps();
     var rules = ZoneRules.of(ZoneOffset.UTC, ZoneOffset.UTC, List.of(), changes, List.of());
@@ -283,6 +292,7 @@ class LocalAtZoneTest {
   }
 
   @Test
+  @DisplayName("atZone matches java.time at the first and the last local times")
   void theEnds() {
     for (String id : List.of("Z", "+18:00", "-18:00", "America/Los_Angeles")) {
       ZoneId zone = ZoneId.of(id);
@@ -341,6 +351,7 @@ class LocalAtZoneTest {
   }
 
   @Test
+  @DisplayName("at the end of the last year a row answers or throws as java.time does")
   void aGapAtTheEndOfTheLastYear() {
     ZoneOffset one = ZoneOffset.ofHours(1);
     ZoneRules inside = yearEndGap(31, LocalTime.of(22, 30), ZoneOffset.UTC, one);
@@ -377,6 +388,7 @@ class LocalAtZoneTest {
 
   /** The local times may be in the array that takes the instants. */
   @Test
+  @DisplayName("the input may share the arrays and the bitmap of the result")
   void theInputMayShareTheResultsArrays() {
     for (long greatest : new long[] {100_000_000L, 1L << 31}) {
       long[] second = new SplittableRandom(ZoneFixtures.SEED).longs(67, 0, greatest).toArray();
@@ -392,6 +404,7 @@ class LocalAtZoneTest {
   }
 
   @Test
+  @DisplayName("a result has a bitmap of its own; a wrong length or a null zone is refused")
   void bitmapsLengthsAndNulls() {
     var in = over(new long[3], new long[] {~2L});
     ZonedDateTimeVector got = in.atZone(LOS_ANGELES);
@@ -411,6 +424,7 @@ class LocalAtZoneTest {
 
   /** As {@code OfInstantTest.aCallAllocatesNothing}: the zones and the ranges follow each other. */
   @Test
+  @DisplayName("a call allocates nothing after warm-up, for each zone and range")
   @Tag("alone")
   void aCallAllocatesNothing() {
     var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();

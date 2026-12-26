@@ -3,9 +3,9 @@
 From a green `main` to the jar on Maven Central, for version 0.1.0. For a later release, change the
 version in each command.
 
-**Who does what.** Anybody may prepare the two pull requests (steps 2 and 7). The tag, the
-signature, the upload and the publishing are the owner's, on their machine and with their key. No
-workflow publishes, and the repository holds no secret.
+**Who does what.** Anybody may prepare the pull request of step 2. The rest is the owner's, on their
+machine and with their key: the release commit, the tag, the signature, the upload and the
+publishing. No workflow publishes, and the repository holds no secret.
 
 **What cannot be undone.** A version on Maven Central is final: it cannot be changed, replaced or
 removed ([Central's rule](https://central.sonatype.org/publish/requirements/immutability/)). A
@@ -40,59 +40,67 @@ gh issue list -R vecbricks/vechrono --label nightly-failure
   again: `gh workflow run nightly.yml -R vecbricks/vechrono`.
 - The benchmark results are committed under `bench/results/`.
 
-## 2. Open and merge the release pull request
+## 2. Open and merge the pull request that prepares it
 
-`main` takes changes only by a pull request with green checks, and its rule lets nobody past, so
-the release commit is one too. On a branch from `origin/main`:
+On a branch from `origin/main`. The pom stays at its `-SNAPSHOT`: step 3 sets the version.
 
-1. `pom.xml`: `<version>` is `0.1.0`, `<scm><tag>` is `v0.1.0`, and
-   `project.build.outputTimestamp` is what `date -u +%FT%TZ` prints. That time goes into the jars,
-   so two builds of the tag can be compared.
-2. `CHANGELOG.md`: the lines under `Unreleased` move under `## [0.1.0] - <date>`, an empty
+1. `CHANGELOG.md`: the lines under `Unreleased` move under `## [0.1.0] - unreleased`, an empty
    `Unreleased` stays above, and the file ends with
-   `[0.1.0]: https://github.com/vecbricks/vechrono/releases/tag/v0.1.0`.
-3. `README.md`: the version of the dependency and the table of methods. For 0.1.0, take out the
+   `[0.1.0]: https://github.com/vecbricks/vechrono/releases/tag/v0.1.0`. Step 3 sets the date.
+2. `README.md`: the version of the dependency and the table of methods. For 0.1.0, take out the
    paragraph that says it is not released, and add a section "Speed", whose numbers link to their
-   files under `bench/results/`. `grep -n 'not released' README.md` then finds nothing.
-
-Build what a release builds, unsigned, and check it as a consumer has it:
-
-```sh
-mvn -B -Prelease -Dgpg.skip=true clean verify
-dev/jar-check.sh --release
-```
-
-Then the review and the pull request, as for any change (`AGENTS.md`, "Reviewed before it opens"):
+   files under `bench/results/`.
 
 ```sh
 dev/pr.sh reviewed high main '<what the review found>'
-dev/pr.sh open main '[VECHRONO-12] Release 0.1.0' <body file>
+dev/pr.sh open main '[VECHRONO-12] Prepare the 0.1.0 release' <body file>
 dev/merge_pr.py <number>
 ```
 
-From this merge to that of step 7, merge nothing else: `main` holds a release version.
-
-## 3. Tag the merged commit (owner)
+Then run the dry run on `main` and wait until it is green. It does what a release does with a key
+made for the run: it builds, signs and checks the jars, runs the README's code against them, and
+runs every job of CI. It uploads nothing.
 
 ```sh
-git fetch origin
-release=$(git rev-parse origin/main)
-git log -1 --format='%H %s' "$release"
-git show "$release:pom.xml" | grep -m 2 -e '<version>' -e '<tag>'
-gh run list -R vecbricks/vechrono -w ci.yml -c "$release"
+gh workflow run release.yml -R vecbricks/vechrono --ref main
+gh run list -R vecbricks/vechrono -w release.yml -c "$(git ls-remote origin main | cut -f 1)"
 ```
 
-The commit must be the merge of step 2, with the version `0.1.0` and the tag `v0.1.0` in its pom,
-and its CI on `main` must be green. A tag starts no workflow, so this run is the last one before the
-release.
+From this merge until step 3 is pushed, merge nothing else.
+
+## 3. Commit, tag and push the release (owner)
 
 ```sh
-git tag -a v0.1.0 -m "vechrono 0.1.0" "$release"
+git checkout main && git pull --ff-only
+dev/release.sh --check 0.1.0
+dev/release.sh 0.1.0
+```
+
+The second command checks the tree and changes nothing. The third sets the version, `<scm><tag>`,
+the time that goes into the jars and the date in the changelog, runs every test and
+`dev/jar-check.sh --release`, commits "Release 0.1.0", tags it `v0.1.0`, and commits "Start
+0.1.1-SNAPSHOT". It works in a temporary worktree, so a failure leaves your checkout as it was.
+Nothing has left the machine yet. Look at it, then push both commits and the tag:
+
+```sh
+git log --oneline -3 && git show v0.1.0 --stat
+git push --atomic origin main v0.1.0
+gh run list -R vecbricks/vechrono -w release.yml -b v0.1.0
+```
+
+These two commits are the only ones that reach `main` without a pull request. Its rule lets the
+owners of the organization past for them, and nobody else.
+
+The tag starts the dry run again, on the commit to be released, and it checks too that the tag, the
+pom and `main` agree. The list is empty until GitHub has made the run: ask again. **Wait until it is
+green.** Then:
+
+```sh
 git checkout v0.1.0
 git status --short
 ```
 
-The last command must print nothing. The tag stays on this machine until step 6.
+The last command must print nothing.
 
 ## 4. Build, sign and upload (owner)
 
@@ -155,11 +163,7 @@ If anything is wrong, drop the deployment in the portal and go back.
 
 ## 6. Publish (owner)
 
-```sh
-git push origin v0.1.0
-```
-
-Then press **Publish** on the deployment in the portal. **From here on 0.1.0 is final.** The state
+Press **Publish** on the deployment in the portal. **From here on 0.1.0 is final.** The state
 goes to `PUBLISHING` and then to `PUBLISHED`. The files appear on Central some time after that.
 
 Check them as a stranger gets them, still on the tag, and in the shell of step 5, since this uses
@@ -178,18 +182,23 @@ git checkout main
 A Maven build on this machine does not test the download, since step 4 also put the jar into the
 local repository. Give such a build an empty one: `-Dmaven.repo.local=$(mktemp -d)`.
 
-## 7. Start the next version
+## 7. After it
 
-A pull request, `[VECHRONO] Start 0.1.1-SNAPSHOT`, sets `<version>` to `0.1.1-SNAPSHOT` and
-`<scm><tag>` back to `HEAD` in `pom.xml`. After its merge, close the release's issue. Varka may
-then pin 0.1.0; it never pins a snapshot.
+```sh
+gh workflow run readme-check.yml -R vecbricks/vechrono -f version=0.1.0
+```
+
+It compiles and runs the README's code with this version from Central, and fails if it is not there
+yet. A run every week does the same with the latest release. When
+it is green, close the release's issue. `main` is already at `0.1.1-SNAPSHOT`. Varka may now pin
+0.1.0; it never pins a snapshot.
 
 ## Going back
 
 | after step | how to undo it |
 | :--- | :--- |
-| 2, the merge | A pull request that fixes `main`. Tag the later commit. |
-| 3, the tag on this machine | `git tag -d v0.1.0` |
-| 4, the upload | Drop the deployment in the portal, delete the tag, fix `main`, start again at step 3. The version is still free. |
-| 6, the pushed tag, before the button | `git push origin :refs/tags/v0.1.0`. Somebody may have fetched it. |
+| 2, the merge | A pull request that fixes `main`. |
+| 3, before the push | `git tag -d v0.1.0 && git reset --keep origin/main` |
+| 3, the push | `git push origin :refs/tags/v0.1.0 && git tag -d v0.1.0`, then a pull request that fixes `main`, and step 3 again: it starts from any `-SNAPSHOT`. Somebody may have fetched the tag. |
+| 4, the upload | Drop the deployment in the portal, then as for the push. The version is still free. |
 | 6, the button | **Nothing.** Release 0.1.1 with the fix, and say in `CHANGELOG.md` what is wrong with 0.1.0. Never move the tag. |

@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,6 +42,7 @@ class SweepTest {
   }
 
   @ParameterizedTest
+  @DisplayName("a slice of the sweep finds no mismatch")
   @ValueSource(strings = {"toLocal", "table", "earlier", "later", "gapEnd", "kept"})
   void everyForm(String form) throws IOException {
     List<String> lines =
@@ -49,6 +51,7 @@ class SweepTest {
   }
 
   @Test
+  @DisplayName("one wrong lane is one mismatch, on the console and in the file")
   void aWrongLaneIsFound(@TempDir Path dir) throws IOException {
     var spoiled = new AtomicBoolean();
     Path out = dir.resolve("mismatches/toLocal.txt");
@@ -66,6 +69,7 @@ class SweepTest {
 
   /** Compiled code throws an exception with no trace once it has thrown it often. */
   @Test
+  @DisplayName("an exception with no stack trace is one mismatch, which says so")
   void aFailureWithNoTraceIsAMismatch() throws IOException {
     var thrown = new AtomicBoolean();
     List<String> lines = run(1, results -> {
@@ -81,6 +85,7 @@ class SweepTest {
   }
 
   @Test
+  @DisplayName("an arm of a form reports at most three mismatches of a zone")
   void oneZoneDoesNotFillTheFile() throws IOException {
     List<String> lines = run(1, results -> results[0]++,
         "--form", "toLocal", "--shard", "0/64", "--step", "900");
@@ -92,6 +97,7 @@ class SweepTest {
 
   /** The zones that do not throw are still swept. */
   @Test
+  @DisplayName("an exception is one mismatch, which names it")
   void aFailureIsAMismatch() throws IOException {
     var thrown = new AtomicBoolean();
     List<String> lines = run(1, results -> {
@@ -105,6 +111,7 @@ class SweepTest {
   }
 
   @Test
+  @DisplayName("wrong options are refused, and a shard with nothing to check is no success")
   void refusals() throws IOException {
     for (String[] args : new String[][] {{}, {"--form", "both"}, {"--from", "kept"}, {"--form"},
         {"--form", "kept", "--shard", "1/1"}, {"--form", "kept", "--step", "0"},

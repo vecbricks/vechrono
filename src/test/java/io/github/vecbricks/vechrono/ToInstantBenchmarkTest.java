@@ -14,6 +14,7 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.openjdk.jmh.annotations.Benchmark;
 
@@ -21,6 +22,7 @@ import org.openjdk.jmh.annotations.Benchmark;
 class ToInstantBenchmarkTest {
 
   @Test
+  @DisplayName("each benchmark row gives the instants of java.time")
   void everyRowAnswersAsJavaTime() throws Exception {
     List<Method> rows = Arrays.stream(ToInstantBenchmark.class.getDeclaredMethods())
         .filter(method -> method.isAnnotationPresent(Benchmark.class)).toList();

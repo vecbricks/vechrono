@@ -35,6 +35,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
@@ -64,6 +65,7 @@ class ZonesTest {
   }
 
   @Test
+  @DisplayName("zone ids with equal rules share one entry, and different rules never do")
   void idsWithEqualRulesShareAnEntry() {
     Set<ZoneData> entries = Collections.newSetFromMap(new IdentityHashMap<>());
     for (RuleSet set : changing()) {
@@ -86,12 +88,14 @@ class ZonesTest {
   }
 
   @Test
+  @DisplayName("a fixed offset is answered, and no entry is kept for it")
   void keepsNoFixedOffset() {
     keepsNoFixedOffsetBody();
   }
 
   /** Threads that ask for every zone at once, each in an order of its own. */
   @Test
+  @DisplayName("threads that ask for every zone at once get the same entries")
   void threadsShareTheEntries() throws Exception {
     var start = new CountDownLatch(1);
     var results = new ArrayList<Future<Map<String, ZoneData>>>();
@@ -129,6 +133,7 @@ class ZonesTest {
   }
 
   @Test
+  @DisplayName("the entry of rules that are not served is kept too, and null rules are refused")
   void keepsARefusedEntry() {
     keepsARefusedEntryBody();
     assertEquals("rules",
@@ -137,6 +142,7 @@ class ZonesTest {
 
   /** A refused entry has no offsets to answer from, so no form for one value may read it. */
   @Test
+  @DisplayName("the scalar forms refuse the entry of a zone that is not served")
   void noFormForOneValueTakesARefusedEntry() {
     ZoneData entry = Zones.of(ZoneFixtures.outOfYear());
     var forms = List.<Executable>of(
@@ -157,6 +163,7 @@ class ZonesTest {
   }
 
   @Test
+  @DisplayName("an entry takes 12 bytes a change and 4 more")
   void sizes() {
     var entries = new HashSet<>(changing().stream().map(set -> Zones.of(set.rules())).toList());
     long bytes = 0;
@@ -212,6 +219,7 @@ class ZonesTest {
   }
 
   @Test
+  @DisplayName("filling the arguments of a batch allocates nothing after warm-up")
   void fillsAllocateNothing() {
     fillsAllocateNothingBody();
   }

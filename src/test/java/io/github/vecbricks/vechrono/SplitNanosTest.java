@@ -22,6 +22,7 @@ import java.util.function.Supplier;
 import java.util.stream.LongStream;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorSpecies;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -74,6 +75,7 @@ class SplitNanosTest {
   }
 
   @ParameterizedTest
+  @DisplayName("counts beside a whole and a half second split as Instant splits them")
   @EnumSource(VectorWidth.class)
   void edges(VectorWidth width) {
     edgesBody(width.species());
@@ -81,6 +83,7 @@ class SplitNanosTest {
 
   /** Beside the ends of a long and each power of two, where the double of a count is coarser. */
   @ParameterizedTest
+  @DisplayName("counts beside powers of two and the ends of a long split as Instant splits them")
   @EnumSource(VectorWidth.class)
   void powersOfTwo(VectorWidth width) {
     check(width.species(), LongStream.range(0, 64).flatMap(bit -> LongStream.rangeClosed(-600, 600)
@@ -88,6 +91,7 @@ class SplitNanosTest {
   }
 
   @ParameterizedTest
+  @DisplayName("random counts of every size split as Instant splits them")
   @EnumSource(VectorWidth.class)
   void randomCounts(VectorWidth width) {
     var random = new SplittableRandom(ZoneFixtures.SEED);
@@ -95,6 +99,7 @@ class SplitNanosTest {
   }
 
   @Test
+  @DisplayName("the benchmark's vector rows split as its scalar row does")
   void theBenchmarksRowsSplitTheSame() {
     var benchmark = new SplitNanosBenchmark();
     benchmark.setUp();
@@ -112,6 +117,7 @@ class SplitNanosTest {
   }
 
   @Test
+  @DisplayName("each null argument is refused by its name")
   void refusals() {
     LongVector x = LongVector.zero(LongVector.SPECIES_PREFERRED);
     isNull("nanos", () -> VChrono.splitNanos(null));

@@ -36,10 +36,12 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /** The cases of threetenbp's {@code TestLocalDateTime} on zones and sums, under its test names. */
+@DisplayName("PortedLocalDateTimeTest: the cases of TestLocalDateTime, through VChrono")
 class PortedLocalDateTimeTest {
 
   private static final ZoneOffset PTWO = ZoneOffset.ofHours(2);
@@ -54,6 +56,7 @@ class PortedLocalDateTimeTest {
   // ofInstant
 
   @ParameterizedTest
+  @DisplayName("toLocal gives the local time of a zone, Paris")
   @EnumSource(VectorWidth.class)
   void factory_ofInstant_zone(VectorWidth width) {
     var cases = new PortedCases(width, PARIS);
@@ -63,6 +66,7 @@ class PortedLocalDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("toLocal gives the local time of an offset, on the day before")
   @EnumSource(VectorWidth.class)
   void factory_ofInstant_offset(VectorWidth width) {
     var cases = new PortedCases(width, MTWO);
@@ -72,6 +76,7 @@ class PortedLocalDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("toLocal gives the local time of an offset before 1970")
   @EnumSource(VectorWidth.class)
   void factory_ofInstant_offsetBeforeEpoch(VectorWidth width) {
     var cases = new PortedCases(width, PTWO);
@@ -83,12 +88,14 @@ class PortedLocalDateTimeTest {
   // ofEpochSecond
 
   @ParameterizedTest
+  @DisplayName("toLocal is right for 100,000 seconds from 1970 on")
   @EnumSource(VectorWidth.class)
   void factory_ofEpochSecond_longOffset_afterEpoch(VectorWidth width) {
     ofEpochSecond(width, 1);
   }
 
   @ParameterizedTest
+  @DisplayName("toLocal is right for 100,000 seconds back from 1970")
   @EnumSource(VectorWidth.class)
   void factory_ofEpochSecond_longOffset_beforeEpoch(VectorWidth width) {
     ofEpochSecond(width, -1);
@@ -117,6 +124,7 @@ class PortedLocalDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("plusNanos adds a Duration of seconds and nanoseconds to a local time")
   @EnumSource(VectorWidth.class)
   void test_plus_adjuster(VectorWidth width) {
     var sums = new PortedSums(width);
@@ -126,6 +134,7 @@ class PortedLocalDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("plusNanos adds one second to each second of an hour and more")
   @EnumSource(VectorWidth.class)
   void test_plusSeconds_one(VectorWidth width) {
     var sums = new PortedSums(width);
@@ -142,6 +151,7 @@ class PortedLocalDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("plusNanos adds up to 61 minutes to midnight, forward and back")
   @EnumSource(VectorWidth.class)
   void test_plusSeconds_fromZero(VectorWidth width) {
     var sums = new PortedSums(width);
@@ -157,6 +167,7 @@ class PortedLocalDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("a day of seconds changes the date alone")
   @EnumSource(VectorWidth.class)
   void test_plusSeconds_noChange_oneDay(VectorWidth width) {
     var sums = new PortedSums(width);
@@ -165,6 +176,7 @@ class PortedLocalDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("plusNanos adds half a second to each half second of an hour and more")
   @EnumSource(VectorWidth.class)
   void test_plusNanos_halfABillion(VectorWidth width) {
     var sums = new PortedSums(width);
@@ -176,6 +188,7 @@ class PortedLocalDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("plusNanos adds up to 61 minutes of half seconds to midnight, forward and back")
   @EnumSource(VectorWidth.class)
   void test_plusNanos_fromZero(VectorWidth width) {
     var sums = new PortedSums(width);
@@ -187,6 +200,7 @@ class PortedLocalDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("a day of nanoseconds changes the date alone")
   @EnumSource(VectorWidth.class)
   void test_plusNanos_noChange_oneDay(VectorWidth width) {
     var sums = new PortedSums(width);
@@ -197,6 +211,7 @@ class PortedLocalDateTimeTest {
   // atZone, whose expected values the source gives as a ZonedDateTime: here its instant
 
   @ParameterizedTest
+  @DisplayName("toInstant takes the summer offset of Paris in June")
   @EnumSource(VectorWidth.class)
   void test_atZone(VectorWidth width) {
     var cases = new PortedCases(width, PARIS);
@@ -206,6 +221,7 @@ class PortedLocalDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("toInstant takes a fixed offset as the zone")
   @EnumSource(VectorWidth.class)
   void test_atZone_Offset(VectorWidth width) {
     var cases = new PortedCases(width, PTWO);
@@ -216,6 +232,7 @@ class PortedLocalDateTimeTest {
 
   /** The local time is the first of the gap, and the expected one is where the gap ends. */
   @ParameterizedTest
+  @DisplayName("toInstant moves the start of a gap of Gaza to its end")
   @EnumSource(VectorWidth.class)
   void test_atZone_dstGap(VectorWidth width) {
     var cases = new PortedCases(width, GAZA);
@@ -225,6 +242,7 @@ class PortedLocalDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("toInstant takes the earlier offset in an overlap of Paris")
   @EnumSource(VectorWidth.class)
   void test_atZone_dstOverlap(VectorWidth width) {
     var cases = new PortedCases(width, PARIS);
@@ -236,6 +254,7 @@ class PortedLocalDateTimeTest {
   // toEpochSecond
 
   @ParameterizedTest
+  @DisplayName("toInstant is right for 100,000 seconds from 1970 on, at ten offsets")
   @EnumSource(VectorWidth.class)
   void test_toEpochSecond_afterEpoch(VectorWidth width) {
     for (int hours = -5; hours < 5; hours++) {
@@ -248,6 +267,7 @@ class PortedLocalDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("toInstant is right for 100,000 seconds back from 1970, at UTC")
   @EnumSource(VectorWidth.class)
   void test_toEpochSecond_beforeEpoch(VectorWidth width) {
     var cases = new PortedCases(width, ZoneOffset.UTC);

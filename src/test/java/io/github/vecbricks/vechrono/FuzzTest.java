@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -42,6 +43,8 @@ class FuzzTest {
   }
 
   @Test
+  @DisplayName(
+      "500 cases find no mismatch and reach every form, made-up zones and calls that throw")
   void everyForm() throws IOException {
     List<String> lines = run(0, results -> {}, "--seed", "1", "--cases", "500");
     assertEquals("0 mismatches", lines.getLast());
@@ -59,6 +62,7 @@ class FuzzTest {
   }
 
   @Test
+  @DisplayName("one wrong lane is one mismatch, on the console and in the file")
   void aWrongLaneIsFound(@TempDir Path dir) throws IOException {
     var spoiled = new AtomicBoolean();
     Path out = dir.resolve("mismatches/fuzz.txt");
@@ -77,6 +81,7 @@ class FuzzTest {
 
   /** The options that a mismatch's line starts with are enough to see it again. */
   @Test
+  @DisplayName("the options that start a mismatch's line show it again")
   void aCaseIsReplayed() throws IOException {
     Consumer<long[]> wrong = results -> results[results.length - 1]++;
     List<String> lines = run(1, wrong, "--seed", "-5", "--cases", "20", "--species", "128");
@@ -99,6 +104,7 @@ class FuzzTest {
 
   /** The arrays have lengths of their own; all the rest is 64 lanes. */
   @Test
+  @DisplayName("the options that start the line of a wrong row of an array show it again")
   void aWrongRowOfAnArrayIsReplayed() throws IOException {
     Consumer<long[]> wrong = results -> results[0] += results.length == 64 ? 0 : 1;
     holdsAndReplays(wrong, "Vector.", false, true);
@@ -123,6 +129,7 @@ class FuzzTest {
 
   /** The types over arrays have one width in a JVM, so a case of theirs at another is refused. */
   @Test
+  @DisplayName("a case over arrays is refused at another width, and its other forms are not")
   void anArrayIsNotReplayedAtAnotherWidth() throws IOException {
     assumeTrue(Rows.LANES > 2, "a JVM of 128 bits");
     String[] other = {"--seed", "1", "--case", "3", "--species", "128"};
@@ -154,6 +161,7 @@ class FuzzTest {
 
   /** Runs beside {@link PlantedFaultTest}, in the JVM of each fault. */
   @Test
+  @DisplayName("the fuzz finds the planted fault, if it is one of those listed here")
   @Tag("fault")
   void aPlantedFaultIsFound() throws IOException {
     String part = FAULTS.get(Faults.planted());
@@ -167,6 +175,7 @@ class FuzzTest {
 
   /** A case that throws is a mismatch, and the others are still checked. */
   @Test
+  @DisplayName("a case that throws is one mismatch, which names the exception")
   void aFailureIsAMismatch() throws IOException {
     var thrown = new AtomicBoolean();
     List<String> lines = run(1, results -> {
@@ -181,6 +190,7 @@ class FuzzTest {
   }
 
   @Test
+  @DisplayName("wrong options are refused")
   void refusals() {
     for (String[] args : new String[][] {{}, {"--seed", "1"}, {"--cases", "1"}, {"--seed"},
         {"--seed", "1", "--form", "table"}, {"--seed", "x", "--cases", "1"},

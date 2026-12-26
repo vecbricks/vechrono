@@ -34,10 +34,12 @@ package io.github.vecbricks.vechrono;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /** The cases of the sums of threetenbp's {@code TestInstant}, under its test names. */
+@DisplayName("PortedInstantTest: the sums of TestInstant, through VChrono")
 class PortedInstantTest {
 
   private static final long MIN_SECOND = Instant.MIN.getEpochSecond();
@@ -409,6 +411,7 @@ class PortedInstantTest {
   }
 
   @ParameterizedTest
+  @DisplayName("plusNanos adds a Duration as Instant.plus does")
   @EnumSource(VectorWidth.class)
   void plus_Duration(VectorWidth width) {
     var sums = new PortedSums(width);
@@ -422,6 +425,7 @@ class PortedInstantTest {
 
   /** The two units of the source, each added on its own. */
   @ParameterizedTest
+  @DisplayName("plusNanos adds seconds and then nanoseconds as Instant.plus with a unit does")
   @EnumSource(VectorWidth.class)
   void plus_longTemporalUnit(VectorWidth width) {
     var seconds = new PortedSums(width);
@@ -439,6 +443,7 @@ class PortedInstantTest {
   }
 
   @ParameterizedTest
+  @DisplayName("plusNanos adds whole seconds as Instant.plusSeconds does")
   @EnumSource(VectorWidth.class)
   void plusSeconds_long(VectorWidth width) {
     var sums = new PortedSums(width);
@@ -450,18 +455,21 @@ class PortedInstantTest {
   }
 
   @ParameterizedTest
+  @DisplayName("plusNanos adds milliseconds as Instant.plusMillis does")
   @EnumSource(VectorWidth.class)
   void plusMillis_long(VectorWidth width) {
     plusMillis(width, 0);
   }
 
   @ParameterizedTest
+  @DisplayName("plusNanos adds the same milliseconds to instants a second later")
   @EnumSource(VectorWidth.class)
   void plusMillis_long_oneMore(VectorWidth width) {
     plusMillis(width, 1);
   }
 
   @ParameterizedTest
+  @DisplayName("plusNanos adds the same milliseconds to instants a second earlier")
   @EnumSource(VectorWidth.class)
   void plusMillis_long_minusOneLess(VectorWidth width) {
     plusMillis(width, -1);
@@ -478,6 +486,7 @@ class PortedInstantTest {
 
   /** Also {@code plusMillis_long_min}: a millisecond to each end of the range. */
   @ParameterizedTest
+  @DisplayName("a millisecond reaches the last instant, and one back reaches the first")
   @EnumSource(VectorWidth.class)
   void plusMillis_long_max(VectorWidth width) {
     var sums = new PortedSums(width);
@@ -490,6 +499,7 @@ class PortedInstantTest {
   }
 
   @ParameterizedTest
+  @DisplayName("plusNanos adds nanoseconds as Instant.plusNanos does")
   @EnumSource(VectorWidth.class)
   void plusNanos_long(VectorWidth width) {
     var sums = new PortedSums(width);

@@ -30,6 +30,7 @@ import java.util.stream.LongStream;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorSpecies;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -147,18 +148,21 @@ class ToInstantTest {
   }
 
   @ParameterizedTest
+  @DisplayName("EARLIER matches java.time around every gap and overlap of every zone")
   @EnumSource(VectorWidth.class)
   void earlierAtEveryWindow(VectorWidth width) {
     atEveryWindowBody(width.species(), Resolve.EARLIER);
   }
 
   @ParameterizedTest
+  @DisplayName("LATER matches java.time around every gap and overlap of every zone")
   @EnumSource(VectorWidth.class)
   void laterAtEveryWindow(VectorWidth width) {
     atEveryWindowBody(width.species(), Resolve.LATER);
   }
 
   @ParameterizedTest
+  @DisplayName("GAP_END matches java.time around every gap and overlap of every zone")
   @EnumSource(VectorWidth.class)
   void gapEndAtEveryWindow(VectorWidth width) {
     atEveryWindowBody(width.species(), Resolve.GAP_END);
@@ -166,6 +170,7 @@ class ToInstantTest {
 
   /** The same lanes under every number of steps that holds the range's changes. */
   @ParameterizedTest
+  @DisplayName("every number of steps that holds the changes of a range matches java.time")
   @EnumSource(VectorWidth.class)
   void everyCount(VectorWidth width) {
     var species = width.species();
@@ -200,6 +205,7 @@ class ToInstantTest {
    * range and an overlap in the range that starts a change later.
    */
   @ParameterizedTest
+  @DisplayName("8 steps hold a range of 1 to 8 changes, at the edges of each gap and overlap")
   @EnumSource(VectorWidth.class)
   void everyNumberOfChanges(VectorWidth width) {
     ZoneData data = Zones.of(LOS_ANGELES.getRules());
@@ -222,6 +228,7 @@ class ToInstantTest {
   }
 
   @ParameterizedTest
+  @DisplayName("only the live lanes get the instant, and the others stay as they were")
   @EnumSource(VectorWidth.class)
   void maskedLanes(VectorWidth width) {
     var species = width.species();
@@ -240,6 +247,7 @@ class ToInstantTest {
 
   /** Years that only the yearly rules answer: one inside the cycle held, one far past it. */
   @ParameterizedTest
+  @DisplayName("toInstant matches java.time in 2437 and 9999, which only yearly rules answer")
   @EnumSource(VectorWidth.class)
   void yearsPastTheStoredChanges(VectorWidth width) {
     var species = width.species();
@@ -259,6 +267,7 @@ class ToInstantTest {
   }
 
   @Test
+  @DisplayName("the scalar forms match java.time, to the ends of a long of nanoseconds")
   void scalarTwins() {
     for (ZoneId zone : Inputs.hardZones()) {
       ZoneData data = Zones.of(zone.getRules());
@@ -297,6 +306,8 @@ class ToInstantTest {
 
   /** A range whose ends are more than a long apart takes the arm with masks. */
   @ParameterizedTest
+  @DisplayName(
+      "the widest range of microseconds takes the arm with masks, and half of it needs none")
   @EnumSource(VectorWidth.class)
   void theWidestRange(VectorWidth width) {
     var zone = ZoneOffset.ofHours(2);
@@ -318,6 +329,7 @@ class ToInstantTest {
 
   /** Nanoseconds in one long, to the first and the last that a range may have: 1677 to 2262. */
   @ParameterizedTest
+  @DisplayName("a long of nanoseconds matches java.time to both ends, 1677 and 2262")
   @EnumSource(VectorWidth.class)
   void nanosToBothEnds(VectorWidth width) {
     long most = Long.MAX_VALUE - 2 * Inputs.MAX_OFFSET * NANOS;
@@ -341,6 +353,7 @@ class ToInstantTest {
 
   /** The thresholds of the steps that stand for no change are past the last local time. */
   @ParameterizedTest
+  @DisplayName("a range may end inside a gap or an overlap")
   @EnumSource(VectorWidth.class)
   void theRangeEndsInsideAWindow(VectorWidth width) {
     ZoneData data = Zones.of(LOS_ANGELES.getRules());
@@ -364,6 +377,7 @@ class ToInstantTest {
    * offsets lets it through.
    */
   @ParameterizedTest
+  @DisplayName("both arms are right over half of a long below a change by odd seconds")
   @EnumSource(VectorWidth.class)
   void farBelowAnOddChange(VectorWidth width) {
     int odd = 0;
@@ -393,6 +407,7 @@ class ToInstantTest {
 
   /** The same for each of 8 steps. */
   @ParameterizedTest
+  @DisplayName("both arms are right over half of a long below eight changes by odd seconds")
   @EnumSource(VectorWidth.class)
   void farBelowEightOddChanges(VectorWidth width) {
     ZoneData data = Zones.of(ZoneFixtures.eightOddChanges());
@@ -412,6 +427,7 @@ class ToInstantTest {
 
   /** Which ranges the arm with no mask takes, in each unit. */
   @Test
+  @DisplayName("the arm with no mask is allowed up to its widest range, and no further")
   void noMaskIsExactToTheWidest() {
     ZoneData data = Zones.of(ZoneOffset.UTC.getRules());
     long half = Long.MAX_VALUE / 2;
@@ -436,6 +452,7 @@ class ToInstantTest {
 
   /** The widest range for the arm with no mask, whose last threshold is past its end. */
   @ParameterizedTest
+  @DisplayName("both ends are right in the widest range with no mask, and in wider ones with masks")
   @EnumSource(VectorWidth.class)
   void theWidestRangeWithNoMask(VectorWidth width) {
     var zone = ZoneId.of("Asia/Kathmandu");
@@ -464,6 +481,7 @@ class ToInstantTest {
   }
 
   @Test
+  @DisplayName("steps give back the range they were made for")
   void stepsNameTheirRange() {
     ZoneData zone = Zones.of(LOS_ANGELES.getRules());
     for (LocalSteps s : List.of(LocalSteps.of(zone, Resolve.KEPT, -7, 5),
@@ -475,6 +493,8 @@ class ToInstantTest {
   }
 
   @Test
+  @DisplayName(
+      "toInstant refuses wrong rules, units, ranges, counts and nulls, and says what is wrong")
   void refusals() {
     ZoneData zone = Zones.of(LOS_ANGELES.getRules());
     LongVector x = LongVector.zero(LongVector.SPECIES_PREFERRED);
@@ -577,6 +597,7 @@ class ToInstantTest {
    * with 8 steps are past C2's limit on a loop's graph ({@code PLAN.md}, "The API's two levels").
    */
   @Test
+  @DisplayName("a call allocates nothing after warm-up, for each rule and range within C2's limits")
   @Tag("alone")
   void aCallAllocatesNothing() {
     var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();

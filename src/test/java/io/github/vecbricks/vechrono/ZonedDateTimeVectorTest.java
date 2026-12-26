@@ -30,11 +30,13 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.function.IntFunction;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -108,6 +110,8 @@ class ZonedDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName(
+      "atZone and all that its result gives match ZonedDateTime across lengths and bitmaps")
   void everyLengthAndForm() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     for (long greatest : GREATEST) {
@@ -129,6 +133,7 @@ class ZonedDateTimeVectorTest {
 
   /** {@code java.time}'s own objects tell an offset from a region of the same offset. */
   @Test
+  @DisplayName("a result takes the zone of the call, and tells an offset from a region")
   void theResultTakesTheZoneOfTheCall() {
     var in = InstantVector.wrap(new long[] {0, 1_800_000_000L}, new long[] {5, 7});
     var to = new ZonedDateTimeVector(2);
@@ -140,6 +145,7 @@ class ZonedDateTimeVectorTest {
 
   /** The instants of a result may be the input of the call that writes it. */
   @Test
+  @DisplayName("the input may share the arrays and the bitmap of the result")
   void theInputMayShareTheResultsArrays() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     for (long greatest : GREATEST) {
@@ -156,15 +162,20 @@ class ZonedDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("the benchmark's rows match java.time")
   void theBenchmarksRowsAnswerAsJavaTime() {
     for (String inputs : List.of("fixed", "year", "fouryears", "century", "millennium")) {
       var benchmark = new AtZoneBenchmark();
       benchmark.inputs = inputs;
       benchmark.setUp();
-      assertEquals(benchmark.instants[5].atZone(benchmark.zone), benchmark.atZoneOfInstants()[5]);
+      assertArrayEquals(
+          Arrays.stream(benchmark.instants).map(i -> i.atZone(benchmark.zone)).toArray(),
+          benchmark.atZoneOfInstants());
       check(benchmark.in, benchmark.zone, benchmark.atZoneNewResult());
       check(benchmark.in, benchmark.zone, benchmark.atZonePreferred());
-      assertEquals(benchmark.locals[5].atZone(benchmark.zone), benchmark.atZoneOfLocals()[5]);
+      assertArrayEquals(
+          Arrays.stream(benchmark.locals).map(l -> l.atZone(benchmark.zone)).toArray(),
+          benchmark.atZoneOfLocals());
       for (var got : List.of(benchmark.localAtZoneNewResult(), benchmark.localAtZonePreferred())) {
         check(benchmark.locals.length, null, benchmark.zone,
             i -> benchmark.locals[i].atZone(benchmark.zone), got);
@@ -174,6 +185,7 @@ class ZonedDateTimeVectorTest {
 
   /** Rules that no entry serves, which no {@code ZoneId} has, are asked for each row. */
   @Test
+  @DisplayName("rules that are not served are answered with the offsets of ZoneRules")
   void rulesThatAreNotServed() {
     var rules = ZoneFixtures.outOfYear();
     assertFalse(Zones.of(rules).served());
@@ -189,6 +201,7 @@ class ZonedDateTimeVectorTest {
 
   /** Both ends of {@code LocalDateTime}, whose instants are within 18 hours of them. */
   @Test
+  @DisplayName("the ends of LocalDateTime are answered, and an instant a second past them throws")
   void theEnds() {
     for (String id : List.of("Z", "+18:00", "-18:00", "America/Los_Angeles")) {
       ZoneId zone = ZoneId.of(id);
@@ -211,10 +224,12 @@ class ZonedDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("a result has a bitmap of its own; a wrong length or a null zone is refused")
   void bitmapsLengthsAndNulls() {
     var in = InstantVector.wrap(new long[3], new long[3], new long[] {~2L});
     ZonedDateTimeVector got = in.atZone(LOS_ANGELES);
     assertArrayEquals(new long[] {5}, got.validArray());
+    assertArrayEquals(new long[] {~2L}, in.validArray());
     var all = InstantVector.wrap(new long[3], new long[3]);
     assertNull(all.atZone(LOS_ANGELES).validArray());
     assertArrayEquals(new long[] {7}, all.atZone(LOS_ANGELES, got).validArray());
@@ -238,6 +253,8 @@ class ZonedDateTimeVectorTest {
 
   /** As {@code OfInstantTest.aCallAllocatesNothing}: the zones and the ranges follow each other. */
   @Test
+  @DisplayName(
+      "atZone and both conversions allocate nothing after warm-up, for each zone and range")
   @Tag("alone")
   void aCallAllocatesNothing() {
     var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
