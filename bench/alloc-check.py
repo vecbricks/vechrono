@@ -10,12 +10,14 @@
 
 A boxed body computes the right lanes, so the tests pass on it; only the allocation rate shows
 that the Vector API fell back to Java. This script runs every JMH benchmark method named *256,
-*Preferred or *Max, on each of its inputs, under -prof gc, and fails if any measured iteration of
-any row allocates THRESHOLD bytes a value or more. No flag helps C2 inline, since a caller has
+*Preferred, *Max or vechrono*, on each of its inputs, under -prof gc, and fails if any measured
+iteration of any row allocates THRESHOLD bytes a value or more. No flag helps C2 inline, since a caller has
 none. It reads the numbers from JMH's JSON result.
 
 A host whose vectors are 128 bits is left to the tests: on x86, C2 lowers no mask of two 64-bit
-lanes, so a masked body boxes there whatever the form does.
+lanes, so a masked body boxes there whatever the form does. The methods of the array types,
+vechrono* in JavaTimeBenchmark, use no mask and are checked there too: a loop of theirs may box in
+this benchmark at 128 bits and nowhere in the tests.
 
 Usage, from the repository root:
     bench/alloc-check.py                                  # the host's own flags
@@ -33,7 +35,7 @@ import sys
 # reads about 0.01, JMH's own allocation spread over the values. 1 sits between the two.
 THRESHOLD = 1.0
 
-INCLUDE = r".*Benchmark\.\w+(256|Preferred|Max)$"
+INCLUDE = r".*Benchmark\.\w+(256|Preferred|Max)$|.*Benchmark\.vechrono\w+$"
 RESULT = "target/alloc-check.json"
 # One fork; warmup long enough for C2 to finish the body before the first measured iteration,
 # which every iteration being checked (not only the mean) enforces. A row that throws ends the run:
