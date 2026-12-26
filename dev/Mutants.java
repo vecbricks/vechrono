@@ -69,6 +69,9 @@ final class Mutants {
   /** What {@code run} returns for a JVM that was stopped, since its tests took too long. */
   private static final int NO_END = -1;
 
+  /** The exit code of a run whose tests filled the heap. */
+  private static final int NO_MEMORY = 43;
+
   private static final Path SOURCES = Path.of("src/main/java/io/github/vecbricks/vechrono");
 
   private static final String VECTOR = "--vector=";
@@ -166,6 +169,8 @@ final class Mutants {
           survivors.add(candidates.get(i));
         } else if (status == NO_END) {
           System.out.println("noticed only by its time: " + candidates.get(i).key());
+        } else if (status == NO_MEMORY) {
+          System.out.println("noticed only by its memory: " + candidates.get(i).key());
         }
       }
     }
@@ -323,7 +328,7 @@ final class Mutants {
 
   /**
    * Runs every test, on the class in the directory {@code mutant} if not null: 0 if all pass,
-   * {@link #FAILED} if one fails, or {@link #NO_END}.
+   * {@link #FAILED} if one fails, {@link #NO_MEMORY} or {@link #NO_END}.
    */
   private static int run(List<String> jvm, Path mutant) throws Exception {
     var path = new ArrayList<String>();
@@ -345,7 +350,7 @@ final class Mutants {
       return NO_END;
     }
     int status = process.exitValue();
-    if (status != 0 && status != FAILED) {
+    if (status != 0 && status != FAILED && status != NO_MEMORY) {
       throw new IllegalStateException(
           "the tests did not run to an end: exit " + status + ", see " + log + ", " + mutant + "\n"
               + Files.lines(log).limit(20).collect(Collectors.joining("\n")));
@@ -380,10 +385,13 @@ final class Mutants {
     try {
       LauncherFactory.create().execute(request, listener);
     } catch (OutOfMemoryError e) {
-      // With no change the tests fit in the memory, which the first run shows. An error before the
-      // first test is no answer of a test.
-      if (started.get()) {
-        Runtime.getRuntime().halt(FAILED);
+      // With no change the tests fit in the heap, whose size mutants.sh sets: the first run shows
+      // it. So a full heap, or an array too large for one, is the change's work once a test has
+      // started. Another shortage, as of threads, is the machine's and no answer of a test.
+      String what = String.valueOf(e.getMessage());
+      if (started.get() && (what.contains("heap space") || what.contains("GC overhead")
+          || what.contains("array size"))) {
+        Runtime.getRuntime().halt(NO_MEMORY);
       }
       throw e;
     }
