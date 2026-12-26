@@ -424,10 +424,7 @@ class HarnessSelfTest {
     assertTrue(classes.contains(HarnessSelfTest.class.getName()), classes::toString);
     var bad = new ArrayList<String>();
     for (String name : classes) {
-      // The tests of src/threetenbp have no names yet.
-      if (!name.contains(".Ported")) {
-        bad.addAll(badNames(Class.forName(name)));
-      }
+      bad.addAll(badNames(Class.forName(name)));
     }
     assertEquals(List.of(), bad);
   }

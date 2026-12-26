@@ -41,6 +41,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.function.UnaryOperator;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -49,6 +50,7 @@ import org.junit.jupiter.params.provider.EnumSource;
  * The cases of threetenbp's {@code TestZonedDateTime} on instants, offsets and sums, under its
  * test names. A {@code ZonedDateTime} is a local time and the offset kept with it.
  */
+@DisplayName("PortedZonedDateTimeTest: the cases of TestZonedDateTime, through VChrono")
 class PortedZonedDateTimeTest {
 
   private static final ZoneOffset PONE = ZoneOffset.ofHours(1);
@@ -93,6 +95,7 @@ class PortedZonedDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("a local time in June gets the summer offset of Paris, with none kept")
   @EnumSource(VectorWidth.class)
   void factory_of_LocalDateTime(VectorWidth width) {
     kept(width, PARIS, LocalDateTime.of(2008, 6, 30, 11, 30, 10, 500), null, PTWO);
@@ -101,6 +104,7 @@ class PortedZonedDateTimeTest {
   // ofInstant
 
   @ParameterizedTest
+  @DisplayName("an instant in June gets the summer offset of Paris")
   @EnumSource(VectorWidth.class)
   void factory_ofInstant_Instant_ZR(VectorWidth width) {
     LocalDateTime local = LocalDateTime.of(2008, 6, 30, 11, 30, 10, 35);
@@ -108,6 +112,7 @@ class PortedZonedDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("an instant gets a fixed offset")
   @EnumSource(VectorWidth.class)
   void factory_ofInstant_Instant_ZO(VectorWidth width) {
     LocalDateTime local = LocalDateTime.of(2008, 6, 30, 11, 30, 10, 45);
@@ -115,24 +120,28 @@ class PortedZonedDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("an instant after a gap of Paris starts is an hour later in local time")
   @EnumSource(VectorWidth.class)
   void factory_ofInstant_Instant_inGap(VectorWidth width) {
     ofInstant(width, PARIS, PARIS_GAP.toInstant(PONE), LocalDateTime.of(2008, 3, 30, 3, 30), PTWO);
   }
 
   @ParameterizedTest
+  @DisplayName("an instant early in an overlap of Paris has the earlier offset")
   @EnumSource(VectorWidth.class)
   void factory_ofInstant_Instant_inOverlap_earlier(VectorWidth width) {
     ofInstant(width, PARIS, PARIS_OVERLAP.toInstant(PTWO), PARIS_OVERLAP, PTWO);
   }
 
   @ParameterizedTest
+  @DisplayName("an instant late in an overlap of Paris has the later offset")
   @EnumSource(VectorWidth.class)
   void factory_ofInstant_Instant_inOverlap_later(VectorWidth width) {
     ofInstant(width, PARIS, PARIS_OVERLAP.toInstant(PONE), PARIS_OVERLAP, PONE);
   }
 
   @ParameterizedTest
+  @DisplayName("an instant made with an offset that Paris lacks gets the one of Paris")
   @EnumSource(VectorWidth.class)
   void factory_ofInstant_Instant_invalidOffset(VectorWidth width) {
     ofInstant(width, PARIS, LocalDateTime.of(2008, 6, 30, 11, 30, 10, 500).toInstant(OFFSET_0130),
@@ -140,6 +149,7 @@ class PortedZonedDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("toLocal is right for every second of a day")
   @EnumSource(VectorWidth.class)
   void factory_ofInstant_allSecsInDay(VectorWidth width) {
     var cases = new PortedCases(width, PONE);
@@ -151,6 +161,7 @@ class PortedZonedDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("toLocal is right for every day of a 400-year cycle")
   @EnumSource(VectorWidth.class)
   void factory_ofInstant_allDaysInCycle(VectorWidth width) {
     var cases = new PortedCases(width, ZoneOffset.UTC);
@@ -176,24 +187,28 @@ class PortedZonedDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("toLocal reaches the first midnight at -18:00")
   @EnumSource(VectorWidth.class)
   void factory_ofInstant_minWithMinOffset(VectorWidth width) {
     end(width, Year.MIN_VALUE, OFFSET_MIN);
   }
 
   @ParameterizedTest
+  @DisplayName("toLocal reaches the first midnight at +18:00")
   @EnumSource(VectorWidth.class)
   void factory_ofInstant_minWithMaxOffset(VectorWidth width) {
     end(width, Year.MIN_VALUE, OFFSET_MAX);
   }
 
   @ParameterizedTest
+  @DisplayName("toLocal reaches the last second at -18:00")
   @EnumSource(VectorWidth.class)
   void factory_ofInstant_maxWithMinOffset(VectorWidth width) {
     end(width, Year.MAX_VALUE, OFFSET_MIN);
   }
 
   @ParameterizedTest
+  @DisplayName("toLocal reaches the last second at +18:00")
   @EnumSource(VectorWidth.class)
   void factory_ofInstant_maxWithMaxOffset(VectorWidth width) {
     end(width, Year.MAX_VALUE, OFFSET_MAX);
@@ -202,12 +217,14 @@ class PortedZonedDateTimeTest {
   // The offset that is kept
 
   @ParameterizedTest
+  @DisplayName("a valid offset of Paris is kept")
   @EnumSource(VectorWidth.class)
   void factory_ofStrict_LDT_ZI_ZO(VectorWidth width) {
     kept(width, PARIS, LocalDateTime.of(2008, 6, 30, 11, 30, 10, 500), PTWO, PTWO);
   }
 
   @ParameterizedTest
+  @DisplayName("withEarlierOffsetAtOverlap changes nothing away from an overlap")
   @EnumSource(VectorWidth.class)
   void test_withEarlierOffsetAtOverlap_notAtOverlap(VectorWidth width) {
     kept(width, PARIS, LOCAL, PTWO, PTWO);
@@ -215,12 +232,14 @@ class PortedZonedDateTimeTest {
   }
 
   @Test
+  @DisplayName("withLaterOffsetAtOverlap changes nothing away from an overlap")
   void test_withLaterOffsetAtOverlap_notAtOverlap() {
     offsetChanged(LOCAL, PTWO, ZonedDateTimeVector::withLaterOffsetAtOverlap, PTWO);
   }
 
   /** The offset before the change is asked for, as the method does. */
   @ParameterizedTest
+  @DisplayName("withEarlierOffsetAtOverlap takes the earlier offset in an overlap")
   @EnumSource(VectorWidth.class)
   void test_withEarlierOffsetAtOverlap_atOverlap(VectorWidth width) {
     var cases = new PortedCases(width, PARIS);
@@ -230,6 +249,7 @@ class PortedZonedDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("withEarlierOffsetAtOverlap keeps the earlier offset in an overlap")
   @EnumSource(VectorWidth.class)
   void test_withEarlierOffsetAtOverlap_atOverlap_noChange(VectorWidth width) {
     kept(width, PARIS, PARIS_OVERLAP, PTWO, PTWO);
@@ -238,6 +258,7 @@ class PortedZonedDateTimeTest {
 
   /** Also {@code test_withLaterOffsetAtOverlap_atOverlap_noChange}, which keeps the same one. */
   @ParameterizedTest
+  @DisplayName("withLaterOffsetAtOverlap takes the later offset in an overlap, or keeps it")
   @EnumSource(VectorWidth.class)
   void test_withLaterOffsetAtOverlap_atOverlap(VectorWidth width) {
     kept(width, PARIS, PARIS_OVERLAP, PONE, PONE);
@@ -246,6 +267,7 @@ class PortedZonedDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("a change of the zone keeps -04:00, the earlier offset, in New York's overlap")
   @EnumSource(VectorWidth.class)
   void test_withZoneSameLocal_retainOffset1(VectorWidth width) {
     kept(width, NEW_YORK, LocalDateTime.of(2008, 11, 2, 1, 30, 59), ZoneOffset.ofHours(-4),
@@ -253,6 +275,7 @@ class PortedZonedDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("a change of the zone keeps -05:00, the later offset, in New York's overlap")
   @EnumSource(VectorWidth.class)
   void test_withZoneSameLocal_retainOffset2(VectorWidth width) {
     kept(width, NEW_YORK, LocalDateTime.of(2008, 11, 2, 1, 30, 59), ZoneOffset.ofHours(-5),
@@ -260,12 +283,14 @@ class PortedZonedDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("the same instant an offset further east is an hour later in local time")
   @EnumSource(VectorWidth.class)
   void test_withZoneSameInstant(VectorWidth width) {
     ofInstant(width, PTWO, LOCAL.toInstant(PONE), LOCAL.plusHours(1), PTWO);
   }
 
   @ParameterizedTest
+  @DisplayName("the same instant at the same offset has the same local time")
   @EnumSource(VectorWidth.class)
   void test_withZoneSameInstant_noChange(VectorWidth width) {
     ofInstant(width, PONE, LOCAL.toInstant(PONE), LOCAL, PONE);
@@ -274,48 +299,56 @@ class PortedZonedDateTimeTest {
   // with(TemporalAdjuster): the local time it gives, and the offset kept from the one before
 
   @ParameterizedTest
+  @DisplayName("another date-time in summer keeps the summer offset of Paris")
   @EnumSource(VectorWidth.class)
   void test_with_WithAdjuster_LocalDateTime_sameOffset(VectorWidth width) {
     kept(width, PARIS, LocalDateTime.of(2012, 7, 15, 14, 30), PTWO, PTWO);
   }
 
   @ParameterizedTest
+  @DisplayName("another date-time in winter replaces the summer offset of Paris")
   @EnumSource(VectorWidth.class)
   void test_with_WithAdjuster_LocalDateTime_adjustedOffset(VectorWidth width) {
     kept(width, PARIS, LocalDateTime.of(2012, 1, 15, 14, 30), PTWO, PONE);
   }
 
   @ParameterizedTest
+  @DisplayName("another date in summer keeps the summer offset of Paris")
   @EnumSource(VectorWidth.class)
   void test_with_WithAdjuster_LocalDate(VectorWidth width) {
     kept(width, PARIS, LocalDateTime.of(2012, 7, 28, 11, 30, 59, 500), PTWO, PTWO);
   }
 
   @ParameterizedTest
+  @DisplayName("another time in an overlap of Paris keeps the earlier offset")
   @EnumSource(VectorWidth.class)
   void test_with_WithAdjuster_LocalTime(VectorWidth width) {
     kept(width, PARIS, LocalDateTime.of(2008, 10, 26, 2, 29), PTWO, PTWO);
   }
 
   @ParameterizedTest
+  @DisplayName("the last day of another month keeps the summer offset of Paris")
   @EnumSource(VectorWidth.class)
   void test_with_WithAdjuster_Month_adjustedDayOfMonth(VectorWidth width) {
     kept(width, PARIS, LocalDateTime.of(2012, 6, 30, 0, 0), PTWO, PTWO);
   }
 
   @ParameterizedTest
+  @DisplayName("an offset that Paris has at that time is kept")
   @EnumSource(VectorWidth.class)
   void test_with_WithAdjuster_Offset_same(VectorWidth width) {
     kept(width, PARIS, LocalDateTime.of(2012, 7, 31, 0, 0), PTWO, PTWO);
   }
 
   @ParameterizedTest
+  @DisplayName("an offset that Paris lacks at that time is replaced")
   @EnumSource(VectorWidth.class)
   void test_with_WithAdjuster_Offset_ignored(VectorWidth width) {
     kept(width, PARIS, LocalDateTime.of(2012, 7, 31, 0, 0), PONE, PTWO);
   }
 
   @ParameterizedTest
+  @DisplayName("a change of the date keeps -04:00, the earlier offset, in New York's overlap")
   @EnumSource(VectorWidth.class)
   void test_with_WithAdjuster_LocalDate_retainOffset1(VectorWidth width) {
     kept(width, NEW_YORK, LocalDateTime.of(2008, 11, 2, 1, 30), ZoneOffset.ofHours(-4),
@@ -323,6 +356,7 @@ class PortedZonedDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("a change of the date keeps -05:00, the later offset, in New York's overlap")
   @EnumSource(VectorWidth.class)
   void test_with_WithAdjuster_LocalDate_retainOffset2(VectorWidth width) {
     kept(width, NEW_YORK, LocalDateTime.of(2008, 11, 2, 1, 30), ZoneOffset.ofHours(-5),
@@ -333,6 +367,7 @@ class PortedZonedDateTimeTest {
 
   /** The instants of the source's strings, each with an offset that is valid there. */
   @ParameterizedTest
+  @DisplayName("overlaps of New York and Berlin give the instants of the offsets kept")
   @EnumSource(VectorWidth.class)
   void test_parseWithZoneAndOffsetToInstant(VectorWidth width) {
     toInstants(width, NEW_YORK,
@@ -360,6 +395,7 @@ class PortedZonedDateTimeTest {
 
   /** Also {@code test_toEpochSecond_UTC}, whose data are the same. */
   @ParameterizedTest
+  @DisplayName("toInstant is right around 1970 at UTC")
   @EnumSource(VectorWidth.class)
   void test_toInstant_UTC(VectorWidth width) {
     toInstant(width, ZoneOffset.UTC);
@@ -367,6 +403,7 @@ class PortedZonedDateTimeTest {
 
   /** Also {@code test_toEpochSecond_P0100}. */
   @ParameterizedTest
+  @DisplayName("toInstant is right around 1970 at +01:00")
   @EnumSource(VectorWidth.class)
   void test_toInstant_P0100(VectorWidth width) {
     toInstant(width, PONE);
@@ -374,6 +411,7 @@ class PortedZonedDateTimeTest {
 
   /** Also {@code test_toEpochSecond_M0100}. */
   @ParameterizedTest
+  @DisplayName("toInstant is right around 1970 at -01:00")
   @EnumSource(VectorWidth.class)
   void test_toInstant_M0100(VectorWidth width) {
     toInstant(width, MONE);
@@ -396,12 +434,14 @@ class PortedZonedDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("toInstant is right for 100,000 seconds from 1970 on, in Paris")
   @EnumSource(VectorWidth.class)
   void test_toEpochSecond_afterEpoch(VectorWidth width) {
     toEpochSecond(width, 1);
   }
 
   @ParameterizedTest
+  @DisplayName("toInstant is right for 100,000 seconds back from 1970, in Paris")
   @EnumSource(VectorWidth.class)
   void test_toEpochSecond_beforeEpoch(VectorWidth width) {
     toEpochSecond(width, -1);
@@ -433,6 +473,7 @@ class PortedZonedDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("a Duration of hours, minutes and seconds adds to a zoned time")
   @EnumSource(VectorWidth.class)
   void test_plus_adjuster_Duration(VectorWidth width) {
     plus(width, PONE, LocalDateTime.of(2008, 6, 1, 12, 30, 59, 500), PONE,
@@ -441,6 +482,7 @@ class PortedZonedDateTimeTest {
   }
 
   @ParameterizedTest
+  @DisplayName("a zero Duration changes nothing")
   @EnumSource(VectorWidth.class)
   void test_plus_adjuster_Duration_zero(VectorWidth width) {
     plus(width, PONE, LOCAL, PONE, Duration.ZERO, LOCAL, PONE);
@@ -474,6 +516,8 @@ class PortedZonedDateTimeTest {
 
   /** Also the same rows added as hours, minutes, nanoseconds or a unit: one delta here. */
   @ParameterizedTest
+  @DisplayName(
+      "hours added across a gap and an overlap of Paris give the right local time and offset")
   @EnumSource(VectorWidth.class)
   void test_plusSeconds(VectorWidth width) {
     for (Object[] r : PLUS_TIME) {

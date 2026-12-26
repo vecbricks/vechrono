@@ -40,6 +40,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
@@ -47,6 +48,7 @@ import org.junit.jupiter.api.function.Executable;
  * The cases of threetenbp's {@code TestInstant} for the methods of {@link InstantVector}, under
  * its test names. Each table is one call, a case a row.
  */
+@DisplayName("PortedInstantVectorTest: the cases of TestInstant, through InstantVector")
 class PortedInstantVectorTest {
 
   private static final long MIN_SECOND = Instant.MIN.getEpochSecond();
@@ -68,6 +70,7 @@ class PortedInstantVectorTest {
 
   /** Also {@code factory_seconds_long}, whose cases have no adjustment. */
   @Test
+  @DisplayName("ofEpochSecond takes adjustments below zero and up to a second")
   void factory_seconds_long_long() {
     List<long[]> rows = new ArrayList<>();
     for (long i = -2; i <= 2; i++) {
@@ -86,23 +89,27 @@ class PortedInstantVectorTest {
   }
 
   @Test
+  @DisplayName("ofEpochSecond borrows a second for an adjustment of -1")
   void factory_seconds_long_long_nanosNegativeAdjusted() {
     long[][] row = {{2, -1, 1, 999999999}};
     check(row, 2, instants(row));
   }
 
   @Test
+  @DisplayName("ofEpochSecond throws for a second past the last instant")
   void factory_seconds_long_long_tooBig() {
     refused(DateTimeException.class, () -> instants(new long[][] {{MAX_SECOND, 1000000000}}));
   }
 
   @Test
+  @DisplayName("ofEpochSecond throws ArithmeticException where the sum is no long")
   void factory_seconds_long_long_tooBigBig() {
     refused(ArithmeticException.class,
         () -> instants(new long[][] {{Long.MAX_VALUE, Long.MAX_VALUE}}));
   }
 
   @Test
+  @DisplayName("plusSeconds adds one delta for all rows, and one a row")
   void plusSeconds_long() {
     long[][] rows = PortedInstantTest.PLUS_SECONDS;
     check(rows, 3, instants(rows).plusSeconds(column(rows, 2)));
@@ -113,11 +120,13 @@ class PortedInstantVectorTest {
   }
 
   @Test
+  @DisplayName("plusSeconds throws ArithmeticException past the greatest long")
   void plusSeconds_long_overflowTooBig() {
     plusSecondsRefused(1, Long.MAX_VALUE);
   }
 
   @Test
+  @DisplayName("plusSeconds throws ArithmeticException past the least long")
   void plusSeconds_long_overflowTooSmall() {
     plusSecondsRefused(-1, Long.MIN_VALUE);
   }
@@ -129,6 +138,7 @@ class PortedInstantVectorTest {
   }
 
   @Test
+  @DisplayName("plusNanos adds one delta for all rows, and one a row")
   void plusNanos_long() {
     long[][] rows = PortedInstantTest.PLUS_NANOS;
     check(rows, 3, instants(rows).plusNanos(column(rows, 2)));
@@ -139,11 +149,13 @@ class PortedInstantVectorTest {
   }
 
   @Test
+  @DisplayName("plusNanos throws for a nanosecond past the last instant")
   void plusNanos_long_overflowTooBig() {
     plusNanosRefused(MAX_SECOND, 999999999, 1);
   }
 
   @Test
+  @DisplayName("plusNanos throws for a nanosecond before the first instant")
   void plusNanos_long_overflowTooSmall() {
     plusNanosRefused(MIN_SECOND, 0, -1);
   }

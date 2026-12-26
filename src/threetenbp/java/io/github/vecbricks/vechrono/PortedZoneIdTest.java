@@ -38,6 +38,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -46,6 +47,7 @@ import org.junit.jupiter.params.provider.EnumSource;
  * have, under its test names: local times half an hour inside a gap or an overlap. The other dates
  * of these tests are in {@link PortedStandardZoneRulesTest}.
  */
+@DisplayName("PortedZoneIdTest: the gaps and overlaps of TestZoneId")
 class PortedZoneIdTest {
 
   private static final ZoneId LONDON = ZoneId.of("Europe/London");
@@ -83,30 +85,36 @@ class PortedZoneIdTest {
   }
 
   @ParameterizedTest
+  @DisplayName("each rule and atZone resolve the middle of the gap of London in March 2008")
   @EnumSource(VectorWidth.class)
   void test_London_getOffsetInfo_toDST(VectorWidth width) {
     gap(width, LONDON, LocalDateTime.of(2008, 3, 30, 1, 30), UTC, PONE);
   }
 
   @ParameterizedTest
+  @DisplayName("each rule and atZone resolve the middle of the overlap of London in October 2008")
   @EnumSource(VectorWidth.class)
   void test_London_getOffsetInfo_fromDST(VectorWidth width) {
     overlap(width, LONDON, LocalDateTime.of(2008, 10, 26, 1, 30), PONE, UTC);
   }
 
   @ParameterizedTest
+  @DisplayName("each rule and atZone resolve the middle of the gap of Paris in March 2008")
   @EnumSource(VectorWidth.class)
   void test_Paris_getOffsetInfo_toDST(VectorWidth width) {
     gap(width, PARIS, LocalDateTime.of(2008, 3, 30, 2, 30), PONE, PTWO);
   }
 
   @ParameterizedTest
+  @DisplayName("each rule and atZone resolve the middle of the gap of New York in March 2008")
   @EnumSource(VectorWidth.class)
   void test_NewYork_getOffsetInfo_toDST(VectorWidth width) {
     gap(width, NEW_YORK, LocalDateTime.of(2008, 3, 9, 2, 30), MFIVE, MFOUR);
   }
 
   @ParameterizedTest
+  @DisplayName(
+      "each rule and atZone resolve the middle of the overlap of New York in November 2008")
   @EnumSource(VectorWidth.class)
   void test_NewYork_getOffsetInfo_fromDST(VectorWidth width) {
     overlap(width, NEW_YORK, LocalDateTime.of(2008, 11, 2, 1, 30), MFOUR, MFIVE);
