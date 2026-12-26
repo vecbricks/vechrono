@@ -264,6 +264,7 @@
               <excludes combine.children="append">
                 <exclude>**/ToInstantTest.java</exclude>
                 <exclude>**/GapEndPairTest.java</exclude>
+                <exclude>**/MixedBitmapsTest.java</exclude>
                 <exclude>**/OfLocalTest.java</exclude>
                 <exclude>**/ZonedCallsTest.java</exclude>
               </excludes>
@@ -291,6 +292,19 @@
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/GapEndPairTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <!-- C2 compiles the range by its first calls, which are to be those of this test. -->
+          <execution>
+            <id>alone-mixedBitmaps</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/MixedBitmapsTest.java</include>
               </includes>
             </configuration>
           </execution>

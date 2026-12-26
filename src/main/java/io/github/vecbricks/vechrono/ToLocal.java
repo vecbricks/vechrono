@@ -10,6 +10,7 @@ package io.github.vecbricks.vechrono;
 
 import static jdk.incubator.vector.VectorOperators.ASHR;
 
+import java.util.List;
 import java.util.Set;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorOperators;
@@ -26,13 +27,16 @@ final class ToLocal {
   // C2 makes calls, not instructions, of a compare or a blend if the class of the mask is not
   // initialized when it starts to compile, and the JVM may keep that code. The steps of a range
   // with no change make no mask, so a compile that begins as the first range with a change does
-  // would be early. This is for the preferred species, which the types over arrays use.
+  // would be early. No mask is made here, since C2 asks for the class alone.
   static {
-    Class<?> mask = LongVector.SPECIES_PREFERRED.maskType();
-    try {
-      Class.forName(mask.getName(), true, mask.getClassLoader());
-    } catch (ClassNotFoundException e) {
-      throw new AssertionError(e);
+    for (var species : List.of(LongVector.SPECIES_128, LongVector.SPECIES_256,
+        LongVector.SPECIES_512, LongVector.SPECIES_PREFERRED)) {
+      Class<?> mask = species.maskType();
+      try {
+        Class.forName(mask.getName(), true, mask.getClassLoader());
+      } catch (ClassNotFoundException e) {
+        throw new AssertionError(e);
+      }
     }
   }
 
