@@ -16,6 +16,7 @@ import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.openjdk.jmh.annotations.Benchmark;
 
@@ -23,6 +24,7 @@ import org.openjdk.jmh.annotations.Benchmark;
 class PlusNanosBenchmarkTest {
 
   @Test
+  @DisplayName("each benchmark row gives the sums of java.time, with a carry and without")
   void everyRowAnswersAsJavaTime() throws Exception {
     List<Method> rows = Arrays.stream(PlusNanosBenchmark.class.getDeclaredMethods())
         .filter(method -> method.isAnnotationPresent(Benchmark.class)).toList();
@@ -54,6 +56,7 @@ class PlusNanosBenchmarkTest {
   }
 
   @Test
+  @DisplayName("unknown inputs are refused")
   void unknownInputsThrow() {
     var benchmark = new PlusNanosBenchmark();
     benchmark.inputs = "all";

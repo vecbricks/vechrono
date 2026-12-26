@@ -33,10 +33,12 @@ package io.github.vecbricks.vechrono;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /** The cases of threetenbp's {@code TestFixedZoneRules}, under its test names. */
+@DisplayName("PortedFixedZoneRulesTest: the cases of TestFixedZoneRules, through VChrono")
 class PortedFixedZoneRulesTest {
 
   private static final ZoneOffset PONE = ZoneOffset.ofHours(1);
@@ -44,6 +46,7 @@ class PortedFixedZoneRulesTest {
   private static final LocalDateTime LDT = LocalDateTime.of(2010, 12, 3, 11, 30);
 
   @ParameterizedTest
+  @DisplayName("a fixed offset is the offset at an instant")
   @EnumSource(VectorWidth.class)
   void test_getOffset_Instant(VectorWidth width) {
     for (ZoneOffset offset : RULES) {
@@ -58,6 +61,7 @@ class PortedFixedZoneRulesTest {
    * test_isValidOffset_LDT_ZO}: the one offset holds, and no other is kept.
    */
   @ParameterizedTest
+  @DisplayName("a fixed offset is the one offset of a local time, whatever offset is kept")
   @EnumSource(VectorWidth.class)
   void test_getOffset_LocalDateTime(VectorWidth width) {
     for (ZoneOffset offset : RULES) {

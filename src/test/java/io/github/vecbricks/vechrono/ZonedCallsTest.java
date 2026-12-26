@@ -18,6 +18,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.SplittableRandom;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.Test;
  * thread. What C2 makes of a loop depends on the calls before it, so {@code pom.xml} runs this in a
  * JVM for each of a few orders, which it names by {@code -Dvechrono.test.order}.
  */
+@DisplayName("ZonedCallsTest: the methods that share the loops of ZoneInstants")
 class ZonedCallsTest {
 
   private static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
@@ -61,6 +63,7 @@ class ZonedCallsTest {
 
   /** Twice through the order, so that each method is also counted after all of the others. */
   @Test
+  @DisplayName("methods that share loops allocate nothing after warm-up when called in turn")
   @Tag("alone")
   void noCallAllocates() {
     var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();

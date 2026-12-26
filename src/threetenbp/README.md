@@ -5,9 +5,9 @@ The files here are ported from the tests of
 `01754f00b5edd3f8a9fe2c7c71477a91ec223852`, and stay under its licence (`LICENSE.txt`, BSD
 3-clause). `PLAN.md`, "Testing", has the rules for a port.
 
-A ported test keeps its name and its expected values. `PortedCases` holds each value to `java.time`
-first, and then gives every case to each form of the method: by steps, by table and scalar, in the
-three shapes, at each width, in each lane, live and not live.
+A ported test keeps its name and its expected values. Its `@DisplayName` is ours. `PortedCases`
+holds each value to `java.time` first, and then gives every case to each form of the method: by
+steps, by table and scalar, in the three shapes, at each width, in each lane, live and not live.
 
 ## What the tests of `ZoneRules` become
 

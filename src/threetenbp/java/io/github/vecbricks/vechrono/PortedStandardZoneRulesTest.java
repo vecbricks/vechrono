@@ -34,6 +34,7 @@ package io.github.vecbricks.vechrono;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -41,6 +42,7 @@ import org.junit.jupiter.params.provider.EnumSource;
  * The cases of threetenbp's {@code TestStandardZoneRules}, under its test names. Each run of
  * dates is a row here, with an offset for each date.
  */
+@DisplayName("PortedStandardZoneRulesTest: the cases of TestStandardZoneRules, through VChrono")
 class PortedStandardZoneRulesTest {
 
   private static final ZoneId LONDON = ZoneId.of("Europe/London");
@@ -99,54 +101,63 @@ class PortedStandardZoneRulesTest {
   // Europe/London
 
   @ParameterizedTest
+  @DisplayName("London is at -00:01:15 in 1800, before it had a time zone")
   @EnumSource(VectorWidth.class)
   void test_London_preTimeZones(VectorWidth width) {
     preTimeZones(width, LONDON, ZoneOffset.ofHoursMinutesSeconds(0, -1, -15));
   }
 
   @ParameterizedTest
+  @DisplayName("London has the right offset at instants of each month of 2008")
   @EnumSource(VectorWidth.class)
   void test_London_getOffset(VectorWidth width) {
     getOffset(width, LONDON);
   }
 
   @ParameterizedTest
+  @DisplayName("London goes to summer time at the right instant of March 2008")
   @EnumSource(VectorWidth.class)
   void test_London_getOffset_toDST(VectorWidth width) {
     getOffsetToDst(width, LONDON);
   }
 
   @ParameterizedTest
+  @DisplayName("London goes to winter time at the right instant of October 2008")
   @EnumSource(VectorWidth.class)
   void test_London_getOffset_fromDST(VectorWidth width) {
     getOffsetFromDst(width, LONDON);
   }
 
   @ParameterizedTest
+  @DisplayName("London has one offset, the right one, at midnights of each month of 2008")
   @EnumSource(VectorWidth.class)
   void test_London_getOffsetInfo(VectorWidth width) {
     getOffsetInfo(width, LONDON);
   }
 
   @ParameterizedTest
+  @DisplayName("London has one offset on both sides of the gap of March 2008")
   @EnumSource(VectorWidth.class)
   void test_London_getOffsetInfo_toDST(VectorWidth width) {
     getOffsetInfoToDst(width, LONDON);
   }
 
   @ParameterizedTest
+  @DisplayName("London has one offset on both sides of the overlap of October 2008")
   @EnumSource(VectorWidth.class)
   void test_London_getOffsetInfo_fromDST(VectorWidth width) {
     getOffsetInfoFromDst(width, LONDON);
   }
 
   @ParameterizedTest
+  @DisplayName("each rule resolves the start of the gap of London in March 2008")
   @EnumSource(VectorWidth.class)
   void test_London_getOffsetInfo_gap(VectorWidth width) {
     getOffsetInfoGap(width, LONDON);
   }
 
   @ParameterizedTest
+  @DisplayName("each rule resolves the start of the overlap of London in October 2008")
   @EnumSource(VectorWidth.class)
   void test_London_getOffsetInfo_overlap(VectorWidth width) {
     getOffsetInfoOverlap(width, LONDON);
@@ -155,48 +166,56 @@ class PortedStandardZoneRulesTest {
   // Europe/Dublin, whose tests hold the same cases as London's.
 
   @ParameterizedTest
+  @DisplayName("Dublin has the right offset at instants of each month of 2008")
   @EnumSource(VectorWidth.class)
   void test_Dublin_getOffset(VectorWidth width) {
     getOffset(width, DUBLIN);
   }
 
   @ParameterizedTest
+  @DisplayName("Dublin goes to summer time at the right instant of March 2008")
   @EnumSource(VectorWidth.class)
   void test_Dublin_getOffset_toDST(VectorWidth width) {
     getOffsetToDst(width, DUBLIN);
   }
 
   @ParameterizedTest
+  @DisplayName("Dublin goes to winter time at the right instant of October 2008")
   @EnumSource(VectorWidth.class)
   void test_Dublin_getOffset_fromDST(VectorWidth width) {
     getOffsetFromDst(width, DUBLIN);
   }
 
   @ParameterizedTest
+  @DisplayName("Dublin has one offset, the right one, at midnights of each month of 2008")
   @EnumSource(VectorWidth.class)
   void test_Dublin_getOffsetInfo(VectorWidth width) {
     getOffsetInfo(width, DUBLIN);
   }
 
   @ParameterizedTest
+  @DisplayName("Dublin has one offset on both sides of the gap of March 2008")
   @EnumSource(VectorWidth.class)
   void test_Dublin_getOffsetInfo_toDST(VectorWidth width) {
     getOffsetInfoToDst(width, DUBLIN);
   }
 
   @ParameterizedTest
+  @DisplayName("Dublin has one offset on both sides of the overlap of October 2008")
   @EnumSource(VectorWidth.class)
   void test_Dublin_getOffsetInfo_fromDST(VectorWidth width) {
     getOffsetInfoFromDst(width, DUBLIN);
   }
 
   @ParameterizedTest
+  @DisplayName("each rule resolves the start of the gap of Dublin in March 2008")
   @EnumSource(VectorWidth.class)
   void test_Dublin_getOffsetInfo_gap(VectorWidth width) {
     getOffsetInfoGap(width, DUBLIN);
   }
 
   @ParameterizedTest
+  @DisplayName("each rule resolves the start of the overlap of Dublin in October 2008")
   @EnumSource(VectorWidth.class)
   void test_Dublin_getOffsetInfo_overlap(VectorWidth width) {
     getOffsetInfoOverlap(width, DUBLIN);
@@ -204,6 +223,7 @@ class PortedStandardZoneRulesTest {
 
   /** The offsets that this test checks from 1969 on; the standard offsets have no form here. */
   @ParameterizedTest
+  @DisplayName("Dublin has the right wall offset each January and July from 1969 to 2009")
   @EnumSource(VectorWidth.class)
   void test_Dublin_getStandardOffset(VectorWidth width) {
     var cases = new PortedCases(width, DUBLIN);
@@ -281,12 +301,14 @@ class PortedStandardZoneRulesTest {
   // Europe/Paris
 
   @ParameterizedTest
+  @DisplayName("Paris is at +00:09:21 in 1800, before it had a time zone")
   @EnumSource(VectorWidth.class)
   void test_Paris_preTimeZones(VectorWidth width) {
     preTimeZones(width, PARIS, ZoneOffset.ofHoursMinutesSeconds(0, 9, 21));
   }
 
   @ParameterizedTest
+  @DisplayName("Paris has the right offset at instants of each month of 2008")
   @EnumSource(VectorWidth.class)
   void test_Paris_getOffset(VectorWidth width) {
     var cases = new PortedCases(width, PARIS);
@@ -295,6 +317,7 @@ class PortedStandardZoneRulesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("Paris goes to summer time at the right instant of March 2008")
   @EnumSource(VectorWidth.class)
   void test_Paris_getOffset_toDST(VectorWidth width) {
     var cases = new PortedCases(width, PARIS);
@@ -306,6 +329,7 @@ class PortedStandardZoneRulesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("Paris goes to winter time at the right instant of October 2008")
   @EnumSource(VectorWidth.class)
   void test_Paris_getOffset_fromDST(VectorWidth width) {
     var cases = new PortedCases(width, PARIS);
@@ -317,6 +341,7 @@ class PortedStandardZoneRulesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("Paris has one offset, the right one, at midnights of each month of 2008")
   @EnumSource(VectorWidth.class)
   void test_Paris_getOffsetInfo(VectorWidth width) {
     var cases = new PortedCases(width, PARIS);
@@ -325,6 +350,7 @@ class PortedStandardZoneRulesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("Paris has one offset on both sides of the gap of March 2008")
   @EnumSource(VectorWidth.class)
   void test_Paris_getOffsetInfo_toDST(VectorWidth width) {
     var cases = new PortedCases(width, PARIS);
@@ -336,6 +362,7 @@ class PortedStandardZoneRulesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("Paris has one offset on both sides of the overlap of October 2008")
   @EnumSource(VectorWidth.class)
   void test_Paris_getOffsetInfo_fromDST(VectorWidth width) {
     var cases = new PortedCases(width, PARIS);
@@ -347,6 +374,7 @@ class PortedStandardZoneRulesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("each rule resolves the start of the gap of Paris in March 2008")
   @EnumSource(VectorWidth.class)
   void test_Paris_getOffsetInfo_gap(VectorWidth width) {
     var cases = new PortedCases(width, PARIS);
@@ -355,6 +383,7 @@ class PortedStandardZoneRulesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("each rule resolves the start of the overlap of Paris in October 2008")
   @EnumSource(VectorWidth.class)
   void test_Paris_getOffsetInfo_overlap(VectorWidth width) {
     var cases = new PortedCases(width, PARIS);
@@ -365,12 +394,14 @@ class PortedStandardZoneRulesTest {
   // America/New_York
 
   @ParameterizedTest
+  @DisplayName("New York is at -04:56:02 in 1800, before it had a time zone")
   @EnumSource(VectorWidth.class)
   void test_NewYork_preTimeZones(VectorWidth width) {
     preTimeZones(width, NEW_YORK, ZoneOffset.of("-04:56:02"));
   }
 
   @ParameterizedTest
+  @DisplayName("New York has the right offset at instants of each month of 2008")
   @EnumSource(VectorWidth.class)
   void test_NewYork_getOffset(VectorWidth width) {
     var cases = new PortedCases(width, NEW_YORK);
@@ -380,6 +411,7 @@ class PortedStandardZoneRulesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("New York goes to summer time at the right instant of March 2008")
   @EnumSource(VectorWidth.class)
   void test_NewYork_getOffset_toDST(VectorWidth width) {
     var cases = new PortedCases(width, NEW_YORK);
@@ -391,6 +423,7 @@ class PortedStandardZoneRulesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("New York goes to winter time at the right instant of November 2008")
   @EnumSource(VectorWidth.class)
   void test_NewYork_getOffset_fromDST(VectorWidth width) {
     var cases = new PortedCases(width, NEW_YORK);
@@ -402,6 +435,7 @@ class PortedStandardZoneRulesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("New York has one offset, the right one, at midnights of each month of 2008")
   @EnumSource(VectorWidth.class)
   void test_NewYork_getOffsetInfo(VectorWidth width) {
     var cases = new PortedCases(width, NEW_YORK);
@@ -411,6 +445,7 @@ class PortedStandardZoneRulesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("New York has one offset on both sides of the gap of March 2008")
   @EnumSource(VectorWidth.class)
   void test_NewYork_getOffsetInfo_toDST(VectorWidth width) {
     var cases = new PortedCases(width, NEW_YORK);
@@ -421,6 +456,7 @@ class PortedStandardZoneRulesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("New York has one offset on both sides of the overlap of November 2008")
   @EnumSource(VectorWidth.class)
   void test_NewYork_getOffsetInfo_fromDST(VectorWidth width) {
     var cases = new PortedCases(width, NEW_YORK);
@@ -431,6 +467,7 @@ class PortedStandardZoneRulesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("each rule resolves the start of the gap of New York in March 2008")
   @EnumSource(VectorWidth.class)
   void test_NewYork_getOffsetInfo_gap(VectorWidth width) {
     var cases = new PortedCases(width, NEW_YORK);
@@ -440,6 +477,7 @@ class PortedStandardZoneRulesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("each rule resolves the start of the overlap of New York in November 2008")
   @EnumSource(VectorWidth.class)
   void test_NewYork_getOffsetInfo_overlap(VectorWidth width) {
     var cases = new PortedCases(width, NEW_YORK);
