@@ -10,6 +10,7 @@ package io.github.vecbricks.vechrono;
 
 import static jdk.incubator.vector.VectorOperators.ASHR;
 
+import java.util.List;
 import java.util.Set;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorOperators;
@@ -22,6 +23,16 @@ final class ToLocal {
 
   static final boolean X86 =
       Set.of("amd64", "x86_64").contains(System.getProperty("os.arch"));
+
+  // C2 makes calls, not instructions, of a compare or a blend if no mask of the species has been made
+  // when it starts to compile, and the JVM may keep that code. The steps of a range with no change
+  // make none, so a compile that begins as the first range with a change does would be early.
+  static {
+    for (var species : List.of(LongVector.SPECIES_64, LongVector.SPECIES_128,
+        LongVector.SPECIES_256, LongVector.SPECIES_512, LongVector.SPECIES_MAX)) {
+      species.maskAll(false);
+    }
+  }
 
   private ToLocal() {}
 
