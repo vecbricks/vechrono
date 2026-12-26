@@ -34,7 +34,7 @@ public final class LocalDateTimeVector {
   private static final long MIN_SECOND = LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC);
   private static final long MAX_SECOND = LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC);
   /** The days of a year, and one for the offset. */
-  private static final long LAST_YEAR = 367 * 86_400L;
+  static final long LAST_YEAR = 367 * 86_400L;
   private static final int MOST_OFFSET = ZoneOffset.MAX.getTotalSeconds();
 
   private final long[] second;
@@ -345,7 +345,7 @@ public final class LocalDateTimeVector {
   }
 
   /** Whether the range that was found comes nearer to an end than {@code seconds}. */
-  private static boolean within(Rows.Workspace w, long seconds) {
+  static boolean within(Rows.Workspace w, long seconds) {
     return !ENDS_UNCHECKED
         && (w.least < MIN_SECOND + seconds || w.greatest > MAX_SECOND - seconds);
   }

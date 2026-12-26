@@ -28,6 +28,7 @@ import java.lang.management.ManagementFactory;
 import java.time.DateTimeException;
 import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.Month;
@@ -206,18 +207,23 @@ class LocalAtZoneTest {
     }
   }
 
-  /** Where two overlaps share local times, a nanosecond past the first asks for the second. */
-  @Test
-  void theNanosecondCountsWhereWindowsOverlap() {
+  /** Two overlaps with local times in common; the first ends at 19:15:49 on 11 December 2020. */
+  static ZoneRules windowsOverlap(LocalTime next) {
     ZoneOffset six = ZoneOffset.ofHours(6);
     var first = ZoneOffsetTransition.of(LocalDateTime.of(2020, 12, 11, 19, 15, 49),
         ZoneOffset.ofHoursMinutesSeconds(17, 0, 49), six);
-    var next = ZoneOffsetTransition.of(
-        LocalDateTime.of(2020, 12, 11, 9, 45), six, ZoneOffset.ofHours(4));
-    var rules = ZoneRules.of(first.getOffsetBefore(), first.getOffsetBefore(), List.of(),
-        List.of(first, next), List.of());
+    var second = ZoneOffsetTransition.of(
+        LocalDate.of(2020, 12, 11).atTime(next), six, ZoneOffset.ofHours(4));
+    return ZoneRules.of(first.getOffsetBefore(), first.getOffsetBefore(), List.of(),
+        List.of(first, second), List.of());
+  }
+
+  /** A nanosecond past the window of the first change asks for the second. */
+  @Test
+  void theNanosecondCountsWhereWindowsOverlap() {
+    ZoneRules rules = windowsOverlap(LocalTime.of(9, 45));
     assertFalse(Zones.of(rules).served());
-    long end = first.getDateTimeBefore().toEpochSecond(ZoneOffset.UTC);
+    long end = LocalDateTime.of(2020, 12, 11, 19, 15, 49).toEpochSecond(ZoneOffset.UTC);
     var in = LocalDateTimeVector.wrap(
         new long[] {end, end, end, end - 1, end + 1}, new long[] {0, 1, 999_999_999, 1, 1});
     var got = new ZonedDateTimeVector(in.length()).set(in, null, rules);

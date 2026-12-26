@@ -172,6 +172,13 @@ the offset after it. So a local time in a gap moves later by the length of the g
 `java.time`, and is not the one that was given. The offset is not looked up at the instant: a zone's
 offset may change again before the time that the gap moved to.
 
+**An overlap.** `withEarlierOffsetAtOverlap` and `withLaterOffsetAtOverlap` find the new offset
+from the local time, by the steps or a row at a time as `atZone` does. The steps give each local
+time an offset that the zone has there. A gap may have moved a row past the start of the next
+change, and then `java.time` keeps an offset that the zone does not have there. So a zone with two
+changes nearer than 36 hours, the longest gap there can be, takes the scalar answer; no zone of
+tzdb is known to have them.
+
 ## 5. The contract
 
 For a zone's rules read on the running JVM, each valid row of each method of the upper level equals
@@ -189,12 +196,14 @@ For a lane `(s, n)`, `instantOf(s, n)` is `Instant.ofEpochSecond(s, n)` and `loc
 | :--- | :--- |
 | `toLocal` | `LocalDateTime.ofInstant(instantOf(s, n), zone)` |
 | `toInstant`, earlier offset | `localOf(s, n).atZone(zone).toInstant()` |
-| `toInstant`, later offset | `localOf(s, n).atZone(zone).withLaterOffsetAtOverlap().toInstant()` |
+| `toInstant`, later offset | in an overlap, `localOf(s, n).toInstant(later)` with the offset after it, else as for the earlier offset |
 | `toInstantGapEnd` | the gap's instant when `localOf(s, n)` is in a gap, else as for the earlier offset |
 | `toInstantKept` | `ZonedDateTime.ofLocal(localOf(s, n), zone, kept).toInstant()` |
 | `plusNanos` | `instantOf(s, n).plusSeconds(ds).plusNanos(dn)`, for a delta of two words `(ds, dn)` |
 
-The gap's end is a rule of Spark's, not a `java.time` method, so it is in the base level only.
+The later offset is that of `withLaterOffsetAtOverlap`, but for one case that no zone of the JDK
+has: a gap that moves the local time to or past the next change. The gap's end is a rule of Spark's,
+not a `java.time` method, so it is in the base level only.
 
 ## 6. Testing
 

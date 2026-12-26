@@ -401,6 +401,21 @@ public final class ZoneData {
     return secondsOf(insideGap(local) ? r + 1 : r);
   }
 
+  /**
+   * The offset that {@code ZonedDateTime} has after {@code withEarlierOffsetAtOverlap}, for {@code
+   * EARLIER}, or {@code withLaterOffsetAtOverlap}, for {@code LATER}, if it was {@code held}. A
+   * local time in a gap, which only a longer gap just before can make, takes the later offset too.
+   */
+  long offsetAtOverlap(Resolve rule, long local, long held) {
+    long r = localRank(local);
+    if (block == 0 && r >= at.length || loOf(r) > local) {
+      return held;
+    }
+    int before = secondsOf(r);
+    int after = secondsOf(r + 1);
+    return rule == Resolve.LATER ? after : after < before ? before : held;
+  }
+
   /** The instant of one local time under {@code rule}; {@code kept} is read by {@code KEPT}. */
   long instantOf(Resolve rule, long local, long kept) {
     long r = localRank(local);
