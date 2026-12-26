@@ -64,18 +64,14 @@ ZoneData.build Math | for (int r = 0; r + 1 < size + (block == 0 ? 0 : 1); r++) 
 # the year before it, and that one is refused.
 ZoneData.cycleFailure ConditionalsBoundary | boolean inCycle = at[i] >= start && at[i] < start + CYCLE_SECONDS;
 
-# The comparisons of the build with java.time overlap, so that with one of them left out the others
-# still refuse what was tried. No rules were found that need one of these, which is no proof that
-# there are none.
-ZoneData.instantFailure ConditionalsBoundary | for (long second = point - 1; second <= point && !SKIP_C4; second++) {
-ZoneData.localFailure ConditionalsBoundary | for (long second = point - 1; second <= point; second++) {
+# The starts of the years then take the places of the last 400 changes, and 1970 the empty ones.
+# With one rule a year the offset is one and the same after the stored changes, and nothing is lost.
+# With more, the changes of the first 200 years at least are left. What java.time reads near a
+# change depends on the calendar of its year and of the two beside it, and any 200 years hold every
+# such three. So the first change that differs is among those left. If no change differs, no year's
+# start does, nor 1970: java.time and the entry part at a year's start only where a change is on the
+# wrong side of it, and then they differ at that change or one second before it.
 ZoneData.points Math | points[changes + y] = startOf(firstYear + 1 + y);
-ZoneData.points Math | points[changes + y] = startOf(firstYear + 1 + y);
-ZoneData.points Math | points[changes + y] = startOf(firstYear + 1 + y);
-ZoneData.localPoints Math | points[2 * changes + y] =
-ZoneData.localPoints Math | points[2 * changes + y] =
-ZoneData.localPoints Math | points[2 * changes + y] =
-ZoneData.localPoints Math | int next = 2 * changes + years;
 
 # These decide only whether the exact check of each row runs. Changed so, it runs more often and
 # refuses the same rows.
@@ -102,3 +98,8 @@ InstantVector.wrap ConditionalsBoundary | boolean outside = w.least < MIN_SECOND
 InstantVector.wrap ConditionalsBoundary | boolean outside = w.least < MIN_SECOND || w.greatest > MAX_SECOND;
 InstantVector.wrap ConditionalsBoundary | if (outside || w.least < 0 || w.greatest > 999_999_999) {
 InstantVector.wrap ConditionalsBoundary | if (outside || w.least < 0 || w.greatest > 999_999_999) {
+
+# The last run of a loop, over the rows after the last whole vector. With no such rows it copies
+# nothing and takes one vector more; and the third buffer it fills is one that the loop writes.
+Rows.again ConditionalsBoundary | if (first && from < length) {
+Rows.again ConditionalsBoundary | for (int i = 0; i < 3; i++) {
