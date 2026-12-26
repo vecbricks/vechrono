@@ -615,7 +615,7 @@ final class FuzzArrays {
         i -> words(LocalDateTime.ofEpochSecond(s[i], (int) n[i], offset(o[i]))), s, n, o);
   }
 
-  /** Into a new result, one used before, or the receiver, which then has rows as right as before. */
+  /** Into a new result, one used before, or the receiver, whose rows are right after it too. */
   private ZonedDateTimeVector atOverlap(ZonedDateTimeVector in, boolean later) {
     long[] s = in.secondArray();
     long[] n = in.nanoArray();
