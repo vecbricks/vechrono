@@ -388,13 +388,23 @@ final class Mutants {
       // With no change the tests fit in the heap, whose size mutants.sh sets: the first run shows
       // it. So a full heap, or an array too large for one, is the change's work once a test has
       // started. Another shortage, as of threads, is the machine's and no answer of a test.
-      String what = String.valueOf(e.getMessage());
-      if (started.get() && (what.contains("heap space") || what.contains("GC overhead")
-          || what.contains("array size"))) {
+      if (started.get() && fullHeap(e)) {
         Runtime.getRuntime().halt(NO_MEMORY);
       }
       throw e;
     }
     Runtime.getRuntime().halt(passed[0] == 0 ? 3 : 0);
+  }
+
+  /** An error of a parallel stream's worker reaches the caller as a cause, with no message. */
+  private static boolean fullHeap(Throwable e) {
+    for (Throwable t = e; t != null; t = t.getCause()) {
+      String what = String.valueOf(t.getMessage());
+      if (t instanceof OutOfMemoryError && (what.contains("heap space")
+          || what.contains("GC overhead") || what.contains("array size"))) {
+        return true;
+      }
+    }
+    return false;
   }
 }
