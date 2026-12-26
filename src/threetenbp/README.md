@@ -46,6 +46,10 @@ finer shapes take the cases that a long of theirs holds, and each test names how
 - A `ZonedDateTime` is a local time with an offset kept, so each test that ends in one becomes a
   case of `toInstantKept`: `ofStrict` with a valid offset, `with*OffsetAtOverlap`,
   `withZoneSameLocal` and `with(TemporalAdjuster)`, whose adjusted local time is the input.
+- `ZonedDateTimeVector` has `ofLocal`, so the cases of `of(LocalDateTime, ZoneId)`, of `ofStrict`
+  with a valid offset and of `withZoneSameLocal` run through it too, in `PortedOfLocalTest`.
+- `ZonedDateTimeVector` has `withEarlierOffsetAtOverlap` and `withLaterOffsetAtOverlap` themselves,
+  so their six tests run through it too.
 - A sum on a `ZonedDateTime` is three steps: to the instant, `plusNanos`, and back.
 
 ## What is left out
@@ -120,19 +124,18 @@ From `TestZonedDateTime`, besides the same kinds of test as from `TestLocalDateT
 - Of `test_get`, only `getNano`, `toLocalDateTime` and the offset are ported, for
   `ZonedDateTimeVector` alone.
 - Their case is among the others here, at a fixed offset or away from a change:
-  `test_withLaterOffsetAtOverlap_notAtOverlap`, `test_withZoneSameLocal`,
-  `test_withZoneSameLocal_noChange`, `test_withZoneLocked`, `test_with_WithAdjuster_Year`,
+  `test_withZoneLocked`, `test_with_WithAdjuster_Year`,
   `test_plusMinutes_minutes`, `test_plusSeconds_seconds`, `test_plusNanos_nanos`.
 - They expect an exception, and the forms have a domain instead: `factory_ofInstant_maxInstant*`,
   `factory_ofInstant_tooBig`, `factory_ofInstant_tooLow`, `factory_ofInstant_Instant_nullZone` and
   `factory_of_LocalDateTime_nullZone` are ported for the types over arrays alone.
 - They expect an exception, and the types over arrays have no such method:
-  `factory_ofStrict_LDT_ZI_ZO_*`, `test_withZoneSameLocal_null`, `test_withZoneSameInstant_null`,
+  `factory_ofStrict_LDT_ZI_ZO_*`, `test_withZoneSameInstant_null`,
   `test_with_WithAdjuster_null`, `test_plus_longUnit_null`.
 - The null is the object whose `atZone` would be called: `factory_ofInstant_Instant_nullInstant`,
   `factory_of_LocalDateTime_nullDateTime`.
-- It keeps the offset of a text, and waits for `ofLocal`, which the types over arrays do not have
-  yet: `test_parseWithZoneAndOffsetToInstant`.
+- It keeps the offset of a text, and does not run through `ofLocal` of the types over arrays yet:
+  `test_parseWithZoneAndOffsetToInstant`.
 - The library has no such method: `factory_from_*`, a period (`test_plus_adjuster`,
   `test_plus_adjuster_Period_days`, `test_plus_adjuster_Period_zero`), `test_plusYears*`,
   `test_plusMonths*`, `test_plusWeeks*`, `test_plusDays`.

@@ -105,8 +105,15 @@ final class Mutants {
       new Token("words, 0,", "words, 1,"), new Token("words, 1,", "words, 0,"),
       new Token("offsetShift", "offsetShift + 1"), new Token("bucketShift", "bucketShift + 1"),
       new Token("< (ints\\.length\\(\\)|lanes)\\)", "< $1 - 1)"),
-      new Token("NANOS_PER_SECOND\\)", "NANOS_PER_MICRO)"),
-      new Token("NANOS_PER_MICRO\\)", "NANOS_PER_SECOND)"),
+      new Token("NANOS_PER_SECOND\\)", "NANOS_PER_SECOND / 1000)"),
+      new Token("NANOS_PER_MICRO\\)", "NANOS_PER_MICRO * 1000)"),
+      // The estimate of SplitNanos: its shifts, its mask and its divisor.
+      new Token("ASHR, 9\\)", "ASHR, 8)", "ASHR, 10)"),
+      new Token("ASHR, 28\\)", "ASHR, 27)", "ASHR, 29)"),
+      new Token("1L << 28", "1L << 27", "1L << 29"),
+      new Token("\\.mul\\(0x1p28\\)", ".mul(0x1p27)"),
+      new Token("/ 1_953_125", "/ 1_953_124", "/ 1_953_126"),
+      new Token("\\.add\\(SHIFT\\)", ".sub(SHIFT)"),
       new Token("Unit\\.SECONDS", "Unit.MICROS"), new Token("Unit\\.MICROS", "Unit.SECONDS"),
       new Token("Unit\\.NANOS", "Unit.SECONDS"));
 

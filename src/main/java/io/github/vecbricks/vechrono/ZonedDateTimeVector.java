@@ -8,7 +8,9 @@
  */
 package io.github.vecbricks.vechrono;
 
+import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.zone.ZoneRules;
 
 /**
@@ -18,8 +20,8 @@ import java.time.zone.ZoneRules;
  *
  * <p>Results, bitmaps and exceptions are as in {@link InstantVector}. A result takes the zone of
  * the call, whatever zone it had. {@link InstantVector#atZone(ZoneId)} and {@link
- * LocalDateTimeVector#atZone(ZoneId)} make one. There is no {@code wrap}, since a caller's offsets
- * might not be the zone's.
+ * LocalDateTimeVector#atZone(ZoneId)} make one, and so does {@link #ofLocal(LocalDateTimeVector,
+ * ZoneId, long[])}. There is no {@code wrap}, since a caller's offsets might not be the zone's.
  */
 public final class ZonedDateTimeVector {
 
@@ -56,9 +58,43 @@ public final class ZonedDateTimeVector {
 
   /** The local times in a zone. */
   ZonedDateTimeVector set(LocalDateTimeVector local, ZoneId of, ZoneRules rules) {
+    return set(local, of, rules, null);
+  }
+
+  /** The local times in a zone, with the offsets they prefer in an overlap, or null. */
+  ZonedDateTimeVector set(
+      LocalDateTimeVector local, ZoneId of, ZoneRules rules, long[] preferredOffset) {
     Rows.requireLength("result", length(), local.length());
-    local.atZone(rules, second, nano, offset);
+    if (preferredOffset != null) {
+      Rows.requireLength("preferredOffset", preferredOffset.length, local.length());
+    }
+    local.atZone(rules, preferredOffset, second, nano, offset);
     return finish(local.validArray(), of);
+  }
+
+  /**
+   * {@code ZonedDateTime.ofLocal(local, zone, preferredOffset)} of each row, with the offset in
+   * seconds. In an overlap a row takes the offset it prefers if that is one of the two, else the
+   * earlier one. Elsewhere the zone alone decides, as {@link LocalDateTimeVector#atZone(ZoneId)}
+   * does.
+   *
+   * @param preferredOffset an offset a row, or null for none, which is {@code atZone}. A row
+   *     without a preference may give any offset that is not one of the two
+   * @throws java.time.DateTimeException if a valid row prefers an offset that no {@code ZoneOffset}
+   *     holds, as {@code ZoneOffset.ofTotalSeconds} does, or as {@code atZone} does
+   */
+  public static ZonedDateTimeVector ofLocal(
+      LocalDateTimeVector local, ZoneId zone, long[] preferredOffset) {
+    return ofLocal(local, zone, preferredOffset, new ZonedDateTimeVector(local.length()));
+  }
+
+  /**
+   * As {@link #ofLocal(LocalDateTimeVector, ZoneId, long[])}, into {@code result}, which takes the
+   * zone too. {@code preferredOffset} may be its {@link #offsetArray()}.
+   */
+  public static ZonedDateTimeVector ofLocal(LocalDateTimeVector local, ZoneId zone,
+      long[] preferredOffset, ZonedDateTimeVector result) {
+    return result.set(local, zone, zone.getRules(), preferredOffset);
   }
 
   private ZonedDateTimeVector finish(long[] from, ZoneId of) {
@@ -161,5 +197,82 @@ public final class ZonedDateTimeVector {
     Rows.copy(nano, result.nanoArray());
     result.setValid(valid);
     return result;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The offset in an overlap
+
+  /**
+   * {@code ZonedDateTime.withEarlierOffsetAtOverlap()} of each row: in an overlap the earlier of
+   * the two offsets, with the same local time, so the instant may move. Every other row is as it
+   * was.
+   *
+   * <p>The offset of each valid row must be one that a method of this library gave it for this
+   * zone. If the arrays were written to since, a row whose offset the zone does not have at its
+   * local time has an unspecified result.
+   *
+   * @throws IllegalStateException if the object has no zone, since no call has filled it yet
+   */
+  public ZonedDateTimeVector withEarlierOffsetAtOverlap() {
+    return withEarlierOffsetAtOverlap(new ZonedDateTimeVector(length()));
+  }
+
+  /** As {@link #withEarlierOffsetAtOverlap()}, into {@code result}, which may be this object. */
+  public ZonedDateTimeVector withEarlierOffsetAtOverlap(ZonedDateTimeVector result) {
+    return atOverlap(Resolve.EARLIER, rules(), result);
+  }
+
+  /**
+   * {@code ZonedDateTime.withLaterOffsetAtOverlap()} of each row: as {@link
+   * #withEarlierOffsetAtOverlap()}, with the later of the two offsets. As in {@code java.time}, a
+   * local time that one gap moved into another, which only made-up rules do, takes the later too.
+   *
+   * @throws IllegalStateException if the object has no zone, since no call has filled it yet
+   */
+  public ZonedDateTimeVector withLaterOffsetAtOverlap() {
+    return withLaterOffsetAtOverlap(new ZonedDateTimeVector(length()));
+  }
+
+  /** As {@link #withLaterOffsetAtOverlap()}, into {@code result}, which may be this object. */
+  public ZonedDateTimeVector withLaterOffsetAtOverlap(ZonedDateTimeVector result) {
+    return atOverlap(Resolve.LATER, rules(), result);
+  }
+
+  private ZoneRules rules() {
+    if (zone == null) {
+      throw new IllegalStateException("the date-times have no zone: no call has filled them yet");
+    }
+    return zone.getRules();
+  }
+
+  /**
+   * For the tests too, since no {@code ZoneId} has rules of the caller's making.
+   *
+   * @throws java.time.DateTimeException before it writes, if {@code java.time} cannot work out the
+   *     changes of a valid row's year
+   */
+  ZonedDateTimeVector atOverlap(Resolve rule, ZoneRules rules, ZonedDateTimeVector result) {
+    Rows.requireLength("result", result.length(), length());
+    Rows.Workspace w = Rows.workspace();
+    Rows.range(offset, valid, null, w);
+    long leastOffset = w.least;
+    long greatestOffset = w.greatest;
+    Rows.range(second, valid, null, w);
+    if (w.least <= w.greatest) {
+      // A range that holds every local time. The exact one would need the sums in an array, and
+      // there is none to write to before the check.
+      w.least += leastOffset;
+      w.greatest += greatestOffset;
+      if (LocalDateTimeVector.within(w, LocalDateTimeVector.LAST_YEAR)) {
+        Rows.check(length(), valid, null,
+            i -> second[i] + " s and " + nano[i] + " ns, offset " + offset[i] + " s",
+            i -> rules.getTransition(LocalDateTime.ofEpochSecond(
+                second[i] + offset[i], (int) nano[i], ZoneOffset.UTC)));
+      }
+      w.instants.chooseAtOverlap(w.offsets.zone(rules), rules, rule, w.least, w.greatest);
+      w.instants.atOverlap(
+          rule, second, nano, offset, valid, result.second, result.nano, result.offset, w);
+    }
+    return result.finish(valid, zone);
   }
 }

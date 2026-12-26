@@ -8,10 +8,12 @@
  */
 package io.github.vecbricks.vechrono;
 
+import com.sun.management.HotSpotDiagnosticMXBean;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.io.Writer;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.DayOfWeek;
@@ -31,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.SplittableRandom;
+import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Consumer;
@@ -45,7 +48,8 @@ import jdk.incubator.vector.VectorSpecies;
  * {@link Sweep} takes every second around the changes that the JDK's zones have; this takes what
  * they do not have. Half of the zones are made up: changes at random times between random offsets,
  * with or without rules for every later year. Each is put to all the forms over a few ranges, and
- * {@code plusNanos} gets random sums. By hand:
+ * to the types over arrays ({@link FuzzArrays}); {@code plusNanos} and {@code splitNanos} get
+ * random values. By hand:
  *
  * <pre>
  *   mvn -q test-compile
@@ -54,22 +58,33 @@ import jdk.incubator.vector.VectorSpecies;
  * </pre>
  *
  * <p>The options are {@code --seed}, {@code --seconds} or {@code --cases} (when to stop),
- * {@code --case} (that one case alone), {@code --species} (128, 256, 512 or max) and {@code --out}
+ * {@code --case} (that one case alone), {@code --part} ({@code forms}, or {@code arrays} for the
+ * types over arrays; both without it), {@code --species} (128, 256, 512 or max) and {@code --out}
  * (a file for the mismatches). A case is drawn from the seed and its number alone, so the options
  * that a mismatch's line starts with replay it, on a JDK with the time-zone data that the file's
- * first line names. Alone, a case also prints the rules of a zone made up. The last line and the
- * exit status are as those of {@link Sweep}.
+ * first line names. The types over arrays take the vectors that the JVM prefers whatever {@code
+ * --species} is, so a line of theirs also needs the {@code -XX} options of that first line, and a
+ * case of theirs alone is refused at another width. Alone, a case also prints the rules of a
+ * zone made up. The last line and the exit status are as those of {@link Sweep}.
  */
 final class Fuzz {
 
   /** A run in which everything is wrong still tells what is. */
   private static final int MOST_LINES = 1000;
 
-  private static final String MADE_UP = "a zone made up";
+  /** The two values of {@code --part}. */
+  private static final String FORMS = "forms";
+  private static final String ARRAYS = "arrays";
+
+  static final String MADE_UP = "a zone made up";
 
   private static final int LANES = 64;
   private static final int RANGES = 4;
-  private static final long DAY = 86_400L;
+
+  /** More entries of {@link Zones} than a JDK's zones have, and few enough for the heap. */
+  private static final int MOST_ENTRIES = 1000;
+
+  static final long DAY = 86_400L;
 
   /** Two days inside the seconds that a {@code LocalDateTime} holds. */
   private static final long FAR = LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC) - 2 * DAY;
@@ -80,6 +95,8 @@ final class Fuzz {
 
   private final long seed;
   private final boolean alone;
+  /** The one part to run, or null for both. */
+  private final String only;
   private final VectorSpecies<Long> species;
   private final Consumer<long[]> tamper;
   private final PrintStream log;
@@ -89,12 +106,14 @@ final class Fuzz {
   private final LongAdder refused = new LongAdder();
   private final LongAdder lanes = new LongAdder();
   private final LongAdder mismatches = new LongAdder();
+  private final Map<String, LongAdder> arrays = new ConcurrentSkipListMap<>();
   private int lines;
 
-  private Fuzz(long seed, boolean alone, VectorSpecies<Long> species, Consumer<long[]> tamper,
-      PrintStream log, Writer out) {
+  private Fuzz(long seed, boolean alone, String only, VectorSpecies<Long> species,
+      Consumer<long[]> tamper, PrintStream log, Writer out) {
     this.seed = seed;
     this.alone = alone;
+    this.only = only;
     this.species = species;
     this.tamper = tamper;
     this.log = log;
@@ -107,7 +126,8 @@ final class Fuzz {
 
   /** Runs the cases and returns the exit status; {@code tamper} is as for {@link Sweep#run}. */
   static int run(PrintStream log, Consumer<long[]> tamper, String... args) throws IOException {
-    var known = Set.of("--seed", "--seconds", "--cases", "--case", "--species", "--out");
+    var known =
+        Set.of("--seed", "--seconds", "--cases", "--case", "--part", "--species", "--out");
     var options = new HashMap<String, String>();
     for (int i = 0; i < args.length; i += 2) {
       if (!known.contains(args[i]) || i + 1 == args.length) {
@@ -134,12 +154,25 @@ final class Fuzz {
       Writer out) throws IOException {
     long seed = Long.parseLong(options.get("--seed"));
     var species = Sweep.species(options.getOrDefault("--species", "max"));
-    var fuzz = new Fuzz(seed, options.containsKey("--case"), species, tamper, log, out);
-    String host = "JDK " + Runtime.version() + ", tzdb " + Inputs.tzdb() + ", " + species;
+    boolean alone = options.containsKey("--case");
+    String only = options.get("--part");
+    if (only != null && !only.equals(FORMS) && !only.equals(ARRAYS)) {
+      throw new IllegalArgumentException("no such --part: " + only);
+    }
+    if (alone && !FORMS.equals(only) && options.containsKey("--species")
+        && species.length() != Rows.LANES) {
+      throw new IllegalArgumentException("the types over arrays run at "
+          + Rows.SPECIES.vectorBitSize() + " bits in this JVM, not at " + species.vectorBitSize()
+          + ": start it with -XX:MaxVectorSize=" + species.vectorByteSize()
+          + " (and the -XX options of the mismatch's file), or give --part " + FORMS);
+    }
+    var fuzz = new Fuzz(seed, alone, only, species, tamper, log, out);
+    String host = "JDK " + Runtime.version() + vectorOptions() + ", tzdb " + Inputs.tzdb() + ", "
+        + species;
     log.println(host + ", seed " + seed);
     out.write(host + "\n");
     var next = new AtomicLong();
-    if (options.containsKey("--case")) {
+    if (alone) {
       fuzz.caseOrFailure(Long.parseLong(options.get("--case")));
       next.set(1);
     } else {
@@ -158,8 +191,8 @@ final class Fuzz {
       });
     }
     log.println(next + " cases, " + fuzz.made + " zones made up, " + fuzz.refused
-        + " of them refused, " + fuzz.lanes + " lanes");
-    if (fuzz.lanes.sum() == 0 && !options.containsKey("--case")) {
+        + " of them refused, " + fuzz.lanes + " lanes, arrays " + fuzz.arrays);
+    if (fuzz.lanes.sum() == 0 && fuzz.arrays.isEmpty() && !alone) {
       log.println("nothing was checked");
       return 1;
     }
@@ -169,13 +202,28 @@ final class Fuzz {
     return fuzz.mismatches.sum() == 0 ? 0 : 1;
   }
 
-  private synchronized void wrong(long n, String what) {
+  /** The options that set the width of this JVM's vectors, as a command has them. */
+  private static String vectorOptions() {
+    var bean = ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean.class);
+    var options = new StringBuilder();
+    for (String name : List.of("MaxVectorSize", "UseAVX")) {
+      try {
+        options.append(" -XX:").append(name).append('=').append(bean.getVMOption(name).getValue());
+      } catch (IllegalArgumentException e) {
+        // Arm has no UseAVX.
+      }
+    }
+    return options.toString();
+  }
+
+  private synchronized void wrong(long n, String part, String what) {
     mismatches.increment();
     if (lines++ >= MOST_LINES) {
       return;
     }
-    String line = "--seed " + seed + " --species " + species.vectorBitSize() + " --case " + n + ": "
-        + what;
+    var width = part.equals(ARRAYS) ? Rows.SPECIES : species;
+    String line = "--seed " + seed + " --species " + width.vectorBitSize() + " --case " + n
+        + " --part " + part + ": " + what;
     log.println(line);
     try {
       out.write(line + "\n");
@@ -189,7 +237,7 @@ final class Fuzz {
   // A case
 
   /** A lane that differs from {@code java.time}. */
-  private static final class Mismatch extends RuntimeException {
+  static final class Mismatch extends RuntimeException {
     private static final long serialVersionUID = 1;
 
     final int lane;
@@ -206,20 +254,33 @@ final class Fuzz {
   }
 
   private void caseOrFailure(long n) {
+    // Not a step of SplittableRandom's own, so that two cases do not share their draws.
+    var random = new SplittableRandom(seed + n * 0xD1B54A32D192ED03L);
+    orWrong(n, FORMS, "", () -> oneCase(n, random));
+  }
+
+  private void orWrong(long n, String part, String more, Runnable body) {
     try {
-      // Not a step of SplittableRandom's own, so that two cases do not share their draws.
-      oneCase(new SplittableRandom(seed + n * 0xD1B54A32D192ED03L));
+      body.run();
     } catch (Mismatch e) {
-      wrong(n, e.getMessage());
+      wrong(n, part, e.getMessage() + more);
     } catch (RuntimeException e) {
-      // The frames of this library: the first is often a check of the JDK's.
-      wrong(n, "a failure: " + e + " at " + Arrays.stream(e.getStackTrace())
-          .filter(frame -> frame.getClassName().startsWith(Fuzz.class.getPackageName()))
-          .limit(3).toList());
+      wrong(n, part, "a failure: " + e + " at " + frames(e) + more);
     }
   }
 
-  private void oneCase(SplittableRandom random) {
+  /** The frames of this library: the first is often a check of the JDK's. */
+  static List<StackTraceElement> frames(RuntimeException e) {
+    return Arrays.stream(e.getStackTrace())
+        .filter(frame -> frame.getClassName().startsWith(Fuzz.class.getPackageName()))
+        .limit(3).toList();
+  }
+
+  private void oneCase(long n, SplittableRandom random) {
+    // The types over arrays ask Zones, which keeps each set of rules that was made up.
+    if (Zones.cached() > MOST_ENTRIES) {
+      Zones.clearForTesting();
+    }
     ZoneRules rules;
     ZoneData data;
     String name;
@@ -240,19 +301,36 @@ final class Fuzz {
       made.increment();
       if (!data.served()) {
         refused.increment();
-        return;
       }
     }
-    try {
-      ranges(random, name, rules, data);
-    } catch (Mismatch e) {
-      // Long, so only for the case alone.
-      throw alone && name.equals(MADE_UP) ? e.with(rules.getTransitions() + ", then "
-          + rules.getTransitionRules()) : e;
+    // Long, so only for the case alone.
+    String more = alone && name.equals(MADE_UP)
+        ? ", " + rules.getTransitions() + ", then " + rules.getTransitionRules() : "";
+    // Each has a random of its own and reports for itself, so that one that fails hides no other.
+    Part part = (of, body) -> {
+      SplittableRandom own = random.split();
+      if (only == null || only.equals(of)) {
+        orWrong(n, of, more, () -> body.accept(own));
+      }
+    };
+    if (data.served()) {
+      part.run(FORMS, own -> ranges(own, name, rules, data));
     }
+    part.run(FORMS, this::splitNanos);
     for (Shape shape : Shape.values()) {
-      plusNanos(random, shape);
+      part.run(FORMS, own -> plusNanos(own, shape));
     }
+    // Rules that are not served too: the types over arrays then ask the rules themselves.
+    for (int i = 0; i < FuzzArrays.METHODS; i++) {
+      int method = i;
+      part.run(ARRAYS, own ->
+          new FuzzArrays(own, name, rules, data, tamper, arrays).run(method));
+    }
+  }
+
+  /** Runs what it is given with a split of the case's random. */
+  private interface Part {
+    void run(String of, Consumer<SplittableRandom> body);
   }
 
   private void ranges(SplittableRandom random, String name, ZoneRules rules, ZoneData data) {
@@ -270,7 +348,7 @@ final class Fuzz {
   // ---------------------------------------------------------------------------------------------
   // What is drawn
 
-  private static ZoneOffset offset(SplittableRandom random) {
+  static ZoneOffset offset(SplittableRandom random) {
     return ZoneOffset.ofTotalSeconds(random.nextInt(4) == 0 ? random.nextInt(-64_800, 64_801)
         : 900 * random.nextInt(-56, 57));
   }
@@ -284,7 +362,7 @@ final class Fuzz {
   }
 
   /** From minutes to centuries, each size as likely as the next. */
-  private static long span(SplittableRandom random, long least, long most) {
+  static long span(SplittableRandom random, long least, long most) {
     return (long) (least * Math.pow((double) most / least, random.nextDouble()));
   }
 
@@ -324,7 +402,7 @@ final class Fuzz {
   }
 
   /** A range of seconds with at most 8 changes, on the line of instants and on the local one. */
-  private static long[] range(SplittableRandom random, ZoneData data) {
+  static long[] range(SplittableRandom random, ZoneData data) {
     long width = span(random, 60, 100 * 365 * DAY);
     int kind = random.nextInt(16);
     if (kind == 0) {
@@ -355,15 +433,15 @@ final class Fuzz {
   }
 
   /** Values of the range: at its ends, close to a change, and anywhere. */
-  private Lanes values(
-      SplittableRandom random, ZoneData data, Shape shape, long[] range, boolean local) {
+  static Lanes values(SplittableRandom random, ZoneData data, Shape shape, long[] range,
+      boolean local, int length) {
     long from = range[0] * shape.perSecond;
     long to = range[1] * shape.perSecond + shape.perSecond - 1;
     long rank = local ? data.localRank(range[0]) : data.rank(range[0]);
     int changes =
         local ? data.localChanges(range[0], range[1]) : data.changes(range[0], range[1]);
-    Lanes lanes = Lanes.empty(shape, LANES);
-    for (int i = 0; i < LANES; i++) {
+    Lanes lanes = Lanes.empty(shape, length);
+    for (int i = 0; i < length; i++) {
       long value = random.nextLong(from, to + 1);
       int kind = random.nextInt(8);
       if (kind == 0) {
@@ -380,7 +458,7 @@ final class Fuzz {
     return lanes;
   }
 
-  private static long second(SplittableRandom random, Shape shape) {
+  static long second(SplittableRandom random, Shape shape) {
     return !shape.hasSecondWord() ? 0 : switch (random.nextInt(4)) {
       case 0 -> 0;
       case 1 -> shape.nanosPerUnit - 1;
@@ -398,7 +476,7 @@ final class Fuzz {
 
   private void toLocal(SplittableRandom random, String name, ZoneRules rules, ZoneData data,
       Shape shape, long[] range) {
-    Lanes in = values(random, data, shape, range, false);
+    Lanes in = values(random, data, shape, range, false, LANES);
     Function<Integer, Pair> expected = i -> {
       Pair p = in.pair(i);
       return Pair.of(LocalDateTime.ofEpochSecond(
@@ -466,7 +544,7 @@ final class Fuzz {
 
   private void toInstant(SplittableRandom random, String name, ZoneRules rules, ZoneData data,
       Shape shape, long[] range, Resolve rule) {
-    Lanes in = values(random, data, shape, range, true);
+    Lanes in = values(random, data, shape, range, true, LANES);
     long[] kept = new long[LANES];
     for (int i = 0; i < LANES; i++) {
       List<ZoneOffset> valid = rules.getValidOffsets(in.pair(i).local());
@@ -581,6 +659,19 @@ final class Fuzz {
     } catch (Mismatch e) {
       throw e.with("plus " + delta.first()[e.lane] + " " + delta.second()[e.lane]);
     }
+  }
+
+  /** Counts of any size, and those beside a whole second. */
+  private void splitNanos(SplittableRandom random) {
+    Lanes in = Lanes.empty(Shape.SECONDS, LANES);
+    for (int i = 0; i < LANES; i++) {
+      long count = random.nextLong() >> random.nextInt(64);
+      in.first()[i] = random.nextBoolean() ? count
+          : count / 1_000_000_000 * 1_000_000_000 + random.nextInt(-2, 3);
+    }
+    vectors("splitNanos", in, (x, i, live) -> VChrono.splitNanosNano(x, VChrono.splitNanos(x)),
+        i -> Pair.of(Instant.ofEpochSecond(0, in.first()[i])),
+        (x, i, live) -> VChrono.splitNanos(x), null);
   }
 
   // ---------------------------------------------------------------------------------------------
