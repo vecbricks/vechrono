@@ -479,7 +479,8 @@ class HarnessSelfTest {
   }
 
   @Test
-  @DisplayName("the check of the names finds a test with none, inherited or nested too, and equal ones")
+  @DisplayName(
+      "the check of the names finds a test with none, inherited or nested too, and equal ones")
   void badNamesAreFound() {
     assertEquals(List.of("NoName.unnamed has no @DisplayName"), badNames(NoName.class));
     assertEquals(List.of("Heir.unnamed has no @DisplayName"), badNames(Heir.class));
