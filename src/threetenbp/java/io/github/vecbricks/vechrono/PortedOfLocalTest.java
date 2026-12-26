@@ -31,13 +31,17 @@
  */
 package io.github.vecbricks.vechrono;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -49,6 +53,7 @@ class PortedOfLocalTest {
   private static final ZoneOffset PONE = ZoneOffset.ofHours(1);
   private static final ZoneOffset PTWO = ZoneOffset.ofHours(2);
   private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
+  private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
   private static final ZoneId NEW_YORK = ZoneId.of("America/New_York");
   private static final LocalDateTime LOCAL = LocalDateTime.of(2008, 6, 30, 23, 30, 59, 0);
 
@@ -118,5 +123,96 @@ class PortedOfLocalTest {
   void test_withZoneSameLocal_null() {
     assertThrows(NullPointerException.class,
         () -> ZonedDateTimeVector.ofLocal(vector(LOCAL), null, new long[] {3600}));
+  }
+
+  // with(TemporalAdjuster): the local time it gives, and the offset kept from the one before
+
+  @Test
+  void test_with_WithAdjuster_LocalDateTime_sameOffset() {
+    ofLocal(LocalDateTime.of(2012, 7, 15, 14, 30), PARIS, PTWO, PTWO);
+  }
+
+  @Test
+  void test_with_WithAdjuster_LocalDateTime_adjustedOffset() {
+    ofLocal(LocalDateTime.of(2012, 1, 15, 14, 30), PARIS, PTWO, PONE);
+  }
+
+  @Test
+  void test_with_WithAdjuster_LocalDate() {
+    ofLocal(LocalDateTime.of(2012, 7, 28, 11, 30, 59, 500), PARIS, PTWO, PTWO);
+  }
+
+  @Test
+  void test_with_WithAdjuster_LocalTime() {
+    ofLocal(LocalDateTime.of(2008, 10, 26, 2, 29), PARIS, PTWO, PTWO);
+  }
+
+  @Test
+  void test_with_WithAdjuster_Month_adjustedDayOfMonth() {
+    ofLocal(LocalDateTime.of(2012, 6, 30, 0, 0), PARIS, PTWO, PTWO);
+  }
+
+  @Test
+  void test_with_WithAdjuster_Offset_same() {
+    ofLocal(LocalDateTime.of(2012, 7, 31, 0, 0), PARIS, PTWO, PTWO);
+  }
+
+  @Test
+  void test_with_WithAdjuster_Offset_ignored() {
+    ofLocal(LocalDateTime.of(2012, 7, 31, 0, 0), PARIS, PONE, PTWO);
+  }
+
+  @Test
+  void test_with_WithAdjuster_LocalDate_retainOffset1() {
+    ZoneOffset four = ZoneOffset.ofHours(-4);
+    ofLocal(LocalDateTime.of(2008, 11, 2, 1, 30), NEW_YORK, four, four);
+  }
+
+  @Test
+  void test_with_WithAdjuster_LocalDate_retainOffset2() {
+    ZoneOffset five = ZoneOffset.ofHours(-5);
+    ofLocal(LocalDateTime.of(2008, 11, 2, 1, 30), NEW_YORK, five, five);
+  }
+
+  /** The source parses a text with a local time, an offset and a zone; here they come parsed. */
+  @Test
+  void test_parseWithZoneAndOffsetToInstant() {
+    toInstants(NEW_YORK,
+        "2016-11-06T01:00-04:00", "2016-11-06T05:00:00Z",
+        "2016-11-06T01:30-04:00", "2016-11-06T05:30:00Z",
+        "2016-11-06T01:00-05:00", "2016-11-06T06:00:00Z",
+        "2016-11-06T01:30-05:00", "2016-11-06T06:30:00Z",
+        "2016-11-06T02:00-05:00", "2016-11-06T07:00:00Z");
+    toInstants(BERLIN,
+        "2016-10-30T02:00+02:00", "2016-10-30T00:00:00Z",
+        "2016-10-30T02:30+02:00", "2016-10-30T00:30:00Z",
+        "2016-10-30T02:00+01:00", "2016-10-30T01:00:00Z",
+        "2016-10-30T02:30+01:00", "2016-10-30T01:30:00Z",
+        "2016-10-30T03:00+01:00", "2016-10-30T02:00:00Z");
+  }
+
+  /** A local time, its offset, and the instant that the source expects of them. */
+  private record Parsed(LocalDateTime local, ZoneOffset offset, Instant instant) {}
+
+  /** Pairs of a local time with its offset and the instant, each pair in every row of a call. */
+  private static void toInstants(ZoneId zone, String... pairs) {
+    var cases = new ArrayList<Parsed>();
+    for (int i = 0; i < pairs.length; i += 2) {
+      var one = new Parsed(LocalDateTime.parse(pairs[i].substring(0, 16)),
+          ZoneOffset.of(pairs[i].substring(16)), Instant.parse(pairs[i + 1]));
+      assertEquals(one.instant,
+          ZonedDateTime.ofLocal(one.local, zone, one.offset).toInstant(), "java.time");
+      cases.add(one);
+    }
+    PortedRows.everyRow(cases, rows -> {
+      List<LocalDateTime> locals = rows.stream().map(Parsed::local).toList();
+      long[] offsets = rows.stream().mapToLong(row -> row.offset.getTotalSeconds()).toArray();
+      var zoned = ZonedDateTimeVector.ofLocal(PortedRows.locals(locals), zone, offsets);
+      assertArrayEquals(offsets, zoned.getOffset());
+      InstantVector got = zoned.toInstant();
+      assertArrayEquals(rows.stream().mapToLong(row -> row.instant.getEpochSecond()).toArray(),
+          got.getEpochSecond());
+      assertArrayEquals(new long[rows.size()], got.getNano());
+    });
   }
 }

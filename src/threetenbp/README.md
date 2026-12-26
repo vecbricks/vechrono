@@ -47,7 +47,11 @@ finer shapes take the cases that a long of theirs holds, and each test names how
   case of `toInstantKept`: `ofStrict` with a valid offset, `with*OffsetAtOverlap`,
   `withZoneSameLocal` and `with(TemporalAdjuster)`, whose adjusted local time is the input.
 - `ZonedDateTimeVector` has `ofLocal`, so the cases of `of(LocalDateTime, ZoneId)`, of `ofStrict`
-  with a valid offset and of `withZoneSameLocal` run through it too, in `PortedOfLocalTest`.
+  with a valid offset, of `withZoneSameLocal` and of `with(TemporalAdjuster)` run through it too,
+  in `PortedOfLocalTest`.
+- `test_parseWithZoneAndOffsetToInstant` parses a text with an offset and a zone. The library
+  parses nothing, so the local time and the offset go to `toInstantKept` and to `ofLocal`, and the
+  instant is the one that the source expects.
 - `ZonedDateTimeVector` has `withEarlierOffsetAtOverlap` and `withLaterOffsetAtOverlap` themselves,
   so their six tests run through it too.
 - A sum on a `ZonedDateTime` is three steps: to the instant, `plusNanos`, and back.
@@ -134,8 +138,6 @@ From `TestZonedDateTime`, besides the same kinds of test as from `TestLocalDateT
   `test_with_WithAdjuster_null`, `test_plus_longUnit_null`.
 - The null is the object whose `atZone` would be called: `factory_ofInstant_Instant_nullInstant`,
   `factory_of_LocalDateTime_nullDateTime`.
-- It keeps the offset of a text, and does not run through `ofLocal` of the types over arrays yet:
-  `test_parseWithZoneAndOffsetToInstant`.
 - The library has no such method: `factory_from_*`, a period (`test_plus_adjuster`,
   `test_plus_adjuster_Period_days`, `test_plus_adjuster_Period_zero`), `test_plusYears*`,
   `test_plusMonths*`, `test_plusWeeks*`, `test_plusDays`.
