@@ -179,30 +179,14 @@ final class Rows {
   /** Leaves the range of {@code word} over the rows that both bitmaps have in {@code to}. */
   static void range(long[] word, long[] a, long[] b, Workspace to) {
     int whole = SPECIES.loopBound(word.length);
-    LongVector least = LongVector.broadcast(SPECIES, Long.MAX_VALUE);
-    LongVector greatest = LongVector.broadcast(SPECIES, Long.MIN_VALUE);
-    if (a == null && b == null || INVALID_IN_RANGE) {
-      for (int i = 0; i < whole; i += LANES) {
-        LongVector x = LongVector.fromArray(SPECIES, word, i);
-        least = least.min(x);
-        greatest = greatest.max(x);
-      }
-    } else {
-      LongVector toSign = LongVector.fromArray(SPECIES, TO_SIGN, 0);
-      for (int i = 0; i < whole; i += LANES) {
-        LongVector x = LongVector.fromArray(SPECIES, word, i);
-        // All ones where the row is valid, else 0. A row that is not becomes the start value.
-        LongVector on = LongVector.broadcast(SPECIES, bits(a, b, i))
-            .lanewise(VectorOperators.LSHL, toSign).lanewise(VectorOperators.ASHR, 63);
-        least = least.min(x.and(on).or(on.not().and(Long.MAX_VALUE)));
-        greatest = greatest.max(x.and(on).or(on.not().and(Long.MIN_VALUE)));
-      }
-    }
     // Through arrays, since C2 puts both vectors on the heap for a reduction of longs on AVX2.
     long[] leasts = to.buffers[0];
     long[] greatests = to.buffers[1];
-    least.intoArray(leasts, 0);
-    greatest.intoArray(greatests, 0);
+    if (a == null && b == null || INVALID_IN_RANGE) {
+      rangeOfAll(word, whole, leasts, greatests);
+    } else {
+      rangeOfValid(word, a, b, whole, leasts, greatests);
+    }
     long min = Long.MAX_VALUE;
     long max = Long.MIN_VALUE;
     for (int lane = 0; lane < LANES; lane++) {
@@ -217,6 +201,38 @@ final class Rows {
     }
     to.least = min;
     to.greatest = max;
+  }
+
+  // A method for each loop, which ends in arrays. Where one of the two has seldom run, C2 leaves
+  // calls in it, whose vectors are objects, and the vectors of both would be if they met after it.
+
+  private static void rangeOfAll(long[] word, int whole, long[] leasts, long[] greatests) {
+    LongVector least = LongVector.broadcast(SPECIES, Long.MAX_VALUE);
+    LongVector greatest = LongVector.broadcast(SPECIES, Long.MIN_VALUE);
+    for (int i = 0; i < whole; i += LANES) {
+      LongVector x = LongVector.fromArray(SPECIES, word, i);
+      least = least.min(x);
+      greatest = greatest.max(x);
+    }
+    least.intoArray(leasts, 0);
+    greatest.intoArray(greatests, 0);
+  }
+
+  private static void rangeOfValid(
+      long[] word, long[] a, long[] b, int whole, long[] leasts, long[] greatests) {
+    LongVector least = LongVector.broadcast(SPECIES, Long.MAX_VALUE);
+    LongVector greatest = LongVector.broadcast(SPECIES, Long.MIN_VALUE);
+    LongVector toSign = LongVector.fromArray(SPECIES, TO_SIGN, 0);
+    for (int i = 0; i < whole; i += LANES) {
+      LongVector x = LongVector.fromArray(SPECIES, word, i);
+      // All ones where the row is valid, else 0. A row that is not becomes the start value.
+      LongVector on = LongVector.broadcast(SPECIES, bits(a, b, i))
+          .lanewise(VectorOperators.LSHL, toSign).lanewise(VectorOperators.ASHR, 63);
+      least = least.min(x.and(on).or(on.not().and(Long.MAX_VALUE)));
+      greatest = greatest.max(x.and(on).or(on.not().and(Long.MIN_VALUE)));
+    }
+    least.intoArray(leasts, 0);
+    greatest.intoArray(greatests, 0);
   }
 
   /** The bits of the rows from {@code row}, the first of a vector, in the lowest places. */
