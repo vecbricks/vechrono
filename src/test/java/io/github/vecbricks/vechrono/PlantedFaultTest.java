@@ -8,6 +8,7 @@
  */
 package io.github.vecbricks.vechrono;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -15,7 +16,10 @@ import static org.junit.jupiter.api.Assertions.fail;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -88,6 +92,21 @@ class PlantedFaultTest {
   @DisplayName("no fault is planted in the normal run")
   void noFaultInTheNormalRun() {
     assertNull(Faults.planted(), "the normal run plants no fault");
+  }
+
+  @Test
+  @DisplayName("every fault named in src/main or src/test has a catcher, and no other name has")
+  void everyFaultHasACatcher() throws Exception {
+    var named = new TreeSet<String>();
+    Pattern read = Pattern.compile("Faults\\.is\\(\\s*\"([^\"]*)\"");
+    for (String dir : List.of("src/main/java", "src/test/java")) {
+      try (var files = Files.walk(Path.of(dir))) {
+        for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
+          read.matcher(Files.readString(file)).results().forEach(at -> named.add(at.group(1)));
+        }
+      }
+    }
+    assertEquals(named, new TreeSet<>(CATCHERS.keySet()));
   }
 
   @Test

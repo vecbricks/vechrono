@@ -232,7 +232,9 @@ class OfInstantTest {
           long[] second = {0, end + beside, 5, end + beside};
           long[] nano = {0, 999_999_999, 0, 0};
           var in = InstantVector.wrap(second, nano);
-          LocalDateTimeVector to = made(4);
+          // What a row would write differs from all of these.
+          long[] before = {9, 9, 9, 9};
+          var to = LocalDateTimeVector.wrap(before.clone(), before.clone(), new long[] {2});
           try {
             LocalDateTime.ofInstant(Instant.ofEpochSecond(second[1], nano[1]), zone);
             check(zone.getRules(), in, to, id.contains("/") ? Form.ROWS : Form.STEPS);
@@ -241,7 +243,9 @@ class OfInstantTest {
                 DateTimeException.class, () -> LocalDateTimeVector.ofInstant(in, zone, to));
             assertEquals("row 1, " + second[1] + " s and 999999999 ns: " + e.getMessage(),
                 thrown.getMessage());
-            assertArrayEquals(new long[4], to.secondArray());
+            assertArrayEquals(before, to.secondArray());
+            assertArrayEquals(before, to.nanoArray());
+            assertArrayEquals(new long[] {2}, to.validArray());
             // The rows that throw are not valid.
             check(zone.getRules(), InstantVector.wrap(second, nano, new long[] {5}), to,
                 Form.STEPS);

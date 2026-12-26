@@ -27,13 +27,16 @@ import io.github.vecbricks.vechrono.InstantVectorTest.Method;
 import java.lang.management.ManagementFactory;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.SplittableRandom;
 import java.util.function.IntFunction;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.openjdk.jmh.annotations.Benchmark;
 
 /** The sums of {@link InstantVector} against {@code Instant}, row by row. */
 @DisplayName("InstantVectorSumsTest: the sums of InstantVector")
@@ -150,22 +153,40 @@ class InstantVectorSumsTest {
 
   @Test
   @DisplayName("the benchmark's rows add as Instant does")
-  void theBenchmarksRowsAdd() {
+  void theBenchmarksRowsAdd() throws ReflectiveOperationException {
+    var methods = Arrays.stream(InstantVectorBenchmark.class.getDeclaredMethods())
+        .filter(method -> method.isAnnotationPresent(Benchmark.class)).toList();
+    assertEquals(6, methods.size());
     for (String rows : List.of("all", "most")) {
       var benchmark = new InstantVectorBenchmark();
       benchmark.rows = rows;
       benchmark.setUp();
-      Instant[] want = benchmark.plusNanosOfInstants();
-      for (var got : List.of(benchmark.plusNanosNewResult(), benchmark.plusNanosPreferred())) {
-        for (int i = 0; i < want.length; i++) {
-          assertEquals(want[i] != null, on(got.validArray(), i));
-          if (want[i] != null) {
-            assertEquals(want[i],
-                Instant.ofEpochSecond(got.secondArray()[i], got.nanoArray()[i]));
-          }
-        }
+      long[] delta = benchmark.delta;
+      for (var method : methods) {
+        String name = method.getName();
+        IntFunction<Instant> sum = i -> {
+          Instant in = benchmark.instants[i];
+          return in == null ? null : switch (name) {
+            case "plusNanosOfInstants", "plusNanosNewResult", "plusNanosPreferred" ->
+                in.plusNanos(delta[i]);
+            case "plusSecondsPreferred" -> in.plusSeconds(delta[i]);
+            case "plusOneDeltaPreferred" -> in.plusNanos(1_500_000_000);
+            case "ofEpochSecondPreferred" -> Instant.ofEpochSecond(in.getEpochSecond(), delta[i]);
+            default -> throw new AssertionError("no sum for " + name);
+          };
+        };
+        Object got = method.invoke(benchmark);
+        assertArrayEquals(
+            IntStream.range(0, InstantVectorBenchmark.SIZE).mapToObj(sum).toArray(),
+            got instanceof InstantVector vector ? instants(vector) : (Instant[]) got,
+            name + " " + rows);
       }
     }
+  }
+
+  private static Instant[] instants(InstantVector in) {
+    return IntStream.range(0, in.length()).mapToObj(i -> !on(in.validArray(), i) ? null
+        : Instant.ofEpochSecond(in.secondArray()[i], in.nanoArray()[i])).toArray(Instant[]::new);
   }
 
   /**

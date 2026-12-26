@@ -85,7 +85,7 @@ class SweepTest {
   }
 
   @Test
-  @DisplayName("a zone gets three lines at most, so that one does not fill the file")
+  @DisplayName("an arm of a form reports at most three mismatches of a zone")
   void oneZoneDoesNotFillTheFile() throws IOException {
     List<String> lines = run(1, results -> results[0]++,
         "--form", "toLocal", "--shard", "0/64", "--step", "900");

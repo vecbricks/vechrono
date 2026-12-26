@@ -30,6 +30,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
@@ -167,10 +168,14 @@ class ZonedDateTimeVectorTest {
       var benchmark = new AtZoneBenchmark();
       benchmark.inputs = inputs;
       benchmark.setUp();
-      assertEquals(benchmark.instants[5].atZone(benchmark.zone), benchmark.atZoneOfInstants()[5]);
+      assertArrayEquals(
+          Arrays.stream(benchmark.instants).map(i -> i.atZone(benchmark.zone)).toArray(),
+          benchmark.atZoneOfInstants());
       check(benchmark.in, benchmark.zone, benchmark.atZoneNewResult());
       check(benchmark.in, benchmark.zone, benchmark.atZonePreferred());
-      assertEquals(benchmark.locals[5].atZone(benchmark.zone), benchmark.atZoneOfLocals()[5]);
+      assertArrayEquals(
+          Arrays.stream(benchmark.locals).map(l -> l.atZone(benchmark.zone)).toArray(),
+          benchmark.atZoneOfLocals());
       for (var got : List.of(benchmark.localAtZoneNewResult(), benchmark.localAtZonePreferred())) {
         check(benchmark.locals.length, null, benchmark.zone,
             i -> benchmark.locals[i].atZone(benchmark.zone), got);
@@ -224,6 +229,7 @@ class ZonedDateTimeVectorTest {
     var in = InstantVector.wrap(new long[3], new long[3], new long[] {~2L});
     ZonedDateTimeVector got = in.atZone(LOS_ANGELES);
     assertArrayEquals(new long[] {5}, got.validArray());
+    assertArrayEquals(new long[] {~2L}, in.validArray());
     var all = InstantVector.wrap(new long[3], new long[3]);
     assertNull(all.atZone(LOS_ANGELES).validArray());
     assertArrayEquals(new long[] {7}, all.atZone(LOS_ANGELES, got).validArray());
