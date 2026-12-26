@@ -16,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.vecbricks.vechrono.Inputs.RuleSet;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.zone.ZoneOffsetTransition;
@@ -412,6 +414,20 @@ class ZoneDataLocalTest {
     ZoneData data = ZoneData.build(ZoneFixtures.ruleBeforeTheStoredChange());
     assertFalse(data.served());
     assertTrue(data.check().failure().startsWith("java.time differs at local time 2000-03-01"),
+        data.check().failure());
+  }
+
+  @Test
+  void refusesARuleReadInsideASecond() {
+    // The stored overlap ends at 08:00 and the rule's a second later. At both whole seconds
+    // java.time has one offset, and between them two.
+    ZoneRules rules = ZoneFixtures.ruleBeforeTheStoredChange(LocalTime.of(8, 0, 1));
+    LocalDateTime end = LocalDateTime.of(2000, 3, 1, 8, 0);
+    assertEquals(1, rules.getValidOffsets(end).size());
+    assertEquals(2, rules.getValidOffsets(end.plusNanos(1)).size());
+    assertEquals(1, rules.getValidOffsets(end.plusSeconds(1)).size());
+    ZoneData data = ZoneData.build(rules);
+    assertEquals("java.time differs at local time 2000-03-01T08:00:00.999999999",
         data.check().failure());
   }
 
