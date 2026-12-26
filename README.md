@@ -59,9 +59,6 @@ nano[i] = Math.floorMod(micros[i], 1_000_000L) * 1_000L;
 
 ## Using it
 
-**0.1.0 is not released yet**, so Maven Central does not have it. Until then, build it from source
-(below).
-
 ```xml
 <dependency>
   <groupId>io.github.vecbricks</groupId>
@@ -85,6 +82,23 @@ module example {
 ```
 
 `java` prints a warning that an incubator module is in use. That is expected.
+
+## Speed
+
+Nanoseconds a value, on 4096 values of one year in America/New_York. The plain loop is the faster of
+two over arrays of longs, one with `ZoneRules` and one with a search of the zone's changes.
+
+| | `java.time` | plain loop | vechrono |
+| :--- | ---: | ---: | ---: |
+| instant to local time, EPYC 9V74, 512 bits | 40 | 10 | 0.42 |
+| local time to instant, EPYC 9V74, 512 bits | 49 | 23 | 0.90 |
+| instant to local time, EPYC 7763, 256 bits | 47 | 16 | 0.99 |
+| local time to instant, EPYC 7763, 256 bits | 62 | 30 | 1.5 |
+
+Each number is a median over many starts of the JVM, since the speed differs from start to start. A
+plain loop is as fast or faster in three cases: `atZone` over a range with more than 8 changes of
+the offset, `ofInstant` over such a range that also leaves the years 1900 to 2100, and `plusNanos`
+on the EPYC 7763. See [all the results](bench/results/README.md) and their files.
 
 ## What it has
 

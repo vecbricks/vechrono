@@ -13,6 +13,8 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 ## [Unreleased]
 
+## [0.1.0] - unreleased
+
 ### Added
 
 - `Resolve`, the four rules that turn a local time in a gap or an overlap into an instant.
@@ -66,3 +68,5 @@ lane's value is unspecified, and nothing is checked or thrown.
   and `LocalSteps.ofNanos`.
 - `ZoneTable.ofNanos` and `ZoneTable.hasNanos`, and `VChrono.toLocalNanos` over such a table, for
   values of one long of nanoseconds.
+
+[0.1.0]: https://github.com/vecbricks/vechrono/releases/tag/v0.1.0

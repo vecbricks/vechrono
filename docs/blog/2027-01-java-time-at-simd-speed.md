@@ -1,13 +1,13 @@
 # java.time at SIMD speed: the same answers, a whole vector at a time
 
-<!-- DRAFT 4, 26 December 2026. The numbers are rows of bench/results/array-types-*epyc9v74*.txt, as
+<!-- DRAFT 5, 27 December 2026. The numbers are medians of bench/results/array-types-*epyc9v74*.txt, as
      `docs/blog/figures.py numbers <512 bits> <128 bits>` prints them, rounded.
      Before publishing: the nightly fuzz of the array types must be on main and green. -->
 
 **In short.** Spark answers many questions about a timestamp by calling `java.time` once for each
 row. [vechrono](https://github.com/vecbricks/vechrono) is `java.time` for arrays: the same names,
 the same answers to the nanosecond, and a whole vector of values at a time. Converting timestamps to
-local time takes 0.4 ns a value on a CPU with 512-bit vectors, 25 times less than the best plain
+local time takes 0.4 ns a value on a CPU with 512-bit vectors, 24 times less than the best plain
 loop.
 
 ## What hour(ts) costs
@@ -110,14 +110,16 @@ and reading the data may cost more. Beyond that:
 
 - **Short arrays** gain less, since each call has some work to do first: 4.6 times at 64 values.
 - **Timestamps spread over many years** gain less, since the clocks change twice in most of them.
-  Over ten years, the way to local time is still 6.5 times faster than the best plain loop. The
+  Over ten years, the way to local time is still 6 times faster than the best plain loop. The
   way back is about 1.8 times faster than `java.time` there, and a good plain loop is a
   little faster than vechrono.
 - **A date far away**, such as 9999-12-31 for "no date", can undo the gain. If an array holds one
   outside 1900 to 2100 beside your usual dates, vechrono searches for each row too. Then it is a
-  little slower than the plain loop, and a third slower on an older CPU, an EPYC 7763.
-- **Older or smaller CPUs** have narrower vectors. With two longs in a vector it is 10 times. I
+  little slower than the plain loop, and 1.6 times slower on an older CPU, an EPYC 7763.
+- **Older or smaller CPUs** have narrower vectors. With two longs in a vector it is 13 times. I
   measured that on the same CPU, limited to 128-bit vectors, so a real smaller CPU may differ.
+- **JVM starts differ.** Most numbers here are medians over 12 to 22 starts, the rest over 2. In 6 of 20
+  starts the conversion in the figure took 0.55 to 1.03 ns instead of about 0.42.
 - **Not all of `java.time` is there.** 0.1.0 has instants, local and zoned date-times, the
   conversions between them, and adding seconds and nanoseconds. **It has no `getHour` yet.** So it
   does the first part of `hour(ts)`, finding the local time, and leaves the last step to you.

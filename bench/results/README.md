@@ -88,39 +88,48 @@ to 200 bytes and 10.9 to 24.6 ns, on every span.
 that a program would hold. The plain loop is over arrays of longs, the faster of two: one asks
 `ZoneRules` for each value, the other searches the zone's changes in an array.
 
+Each number is the median over the JVM starts of its row, a start being the median of its
+iterations. The speed differs between starts: on the EPYC 9V74 `ofInstant` over a year took at most
+0.46 ns in 14 of the 20 starts of the `-starts-` file, and 0.55 to 1.03 ns in the other 6. The rows
+of a year and vechrono's of ten years have 12 to 22 starts, except the plain loop of `atZone` that
+asks `ZoneRules`; it and all other rows have 2. The files are `array-types-release-*`, `-starts-*`
+and `-rivals-*`; the columns at 128 bits are from `array-types-128bit-*`, 2 starts of slightly older
+code, except vechrono's `ofInstant` over a year on the EPYC 9V74, which is from the 10 starts of
+`array-types-128bit-starts-epyc9v74-2026-12-26.txt`.
+
 `LocalDateTimeVector.ofInstant`:
 
 | the values span | form | EPYC 9V74, 512 bits | EPYC 9V74, 128 bits | EPYC 7763, 256 bits | EPYC 7763, 128 bits |
 | :--- | :--- | ---: | ---: | ---: | ---: |
-| a year | `java.time` | 39.7 | 38.3 | 46.9 | 47.0 |
-| a year | plain loop | 10.3 | 10.4 | 17.1 | 16.9 |
-| a year | vechrono | 0.41 | 1.03 | 0.80 | 2.02 |
-| four years | `java.time` | 38.5 | 36.7 | 46.8 | 46.1 |
-| four years | plain loop | 10.3 | 10.3 | 21.1 | 20.8 |
-| four years | vechrono | 0.63 | 2.45 | 1.28 | 4.32 |
-| ten years | `java.time` | 38.5 | 39.8 | 47.5 | 47.7 |
-| ten years | plain loop | 10.3 | 10.3 | 21.7 | 21.6 |
-| ten years | vechrono | 1.58 | 2.13 | 2.62 | 2.98 |
-| two centuries | `java.time` | 32.8 | 32.8 | 47.2 | 46.2 |
-| two centuries | plain loop | 11.1 | 10.2 | 22.2 | 22.2 |
-| two centuries | vechrono | 11.8 | 12.1 | 29.9 | 30.3 |
+| a year | `java.time` | 39.7 | 38.3 | 47.0 | 47.2 |
+| a year | plain loop | 10.3 | 10.4 | 15.8 | 16.9 |
+| a year | vechrono | 0.42 | 0.77 | 0.99 | 2.02 |
+| four years | `java.time` | 39.7 | 36.8 | 46.8 | 46.0 |
+| four years | plain loop | 10.3 | 10.3 | 21.0 | 20.8 |
+| four years | vechrono | 0.59 | 2.45 | 1.52 | 4.32 |
+| ten years | `java.time` | 38.7 | 39.7 | 47.0 | 47.6 |
+| ten years | plain loop | 10.2 | 10.3 | 21.6 | 21.6 |
+| ten years | vechrono | 1.67 | 2.13 | 2.80 | 2.99 |
+| two centuries | `java.time` | 33.0 | 32.8 | 47.6 | 46.2 |
+| two centuries | plain loop | 10.3 | 10.2 | 18.5 | 22.1 |
+| two centuries | vechrono | 12.0 | 12.1 | 29.7 | 30.2 |
 
 `LocalDateTimeVector.atZone`, then `toInstant`:
 
 | the values span | form | EPYC 9V74, 512 bits | EPYC 9V74, 128 bits | EPYC 7763, 256 bits | EPYC 7763, 128 bits |
 | :--- | :--- | ---: | ---: | ---: | ---: |
-| a year | `java.time` | 49.5 | 49.6 | 62.0 | 61.6 |
-| a year | plain loop | 22.8 | 22.7 | 29.5 | 29.5 |
-| a year | vechrono | 1.04 | 1.84 | 1.54 | 3.32 |
-| four years | `java.time` | 48.6 | 49.3 | 63.2 | 62.9 |
-| four years | plain loop | 23.2 | 22.6 | 38.6 | 38.1 |
-| four years | vechrono | 1.34 | 4.85 | 2.99 | 8.37 |
-| ten years | `java.time` | 47.5 | 49.4 | 63.8 | 63.1 |
-| ten years | plain loop | 23.1 | 22.5 | 42.4 | 42.3 |
+| a year | `java.time` | 48.5 | 49.5 | 61.5 | 61.6 |
+| a year | plain loop | 22.5 | 22.8 | 29.6 | 29.5 |
+| a year | vechrono | 0.90 | 1.84 | 1.54 | 3.32 |
+| four years | `java.time` | 46.4 | 49.2 | 60.3 | 62.9 |
+| four years | plain loop | 23.2 | 22.6 | 40.3 | 37.9 |
+| four years | vechrono | 1.31 | 4.85 | 2.29 | 8.38 |
+| ten years | `java.time` | 48.9 | 49.2 | 63.0 | 63.1 |
+| ten years | plain loop | 23.0 | 22.5 | 42.1 | 42.1 |
 | ten years | vechrono | 27.0 | 24.7 | 49.2 | 41.3 |
-| two centuries | `java.time` | 39.4 | 42.7 | 73.5 | 73.9 |
-| two centuries | plain loop | 22.5 | 23.0 | 46.2 | 47.7 |
-| two centuries | vechrono | 27.4 | 25.1 | 50.8 | 51.3 |
+| two centuries | `java.time` | 38.6 | 42.6 | 64.2 | 73.8 |
+| two centuries | plain loop | 21.9 | 23.0 | 48.2 | 47.5 |
+| two centuries | vechrono | 24.8 | 25.0 | 52.7 | 51.5 |
 
 A range with more than 8 changes of the offset is done a value at a time by `atZone`, and there a
 plain loop is about as fast or faster.
@@ -131,8 +140,8 @@ table, as the two centuries do.
 
 | the values span | form | EPYC 9V74, 512 bits | EPYC 9V74, 128 bits | EPYC 7763, 256 bits | EPYC 7763, 128 bits |
 | :--- | :--- | ---: | ---: | ---: | ---: |
-| any | `java.time` | 4.83 | 4.85 | 6.30 | 6.08 |
-| any | plain loop | 2.12 | 2.37 | 2.35 | 2.59 |
-| any | vechrono | 0.75 | 2.30 | 2.47 | 5.38 |
+| any | `java.time` | 5.00 | 4.84 | 6.11 | 6.07 |
+| any | plain loop | 2.31 | 2.37 | 2.59 | 2.59 |
+| any | vechrono | 0.74 | 2.30 | 2.57 | 5.38 |
 
 At 128 bits on the EPYC 7763 the plain loop is twice as fast as the library.
