@@ -121,7 +121,7 @@ final class ZoneInstants {
   private void toOffsets(long[] second, long[] toOffset, int rows, Rows.Workspace w) {
     w.start(second, null, null, toOffset, null, rows);
     for (boolean more = true; more; more = w.again()) {
-      offsets(w.words[0], steps, w.words[3], w.end);
+      Loops.offsets(w.words[0], steps, w.words[3], w.end);
     }
   }
 
@@ -170,7 +170,7 @@ final class ZoneInstants {
       long[] toNano, int rows, Rows.Workspace w) {
     w.start(second, nano, null, toSecond, toNano, rows);
     for (boolean more = true; more; more = w.again()) {
-      instants(w.words[0], w.words[1], by, w.words[3], w.words[4], w.end);
+      Loops.instants(w.words[0], w.words[1], by, w.words[3], w.words[4], w.end);
     }
   }
 
@@ -248,25 +248,38 @@ final class ZoneInstants {
     }
   }
 
-  // The loops over whole vectors, as in InstantVector. They are for one rule, since C2 stops
-  // inlining in a loop that chooses the rule for each vector.
+  /**
+   * The loops over whole vectors, as in {@link InstantVector}. They are for one rule, since C2
+   * stops inlining in a loop that chooses the rule for each vector.
+   *
+   * <p>C2 is to compile each of them alone. If it takes one into a caller, the loops and the calls
+   * before it use up what one compile may inline, and where that ends inside the loop, the steps
+   * stay a call whose vectors are objects. Which methods C2 takes in depends on what it compiled
+   * first, so that was so in some JVM starts only. Java has no way to forbid it, but C2 takes no
+   * method of a {@code Throwable} into one of another class. Nothing makes or throws this one.
+   */
+  @SuppressWarnings("serial")
+  private static final class Loops extends Throwable {
 
-  private static void offsets(long[] second, LocalSteps steps, long[] toOffset, int end) {
-    for (int i = 0; i < end; i += Rows.LANES) {
-      LongVector offset =
-          ToInstant.offset(LongVector.fromArray(Rows.SPECIES, second, i), steps);
-      offset.intoArray(toOffset, i);
+    private Loops() {}
+
+    static void offsets(long[] second, LocalSteps steps, long[] toOffset, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        LongVector offset =
+            ToInstant.offset(LongVector.fromArray(Rows.SPECIES, second, i), steps);
+        offset.intoArray(toOffset, i);
+      }
     }
-  }
 
-  private static void instants(long[] second, long[] nano, LocalSteps steps,
-      long[] toSecond, long[] toNano, int end) {
-    for (int i = 0; i < end; i += Rows.LANES) {
-      LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
-      LongVector instant =
-          ToInstant.earlier(LongVector.fromArray(Rows.SPECIES, second, i), steps);
-      instant.intoArray(toSecond, i);
-      n.intoArray(toNano, i);
+    static void instants(long[] second, long[] nano, LocalSteps steps, long[] toSecond,
+        long[] toNano, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
+        LongVector instant =
+            ToInstant.earlier(LongVector.fromArray(Rows.SPECIES, second, i), steps);
+        instant.intoArray(toSecond, i);
+        n.intoArray(toNano, i);
+      }
     }
   }
 }
