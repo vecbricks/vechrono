@@ -364,14 +364,7 @@ final class Sweep {
     for (int count : COUNTS) {
       LocalSteps steps = ZoneFixtures.localSteps(
           data, shape, rule, least(data, shape, count, lo, hi, r), hi + HOURS, count);
-      Body form = (x, i, live) -> switch (shape) {
-        case SECONDS -> live == null
-            ? VChrono.toInstant(x, steps) : VChrono.toInstant(x, steps, live);
-        case MICROS -> live == null
-            ? VChrono.toInstantMicros(x, steps) : VChrono.toInstantMicros(x, steps, live);
-        case NANOS -> live == null
-            ? VChrono.toInstantNanos(x, steps) : VChrono.toInstantNanos(x, steps, live);
-      };
+      Body form = (x, i, live) -> ZoneFixtures.toInstant(x, steps, live);
       Body second = rule != Resolve.GAP_END ? null : (x, i, live) -> {
         VectorMask<Long> gap = VChrono.insideGap(x, steps);
         return LongVector.fromArray(species, in.second(), i)

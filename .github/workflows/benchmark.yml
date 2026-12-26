@@ -24,6 +24,10 @@ on:
       jvm-args:
         description: 'JVM options for the benchmark JVMs, e.g. "-XX:MaxVectorSize=16"'
         default: ''
+      inline:
+        description: 'Inline the library whatever C2 thinks; off for JavaTimeBenchmark'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -36,9 +40,10 @@ jobs:
       # -foe true: a benchmark that throws fails the run. By default JMH leaves its row out and
       # exits 0.
       JMH_OPTIONS: -f 2 -wi 3 -w 2s -i 5 -r 2s -prof gc -foe true
-      # The body inlined, as Varka emits it. What C2 does with no such option is the question of
-      # bench/alloc-check.py, which CI runs.
-      INLINE: -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+      # The body inlined, as Varka emits it. A program that calls the library has no such option, so
+      # a row that stands for one is run without it. bench/alloc-check.py, which CI runs, has none.
+      INLINE: >-
+        ${{ inputs.inline && '-XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check the CPU
@@ -61,7 +66,8 @@ jobs:
           JVM_ARGS: ${{ inputs.jvm-args }}
         run: |
           set -o pipefail
-          args="$BENCHMARKS $JMH_OPTIONS -jvmArgsAppend \"${JVM_ARGS:+$JVM_ARGS }$INLINE\""
+          append="${JVM_ARGS:+$JVM_ARGS }$INLINE"
+          args="$BENCHMARKS $JMH_OPTIONS${append:+ -jvmArgsAppend \"$append\"}"
           bench/record.py header "--jmh=$args" "--jvm-args=$JVM_ARGS" | tee bench-results.txt
           mvn -B --no-transfer-progress -q -Pjmh test-compile exec:exec "-Djmh.args=$args" \
             | tee -a bench-results.txt

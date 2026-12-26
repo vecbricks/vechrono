@@ -53,20 +53,33 @@ final class Rows {
     /** Buffers of one vector: three words in, two out. */
     private final long[][] buffers = new long[5][LANES];
 
+    /** How the call finds the offsets of a zone, if it needs any. */
+    final ZoneOffsets offsets = new ZoneOffsets();
+
+    /** How it finds the instants of local times. */
+    final ZoneInstants instants = new ZoneInstants();
+
     /** The arrays of a call, and what its loop is to run over: they, up to a row, or buffers. */
-    private final long[][] arrays = new long[5][];
+    final long[][] arrays = new long[5][];
     final long[][] words = new long[5][];
     int end;
+    private int length;
 
-    /** A loop of whole vectors over two or three words in, {@code c} or null, and two out. */
+    /** A loop of whole vectors over one to three words in and one or two out, the rest null. */
     void start(long[] a, long[] b, long[] c, long[] first, long[] second) {
+      start(a, b, c, first, second, a.length);
+    }
+
+    /** As the other, over the first {@code rows} rows of arrays that may be longer. */
+    void start(long[] a, long[] b, long[] c, long[] first, long[] second, int rows) {
+      length = rows;
       arrays[0] = a;
       arrays[1] = b;
       arrays[2] = c;
       arrays[3] = first;
       arrays[4] = second;
       System.arraycopy(arrays, 0, words, 0, 5);
-      end = SPECIES.loopBound(a.length);
+      end = SPECIES.loopBound(rows);
     }
 
     /**
@@ -78,7 +91,6 @@ final class Rows {
      * body of a {@code do}, so the callers ask at the head of a {@code for}.
      */
     boolean again() {
-      int length = arrays[0].length;
       int from = SPECIES.loopBound(length);
       boolean first = words[0] != buffers[0];
       if (first && from < length) {
@@ -94,7 +106,9 @@ final class Rows {
       }
       if (!first) {
         System.arraycopy(buffers[3], 0, arrays[3], from, length - from);
-        System.arraycopy(buffers[4], 0, arrays[4], from, length - from);
+        if (arrays[4] != null) {
+          System.arraycopy(buffers[4], 0, arrays[4], from, length - from);
+        }
       }
       // The thread is not to keep the arrays of a caller alive.
       Arrays.fill(arrays, null);

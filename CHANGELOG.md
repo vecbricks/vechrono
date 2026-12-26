@@ -23,16 +23,24 @@ lane's value is unspecified, and nothing is checked or thrown.
 - `VChrono.toLocal`, the local time of each instant of a vector, and `ZoneSteps`, the few numbers it
   needs for a range of instants. `toLocalMicros` is the same for microseconds.
 - `VChrono.toInstant`, the instant of each local time of a vector, and `LocalSteps`, the numbers it
-  needs. `VChrono.insideGap` is the lanes whose local time is in a gap.
+  needs. `VChrono.toInstantGapEnd` is the same for the rule `GAP_END`, and `VChrono.insideGap` is
+  the lanes whose local time is in a gap.
 - `VChrono.toInstantKept`, the same with the offset each value had, which wins in an overlap.
 - `ZoneTable`, the offsets of a zone from 1900 to 2100, and `VChrono.toLocal` over it, for a batch
   that holds more changes than `ZoneSteps` does.
 - `VChrono.plusNanos` and `plusNanosNano`, the two words of a value plus a delta, and their forms in
   microseconds.
-- `LocalDateTimeVector`, an array of local times with `ofEpochSecond`, `toEpochSecond` and
-  `getNano` of `LocalDateTime`.
+- `LocalDateTimeVector`, an array of local times with `ofEpochSecond`, `ofInstant`,
+  `toEpochSecond` and `getNano` of `LocalDateTime`.
 - `InstantVector`, an array of instants with `ofEpochSecond`, `plusSeconds`, `plusNanos` and the
   getters of `Instant`, its exceptions, and a bitmap of the rows that are valid.
+- `ZonedDateTimeVector`, an array of date-times in one zone with the getters of `ZonedDateTime`,
+  `toInstant` and `toLocalDateTime`. `InstantVector.atZone` and `LocalDateTimeVector.atZone`
+  make one.
+- `ZonedDateTimeVector.ofLocal`, local times in a zone, where a row in an overlap takes the offset
+  it prefers.
+- `ZonedDateTimeVector.withEarlierOffsetAtOverlap` and `withLaterOffsetAtOverlap`, which give each
+  date-time in an overlap the earlier or the later of its two offsets.
 - `VChrono.splitNanos` and `splitNanosNano`, the seconds and the nanosecond of a count of
   nanoseconds.
 - The same for values of one long of nanoseconds: the conversions of `VChrono` whose names end in

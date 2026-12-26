@@ -9,6 +9,7 @@
 package io.github.vecbricks.vechrono;
 
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.temporal.ChronoField;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
@@ -20,8 +21,11 @@ import jdk.incubator.vector.LongVector;
  * {@code Instant} method of its name does.
  *
  * <p>Each method has a form that makes its result and one that writes it into its last argument,
- * which must have as many rows and may be the receiver. After warm-up the second allocates nothing,
- * but for the bitmap that a result without one needs once.
+ * which must have as many rows and may be the receiver: another length throws {@code
+ * IllegalArgumentException}. Where one array holds two different words of a call, the result is
+ * unspecified. After warm-up this form allocates nothing, but for the bitmap that a result without
+ * one needs once, what a call in another zone than the last looks up, and what {@code ZoneRules}
+ * makes for a zone that {@link ZoneData#served} says is not served.
  *
  * <p>A bitmap has a bit a row, the lowest bit of the first {@code long} first; null means that
  * every row is valid. A row of a result is valid where it is in each input. The words of a row that
@@ -29,12 +33,13 @@ import jdk.incubator.vector.LongVector;
  *
  * <p>A call throws what the {@code Instant} method throws for the first valid row it throws for:
  * {@code DateTimeException} past {@code Instant.MIN} or {@code Instant.MAX}, and {@code
- * ArithmeticException} where a long overflows. The arrays of the result are then as they were.
+ * ArithmeticException} where a long overflows. The arrays of the result are then unspecified.
  *
  * <p>An object is as safe to share between threads as its arrays are.
  */
 public final class InstantVector {
 
+  private static final long NANOS_PER_SECOND = 1_000_000_000;
   private static final long MIN_SECOND = Instant.MIN.getEpochSecond();
   private static final long MAX_SECOND = Instant.MAX.getEpochSecond();
 
@@ -53,7 +58,7 @@ public final class InstantVector {
     this.valid = valid;
   }
 
-  private InstantVector(int length) {
+  InstantVector(int length) {
     this(new long[length], new long[length], null);
   }
 
@@ -156,6 +161,11 @@ public final class InstantVector {
     return Rows.copy(nano, result);
   }
 
+  /** Makes the valid rows those of {@code from}. */
+  void setValid(long[] from) {
+    valid = Rows.and(from, null, valid, length());
+  }
+
   /** The array of the seconds itself, not a copy. */
   public long[] secondArray() {
     return second;
@@ -230,8 +240,8 @@ public final class InstantVector {
   /** As {@link #plusNanos(long)}, into {@code result}. */
   public InstantVector plusNanos(long nanosToAdd, InstantVector result) {
     Rows.requireLength("result", result.length(), length());
-    long seconds = Math.floorDiv(nanosToAdd, 1_000_000_000L);
-    long nanos = Math.floorMod(nanosToAdd, 1_000_000_000L);
+    long seconds = Math.floorDiv(nanosToAdd, NANOS_PER_SECOND);
+    long nanos = Math.floorMod(nanosToAdd, NANOS_PER_SECOND);
     if (leaves(seconds, nanos)) {
       check(null, i -> nanosToAdd + " ns", i -> instant(i).plusNanos(nanosToAdd));
     }
@@ -289,6 +299,19 @@ public final class InstantVector {
   }
 
   // ---------------------------------------------------------------------------------------------
+  // In a zone
+
+  /** {@code Instant.atZone(zone)} of each row. */
+  public ZonedDateTimeVector atZone(ZoneId zone) {
+    return atZone(zone, new ZonedDateTimeVector(length()));
+  }
+
+  /** As {@link #atZone(ZoneId)}, into {@code result}, which takes the zone too. */
+  public ZonedDateTimeVector atZone(ZoneId zone, ZonedDateTimeVector result) {
+    return result.set(this, zone, zone.getRules());
+  }
+
+  // ---------------------------------------------------------------------------------------------
   // The loops over whole vectors, up to the row end. Each reads its rows before it writes them.
 
   private static void add(long[] second, long[] nano, long deltaSecond, long deltaNano,
@@ -318,13 +341,17 @@ public final class InstantVector {
 
   private static void addNanos(long[] second, long[] nano, long[] delta,
       long[] toSecond, long[] toNano, int end) {
+    // Not by VChrono.plusNanos and plusNanosNano, which each work out the carry. With both of them
+    // and the split, C2 reaches its limit on the size of a graph and puts vectors on the heap.
     for (int i = 0; i < end; i += Rows.LANES) {
-      LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
       LongVector nanos = LongVector.fromArray(Rows.SPECIES, delta, i);
       LongVector d = VChrono.splitNanos(nanos);
-      LongVector dn = VChrono.splitNanosNano(nanos, d);
-      LongVector sum = VChrono.plusNanos(LongVector.fromArray(Rows.SPECIES, second, i), n, d, dn);
-      LongVector sumNano = VChrono.plusNanosNano(n, dn);
+      LongVector over = PlusNanos.overUnit(LongVector.fromArray(Rows.SPECIES, nano, i),
+          VChrono.splitNanosNano(nanos, d), NANOS_PER_SECOND);
+      LongVector borrow = PlusNanos.borrow(over);
+      LongVector sum =
+          PlusNanos.first(LongVector.fromArray(Rows.SPECIES, second, i), d, borrow);
+      LongVector sumNano = over.add(borrow.and(NANOS_PER_SECOND));
       sum.intoArray(toSecond, i);
       sumNano.intoArray(toNano, i);
     }

@@ -27,8 +27,13 @@ final class PlusNanos {
   /** The first word of the sum. */
   static LongVector first(
       LongVector first, LongVector second, LongVector delta, LongVector deltaSecond, long unit) {
+    return first(first, delta, borrow(overUnit(second, deltaSecond, unit)));
+  }
+
+  /** The first word of the sum, from what {@link #borrow} gives. */
+  static LongVector first(LongVector first, LongVector delta, LongVector borrow) {
     LongVector sum = first.add(delta);
-    return NO_CARRY ? sum : sum.add(1).add(borrow(overUnit(second, deltaSecond, unit)));
+    return NO_CARRY ? sum : sum.add(1).add(borrow);
   }
 
   /** The second word of the sum. */
@@ -37,12 +42,13 @@ final class PlusNanos {
     return over.add(borrow(over).and(unit));
   }
 
-  private static LongVector overUnit(LongVector second, LongVector deltaSecond, long unit) {
+  /** The sum of the second words, less one unit. */
+  static LongVector overUnit(LongVector second, LongVector deltaSecond, long unit) {
     return second.add(deltaSecond).sub(unit);
   }
 
   /** -1 where the sum is below a unit, which it does not carry, and 0 where it is not. */
-  private static LongVector borrow(LongVector over) {
+  static LongVector borrow(LongVector over) {
     return (CARRY_ABOVE_UNIT ? over.sub(1) : over).lanewise(VectorOperators.ASHR, 63);
   }
 }

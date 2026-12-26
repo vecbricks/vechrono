@@ -2,10 +2,25 @@
 # <class>.<method> <PIT's name for the change> | <the source line>, once for each such change.
 
 # A form reads the numbers of its own count of steps and no others.
-LocalSteps.make VoidMethodCall | Arrays.fill(args, Long.MAX_VALUE);
+LocalSteps.args VoidMethodCall | Arrays.fill(args, greatest + 1);
+LocalSteps.args Math | Arrays.fill(args, greatest + 1);
+
+# Only GAP_END and KEPT read a second threshold.
+LocalSteps.args Math | width == 2 ? greatest + 1 : scaled(filled[from + 1], greatest, unit);
+
+# To take 2^63 from a long and to add it give the same bits.
+LocalSteps.set Math | this.h0 = hi0 - Long.MIN_VALUE;
 
 # An even i is never past the steps, so i == 2 * steps decides nothing.
 ZoneSteps.args ConditionalsBoundary | boolean none = i % 2 == 1 && (i > 2 * steps || args[i] == Long.MAX_VALUE);
+
+# A second lookup of the same rules finds the same entry.
+ZoneOffsets.zone NegateConditionals | if (rules == null || of != rules && !of.equals(rules) && !ZONE_KEPT) {
+
+# The fence orders the writes for a second thread that gets the object by a race, which no test can
+# make happen.
+ZoneSteps.<init> VoidMethodCall | VarHandle.storeStoreFence();
+LocalSteps.<init> VoidMethodCall | VarHandle.storeStoreFence();
 
 # At a range of one instant the arm with masks runs in place of the other, with the same answers.
 ZoneSteps.noMaskExact ConditionalsBoundary | return greatest >= least && greatest - least >= 0;
@@ -19,11 +34,20 @@ ZoneTable.<init> Math | this.lastBucket = (int) ((limit - 1 - origin) >>> bucket
 # A range of one instant: the two ranks are equal, and their difference is 0.
 ZoneData.changesBetween ConditionalsBoundary | return greatest <= least
 
+# Two changes exactly as far apart as the longest gap: by steps and by rows the answer is the same.
+ZoneInstants.chooseAtOverlap ConditionalsBoundary | && (zone.check().closestWindowsSeconds() >= LONGEST_GAP || CLOSE_BY_STEPS);
+
+# Outside a gap or an overlap the two offsets are equal, so it does not matter which one is taken.
+ZoneInstants.rows ConditionalsBoundary | boolean later = preferred != null && after < before && preferred[i] == after;
+
 # Only a planted fault runs what is changed.
+ZonedDateTimeVector.finish NegateConditionals | zone = ZONE_KEPT && zone != null ? zone : of;
+LocalDateTimeVector.toEpochSecond InvertNegs | long seconds = OFFSET_ADDED ? -offset.getTotalSeconds() : offset.getTotalSeconds();
 ZoneData.changeOffsets ConditionalsBoundary | int wrong = OFFSETS_START_AFTER && offsets.length > 1 ? 1 : 0;
 ZoneData.changeOffsets NegateConditionals | int wrong = OFFSETS_START_AFTER && offsets.length > 1 ? 1 : 0;
 ZoneData.changesBetween Math | ? 0 : rank(greatest) - rank(CHANGES_COUNTS_LEAST ? least - 1 : least);
 ZoneData.toLocalArgs Math | sink = new long[steps + 1];
+ZoneSteps.set InvertNegs | this.d0 = DELTA_SIGN ? -args[2] : args[2];
 
 # No LocalDateTime is outside a long of seconds, and java.time throws first where the cycle's last
 # year is past its own: the line is there for a java.time that does neither.
@@ -46,15 +70,42 @@ ZoneData.build Math | for (int r = 0; r + 1 < size + (block == 0 ? 0 : 1); r++) 
 # the year before it, and that one is refused.
 ZoneData.cycleFailure ConditionalsBoundary | boolean inCycle = at[i] >= start && at[i] < start + CYCLE_SECONDS;
 
-# The comparisons of the build with java.time overlap, so that with one of them left out the others
-# still refuse what was tried. No rules were found that need one of these, which is no proof that
-# there are none.
-ZoneData.instantFailure ConditionalsBoundary | for (long second = point - 1; second <= point && !SKIP_C4; second++) {
-ZoneData.localFailure ConditionalsBoundary | for (long second = point - 1; second <= point; second++) {
+# The starts of the years then take the places of the last 400 changes, and 1970 the empty ones.
+# With one rule a year the offset is one and the same after the stored changes, and nothing is lost.
+# With more, the changes of the first 200 years at least are left. What java.time reads near a
+# change depends on the calendar of its year and of the two beside it, and any 200 years hold every
+# such three. So the first change that differs is among those left. If no change differs, no year's
+# start does, nor 1970: java.time and the entry part at a year's start only where a change is on the
+# wrong side of it, and then they differ at that change or one second before it.
 ZoneData.points Math | points[changes + y] = startOf(firstYear + 1 + y);
-ZoneData.points Math | points[changes + y] = startOf(firstYear + 1 + y);
-ZoneData.points Math | points[changes + y] = startOf(firstYear + 1 + y);
-ZoneData.localPoints Math | points[2 * changes + y] =
-ZoneData.localPoints Math | points[2 * changes + y] =
-ZoneData.localPoints Math | points[2 * changes + y] =
-ZoneData.localPoints Math | int next = 2 * changes + years;
+
+# These decide only whether the exact check of each row runs. Changed so, it runs more often and
+# refuses the same rows.
+LocalDateTimeVector.within ConditionalsBoundary | return !ENDS_UNCHECKED
+LocalDateTimeVector.within ConditionalsBoundary | return !ENDS_UNCHECKED
+LocalDateTimeVector.within BooleanTrueReturnVals | return !ENDS_UNCHECKED
+LocalDateTimeVector.nearAnEnd BooleanTrueReturnVals | return within(w, MOST_OFFSET);
+LocalDateTimeVector.offsetOutside ConditionalsBoundary | return w.least < -MOST_OFFSET || w.greatest > MOST_OFFSET;
+LocalDateTimeVector.offsetOutside ConditionalsBoundary | return w.least < -MOST_OFFSET || w.greatest > MOST_OFFSET;
+LocalDateTimeVector.offsetOutside InvertNegs | return w.least < -MOST_OFFSET || w.greatest > MOST_OFFSET;
+LocalDateTimeVector.offsetOutside BooleanTrueReturnVals | return w.least < -MOST_OFFSET || w.greatest > MOST_OFFSET;
+LocalDateTimeVector.refuses ConditionalsBoundary | return near || w.least < 0 || w.greatest > 999_999_999;
+LocalDateTimeVector.refuses ConditionalsBoundary | return near || w.least < 0 || w.greatest > 999_999_999;
+LocalDateTimeVector.refuses BooleanTrueReturnVals | return near || w.least < 0 || w.greatest > 999_999_999;
+InstantVector.leaves ConditionalsBoundary | return deltaSecond < MIN_SECOND - w.least || deltaSecond > MAX_SECOND - w.greatest - carry;
+InstantVector.leaves ConditionalsBoundary | return deltaSecond < MIN_SECOND - w.least || deltaSecond > MAX_SECOND - w.greatest - carry;
+InstantVector.leaves BooleanTrueReturnVals | return deltaSecond < MIN_SECOND - w.least || deltaSecond > MAX_SECOND - w.greatest - carry;
+InstantVector.nearAnEnd ConditionalsBoundary | return w.least < MIN_SECOND + MOST_SECONDS_OF_NANOS
+InstantVector.nearAnEnd ConditionalsBoundary | return w.least < MIN_SECOND + MOST_SECONDS_OF_NANOS
+InstantVector.nearAnEnd BooleanTrueReturnVals | return w.least < MIN_SECOND + MOST_SECONDS_OF_NANOS
+InstantVector.plusSeconds ConditionalsBoundary | if (w.least < least || w.greatest > greatest) {
+InstantVector.plusSeconds ConditionalsBoundary | if (w.least < least || w.greatest > greatest) {
+InstantVector.wrap ConditionalsBoundary | boolean outside = w.least < MIN_SECOND || w.greatest > MAX_SECOND;
+InstantVector.wrap ConditionalsBoundary | boolean outside = w.least < MIN_SECOND || w.greatest > MAX_SECOND;
+InstantVector.wrap ConditionalsBoundary | if (outside || w.least < 0 || w.greatest > 999_999_999) {
+InstantVector.wrap ConditionalsBoundary | if (outside || w.least < 0 || w.greatest > 999_999_999) {
+
+# The last run of a loop, over the rows after the last whole vector. With no such rows it copies
+# nothing and takes one vector more; and the third buffer it fills is one that the loop writes.
+Rows.again ConditionalsBoundary | if (first && from < length) {
+Rows.again ConditionalsBoundary | for (int i = 0; i < 3; i++) {

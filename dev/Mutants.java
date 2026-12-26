@@ -51,9 +51,9 @@ import org.w3c.dom.Element;
  * no failed test speaks for is a candidate too, and here only a failed test counts: a change whose
  * tests ran out of time is listed as one, and a JVM that ended in any other way fails the run.
  *
- * <p>The arguments are PIT's report or {@code --vector}, the file of reasons, the number of JVMs at
- * a time, and the options of each JVM. The exit status is 1 if a survivor has no reason, or if a
- * reason for one of the changed classes has no survivor.
+ * <p>The arguments are PIT's report or {@code --vector=<class>,...}, the file of reasons, the
+ * number of JVMs at a time, and the options of each JVM. The exit status is 1 if a survivor has no
+ * reason, or if a reason for one of the changed classes has no survivor.
  */
 final class Mutants {
 
@@ -68,8 +68,7 @@ final class Mutants {
 
   private static final Path SOURCES = Path.of("src/main/java/io/github/vecbricks/vechrono");
 
-  private static final List<String> VECTOR =
-      List.of("PlusNanos", "TableLookup", "ToInstant", "ToLocal", "VChrono");
+  private static final String VECTOR = "--vector=";
 
   /** What a token of the vector code is changed to: a regular expression, and each new text. */
   private record Token(String pattern, String... to) {}
@@ -84,18 +83,19 @@ final class Mutants {
       new Token("\\w+\\.blend\\((\\w+), live\\)", "$1"),
       // The numbers of the steps.
       new Token("\\bs\\.lo(\\d)", "s.hi$1"), new Token("\\bs\\.hi(\\d)", "s.lo$1"),
-      new Token("\\bs\\.(at|after|d|lo|hi)0", "s.$11"),
-      new Token("\\bs\\.(at|after|d|lo|hi)1", "s.$12"),
-      new Token("\\bs\\.(at|after|d|lo|hi)2", "s.$13"),
-      new Token("\\bs\\.(at|after|d|lo|hi)3", "s.$14"),
-      new Token("\\bs\\.(at|after|d|lo|hi)4", "s.$15"),
-      new Token("\\bs\\.(at|after|d|lo|hi)5", "s.$16"),
-      new Token("\\bs\\.(at|after|d|lo|hi)6", "s.$17"),
-      new Token("\\bs\\.(at|after|d|lo|hi)7", "s.$16"),
+      new Token("\\bs\\.(at|after|d|h|lo|hi)0", "s.$11"),
+      new Token("\\bs\\.(at|after|d|h|lo|hi)1", "s.$12"),
+      new Token("\\bs\\.(at|after|d|h|lo|hi)2", "s.$13"),
+      new Token("\\bs\\.(at|after|d|h|lo|hi)3", "s.$14"),
+      new Token("\\bs\\.(at|after|d|h|lo|hi)4", "s.$15"),
+      new Token("\\bs\\.(at|after|d|h|lo|hi)5", "s.$16"),
+      new Token("\\bs\\.(at|after|d|h|lo|hi)6", "s.$17"),
+      new Token("\\bs\\.(at|after|d|h|lo|hi)7", "s.$16"),
       // Which arm, and how many steps.
       new Token("count\\(\\) > 0", "count() > 2", "count() >= 0"),
       new Token("count\\(\\) == 8", "count() != 8", "count() > 0"),
-      new Token("length\\(\\) == 2", "length() != 2"), new Token("\\bX86 &&", "!X86 &&"),
+      new Token("length\\(\\) == 2", "length() != 2"),
+      new Token("\\b(ToLocal\\.)?X86 &&", "!$1X86 &&"),
       new Token("&& s\\.noMaskExact\\(\\)", ""),
       // Numbers.
       new Token("\\bat - 1\\b", "at", "at - 2"), new Token("\\.add\\(1\\)", ".add(2)"),
@@ -105,8 +105,15 @@ final class Mutants {
       new Token("words, 0,", "words, 1,"), new Token("words, 1,", "words, 0,"),
       new Token("offsetShift", "offsetShift + 1"), new Token("bucketShift", "bucketShift + 1"),
       new Token("< (ints\\.length\\(\\)|lanes)\\)", "< $1 - 1)"),
-      new Token("NANOS_PER_SECOND\\)", "NANOS_PER_MICRO)"),
-      new Token("NANOS_PER_MICRO\\)", "NANOS_PER_SECOND)"),
+      new Token("NANOS_PER_SECOND\\)", "NANOS_PER_SECOND / 1000)"),
+      new Token("NANOS_PER_MICRO\\)", "NANOS_PER_MICRO * 1000)"),
+      // The estimate of SplitNanos: its shifts, its mask and its divisor.
+      new Token("ASHR, 9\\)", "ASHR, 8)", "ASHR, 10)"),
+      new Token("ASHR, 28\\)", "ASHR, 27)", "ASHR, 29)"),
+      new Token("1L << 28", "1L << 27", "1L << 29"),
+      new Token("\\.mul\\(0x1p28\\)", ".mul(0x1p27)"),
+      new Token("/ 1_953_125", "/ 1_953_124", "/ 1_953_126"),
+      new Token("\\.add\\(SHIFT\\)", ".sub(SHIFT)"),
       new Token("Unit\\.SECONDS", "Unit.MICROS"), new Token("Unit\\.MICROS", "Unit.SECONDS"),
       new Token("Unit\\.NANOS", "Unit.SECONDS"));
 
@@ -138,8 +145,12 @@ final class Mutants {
     }
     var candidates = new ArrayList<Mutant>();
     var files = new HashSet<String>();
-    int all = args[0].equals("--vector") ? tokens(candidates, files)
+    int all = args[0].startsWith(VECTOR)
+        ? tokens(args[0].substring(VECTOR.length()).split(","), candidates, files)
         : survivorsOfPit(Path.of(args[0]), candidates, files);
+    if (all == 0) {
+      throw new IllegalStateException("nothing to change in " + args[0]);
+    }
     var survivors = new ArrayList<Mutant>();
     try (var pool = Executors.newFixedThreadPool(Integer.parseInt(args[2]))) {
       var runs = pool.invokeAll(candidates.stream()
@@ -175,8 +186,9 @@ final class Mutants {
   }
 
   /** Adds a compiled class for each token that can be changed, and returns how many. */
-  private static int tokens(List<Mutant> candidates, Set<String> files) throws IOException {
-    for (String file : VECTOR) {
+  private static int tokens(String[] classes, List<Mutant> candidates, Set<String> files)
+      throws IOException {
+    for (String file : classes) {
       files.add(file);
       String text = Files.readString(SOURCES.resolve(file + ".java"));
       var code = new StringBuilder(text);
@@ -203,7 +215,9 @@ final class Mutants {
       throws IOException {
     Path dir = Files.createDirectories(Path.of("target/mutants/vector/" + n));
     Path source = dir.resolve(file + ".java");
-    Files.writeString(source, text.substring(0, at) + is + text.substring(at + was.length()));
+    // The new operator may be one that the file does not import by its name.
+    Files.writeString(source, (text.substring(0, at) + is + text.substring(at + was.length()))
+        .replaceAll("(import static jdk.incubator.vector.VectorOperators)\\.\\w+;", "$1.*;"));
     int status = ToolProvider.getSystemJavaCompiler().run(null, OutputStream.nullOutputStream(),
         OutputStream.nullOutputStream(), "--add-modules", "jdk.incubator.vector", "-cp",
         CLASSES.toString(), "-d", dir.toString(), source.toString());
@@ -338,7 +352,8 @@ final class Mutants {
   private static void tests() {
     var request = LauncherDiscoveryRequestBuilder.request()
         .selectors(selectClasspathRoots(Set.of(TESTS)))
-        .filters(ClassNameFilter.includeClassNamePatterns(".*Test"), TagFilter.excludeTags("fault"))
+        .filters(ClassNameFilter.includeClassNamePatterns(".*Test"),
+            TagFilter.excludeTags("fault", "alone"))
         .build();
     var passed = new int[1];
     LauncherFactory.create().execute(request, new TestExecutionListener() {

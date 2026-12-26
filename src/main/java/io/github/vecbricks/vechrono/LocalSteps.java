@@ -9,6 +9,7 @@
 package io.github.vecbricks.vechrono;
 
 import io.github.vecbricks.vechrono.ZoneSteps.Unit;
+import java.lang.invoke.VarHandle;
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -25,25 +26,55 @@ public final class LocalSteps {
   /** The numbers held for a step: where its window ends and starts, and the offset after it. */
   private static final int WIDTH = 3;
 
-  private final Resolve rule;
-  private final Unit unit;
-  private final int count;
-  private final long least;
-  private final long greatest;
+  /** The longs that a fill needs: the numbers held, and those of the widest rule. */
+  static final int NUMBERS = 1 + WIDTH * ZoneSteps.MOST;
+  static final int WIDEST = 1 + 4 * ZoneSteps.MOST;
+
+  private Resolve rule;
+  private Unit unit;
+  private int count;
+  private long least;
+  private long greatest;
 
   /**
    * Whether the difference of any local time of the range and any threshold is a long. A threshold
    * is in the range or within 36 hours of it, the widest window there can be.
    */
-  final boolean noMaskExact;
+  boolean noMaskExact;
 
-  // Fields and not an array, as in ZoneSteps.
-  final long base;
-  final long hi0, hi1, hi2, hi3, hi4, hi5, hi6, hi7;
-  final long lo0, lo1, lo2, lo3, lo4, lo5, lo6, lo7;
-  final long after0, after1, after2, after3, after4, after5, after6, after7;
+  // Fields and not an array, and not final, as in ZoneSteps.
+  long base;
+  long hi0, hi1, hi2, hi3, hi4, hi5, hi6, hi7;
+  long lo0, lo1, lo2, lo3, lo4, lo5, lo6, lo7;
+  long after0, after1, after2, after3, after4, after5, after6, after7;
+  /** What each step adds to the offset. */
+  long d0, d1, d2, d3, d4, d5, d6, d7;
+  /** What each step adds to the end of the window, which is the least long before the first. */
+  long h0, h1, h2, h3, h4, h5, h6, h7;
+
+  /** Steps to {@link #fill}, for one thread. */
+  LocalSteps() {}
 
   private LocalSteps(
+      Resolve rule, Unit unit, int count, long least, long greatest, long[] args) {
+    set(rule, unit, count, least, greatest, args);
+    // Another thread that sees the object sees its fields, as it would if they were final.
+    VarHandle.storeStoreFence();
+  }
+
+  /**
+   * Makes these the steps of {@link #of(ZoneData, Resolve, long, long, int)} and allocates nothing.
+   *
+   * @param args {@link #NUMBERS} longs, whose contents are lost
+   * @param widest {@link #WIDEST} longs, whose contents are lost
+   */
+  void fill(ZoneData zone, Resolve rule, long least, long greatest, int steps, long[] args,
+      long[] widest) {
+    set(rule, Unit.SECONDS, steps, least, greatest,
+        args(zone, rule, least, greatest, steps, Unit.SECONDS, args, widest));
+  }
+
+  private void set(
       Resolve rule, Unit unit, int count, long least, long greatest, long[] args) {
     this.rule = rule;
     this.unit = unit;
@@ -78,6 +109,22 @@ public final class LocalSteps {
     this.hi7 = args[22];
     this.lo7 = args[23];
     this.after7 = args[24];
+    this.d0 = after0 - base;
+    this.d1 = after1 - after0;
+    this.d2 = after2 - after1;
+    this.d3 = after3 - after2;
+    this.d4 = after4 - after3;
+    this.d5 = after5 - after4;
+    this.d6 = after6 - after5;
+    this.d7 = after7 - after6;
+    this.h0 = hi0 - Long.MIN_VALUE;
+    this.h1 = hi1 - hi0;
+    this.h2 = hi2 - hi1;
+    this.h3 = hi3 - hi2;
+    this.h4 = hi4 - hi3;
+    this.h5 = hi5 - hi4;
+    this.h6 = hi6 - hi5;
+    this.h7 = hi7 - hi6;
   }
 
   /**
@@ -133,6 +180,12 @@ public final class LocalSteps {
 
   private static LocalSteps make(
       ZoneData zone, Resolve rule, long least, long greatest, int steps, Unit unit) {
+    return new LocalSteps(rule, unit, steps, least, greatest, args(zone, rule, least, greatest,
+        steps, unit, new long[NUMBERS], new long[WIDEST]));
+  }
+
+  private static long[] args(ZoneData zone, Resolve rule, long least, long greatest, int steps,
+      Unit unit, long[] args, long[] filled) {
     ZoneSteps.requireServed(zone);
     Objects.requireNonNull(rule, "rule");
     ZoneSteps.requireWritten(steps);
@@ -142,10 +195,8 @@ public final class LocalSteps {
       case GAP_END -> 3;
       case KEPT -> 4;
     };
-    long[] filled = new long[1 + width * steps];
     zone.toInstantArgs(rule, ZoneSteps.second(least, unit), ZoneSteps.second(greatest, unit),
         steps, filled, 0);
-    long[] args = new long[1 + WIDTH * 8];
     // A step that stands for no change has a threshold that no local time of the range reaches.
     Arrays.fill(args, greatest + 1);
     args[0] = filled[0] * unit.perSecond;
@@ -157,7 +208,7 @@ public final class LocalSteps {
           width == 2 ? greatest + 1 : scaled(filled[from + 1], greatest, unit);
       args[to + 2] = (i == 0 ? args[0] : args[to - 1]) + filled[from + width - 1] * unit.perSecond;
     }
-    return new LocalSteps(rule, unit, steps, least, greatest, args);
+    return args;
   }
 
   private static long scaled(long seconds, long greatest, Unit unit) {
@@ -170,6 +221,7 @@ public final class LocalSteps {
     return rule;
   }
 
+  /** The unit of the values these are for. */
   public Unit unit() {
     return unit;
   }

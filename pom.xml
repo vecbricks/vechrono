@@ -241,7 +241,81 @@
           <execution>
             <id>default-test</id>
             <configuration>
-              <excludedGroups>fault</excludedGroups>
+              <excludedGroups>fault,alone</excludedGroups>
+            </configuration>
+          </execution>
+          <!-- The tests of what C2 makes of a call, tagged `alone`: they need a JVM in which no
+               other test has run the same methods with vectors of three widths. ToInstantTest has
+               one of its own, since C2 inlines by what has run before: after steps of another rule
+               its loops of two lanes may allocate. -->
+          <execution>
+            <id>alone</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <excludes combine.children="append">
+                <exclude>**/ToInstantTest.java</exclude>
+                <exclude>**/OfLocalTest.java</exclude>
+                <exclude>**/ZonedCallsTest.java</exclude>
+              </excludes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-toInstant</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/ToInstantTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <!-- OfLocalTest runs the loops of LocalAtZoneTest under a rule more. -->
+          <execution>
+            <id>alone-ofLocal</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/OfLocalTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <!-- The methods that share loops, called in turn: a JVM for each order. -->
+          <execution>
+            <id>alone-atZoneFirst</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/ZonedCallsTest.java</include>
+              </includes>
+              <argLine>
+                ${vechrono.test.argLine} -Dvechrono.test.order=atZone,earlier,later,ofLocal
+              </argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-ofLocalFirst</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/ZonedCallsTest.java</include>
+              </includes>
+              <argLine>
+                ${vechrono.test.argLine} -Dvechrono.test.order=ofLocal,later,earlier,atZone
+              </argLine>
             </configuration>
           </execution>
           <!-- The fault runs (PLAN.md, "Testing"): one forked JVM per planted fault, running only
@@ -617,6 +691,96 @@
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=local.endsUnchecked</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-offsets.nineChanges</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=offsets.nineChanges</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-offsets.tableUncovered</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=offsets.tableUncovered</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-offsets.zoneKept</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=offsets.zoneKept</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-zoned.offsetLost</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zoned.offsetLost</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-zoned.zoneKept</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zoned.zoneKept</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-toInstant.gapOffsetBefore</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=toInstant.gapOffsetBefore</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-instants.nineChanges</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=instants.nineChanges</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-instants.closeBySteps</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=instants.closeBySteps</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-instants.preferredInGap</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=instants.preferredInGap</argLine>
             </configuration>
           </execution>
         </executions>

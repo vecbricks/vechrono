@@ -87,18 +87,22 @@ Two rules hold the levels together:
 ### The base level
 
 For a caller that writes the loop and knows its range. Varka's kernels mirror it. It checks no
-value. Its forms with no mask allocate nothing in the loop, but for those with 8 steps that follow
-two values, at 128 bits; the forms with a mask allocate at 128 bits on x86, where C2 has no mask of
-two lanes.
+value. Its forms with no mask allocate nothing in the loop, with two exceptions, both on x86 with
+vectors of 128 bits: `toInstantGapEnd` and `toInstantKept` with 8 steps follow two values, which is
+more than C2 takes into one loop, and once a loop of 8 steps has run, under any rule, one of theirs
+with fewer steps may allocate too. The forms with a mask also allocate there, since C2 has no mask of two lanes on x86. The lanes
+are right in every case.
 
 - `ZoneData`: one zone's offset changes in seconds, built at run time from the running JVM's
   `ZoneRules`, on the instant line and on the local line. `Zones`: the cache of `ZoneData`.
 - `ZoneSteps` and `LocalSteps`: the scalars of the step form for a range, with 0, 2 or 8 steps,
   in seconds, micros (`ofMicros`) or nanos (`ofNanos`); `LocalSteps` carries the rule
   (`Resolve`) for a gap or an overlap.
-- `VChrono`: the forms over steps or a table, `toLocal`, `toInstant`, `toInstantKept`,
-  `plusNanos`, and their `*Micros` and `*Nanos` arms. Each has an overload whose last argument is a
-  `VectorMask<Long>` of the live lanes.
+- `VChrono`: the forms over steps or a table, `toLocal`, `toInstant`,
+  `toInstantGapEnd`, `toInstantKept`, `plusNanos`, and their `*Micros` and `*Nanos` arms. Each
+  has an overload whose last argument is a `VectorMask<Long>` of the live lanes. Each rule of a gap
+  or an overlap that needs code of its own has a method of its own: a loop that chose the rule would
+  allocate its vectors.
 - `VChrono.splitNanos` and `splitNanosNano`: a count of nanoseconds as seconds and a nanosecond, by
   `floorDiv` and `floorMod`.
 - `ZoneTable`: the table form, in seconds, micros (`ofMicros`) or nanos (`ofNanos`), a bucket of
@@ -119,7 +123,9 @@ seconds, the nanoseconds of the second, and a bitmap of the valid rows. All arra
 `ZoneOffset` or a `long[]` of seconds; one outside 18 hours either way throws `DateTimeException`,
 as `ZoneOffset.ofTotalSeconds` does. A null `preferredOffset` means the earlier offset, as in
 `java.time`. A nanosecond adjustment may be any `long`; a nanosecond of the second may not. Each
-method that takes arrays has an overload with a bitmap of their valid rows after them.
+method that takes arrays has an overload with a bitmap of their valid rows after them, but for
+`ofLocal`, whose valid rows are those of `local`. Its `preferredOffset` is a `long[]` or null, and
+has no `ZoneOffset` overload, since a null would fit both.
 
 **The result.** Each method has two forms. The first creates its result, as `java.time` does, so
 scalar code ports line for line. The second takes the result to write into as its last argument
@@ -132,7 +138,8 @@ and returns it.
 - No method changes its receiver or an argument in another way.
 - `toEpochSecond` with an offset a row returns a `long[]`, so a second array could be the offsets'
   bitmap or the result. It has a form with neither and one with both, whose bitmap may be null.
-- The second form allocates nothing after warm-up. A workspace for each thread holds the numbers of
+- The second form allocates nothing after warm-up, but for a zone that `ZoneData` does not serve,
+  and for a zone other than the last call's, whose entry is looked up. A workspace for each thread holds the numbers of
   the steps, the table's scratch, the last zone with its entry, and a buffer of one vector for each
   word. The rows after the last whole vector go through that buffer, so there is no scalar tail and
   no mask. An object that gets its first bitmap allocates it once and keeps it.
@@ -158,13 +165,25 @@ There is no `wrap` of a `ZonedDateTimeVector`, since an offset must belong to it
 
 **From an instant to a local time,** a method takes the least and the greatest valid value and then
 the first of these that serves it: the steps, for at most 8 changes; the table, where the zone has
-one and it covers the range; `java.time`'s scalar answer a row. **From a local time to an instant**
+one and it covers the range; a scalar answer a row, from the zone's entry, which equals `java.time`. **From a local time to an instant**
 there is no table before a later release: the steps, then the scalar answer. A zone that `ZoneData`
-does not serve always takes the scalar answer. So no call throws where `java.time` does not.
+does not serve always takes the scalar answer, from its `ZoneRules`. So no call throws where `java.time` does not.
 
-**A gap.** `atZone` and `ofLocal` find the instant first. The offset is the one in force at that
-instant, and the local time is the instant plus the offset. So a local time in a gap moves later by
-the length of the gap, as in `java.time`, and is not the one that was given.
+**The preferred offset.** `ofLocal` does not use `toInstantKept`, which follows two values and so
+allocates at 128 bits on x86. It takes the instants of the earlier and of the later offset in a loop
+each, a block of rows at a time, and then chooses for each row.
+
+**A gap.** `atZone` and `ofLocal` take the instant with the offset before the gap, and the result has
+the offset after it. So a local time in a gap moves later by the length of the gap, as in
+`java.time`, and is not the one that was given. The offset is not looked up at the instant: a zone's
+offset may change again before the time that the gap moved to.
+
+**An overlap.** `withEarlierOffsetAtOverlap` and `withLaterOffsetAtOverlap` find the new offset
+from the local time, by the steps or a row at a time as `atZone` does. The steps give each local
+time an offset that the zone has there. A gap may have moved a row past the start of the next
+change, and then `java.time` keeps an offset that the zone does not have there. So a zone with two
+changes nearer than 36 hours, the longest gap there can be, takes the scalar answer; no zone of
+tzdb is known to have them.
 
 ## 5. The contract
 
@@ -183,12 +202,14 @@ For a lane `(s, n)`, `instantOf(s, n)` is `Instant.ofEpochSecond(s, n)` and `loc
 | :--- | :--- |
 | `toLocal` | `LocalDateTime.ofInstant(instantOf(s, n), zone)` |
 | `toInstant`, earlier offset | `localOf(s, n).atZone(zone).toInstant()` |
-| `toInstant`, later offset | `localOf(s, n).atZone(zone).withLaterOffsetAtOverlap().toInstant()` |
-| `toInstant`, a gap's end | the gap's instant when `localOf(s, n)` is in a gap, else as for the earlier offset |
+| `toInstant`, later offset | in an overlap, `localOf(s, n).toInstant(later)` with the offset after it, else as for the earlier offset |
+| `toInstantGapEnd` | the gap's instant when `localOf(s, n)` is in a gap, else as for the earlier offset |
 | `toInstantKept` | `ZonedDateTime.ofLocal(localOf(s, n), zone, kept).toInstant()` |
 | `plusNanos` | `instantOf(s, n).plusSeconds(ds).plusNanos(dn)`, for a delta of two words `(ds, dn)` |
 
-The gap's end is a rule of Spark's, not a `java.time` method, so it is in the base level only.
+The later offset is that of `withLaterOffsetAtOverlap`, but for one case that no zone of the JDK
+has: a gap that moves the local time to or past the next change. The gap's end is a rule of Spark's,
+not a `java.time` method, so it is in the base level only.
 
 ## 6. Testing
 
@@ -211,6 +232,9 @@ value with `java.time`.
 - **Coverage (#36)** of the same scalar code, by JaCoCo, says what no test runs. It is a list of
   gaps and no measure of the tests: a vector body reads as covered after one lane. Both tools run
   from scripts and are no part of the pom.
+- **Allocation.** The benchmarks of the forms must not allocate, but each runs one shape of input,
+  and C2 decides what to inline from what ran before. So a test tagged `alone`, in a JVM of its
+  own, also gives one thread zones and ranges in turn.
 - **Fuzzing, every night (#37).** Beside the sweep, a seeded program draws made-up rules, ranges,
   masks and second words, with a fresh seed each night. The log and the failure's issue print the
   seed, which replays the failure. A mismatch on a zone of the JDK becomes a hard-case line; one on
@@ -245,7 +269,7 @@ is run again and compared by minimums. The laptop's numbers are never quoted.
   GPL v2.
 - **The time-zone data.** The library reads the rules of the JVM it runs in, so its answers move
   with that JVM's tzdb exactly as `java.time`'s do. That is the contract, not a defect.
-- **Changes** go through pull requests on branches; the founding commit and the owner's release
-  commits are the exceptions. Every part is under 1000 changed lines.
+- **Changes** go through pull requests on branches, a release's too; the founding commit was the
+  one exception. Every part is under 1000 changed lines.
 - **Releases** are owner-run, from a tag, to Maven Central as `io.github.vecbricks:vechrono`.
   0.1.x supports JDK 25 only, since the Vector API is incubating.
