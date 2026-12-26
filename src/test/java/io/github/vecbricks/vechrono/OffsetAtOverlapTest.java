@@ -168,6 +168,16 @@ class OffsetAtOverlapTest {
     return ZoneRules.of(ZoneOffset.UTC, ZoneOffset.UTC, List.of(), changes, List.of());
   }
 
+  /** The changes of {@link #close}, and then the yearly rules of a zone that is not served. */
+  private static ZoneRules closeAndNotServed() {
+    ZoneRules rules = ZoneFixtures.outOfYear();
+    var changes = new ArrayList<>(close().getTransitions());
+    ZoneOffset std = rules.getStandardOffset(Instant.EPOCH);
+    changes.add(ZoneOffsetTransition.of(
+        LocalDateTime.of(2000, 11, 1, 0, 0), ZoneOffset.UTC, std));
+    return ZoneRules.of(std, ZoneOffset.UTC, List.of(), changes, rules.getTransitionRules());
+  }
+
   /**
    * An overlap at the first UTC midnight of each year. {@code java.time} cannot make the one that
    * ends the last year, so it throws for a local time of that year. The first hour of it, at +1,
@@ -225,6 +235,23 @@ class OffsetAtOverlapTest {
       checkRules(new ZonedDateTimeVector(54).set(closeLocals(month), null, rules), rules);
     }
     assertEquals(Form.ROWS, Rows.workspace().instants.form());
+  }
+
+  /** A row that {@code atZone} moved into the next gap, by the search of {@code java.time}. */
+  @Test
+  void changesCloserThanAGapIsLongAndNotServed() {
+    ZoneRules rules = closeAndNotServed();
+    assertFalse(Zones.of(rules).served());
+    boolean moved = false;
+    for (int month = 0; month < 4; month++) {
+      var in = new ZonedDateTimeVector(54).set(closeLocals(month), null, rules);
+      checkRules(in, rules);
+      var later = in.atOverlap(Resolve.LATER, rules, new ZonedDateTimeVector(54));
+      for (int i = 0; i < 54; i++) {
+        moved |= later.offsetArray()[i] > in.offsetArray()[i];
+      }
+    }
+    assertTrue(moved, "no row was in a gap");
   }
 
   @Test
