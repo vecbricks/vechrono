@@ -78,7 +78,8 @@ second[i] = Math.floorDiv(micros[i], 1_000_000L);
 nano[i] = Math.floorMod(micros[i], 1_000_000L) * 1_000L;
 ```
 
-The times below do not include this step.
+The times below start from an `InstantVector` that is already made. They include neither this step
+nor `ofEpochSecond`.
 
 ## What you get
 
@@ -112,6 +113,9 @@ and reading the data may cost more. Beyond that:
   Over ten years, the way to local time is still 6.5 times faster than the best plain loop. The
   way back is about 1.8 times faster than `java.time` there, and a good plain loop is a
   little faster than vechrono.
+- **A date far away**, such as 9999-12-31 for "no date", can undo the gain. If an array holds one
+  outside 1900 to 2100 beside your usual dates, vechrono searches for each row too. Then it is a
+  little slower than the plain loop, and a third slower on an older CPU, an EPYC 7763.
 - **Older or smaller CPUs** have narrower vectors. With two longs in a vector it is 10 times. I
   measured that on the same CPU, limited to 128-bit vectors, so a real smaller CPU may differ.
 - **Not all of `java.time` is there.** 0.1.0 has instants, local and zoned date-times, the

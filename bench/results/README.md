@@ -101,6 +101,9 @@ that a program would hold. The plain loop is over arrays of longs, the faster of
 | ten years | `java.time` | 38.5 | 39.8 | 47.5 | 47.7 |
 | ten years | plain loop | 10.3 | 10.3 | 21.7 | 21.6 |
 | ten years | vechrono | 1.58 | 2.13 | 2.62 | 2.98 |
+| two centuries | `java.time` | 32.8 | 32.8 | 47.2 | 46.2 |
+| two centuries | plain loop | 11.1 | 10.2 | 22.2 | 22.2 |
+| two centuries | vechrono | 11.8 | 12.1 | 29.9 | 30.3 |
 
 `LocalDateTimeVector.atZone`, then `toInstant`:
 
@@ -115,9 +118,14 @@ that a program would hold. The plain loop is over arrays of longs, the faster of
 | ten years | `java.time` | 47.5 | 49.4 | 63.8 | 63.1 |
 | ten years | plain loop | 23.1 | 22.5 | 42.4 | 42.3 |
 | ten years | vechrono | 27.0 | 24.7 | 49.2 | 41.3 |
+| two centuries | `java.time` | 39.4 | 42.7 | 73.5 | 73.9 |
+| two centuries | plain loop | 22.5 | 23.0 | 46.2 | 47.7 |
+| two centuries | vechrono | 27.4 | 25.1 | 50.8 | 51.3 |
 
 A range with more than 8 changes of the offset is done a value at a time by `atZone`, and there a
 plain loop is about as fast or faster.
+The same holds for `ofInstant` if such a range also goes outside 1900 to 2100, the years of its
+table, as the two centuries do.
 
 `InstantVector.plusNanos` with a delta for each value:
 
