@@ -260,7 +260,8 @@ def numbers(wide, narrow):
         ("N8", loop10 / wide.get("vechronoOfInstant", **ten),
          f"times, as N4 over ten years, over {row10}"),
         ("N9", wide.get("javaTimeAtZone", **ten) / back,
-         f"times, atZone over ten years against java.time (the best plain loop: {plain / back:.3g})"),
+         "times, atZone over ten years against java.time "
+         f"(against the best plain loop: {plain / back:.3g})"),
     ]
     for name, value, what in lines:
         print(f"{name}  {value:8.3g}  {what}")
