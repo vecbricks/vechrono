@@ -132,7 +132,7 @@ class ZoneDataTest {
     ZoneData.Check check = data.check();
     assertEquals(2, check.gaps());
     assertEquals(1, check.overlaps());
-    // One second before each point and at it: the changes, and both ends of their windows.
+    // Just before each point and at it: the changes, and both ends of their windows.
     assertEquals(2 * (3 + 2 * 3), check.compared());
 
     ZoneData.Check yearly = ZoneData.build(ZoneFixtures.threeRules()).check();

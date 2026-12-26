@@ -241,12 +241,20 @@ final class ZoneFixtures {
 
   /** A rule's change four hours after the stored one on the local line, and before it in time. */
   static ZoneRules ruleBeforeTheStoredChange() {
+    return ruleBeforeTheStoredChange(LocalTime.NOON);
+  }
+
+  /**
+   * The stored change is an overlap that ends at 08:00 on 1 March of 2000. That day's rule makes
+   * an overlap of five hours that ends at {@code time}, at an instant before the stored one.
+   */
+  static ZoneRules ruleBeforeTheStoredChange(LocalTime time) {
     ZoneOffset one = ZoneOffset.ofHours(1);
     ZoneOffset five = ZoneOffset.ofHours(5);
     var stored =
         ZoneOffsetTransition.of(LocalDateTime.of(2000, 3, 1, 8, 0), one, ZoneOffset.UTC);
     return ZoneRules.of(ZoneOffset.UTC, one, List.of(), List.of(stored), List.of(
-        ZoneOffsetTransitionRule.of(Month.MARCH, 1, null, LocalTime.NOON, false,
+        ZoneOffsetTransitionRule.of(Month.MARCH, 1, null, time, false,
             TimeDefinition.WALL, ZoneOffset.UTC, five, ZoneOffset.UTC),
         ZoneOffsetTransitionRule.of(Month.OCTOBER, 1, null, LocalTime.NOON, false,
             TimeDefinition.WALL, ZoneOffset.UTC, ZoneOffset.UTC, five)));
