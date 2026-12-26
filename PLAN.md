@@ -147,6 +147,10 @@ and returns it.
   the steps, the table's scratch, the last zone with its entry, and a buffer of one vector for each
   word. The rows after the last whole vector go through that buffer, so there is no scalar tail and
   no mask. An object that gets its first bitmap allocates it once and keeps it.
+- C2 stops inlining at a limit on the size of all it compiles together, and a vector that meets a
+  call past it is an object. So each loop over vectors is a method of a class that C2 does not inline
+  into a caller (`NotInlined`), and has the whole limit to itself, however many calls the caller's
+  method makes.
 
 **Rows that are not valid.** The bitmap has one bit a row, the lowest bit of the first `long` first,
 and at least `(length + 63) / 64` longs. Bits past the last row are ignored in an input and 0 in a
@@ -239,7 +243,8 @@ value with `java.time`.
 - **Allocation.** The benchmarks of the forms must not allocate, but each runs one shape of input,
   and C2 decides what to inline from what ran before. So a test tagged `alone`, in a JVM of its
   own, also gives one thread zones and ranges in turn. C2 also decides by which method it compiled
-  first, so each night counts the starts of the JVM in which such a test fails.
+  first, so each night counts the starts of the JVM in which such a test fails. Some of these tests
+  make several calls from one method, which C2 may compile together.
 - **Fuzzing, every night (#37).** Beside the sweep, a seeded program draws made-up rules, ranges,
   masks and second words, with a fresh seed each night. The log and the failure's issue print the
   seed, which replays the failure. A mismatch on a zone of the JDK becomes a hard-case line; one on

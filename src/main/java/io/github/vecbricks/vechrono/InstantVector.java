@@ -97,7 +97,7 @@ public final class InstantVector {
     }
     w.start(epochSecond, nanoAdjustment, null, result.second, result.nano);
     for (boolean more = true; more; more = w.again()) {
-      split(w.words[0], w.words[1], w.words[3], w.words[4], w.end);
+      Loops.split(w.words[0], w.words[1], w.words[3], w.words[4], w.end);
     }
     result.valid = Rows.and(valid, null, result.valid, length);
     return result;
@@ -226,7 +226,7 @@ public final class InstantVector {
     }
     w.start(second, nano, secondsToAdd, result.second, result.nano);
     for (boolean more = true; more; more = w.again()) {
-      addSeconds(w.words[0], w.words[1], w.words[2], w.words[3], w.words[4], w.end);
+      Loops.addSeconds(w.words[0], w.words[1], w.words[2], w.words[3], w.words[4], w.end);
     }
     result.valid = Rows.and(this.valid, valid, result.valid, length());
     return result;
@@ -272,7 +272,7 @@ public final class InstantVector {
     }
     w.start(second, nano, nanosToAdd, result.second, result.nano);
     for (boolean more = true; more; more = w.again()) {
-      addNanos(w.words[0], w.words[1], w.words[2], w.words[3], w.words[4], w.end);
+      Loops.addNanos(w.words[0], w.words[1], w.words[2], w.words[3], w.words[4], w.end);
     }
     result.valid = Rows.and(this.valid, valid, result.valid, length());
     return result;
@@ -292,7 +292,7 @@ public final class InstantVector {
     Rows.Workspace w = Rows.workspace();
     w.start(second, nano, null, result.second, result.nano);
     for (boolean more = true; more; more = w.again()) {
-      add(w.words[0], w.words[1], deltaSecond, deltaNano, w.words[3], w.words[4], w.end);
+      Loops.add(w.words[0], w.words[1], deltaSecond, deltaNano, w.words[3], w.words[4], w.end);
     }
     result.valid = Rows.and(valid, null, result.valid, length());
     return result;
@@ -312,60 +312,66 @@ public final class InstantVector {
   }
 
   // ---------------------------------------------------------------------------------------------
-  // The loops over whole vectors, up to the row end. Each reads its rows before it writes them.
+  // The loops
 
-  private static void add(long[] second, long[] nano, long deltaSecond, long deltaNano,
-      long[] toSecond, long[] toNano, int end) {
-    LongVector d = LongVector.broadcast(Rows.SPECIES, deltaSecond);
-    LongVector dn = LongVector.broadcast(Rows.SPECIES, deltaNano);
-    for (int i = 0; i < end; i += Rows.LANES) {
-      LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
-      LongVector sum = VChrono.plusNanos(LongVector.fromArray(Rows.SPECIES, second, i), n, d, dn);
-      LongVector sumNano = VChrono.plusNanosNano(n, dn);
-      sum.intoArray(toSecond, i);
-      sumNano.intoArray(toNano, i);
+  /** The loops over whole vectors, up to the row end. Each reads its rows before it writes them. */
+  @SuppressWarnings("serial")
+  private static final class Loops extends NotInlined {
+
+    static void add(long[] second, long[] nano, long deltaSecond, long deltaNano,
+        long[] toSecond, long[] toNano, int end) {
+      LongVector d = LongVector.broadcast(Rows.SPECIES, deltaSecond);
+      LongVector dn = LongVector.broadcast(Rows.SPECIES, deltaNano);
+      for (int i = 0; i < end; i += Rows.LANES) {
+        LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
+        LongVector sum = VChrono.plusNanos(LongVector.fromArray(Rows.SPECIES, second, i), n, d, dn);
+        LongVector sumNano = VChrono.plusNanosNano(n, dn);
+        sum.intoArray(toSecond, i);
+        sumNano.intoArray(toNano, i);
+      }
     }
-  }
 
-  private static void addSeconds(long[] second, long[] nano, long[] delta,
-      long[] toSecond, long[] toNano, int end) {
-    LongVector zero = LongVector.zero(Rows.SPECIES);
-    for (int i = 0; i < end; i += Rows.LANES) {
-      LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
-      LongVector sum = VChrono.plusNanos(LongVector.fromArray(Rows.SPECIES, second, i), n,
-          LongVector.fromArray(Rows.SPECIES, delta, i), zero);
-      sum.intoArray(toSecond, i);
-      n.intoArray(toNano, i);
+    static void addSeconds(long[] second, long[] nano, long[] delta,
+        long[] toSecond, long[] toNano, int end) {
+      LongVector zero = LongVector.zero(Rows.SPECIES);
+      for (int i = 0; i < end; i += Rows.LANES) {
+        LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
+        LongVector sum = VChrono.plusNanos(LongVector.fromArray(Rows.SPECIES, second, i), n,
+            LongVector.fromArray(Rows.SPECIES, delta, i), zero);
+        sum.intoArray(toSecond, i);
+        n.intoArray(toNano, i);
+      }
     }
-  }
 
-  private static void addNanos(long[] second, long[] nano, long[] delta,
-      long[] toSecond, long[] toNano, int end) {
-    // Not by VChrono.plusNanos and plusNanosNano, which each work out the carry. With both of them
-    // and the split, C2 reaches its limit on the size of a graph and puts vectors on the heap.
-    for (int i = 0; i < end; i += Rows.LANES) {
-      LongVector nanos = LongVector.fromArray(Rows.SPECIES, delta, i);
-      LongVector d = VChrono.splitNanos(nanos);
-      LongVector over = PlusNanos.overUnit(LongVector.fromArray(Rows.SPECIES, nano, i),
-          VChrono.splitNanosNano(nanos, d), NANOS_PER_SECOND);
-      LongVector borrow = PlusNanos.borrow(over);
-      LongVector sum =
-          PlusNanos.first(LongVector.fromArray(Rows.SPECIES, second, i), d, borrow);
-      LongVector sumNano = over.add(borrow.and(NANOS_PER_SECOND));
-      sum.intoArray(toSecond, i);
-      sumNano.intoArray(toNano, i);
+    static void addNanos(long[] second, long[] nano, long[] delta,
+        long[] toSecond, long[] toNano, int end) {
+      // Not by VChrono.plusNanos and plusNanosNano, which each work out the carry. With both of
+      // them and the split, C2 reaches its limit on the size of a graph and puts vectors on the
+      // heap.
+      for (int i = 0; i < end; i += Rows.LANES) {
+        LongVector nanos = LongVector.fromArray(Rows.SPECIES, delta, i);
+        LongVector d = VChrono.splitNanos(nanos);
+        LongVector over = PlusNanos.overUnit(LongVector.fromArray(Rows.SPECIES, nano, i),
+            VChrono.splitNanosNano(nanos, d), NANOS_PER_SECOND);
+        LongVector borrow = PlusNanos.borrow(over);
+        LongVector sum =
+            PlusNanos.first(LongVector.fromArray(Rows.SPECIES, second, i), d, borrow);
+        LongVector sumNano = over.add(borrow.and(NANOS_PER_SECOND));
+        sum.intoArray(toSecond, i);
+        sumNano.intoArray(toNano, i);
+      }
     }
-  }
 
-  private static void split(
-      long[] second, long[] adjustment, long[] toSecond, long[] toNano, int end) {
-    for (int i = 0; i < end; i += Rows.LANES) {
-      LongVector nanos = LongVector.fromArray(Rows.SPECIES, adjustment, i);
-      LongVector d = VChrono.splitNanos(nanos);
-      LongVector sum = LongVector.fromArray(Rows.SPECIES, second, i).add(d);
-      LongVector nano = VChrono.splitNanosNano(nanos, d);
-      sum.intoArray(toSecond, i);
-      nano.intoArray(toNano, i);
+    static void split(
+        long[] second, long[] adjustment, long[] toSecond, long[] toNano, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        LongVector nanos = LongVector.fromArray(Rows.SPECIES, adjustment, i);
+        LongVector d = VChrono.splitNanos(nanos);
+        LongVector sum = LongVector.fromArray(Rows.SPECIES, second, i).add(d);
+        LongVector nano = VChrono.splitNanosNano(nanos, d);
+        sum.intoArray(toSecond, i);
+        nano.intoArray(toNano, i);
+      }
     }
   }
 

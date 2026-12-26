@@ -267,6 +267,7 @@
                 <exclude>**/MixedBitmapsTest.java</exclude>
                 <exclude>**/OfInstantCallerTest.java</exclude>
                 <exclude>**/OfLocalTest.java</exclude>
+                <exclude>**/SumsCallerTest.java</exclude>
                 <exclude>**/ZonedCallsTest.java</exclude>
               </excludes>
             </configuration>
@@ -319,6 +320,18 @@
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/OfInstantCallerTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-sumsCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/SumsCallerTest.java</include>
               </includes>
             </configuration>
           </execution>
