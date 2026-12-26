@@ -58,6 +58,7 @@ ZoneData.build NullReturnVals | return refused("a change outside a long of secon
 ZoneData.insideGap ConditionalsBoundary | && loOf(r) <= local && secondsOf(r + 1) > secondsOf(r);
 ZoneData.instantOf ConditionalsBoundary | if (rule == Resolve.GAP_END && after > before) {
 ZoneData.instantOf ConditionalsBoundary | if (after < before && (rule == Resolve.LATER || rule == Resolve.KEPT && kept == after)) {
+ZoneData.offsetAtOverlap ConditionalsBoundary | return rule == Resolve.LATER ? after : after < before ? before : held;
 ZoneData.toInstantArgs ConditionalsBoundary | args[next++] = rule == Resolve.LATER && delta < 0 && !LATER_AS_EARLIER ? lo : hi;
 ZoneData.toInstantArgs ConditionalsBoundary | case GAP_END -> args[next++] = delta > 0 || GAP_END_LO_FOR_OVERLAP ? lo : hi;
 ZoneData.toInstantArgs ConditionalsBoundary | args[next++] = delta < 0 || KEPT_LO_FOR_GAP ? lo : hi;
@@ -109,3 +110,19 @@ InstantVector.wrap ConditionalsBoundary | if (outside || w.least < 0 || w.greate
 # nothing and takes one vector more; and the third buffer it fills is one that the loop writes.
 Rows.again ConditionalsBoundary | if (first && from < length) {
 Rows.again ConditionalsBoundary | for (int i = 0; i < 3; i++) {
+
+# ToInstant and ToLocal are vector code, and are here for their choice of an arm and their count of
+# steps, which PIT changes too: dev/mutants-vector.txt gives the reasons. The JVMs have 128 bits on
+# any CPU, so on x86 the survivors are the same on each.
+ToInstant.earlierOffset ConditionalsBoundary | if (s.count() > 0) {
+ToInstant.laterOffset ConditionalsBoundary | if (s.count() > 0) {
+ToInstant.end ConditionalsBoundary | if (s.count() > 0) {
+ToInstant.gapEndByMasks ConditionalsBoundary | if (s.count() > 0) {
+ToInstant.earlierOffsetNoMask ConditionalsBoundary | if (s.count() > 0) {
+ToInstant.laterOffsetNoMask ConditionalsBoundary | if (s.count() > 0) {
+ToInstant.endNoMask ConditionalsBoundary | if (s.count() > 0) {
+ToInstant.noMask NegateConditionals | return ToLocal.X86 && x.length() == 2 && s.noMaskExact;
+ToInstant.noMask NegateConditionals | return ToLocal.X86 && x.length() == 2 && s.noMaskExact;
+ToLocal.maskedOffset ConditionalsBoundary | if (s.count() > 0) {
+ToLocal.offset NegateConditionals | return X86 && x.length() == 2 && s.noMaskExact() ? noMaskOffset(x, s) : maskedOffset(x, s);
+ToLocal.offset NegateConditionals | return X86 && x.length() == 2 && s.noMaskExact() ? noMaskOffset(x, s) : maskedOffset(x, s);

@@ -23,7 +23,9 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import javax.tools.ToolProvider;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.platform.engine.TestExecutionResult;
@@ -49,7 +51,8 @@ import org.w3c.dom.Element;
  *
  * <p>PIT also counts a change as detected when its JVM died or ran out of time. Every change that
  * no failed test speaks for is a candidate too, and here only a failed test counts: a change whose
- * tests ran out of time is listed as one, and a JVM that ended in any other way fails the run.
+ * tests ran out of time is listed as one, and a JVM that ended in any other way fails the run. A
+ * test that ran out of memory has failed too, but JUnit throws that error on and reports no test.
  *
  * <p>The arguments are PIT's report or {@code --vector=<class>,...}, the file of reasons, the
  * number of JVMs at a time, and the options of each JVM. The exit status is 1 if a survivor has no
@@ -65,6 +68,9 @@ final class Mutants {
 
   /** What {@code run} returns for a JVM that was stopped, since its tests took too long. */
   private static final int NO_END = -1;
+
+  /** The exit code of a run whose tests filled the heap. */
+  private static final int NO_MEMORY = 43;
 
   private static final Path SOURCES = Path.of("src/main/java/io/github/vecbricks/vechrono");
 
@@ -121,8 +127,10 @@ final class Mutants {
   private static final Pattern LEFT_OUT = Pattern.compile("(?s)/\\*.*?\\*/|//[^\n]*|import [^\n]*"
       + "|private static final boolean [^;]*;|\\b[A-Z][A-Z_]{4,}\\s*\\?[^:]*:");
 
+  /** The start of a method, also of a static one of a nested class. */
   private static final Pattern METHOD =
-      Pattern.compile("(?m)^  (?:(?:public|private|static) )*[\\w<>\\[\\]]+ (\\w+)\\(");
+      Pattern.compile("(?m)^  (?:  (?=(?:public|private|static) ))?"
+          + "(?:(?:public|private|static) )*[\\w<>\\[\\]]+ (\\w+)\\(");
 
   /** A change: where it is, PIT's name for its kind, and the text of its line. */
   private record Mutant(String file, String method, String kind, int line, String source,
@@ -161,6 +169,8 @@ final class Mutants {
           survivors.add(candidates.get(i));
         } else if (status == NO_END) {
           System.out.println("noticed only by its time: " + candidates.get(i).key());
+        } else if (status == NO_MEMORY) {
+          System.out.println("noticed only by its memory: " + candidates.get(i).key());
         }
       }
     }
@@ -318,7 +328,7 @@ final class Mutants {
 
   /**
    * Runs every test, on the class in the directory {@code mutant} if not null: 0 if all pass,
-   * {@link #FAILED} if one fails, or {@link #NO_END}.
+   * {@link #FAILED} if one fails, {@link #NO_MEMORY} or {@link #NO_END}.
    */
   private static int run(List<String> jvm, Path mutant) throws Exception {
     var path = new ArrayList<String>();
@@ -340,9 +350,10 @@ final class Mutants {
       return NO_END;
     }
     int status = process.exitValue();
-    if (status != 0 && status != FAILED) {
+    if (status != 0 && status != FAILED && status != NO_MEMORY) {
       throw new IllegalStateException(
-          "the tests did not run to an end: exit " + status + ", see " + log + ", " + mutant);
+          "the tests did not run to an end: exit " + status + ", see " + log + ", " + mutant + "\n"
+              + Files.lines(log).limit(20).collect(Collectors.joining("\n")));
     }
     Files.delete(log);
     return status;
@@ -355,8 +366,14 @@ final class Mutants {
         .filters(ClassNameFilter.includeClassNamePatterns(".*Test"),
             TagFilter.excludeTags("fault", "alone"))
         .build();
+    var started = new AtomicBoolean();
     var passed = new int[1];
-    LauncherFactory.create().execute(request, new TestExecutionListener() {
+    var listener = new TestExecutionListener() {
+      @Override
+      public void executionStarted(TestIdentifier test) {
+        started.compareAndSet(false, test.isTest());
+      }
+
       @Override
       public void executionFinished(TestIdentifier test, TestExecutionResult result) {
         if (result.getStatus() == TestExecutionResult.Status.FAILED) {
@@ -364,7 +381,30 @@ final class Mutants {
         }
         passed[0] += test.isTest() ? 1 : 0;
       }
-    });
+    };
+    try {
+      LauncherFactory.create().execute(request, listener);
+    } catch (OutOfMemoryError e) {
+      // With no change the tests fit in the heap, whose size mutants.sh sets: the first run shows
+      // it. So a full heap, or an array too large for one, is the change's work once a test has
+      // started. Another shortage, as of threads, is the machine's and no answer of a test.
+      if (started.get() && fullHeap(e)) {
+        Runtime.getRuntime().halt(NO_MEMORY);
+      }
+      throw e;
+    }
     Runtime.getRuntime().halt(passed[0] == 0 ? 3 : 0);
+  }
+
+  /** An error of a parallel stream's worker reaches the caller as a cause, with no message. */
+  private static boolean fullHeap(Throwable e) {
+    for (Throwable t = e; t != null; t = t.getCause()) {
+      String what = String.valueOf(t.getMessage());
+      if (t instanceof OutOfMemoryError && (what.contains("heap space")
+          || what.contains("GC overhead") || what.contains("array size"))) {
+        return true;
+      }
+    }
+    return false;
   }
 }

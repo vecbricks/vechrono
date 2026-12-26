@@ -30,8 +30,8 @@ cd "$(dirname "$0")/.."
 PIT=1.30.0
 PLUGIN=1.2.3
 OUT=target/mutants
-SCALAR=(InstantVector LocalDateTimeVector LocalSteps Rows VChrono ZoneData ZoneInstants ZoneOffsets
-  ZoneSteps ZoneTable ZonedDateTimeVector Zones)
+SCALAR=(InstantVector LocalDateTimeVector LocalSteps Rows ToInstant ToLocal VChrono ZoneData
+  ZoneInstants ZoneOffsets ZoneSteps ZoneTable ZonedDateTimeVector Zones)
 VECTOR=(PlusNanos Rows SplitNanos TableLookup ToInstant ToLocal VChrono)
 PACKAGE=io.github.vecbricks.vechrono
 JUNIT=$(sed -n 's|.*<junit.version>\(.*\)</junit.version>.*|\1|p' pom.xml)
@@ -78,7 +78,8 @@ mvn -B -q --no-transfer-progress -f "$OUT/pom.xml" \
   org.apache.maven.plugins:maven-dependency-plugin:3.9.0:build-classpath \
   "-Dmdep.outputFile=$PWD/$OUT/pit"
 
-jvm=(--add-modules jdk.incubator.vector -XX:MaxVectorSize=16
+# A heap of one size: Mutants.java takes a full one for a change that a test noticed.
+jvm=(--add-modules jdk.incubator.vector -XX:MaxVectorSize=16 -Xmx2g
   -Djava.util.concurrent.ForkJoinPool.common.parallelism=3)
 jars="$(cat "$OUT/pit"):$(cat "$OUT/classpath")"
 threads="${MUTANTS_THREADS:-4}"
