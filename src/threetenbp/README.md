@@ -32,9 +32,17 @@ finer shapes take the cases that a long of theirs holds, and each test names how
 
 - `ofInstant` and `ofEpochSecond` become `toLocal`; `atZone`, `toInstant` and `toEpochSecond`
   become `toInstant`.
-- `LocalDateTimeVector` has `ofEpochSecond`, `toEpochSecond` and `atZone` themselves, so their
-  cases, with the ones that expect an exception, run through it too, in
+- `LocalDateTimeVector` has `ofInstant`, `ofEpochSecond`, `toEpochSecond`, `atZone` and `getNano`
+  themselves, so their cases, with the ones that expect an exception, run through it too, in
   `PortedLocalDateTimeVectorTest`.
+- `ZonedDateTime.ofInstant` is `InstantVector.atZone`, and `ZonedDateTime.of` is
+  `LocalDateTimeVector.atZone`. Both make a `ZonedDateTimeVector`, which has `getNano`,
+  `toEpochSecond`, `toInstant` and `toLocalDateTime` themselves. Their cases, with the ones that
+  expect an exception, run through these types in `PortedZonedDateTimeVectorTest`.
+- `PortedRows` brings a case to each lane of a whole vector of the types over arrays, and to each
+  row after it. A case in a zone comes with rows on both sides of the changes next to it, since a
+  call whose rows are all one value takes no step. `java.time` alone says what those rows give. A
+  loop of the source is one call, whose rows are the steps of the loop.
 - A `ZonedDateTime` is a local time with an offset kept, so each test that ends in one becomes a
   case of `toInstantKept`: `ofStrict` with a valid offset, `with*OffsetAtOverlap`,
   `withZoneSameLocal` and `with(TemporalAdjuster)`, whose adjusted local time is the input.
@@ -95,7 +103,8 @@ From `TestLocalDateTime`:
 - They expect an exception, and the forms have a domain instead: `test_plus_adjuster_null`;
   `factory_ofInstant_instantToo*`, `factory_ofInstant_null*` and `test_atZone_nullTimeZone` are
   ported for `LocalDateTimeVector` alone.
-- The library has no such method: the fields and factories (`factory_of_*`, `test_get*`,
+- Of `test_get_times`, only `getNano` is ported, for `LocalDateTimeVector` alone.
+- The library has no such method: the fields and factories (`factory_of_*`, the other `test_get*`,
   `test_with*`, `test_from_*`, `test_query*`), a period or a larger unit (`test_plus_Period_*`,
   `test_plus_longPeriodUnit_*`, `test_plusYears_*`, `test_plusMonths_*`, `test_plusWeeks_*`,
   `test_plusDays_*`, `test_plusHours_*`, `test_plusMinutes_*`), `test_minus*`, `test_until*`,
@@ -109,18 +118,40 @@ From `TestZonedDateTime`, besides the same kinds of test as from `TestLocalDateT
   `test_plus_adjuster_Duration_hours`, `test_plus_longUnit_hours`, `test_plus_longUnit_minutes`,
   `test_plus_longUnit_seconds`, `test_plus_longUnit_nanos`, `test_plusHours`,
   `test_plusMinutes`, `test_plusNanos`.
-- Ported in the test of the same data: `test_toEpochSecond_UTC`, `test_toEpochSecond_P0100`,
-  `test_toEpochSecond_M0100`, `test_withLaterOffsetAtOverlap_atOverlap_noChange`.
+- Ported in the test of the same data: `test_withLaterOffsetAtOverlap_atOverlap_noChange`, and for
+  the forms `test_toEpochSecond_UTC`, `test_toEpochSecond_P0100` and `test_toEpochSecond_M0100`,
+  which `PortedZonedDateTimeVectorTest` has under their names.
+- Of `test_get`, only `getNano`, `toLocalDateTime` and the offset are ported, for
+  `ZonedDateTimeVector` alone.
 - Their case is among the others here, at a fixed offset or away from a change:
   `test_withZoneLocked`, `test_with_WithAdjuster_Year`,
   `test_plusMinutes_minutes`, `test_plusSeconds_seconds`, `test_plusNanos_nanos`.
-- They expect an exception: `factory_ofInstant_maxInstant*`, `factory_ofInstant_tooBig`,
-  `factory_ofInstant_tooLow`, `factory_ofInstant_Instant_null*`, `factory_ofStrict_LDT_ZI_ZO_*`,
-  `test_withZoneSameInstant_null`,
+- They expect an exception, and the forms have a domain instead: `factory_ofInstant_maxInstant*`,
+  `factory_ofInstant_tooBig`, `factory_ofInstant_tooLow`, `factory_ofInstant_Instant_nullZone` and
+  `factory_of_LocalDateTime_nullZone` are ported for the types over arrays alone.
+- They expect an exception, and the types over arrays have no such method:
+  `factory_ofStrict_LDT_ZI_ZO_*`, `test_withZoneSameInstant_null`,
   `test_with_WithAdjuster_null`, `test_plus_longUnit_null`.
+- The null is the object whose `atZone` would be called: `factory_ofInstant_Instant_nullInstant`,
+  `factory_of_LocalDateTime_nullDateTime`.
+- It keeps the offset of a text, and does not run through `ofLocal` of the types over arrays yet:
+  `test_parseWithZoneAndOffsetToInstant`.
 - The library has no such method: `factory_from_*`, a period (`test_plus_adjuster`,
   `test_plus_adjuster_Period_days`, `test_plus_adjuster_Period_zero`), `test_plusYears*`,
   `test_plusMonths*`, `test_plusWeeks*`, `test_plusDays`.
+
+From `TestZoneId`:
+
+- Ported in `PortedStandardZoneRulesTest`, whose tests of the same names have the same dates and
+  offsets: `test_London_getOffset*`, `test_Paris_getOffset*`, `test_NewYork_getOffset*`. Each
+  `*_getOffsetInfo_toDST` has also a local time half an hour inside the gap, and each
+  `*_getOffsetInfo_fromDST` one half an hour inside the overlap. `PortedZoneIdTest` has these for
+  the forms and for `LocalDateTimeVector.atZone`, but for the overlap of Paris, which
+  `PortedZonedDateTimeTest` has for the forms.
+- They test how a `ZoneId` is found or made, which the library leaves to `java.time`:
+  `test_constant_*`, `test_systemDefault*`, `test_of_string_*`, `test_factory_CalendricalObject*`.
+- They test the object: `test_London`, `test_Paris`, `test_NewYork`, `test_get_Tzdb*`,
+  `test_equals*`, `test_toString`, `test_immutable`, `test_serialization*`.
 
 Whole files of the package `zone`: `TestZoneOffsetTransition` and `TestZoneOffsetTransitionRule`
 test classes that the library reads and does not mirror, `TestZoneRulesProvider` tests how rules are
