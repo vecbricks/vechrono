@@ -251,17 +251,9 @@ final class ZoneInstants {
   /**
    * The loops over whole vectors, as in {@link InstantVector}. They are for one rule, since C2
    * stops inlining in a loop that chooses the rule for each vector.
-   *
-   * <p>C2 is to compile each of them alone. If it takes one into a caller, the loops and the calls
-   * before it use up what one compile may inline, and where that ends inside the loop, the steps
-   * stay a call whose vectors are objects. Which methods C2 takes in depends on what it compiled
-   * first, so that was so in some JVM starts only. Java has no way to forbid it, but C2 takes no
-   * method of a {@code Throwable} into one of another class. Nothing makes or throws this one.
    */
   @SuppressWarnings("serial")
-  private static final class Loops extends Throwable {
-
-    private Loops() {}
+  private static final class Loops extends NotInlined {
 
     static void offsets(long[] second, LocalSteps steps, long[] toOffset, int end) {
       for (int i = 0; i < end; i += Rows.LANES) {

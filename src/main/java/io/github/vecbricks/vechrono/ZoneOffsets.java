@@ -88,9 +88,9 @@ final class ZoneOffsets {
     w.start(second, nano, null, toSecond, toNano);
     for (boolean more = true; more; more = w.again()) {
       if (form == Form.STEPS) {
-        bySteps(w.words[0], w.words[1], steps, w.words[3], w.words[4], w.end);
+        Loops.bySteps(w.words[0], w.words[1], steps, w.words[3], w.words[4], w.end);
       } else {
-        byTable(w.words[0], w.words[1], table, scratch, w.words[3], w.words[4], w.end);
+        Loops.byTable(w.words[0], w.words[1], table, scratch, w.words[3], w.words[4], w.end);
       }
     }
   }
@@ -101,26 +101,29 @@ final class ZoneOffsets {
         : rules.getOffset(Instant.ofEpochSecond(second)).getTotalSeconds();
   }
 
-  // The loops over whole vectors, as in InstantVector.
+  /** The loops over whole vectors, as in {@link InstantVector}. */
+  @SuppressWarnings("serial")
+  private static final class Loops extends NotInlined {
 
-  private static void bySteps(long[] second, long[] nano, ZoneSteps steps,
-      long[] toSecond, long[] toNano, int end) {
-    for (int i = 0; i < end; i += Rows.LANES) {
-      LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
-      LongVector local = VChrono.toLocal(LongVector.fromArray(Rows.SPECIES, second, i), steps);
-      local.intoArray(toSecond, i);
-      n.intoArray(toNano, i);
+    static void bySteps(long[] second, long[] nano, ZoneSteps steps,
+        long[] toSecond, long[] toNano, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
+        LongVector local = VChrono.toLocal(LongVector.fromArray(Rows.SPECIES, second, i), steps);
+        local.intoArray(toSecond, i);
+        n.intoArray(toNano, i);
+      }
     }
-  }
 
-  private static void byTable(long[] second, long[] nano, ZoneTable table, int[] scratch,
-      long[] toSecond, long[] toNano, int end) {
-    for (int i = 0; i < end; i += Rows.LANES) {
-      LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
-      LongVector local =
-          VChrono.toLocal(LongVector.fromArray(Rows.SPECIES, second, i), table, scratch);
-      local.intoArray(toSecond, i);
-      n.intoArray(toNano, i);
+    static void byTable(long[] second, long[] nano, ZoneTable table, int[] scratch,
+        long[] toSecond, long[] toNano, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        LongVector n = LongVector.fromArray(Rows.SPECIES, nano, i);
+        LongVector local =
+            VChrono.toLocal(LongVector.fromArray(Rows.SPECIES, second, i), table, scratch);
+        local.intoArray(toSecond, i);
+        n.intoArray(toNano, i);
+      }
     }
   }
 }

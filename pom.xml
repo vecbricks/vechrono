@@ -265,6 +265,7 @@
                 <exclude>**/ToInstantTest.java</exclude>
                 <exclude>**/GapEndPairTest.java</exclude>
                 <exclude>**/MixedBitmapsTest.java</exclude>
+                <exclude>**/OfInstantCallerTest.java</exclude>
                 <exclude>**/OfLocalTest.java</exclude>
                 <exclude>**/ZonedCallsTest.java</exclude>
               </excludes>
@@ -305,6 +306,19 @@
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/MixedBitmapsTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <!-- One method that makes several calls, which C2 compiles with all that it inlines. -->
+          <execution>
+            <id>alone-ofInstantCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/OfInstantCallerTest.java</include>
               </includes>
             </configuration>
           </execution>
