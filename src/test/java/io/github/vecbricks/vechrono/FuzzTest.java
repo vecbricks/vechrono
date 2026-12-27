@@ -157,7 +157,8 @@ class FuzzTest {
       Map.entry("instants.closeBySteps", "OffsetAtOverlap, "),
       Map.entry("toInstant.gapOffsetBefore", "LocalDateTimeVector.atZone"),
       Map.entry("zoned.offsetLost", "ZonedDateTimeVector.toLocalDateTime"),
-      Map.entry("zoned.zoneKept", "ZonedDateTimeVector.getZone"));
+      Map.entry("zoned.zoneKept", "ZonedDateTimeVector.getZone"),
+      Map.entry("zoned.fieldsAtUtc", "ZonedDateTimeVector.get"));
 
   /** Runs beside {@link PlantedFaultTest}, in the JVM of each fault. */
   @Test

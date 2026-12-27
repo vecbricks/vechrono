@@ -33,7 +33,8 @@ finer shapes take the cases that a long of theirs holds, and each test names how
 - `ofInstant` and `ofEpochSecond` become `toLocal`; `atZone`, `toInstant` and `toEpochSecond`
   become `toInstant`.
 - `LocalDateTimeVector` has `ofInstant`, `ofEpochSecond`, `toEpochSecond`, `atZone`, `getHour`,
-  `getMinute`, `getSecond` and `getNano` themselves, so their cases, with the ones
+  `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth` and
+  `getDayOfYear` and `get` themselves, so their cases, with the ones
   that expect an exception, run through it too, in `PortedLocalDateTimeVectorTest`.
 - `ZonedDateTime.ofInstant` is `InstantVector.atZone`, and `ZonedDateTime.of` is
   `LocalDateTimeVector.atZone`. Both make a `ZonedDateTimeVector`, which has `getNano`,
@@ -109,6 +110,10 @@ From `TestLocalDateTime`:
   ported for `LocalDateTimeVector` alone.
 - `test_get_times` is ported for `LocalDateTimeVector`, whose `getHour`, `getMinute`, `getSecond` and
   `getNano` it checks.
+- `test_get_DateTimeField` (there through `getLong`) and `test_getDayOfWeek` are ported for
+  `LocalDateTimeVector.get`.
+- `test_get_dates` and `test_getDOY` are ported in
+  `PortedLocalDateTimeTest`, through `VChrono`, and in `PortedLocalDateTimeVectorTest`.
 - The library has no such method: the fields and factories (`factory_of_*`, the other `test_get*`,
   `test_with*`, `test_from_*`, `test_query*`), a period or a larger unit (`test_plus_Period_*`,
   `test_plus_longPeriodUnit_*`, `test_plusYears_*`, `test_plusMonths_*`, `test_plusWeeks_*`,
@@ -126,8 +131,10 @@ From `TestZonedDateTime`, besides the same kinds of test as from `TestLocalDateT
 - Ported in the test of the same data: `test_withLaterOffsetAtOverlap_atOverlap_noChange`, and for
   the forms `test_toEpochSecond_UTC`, `test_toEpochSecond_P0100` and `test_toEpochSecond_M0100`,
   which `PortedZonedDateTimeVectorTest` has under their names.
-- Of `test_get`, only `getNano`, `toLocalDateTime` and the offset are ported, for
-  `ZonedDateTimeVector` alone.
+- `test_get`, `test_get_DateTimeField` and `test_get_DateTimeField_long` are ported for
+  `ZonedDateTimeVector`, in `PortedZonedDateTimeVectorTest`. Of `test_get`, `getMonth`,
+  `getDayOfWeek`, `toLocalDate`, `toLocalTime` and `toString` are not: the first two are read
+  through `get`, and the types over arrays have no date, time or text.
 - Their case is among the others here, at a fixed offset or away from a change:
   `test_withZoneLocked`, `test_with_WithAdjuster_Year`,
   `test_plusMinutes_minutes`, `test_plusSeconds_seconds`, `test_plusNanos_nanos`.

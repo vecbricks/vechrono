@@ -13,7 +13,7 @@ import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
 
 /** The clock fields, each with its {@code java.time} definition and its forms in the shapes. */
-enum ClockField {
+enum ClockField implements LocalField {
   HOUR(LocalDateTime::getHour),
   MINUTE(LocalDateTime::getMinute),
   SECOND(LocalDateTime::getSecond);
@@ -24,13 +24,13 @@ enum ClockField {
     this.definition = definition;
   }
 
-  /** {@code java.time}'s answer for a first word of {@code shape}; no form reads the second. */
-  long of(Shape shape, long first) {
+  @Override
+  public long of(Shape shape, long first) {
     return definition.applyAsInt(shape.pair(first, 0).local());
   }
 
-  /** The form of {@code shape} for every lane, or for the lanes set in {@code live}. */
-  LongVector run(Shape shape, LongVector x, VectorMask<Long> live) {
+  @Override
+  public LongVector run(Shape shape, LongVector x, VectorMask<Long> live) {
     return switch (this) {
       case HOUR -> switch (shape) {
         case SECONDS -> live == null ? VChrono.getHour(x) : VChrono.getHour(x, live);
