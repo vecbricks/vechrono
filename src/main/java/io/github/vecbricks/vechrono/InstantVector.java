@@ -566,8 +566,8 @@ public final class InstantVector {
     long unit = NANOS_PER_SECOND / perSecond;
     long firstNano = Math.floorMod(Long.MIN_VALUE, perSecond) * unit;
     long lastNano = Math.floorMod(Long.MAX_VALUE, perSecond) * unit + unit - 1;
-    for (int from = 0; from < length(); from += BLOCK) {
-      int to = Math.min(from + BLOCK, length());
+    for (int from = 0, to; from < length(); from = to) {
+      to = blockEnd(from, length());
       // Most blocks of a batch with a value at an end have none.
       if (!anyAtAnEnd(second, first + 1, last - 1, from, to)) {
         continue;
@@ -584,6 +584,14 @@ public final class InstantVector {
         }
       }
     }
+  }
+
+  /**
+   * The row past the block that starts at {@code from}, in an array of {@code length} rows. Apart,
+   * so that it is tested at lengths that no test can make, where {@code from + BLOCK} is no int.
+   */
+  static int blockEnd(int from, int length) {
+    return from + Math.min(BLOCK, length - from);
   }
 
   /**
