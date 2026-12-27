@@ -17,6 +17,9 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 - `LocalDateTimeVector.getHour`, `getMinute` and `getSecond`, and `VChrono`'s forms of them on one
   vector in seconds, microseconds (`getHourMicros`) and one long of nanoseconds (`getHourNanos`).
+- `VChrono.truncatedTo`, for a unit from nanoseconds to days, with `truncatedToNano` for the
+  nanosecond of the second, and the arms of microseconds (`truncatedToMicros`,
+  `truncatedToMicrosNano`) and of one long of nanoseconds (`truncatedToNanos`).
 
 ## [0.1.0] - 2026-12-27
 

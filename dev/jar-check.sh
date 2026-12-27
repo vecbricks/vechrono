@@ -321,7 +321,8 @@ public final class Consumer {
           plusNanosNano*2 plusNanosOneLong*2 splitNanos splitNanosNano toInstant*3 \
           toInstantGapEnd*2 toInstantGapEndMicros*2 toInstantGapEndNanos*2 \
           toInstantKept*3 toInstantKeptMicros*3 toInstantKeptNanos*3 toInstantMicros*3 \
-          toInstantNanos*3 toLocal*5 toLocalMicros*5 toLocalNanos*5
+          toInstantNanos*3 toLocal*5 toLocalMicros*5 toLocalNanos*5 truncatedTo*2 \
+          truncatedToMicros*2 truncatedToMicrosNano*2 truncatedToNano*2 truncatedToNanos*2
       ZoneData: build bytes changeOffsets changes changesAt check fixed localChanges \
           offsetSecondsAt served size toInstantArgs toLocalArgs
       ZoneData$Check: closestWindowsSeconds compared failure gaps overlaps ruleChanges \

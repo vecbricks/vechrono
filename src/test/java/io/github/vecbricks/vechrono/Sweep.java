@@ -15,6 +15,7 @@ import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -33,8 +34,9 @@ import jdk.incubator.vector.VectorSpecies;
  * set of rules in the JDK, in each shape that holds the change. Each vector arm of the form runs,
  * with the fewest steps and with 8, and the form for the lanes set in a mask, and the scalar form.
  * {@code plusNanos} reads no zone and is not here. The form {@code clock} is {@code getHour},
- * {@code getMinute} and {@code getSecond}, on the local times around each change. The nightly
- * workflow runs it; by hand:
+ * {@code getMinute} and {@code getSecond}, on the local times around each change, and the form
+ * {@code truncated} is {@code truncatedTo} every unit on the same. The nightly workflow runs it; by
+ * hand:
  *
  * <pre>
  *   mvn -q test-compile
@@ -42,7 +44,7 @@ import jdk.incubator.vector.VectorSpecies;
  *       io.github.vecbricks.vechrono.Sweep --form toLocal --species max
  * </pre>
  *
- * <p>The options are {@code --form} (toLocal, table, earlier, later, gapEnd, kept or clock),
+ * <p>The options are {@code --form} (toLocal, table, earlier, later, gapEnd, kept, clock or truncated),
  * {@code --species} (128, 256, 512 or max), {@code --shard i/n} (the sets whose index is i modulo n), {@code --step}
  * (seconds between two points, 1 unless given) and {@code --out} (a file for the mismatches, each
  * written as it is found). The last line of both is the number of mismatches: a file without it is
@@ -66,7 +68,8 @@ final class Sweep {
   private static final boolean[] MASKS = {false};
 
   private static final Set<String> FORMS =
-      Set.of("toLocal", "table", "earlier", "later", "gapEnd", "kept", "clock");
+      Set.of(
+      "toLocal", "table", "earlier", "later", "gapEnd", "kept", "clock", "truncated");
 
   private final String form;
   private final VectorSpecies<Long> species;
@@ -240,6 +243,7 @@ final class Sweep {
           case "later" -> toInstant(zone, data, in, lo, hi, r, Resolve.LATER);
           case "gapEnd" -> toInstant(zone, data, in, lo, hi, r, Resolve.GAP_END);
           case "clock" -> clock(zone, in);
+          case "truncated" -> truncated(zone, in);
           default -> kept(zone, data, in, lo, hi, r);
         }
         checked.get(shape).add(covered ? 1 : 0);
@@ -461,6 +465,39 @@ final class Sweep {
                     + " got " + got[i]);
           }
         }
+      }
+    }
+  }
+
+  /** Each unit, on values around a change, for every lane and for some. */
+  private void truncated(ZoneId zone, Lanes in) {
+    Shape shape = in.shape();
+    int n = in.length();
+    for (ChronoUnit unit : Truncated.UNITS) {
+      for (boolean masked : new boolean[] {false, true}) {
+        boolean[] live = new boolean[n];
+        long[] first = in.first().clone();
+        long[] second = in.second().clone();
+        Pair[] want = new Pair[n];
+        for (int i = 0; i < n; i++) {
+          live[i] = !masked || i % 5 % 3 != 0;
+          if (live[i]) {
+            want[i] = Pair.of(in.pair(i).instant().truncatedTo(unit));
+          } else {
+            first[i] = i % 5 == 0 ? Long.MAX_VALUE - i : Long.MIN_VALUE + i;
+          }
+        }
+        long[] gotFirst = new long[n];
+        long[] gotSecond = new long[n];
+        for (int i = 0; i < n; i += species.length()) {
+          VectorMask<Long> mask = masked ? VectorMask.fromArray(species, live, i) : null;
+          Truncated.first(shape, LongVector.fromArray(species, first, i), unit, mask)
+              .intoArray(gotFirst, i);
+          Truncated.second(shape, LongVector.fromArray(species, second, i), unit, mask)
+              .intoArray(gotSecond, i);
+        }
+        hold(unit + (masked ? ", a mask" : ""), zone, new Lanes(shape, first, second), gotFirst,
+            gotSecond, want, live);
       }
     }
   }

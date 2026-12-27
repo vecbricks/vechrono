@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.Month;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneOffsetTransitionRule;
 import java.time.zone.ZoneOffsetTransitionRule.TimeDefinition;
@@ -328,6 +329,7 @@ final class Fuzz {
     }
     // Last, so that the parts above draw what they drew before it was here.
     part.run(FORMS, this::clockFields);
+    part.run(FORMS, this::truncated);
   }
 
   /** Runs what it is given with a split of the case's random. */
@@ -711,6 +713,26 @@ final class Fuzz {
           lanes.add(LANES);
         }
       }
+    }
+  }
+
+  /** Each unit in each shape, on values of every size, for every lane and for some. */
+  private void truncated(SplittableRandom random) {
+    ChronoUnit unit = Truncated.UNITS[random.nextInt(Truncated.UNITS.length)];
+    for (Shape shape : Shape.values()) {
+      Lanes in = Lanes.empty(shape, LANES);
+      for (int i = 0; i < LANES; i++) {
+        long any = random.nextLong() >> random.nextInt(64);
+        // Past Instant's range there is no result, and below the first whole day of the longs a
+        // long may not hold it.
+        in.first()[i] = shape == Shape.SECONDS ? any % Instant.MAX.getEpochSecond()
+            : Math.max(any, Long.MIN_VALUE + 86_400 * shape.perSecond);
+        in.second()[i] = shape.hasSecondWord() ? second(random, shape) : 0;
+      }
+      check(random, "truncatedTo " + unit, in,
+          (x, i, live) -> Truncated.second(shape, x, unit, live),
+          i -> Pair.of(in.pair(i).instant().truncatedTo(unit)),
+          (x, i, live) -> Truncated.first(shape, x, unit, live));
     }
   }
 

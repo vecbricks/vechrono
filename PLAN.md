@@ -110,6 +110,9 @@ several loops of 8 steps has no such promise. `toInstantKept` takes the most of 
 - `VChrono.getHour`, `getMinute` and `getSecond`, and their `*Micros` and `*Nanos` arms, each with
   its `VectorMask` overload: the clock fields of a local time. They take no steps and read the first
   word alone.
+- `VChrono.truncatedTo` and `truncatedToNano`, the arms `truncatedToMicros`,
+  `truncatedToMicrosNano` and `truncatedToNanos`, each with its `VectorMask` overload: a value
+  truncated to a unit from nanoseconds to days. An instant and a local time take the same forms.
 - `VChrono.splitNanos` and `splitNanosNano`: a count of nanoseconds as seconds and a nanosecond, by
   `floorDiv` and `floorMod`.
 - `ZoneTable`: the table form, in seconds, micros (`ofMicros`) or nanos (`ofNanos`), a bucket of

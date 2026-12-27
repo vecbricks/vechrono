@@ -43,7 +43,8 @@ class SweepTest {
 
   @ParameterizedTest
   @DisplayName("a slice of the sweep finds no mismatch")
-  @ValueSource(strings = {"toLocal", "table", "earlier", "later", "gapEnd", "kept", "clock"})
+  @ValueSource(strings = {"toLocal", "table", "earlier", "later", "gapEnd", "kept", "clock",
+      "truncated"})
   void everyForm(String form) throws IOException {
     List<String> lines =
         run(0, results -> {}, "--form", form, "--shard", "0/64", "--step", "900");
