@@ -120,8 +120,8 @@ final class Mutants {
       new Token("\\.mul\\(0x1p28\\)", ".mul(0x1p27)"),
       new Token("/ 1_953_125", "/ 1_953_124", "/ 1_953_126"),
       new Token("\\.add\\(SHIFT\\)", ".sub(SHIFT)"),
-      new Token("Unit\\.SECONDS", "Unit.MICROS"), new Token("Unit\\.MICROS", "Unit.SECONDS"),
-      new Token("Unit\\.NANOS", "Unit.SECONDS"));
+      new Token("\\bUnit\\.SECONDS", "Unit.MICROS"), new Token("\\bUnit\\.MICROS", "Unit.SECONDS"),
+      new Token("\\bUnit\\.NANOS", "Unit.SECONDS"));
 
   /** What is not changed: comments, imports, and what only a planted fault runs. */
   private static final Pattern LEFT_OUT = Pattern.compile("(?s)/\\*.*?\\*/|//[^\n]*|import [^\n]*"
@@ -236,8 +236,12 @@ final class Mutants {
     if (status != 0) {
       throw new IllegalStateException(file + ":" + line + " does not compile: " + what);
     }
+    // A reason names the method of its change, and a field above the first method is in none.
     String method = METHOD.matcher(text.substring(0, at)).results()
-        .reduce((a, b) -> b).orElseThrow().group(1);
+        .reduce((a, b) -> b)
+        .orElseThrow(() -> new IllegalStateException(
+            file + ":" + line + " is in no method, so no reason could name it: " + what))
+        .group(1);
     String lineOfSource = text.lines().skip(line - 1).findFirst().orElseThrow().strip();
     return new Mutant(file, method, was.strip() + ">" + is.strip(), line, lineOfSource, what, dir);
   }
