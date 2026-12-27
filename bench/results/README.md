@@ -132,9 +132,9 @@ other files of the array types are older code.
 | two centuries | vechrono | 24.8 | 22.5 | 52.7 | 46.6 |
 
 A range with more than 8 changes of the offset is done a value at a time by
-`LocalDateTimeVector.atZone`, and there a plain loop is about as fast or faster. The same holds for
-`ofInstant` if such a range also goes outside 1900 to 2100, the years of its table, as the two
-centuries do.
+`LocalDateTimeVector.atZone`, and there a plain loop is about as fast or faster. The same held in
+0.1.0 for `ofInstant` if such a range also goes outside 1900 to 2100, the years of its table, as the
+two centuries do; "One date far from the others" below has what it does since.
 
 `InstantVector.plusNanos` with a delta for each value:
 
@@ -197,6 +197,6 @@ to 2100.
 So a call with one far date takes 1.4 to 2.1 times what it takes without it: it is not free, but it
 no longer costs every row a search. Before, `ofInstant` searched for each row of such an array;
 the input of two centuries, whose arrays took that way too, went from 12.0 to 6.18 on the EPYC 9V74
-at 4096 values. The other inputs are within the spread of JVM starts of what they were on that CPU
-(0.41, 0.58, 0.59 and 1.76 for a week, a year, four years and a decade in 0.1.0; 0.44, 0.60, 0.66 and
-1.75 now). The files are `ofinstant-far-*`.
+at 4096 values. The other inputs are within the spread of JVM starts of what they were on that CPU:
+0.41, 0.58, 0.59 and 1.76 for a week, a year, four years and a decade in 0.1.0, and 0.44, 0.60, 0.66
+and 1.75 now. The files are `ofinstant-far-*`.
