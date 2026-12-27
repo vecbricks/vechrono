@@ -434,7 +434,7 @@ class PortedZonedDateTimeVectorTest {
 
   // The getters and get
 
-  private static ZonedDateTimeVector sample() {
+  private static ZonedDateTimeVector at0100() {
     return PortedRows.locals(List.of(LocalDateTime.of(2008, 6, 30, 12, 30, 40, 987654321)))
         .atZone(OFFSET_0100);
   }
@@ -451,7 +451,7 @@ class PortedZonedDateTimeVectorTest {
     int[] expected = {2008, 6, 30, 1, 182, 12, 30, 40, 987654321, 0, 1, 3600};
     for (int i = 0; i < fields.length; i++) {
       assertEquals(expected[i], one.get(fields[i]), "java.time");
-      assertArrayEquals(new long[] {expected[i]}, sample().get(fields[i]), fields[i].toString());
+      assertArrayEquals(new long[] {expected[i]}, at0100().get(fields[i]), fields[i].toString());
     }
   }
 
@@ -460,6 +460,6 @@ class PortedZonedDateTimeVectorTest {
   void test_get_DateTimeField_long() {
     ZonedDateTime one = ZonedDateTime.of(LocalDateTime.of(2008, 6, 30, 11, 30), OFFSET_0100);
     assertThrows(DateTimeException.class, () -> one.get(ChronoField.INSTANT_SECONDS), "java.time");
-    assertThrows(DateTimeException.class, () -> sample().get(ChronoField.INSTANT_SECONDS));
+    assertThrows(DateTimeException.class, () -> at0100().get(ChronoField.INSTANT_SECONDS));
   }
 }
