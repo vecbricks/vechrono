@@ -60,7 +60,8 @@ class TruncatedToTest {
 
   /**
    * Both words of every value and unit. A value is the first word, and the second is taken from
-   * {@code seconds} in turn; a value below what its unit holds is moved up to it.
+   * {@code seconds} in turn; a value outside what its shape and unit hold is moved to the nearer
+   * end.
    */
   private static void check(
       VectorSpecies<Long> species, Shape shape, long[] values, long[] seconds) {
@@ -72,7 +73,7 @@ class TruncatedToTest {
       long[] wantFirst = new long[n];
       long[] wantSecond = new long[n];
       for (int i = 0; i < n; i++) {
-        first[i] = Math.max(values[i % values.length], least(shape, unit));
+        first[i] = Math.clamp(values[i % values.length], least(shape, unit), greatest(shape));
         second[i] = shape.hasSecondWord() ? seconds[i % seconds.length] : 0;
         Pair want =
             Pair.of(shape.pair(first[i], second[i]).instant().truncatedTo(unit));
