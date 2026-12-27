@@ -20,7 +20,9 @@ import jdk.incubator.vector.VectorOperators;
  * SplitNanos} holds a quotient in a double, so the division is made in two. {@code SplitNanos}
  * gives {@code b}, the floor of {@code x / 10^9}, and the rest {@code r = x - b 10^9}, from 0 to
  * 999,999,999. Then {@code floor(x / d) = b (10^9 / d) + floor(r / d)}, and {@code 10^9 / d} is a
- * whole number. The second division is of a small number that is never negative.
+ * whole number. The second division is of a small number that is never negative. The quotient of
+ * microseconds is small enough to be made by the estimate of {@code SplitNanos} with another shift
+ * and divisor; one way serves both units here, and leaves that class as it is.
  *
  * <p><b>The small divisions.</b> {@code d} is {@code 2^t D} with an odd {@code D}, and {@code
  * floor(r / d) = floor(n / D)} with {@code n = r >> t}. With {@code M} the least whole number at or

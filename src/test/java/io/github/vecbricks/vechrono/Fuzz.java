@@ -14,6 +14,7 @@ import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.lang.management.ManagementFactory;
+import java.math.BigInteger;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.DayOfWeek;
@@ -22,6 +23,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.Month;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneOffsetTransitionRule;
 import java.time.zone.ZoneOffsetTransitionRule.TimeDefinition;
@@ -326,6 +328,8 @@ final class Fuzz {
       part.run(ARRAYS, own ->
           new FuzzArrays(own, name, rules, data, tamper, arrays).run(method));
     }
+    // Last, so that the parts above draw what they drew before it was here.
+    part.run(FORMS, this::epochCounts);
   }
 
   /** Runs what it is given with a split of the case's random. */
@@ -675,6 +679,73 @@ final class Fuzz {
     vectors("splitNanos", in, (x, i, live) -> VChrono.splitNanosNano(x, VChrono.splitNanos(x)),
         i -> Pair.of(Instant.ofEpochSecond(0, in.first()[i])),
         (x, i, live) -> VChrono.splitNanos(x), null);
+  }
+
+  /** The forms of epoch milliseconds and microseconds, for every lane and for some. */
+  private void epochCounts(SplittableRandom random) {
+    for (boolean micros : new boolean[] {false, true}) {
+      long perSecond = micros ? 1_000_000 : 1000;
+      long last = Math.floorDiv(Long.MAX_VALUE, perSecond);
+      long[] count = new long[LANES];
+      long[] second = new long[LANES];
+      long[] nano = new long[LANES];
+      boolean[] live = new boolean[LANES];
+      for (int i = 0; i < LANES; i++) {
+        long any = random.nextLong() >> random.nextInt(64);
+        count[i] = random.nextBoolean() ? any
+            : any / perSecond * perSecond + random.nextInt(-2, 3);
+        second[i] = random.nextBoolean() ? random.nextLong(-last, last)
+            : (random.nextBoolean() ? last : -last) + random.nextInt(-2, 3);
+        nano[i] = random.nextLong(1_000_000_000);
+        live[i] = random.nextBoolean();
+      }
+      for (boolean masked : new boolean[] {false, true}) {
+        long[] toSecond = new long[LANES];
+        long[] toNano = new long[LANES];
+        long[] joined = new long[LANES];
+        for (int i = 0; i < LANES; i += species.length()) {
+          VectorMask<Long> mask = masked ? VectorMask.fromArray(species, live, i) : null;
+          LongVector x = LongVector.fromArray(species, count, i);
+          LongVector s = LongVector.fromArray(species, second, i);
+          LongVector n = LongVector.fromArray(species, nano, i);
+          LongVector split = micros ? VChrono.splitMicros(x) : VChrono.splitMillis(x);
+          if (masked) {
+            (micros ? VChrono.splitMicros(x, mask) : VChrono.splitMillis(x, mask))
+                .intoArray(toSecond, i);
+            (micros ? VChrono.splitMicrosNano(x, split, mask)
+                : VChrono.splitMillisNano(x, split, mask)).intoArray(toNano, i);
+            (micros ? VChrono.joinMicros(s, n, mask) : VChrono.joinMillis(s, n, mask))
+                .intoArray(joined, i);
+          } else {
+            split.intoArray(toSecond, i);
+            (micros ? VChrono.splitMicrosNano(x, split) : VChrono.splitMillisNano(x, split))
+                .intoArray(toNano, i);
+            (micros ? VChrono.joinMicros(s, n) : VChrono.joinMillis(s, n)).intoArray(joined, i);
+          }
+        }
+        tamper.accept(joined);
+        for (int i = 0; i < LANES; i++) {
+          boolean isLive = !masked || live[i];
+          Instant instant = micros ? Instant.EPOCH.plus(count[i], ChronoUnit.MICROS)
+              : Instant.ofEpochMilli(count[i]);
+          // A lane holds the count modulo 2^64, also where java.time throws.
+          long want = BigInteger.valueOf(second[i]).multiply(BigInteger.valueOf(perSecond))
+              .add(BigInteger.valueOf(nano[i] / (1_000_000_000 / perSecond))).longValue();
+          String what = (micros ? "epoch micros" : "epoch millis") + (masked ? ", a mask" : "")
+              + ", lane " + i % species.length();
+          if (toSecond[i] != (isLive ? instant.getEpochSecond() : count[i])
+              || toNano[i] != (isLive ? instant.getNano() : count[i])) {
+            throw new Mismatch(what + ": input " + count[i] + " got " + toSecond[i] + " s and "
+                + toNano[i] + " ns", i);
+          }
+          if (joined[i] != (isLive ? want : second[i])) {
+            throw new Mismatch(what + ": input " + second[i] + " s and " + nano[i]
+                + " ns expected " + want + " got " + joined[i], i);
+          }
+        }
+        lanes.add(LANES);
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------------------------

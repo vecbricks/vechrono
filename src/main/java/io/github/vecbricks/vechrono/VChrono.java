@@ -20,7 +20,9 @@ import jdk.incubator.vector.VectorMask;
  * offset is a whole number of seconds, so a conversion changes the first word alone: its methods
  * take that word, and the caller keeps the second as it is. A sum changes both words, and has a
  * method for each. A method with {@code Micros} in its name is for values of microseconds and the
- * nanoseconds within the microsecond.
+ * nanoseconds within the microsecond. {@code splitMillis}, {@code splitMicros}, their {@code Nano}
+ * forms, {@code joinMillis} and {@code joinMicros} are apart: they convert between a count since
+ * the epoch and the two words.
  *
  * <p>A method whose name ends in {@code Nanos}, {@code plusNanos} and {@code splitNanos} aside, is
  * for values of one long of nanoseconds, which holds the years 1677 to 2262 and has no second word.
