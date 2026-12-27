@@ -321,9 +321,11 @@ public final class Consumer {
           getDayOfYear*2 getDayOfYearMicros*2 getDayOfYearNanos*2 getHour*2 getHourMicros*2 \
           getHourNanos*2 getMinute*2 getMinuteMicros*2 getMinuteNanos*2 getMonthValue*2 \
           getMonthValueMicros*2 getMonthValueNanos*2 getSecond*2 getSecondMicros*2 \
-          getSecondNanos*2 getYear*2 getYearMicros*2 getYearNanos*2 insideGap plusNanos*2 \
+          getSecondNanos*2 getYear*2 getYearMicros*2 getYearNanos*2 insideGap joinMicros*2 \
+          joinMillis*2 plusNanos*2 \
           plusNanosMicros*2 plusNanosMicrosNano*2 plusNanosNano*2 plusNanosOneLong*2 \
-          quarterOfYear*2 quarterOfYearMicros*2 quarterOfYearNanos*2 splitNanos splitNanosNano \
+          quarterOfYear*2 quarterOfYearMicros*2 quarterOfYearNanos*2 splitMicros*2 \
+          splitMicrosNano*2 splitMillis*2 splitMillisNano*2 splitNanos splitNanosNano \
           toInstant*3 toInstantGapEnd*2 toInstantGapEndMicros*2 toInstantGapEndNanos*2 \
           toInstantKept*3 toInstantKeptMicros*3 toInstantKeptNanos*3 toInstantMicros*3 \
           toInstantNanos*3 toLocal*5 toLocalMicros*5 toLocalNanos*5 truncatedTo*2 \
