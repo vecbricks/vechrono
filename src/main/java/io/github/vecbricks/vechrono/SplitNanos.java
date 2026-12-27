@@ -37,8 +37,8 @@ final class SplitNanos {
   private static final long NANOS_PER_SECOND = 1_000_000_000;
 
   /** 1.5 * 2^52. Added to a whole number under 2^51 either way, it leaves it in the low bits. */
-  private static final double SHIFT = 0x1.8p52;
-  private static final long SHIFT_BITS = Double.doubleToRawLongBits(SHIFT);
+  static final double SHIFT = 0x1.8p52;
+  static final long SHIFT_BITS = Double.doubleToRawLongBits(SHIFT);
 
   private SplitNanos() {}
 
@@ -63,7 +63,8 @@ final class SplitNanos {
         .reinterpretAsLongs().sub(SHIFT_BITS);
   }
 
-  private static DoubleVector toDouble(LongVector whole) {
+  /** A whole number under 2^51 either way, as a double. */
+  static DoubleVector toDouble(LongVector whole) {
     return whole.add(SHIFT_BITS).reinterpretAsDoubles().sub(SHIFT);
   }
 }

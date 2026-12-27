@@ -110,8 +110,20 @@ several loops of 8 steps has no such promise. `toInstantKept` takes the most of 
 - `VChrono.getHour`, `getMinute` and `getSecond`, and their `*Micros` and `*Nanos` arms, each with
   its `VectorMask` overload: the clock fields of a local time. They take no steps and read the first
   word alone.
+- `VChrono.epochDay`, `getYear`, `getMonthValue`, `getDayOfMonth` and `getDayOfYear`, with the same
+  two arms and masks: the day of a local time and its calendar fields, for every day that
+  `LocalDateTime` holds.
+- `VChrono.dayOfWeek`, `quarterOfYear`, `weekOfWeekBasedYear` and `weekBasedYear`, with the same
+  arms and masks, named for the fields that `get(TemporalField)` takes.
+- `VChrono.truncatedTo` and `truncatedToNano`, the arms `truncatedToMicros`,
+  `truncatedToMicrosNano` and `truncatedToNanos`, each with its `VectorMask` overload: a value
+  truncated to a unit from nanoseconds to days. An instant and a local time take the same forms.
 - `VChrono.splitNanos` and `splitNanosNano`: a count of nanoseconds as seconds and a nanosecond, by
   `floorDiv` and `floorMod`.
+- `VChrono.splitMillis` and `splitMicros` with `splitMillisNano` and `splitMicrosNano`: the same for
+  a count of milliseconds or microseconds. `joinMillis` and `joinMicros`: the count of the two
+  words, rounded down, modulo 2^64. These have no micros or one-long arm, being conversions between
+  such forms themselves.
 - `ZoneTable`: the table form, in seconds, micros (`ofMicros`) or nanos (`ofNanos`), a bucket of
   about six days from 1900 to 2100, with the layout Varka's row 686 reads.
 
@@ -122,9 +134,9 @@ seconds, the nanoseconds of the second, and a bitmap of the valid rows. All arra
 
 | type | its seconds count | methods |
 | :--- | :--- | :--- |
-| `InstantVector` | from the epoch | `ofEpochSecond(epochSecond, nanoAdjustment)`, `plusSeconds`, `plusNanos`, `atZone`, `getEpochSecond`, `getNano` |
-| `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `getHour`, `getMinute`, `getSecond`, `getNano` |
-| `ZonedDateTimeVector` | from the epoch, with an offset a row beside it, and one zone | `ofLocal(local, zone, preferredOffset)`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getNano`, `getOffset`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap` |
+| `InstantVector` | from the epoch | `ofEpochSecond(epochSecond, nanoAdjustment)`, `ofEpochMilli`, `ofEpochMicros`, `toEpochMilli`, `toEpochMicros`, `plusSeconds`, `plusNanos`, `truncatedTo`, `atZone`, `getEpochSecond`, `getNano` |
+| `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `truncatedTo` |
+| `ZonedDateTimeVector` | from the epoch, with an offset a row beside it, and one zone | `ofLocal(local, zone, preferredOffset)`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `getOffset`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `truncatedTo` |
 
 **Arguments a row.** `plusSeconds` and `plusNanos` take a `long` or a `long[]`. An offset is a
 `ZoneOffset` or a `long[]` of seconds; one outside 18 hours either way throws `DateTimeException`,
@@ -172,6 +184,9 @@ and `validArray()`, which give out the arrays themselves; and `wrap`, on the fir
 makes an object over the caller's arrays with no copy. `wrap` throws `DateTimeException` for a valid
 row whose nanosecond is not from 0 to 999,999,999 or whose seconds the `java.time` type cannot
 hold. A caller who writes to the arrays keeps to that range; past it, results are unspecified.
+`ofEpochMicros` and `toEpochMicros`,
+of `InstantVector`, are two more: `java.time` names the pair of milliseconds, and the owner approved
+these names on 27 December 2026. `toEpochMicros` rounds down, as `toEpochMilli` does.
 There is no `wrap` of a `ZonedDateTimeVector`, since an offset must belong to its zone.
 
 **From an instant to a local time,** a method takes the least and the greatest valid value and then
@@ -222,6 +237,7 @@ For a lane `(s, n)`, `instantOf(s, n)` is `Instant.ofEpochSecond(s, n)` and `loc
 | `toInstantKept` | `ZonedDateTime.ofLocal(localOf(s, n), zone, kept).toInstant()` |
 | `plusNanos` | `instantOf(s, n).plusSeconds(ds).plusNanos(dn)`, for a delta of two words `(ds, dn)` |
 | `getHour`, `getMinute`, `getSecond` | `localOf(s, n).getHour()`, `.getMinute()`, `.getSecond()`; `n` is not read |
+| `epochDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear` | `localOf(s, n).toLocalDate().toEpochDay()`, and the method of `localOf(s, n)` of the same name; `n` is not read |
 
 The later offset is that of `withLaterOffsetAtOverlap`, but for one case that no zone of the JDK
 has: a gap that moves the local time to or past the next change. The gap's end is a rule of Spark's,

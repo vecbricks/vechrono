@@ -37,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -166,7 +167,101 @@ class PortedInstantVectorTest {
     refused(DateTimeException.class, () -> in.plusNanos(new long[] {delta}));
   }
 
+  /** The table of {@code provider_factory_millis_long}: millis, nanos added, second, nano. */
+  private static final long[][] MILLIS = {
+      {0, 0, 0, 0},
+      {0, 999999, 0, 999999},
+      {1, 0, 0, 1000000},
+      {1, 1, 0, 1000001},
+      {2, 0, 0, 2000000},
+      {999, 0, 0, 999000000},
+      {1000, 0, 1, 0},
+      {1001, 0, 1, 1000000},
+      {-1, 1, -1, 999000001},
+      {-1, 0, -1, 999000000},
+      {-2, 999999, -1, 998999999},
+      {-2, 0, -1, 998000000},
+      {-999, 0, -1, 1000000},
+      {-1000, 0, -1, 0},
+      {-1001, 0, -2, 999000000},
+      {Long.MAX_VALUE, 0, Long.MAX_VALUE / 1000, (int) (Long.MAX_VALUE % 1000) * 1000000},
+      {Long.MAX_VALUE - 1, 0, (Long.MAX_VALUE - 1) / 1000,
+          (int) ((Long.MAX_VALUE - 1) % 1000) * 1000000},
+      {Long.MIN_VALUE, 0, (Long.MIN_VALUE / 1000) - 1,
+          (int) (Long.MIN_VALUE % 1000) * 1000000 + 1000000000},
+      {Long.MIN_VALUE, 1, (Long.MIN_VALUE / 1000) - 1,
+          (int) (Long.MIN_VALUE % 1000) * 1000000 + 1000000000 + 1},
+      {Long.MIN_VALUE + 1, 0, ((Long.MIN_VALUE + 1) / 1000) - 1,
+          (int) ((Long.MIN_VALUE + 1) % 1000) * 1000000 + 1000000000},
+      {Long.MIN_VALUE + 1, 1, ((Long.MIN_VALUE + 1) / 1000) - 1,
+          (int) ((Long.MIN_VALUE + 1) % 1000) * 1000000 + 1000000000 + 1},
+  };
+
+  @Test
+  @DisplayName("ofEpochMilli splits each count, and toEpochMilli gives it back")
+  void factory_millis_long() {
+    InstantVector got = InstantVector.ofEpochMilli(column(MILLIS, 0)).plusNanos(column(MILLIS, 1));
+    check(MILLIS, 2, got);
+    assertArrayEquals(column(MILLIS, 0), got.toEpochMilli());
+  }
+
+  @Test
+  @DisplayName("toEpochMilli rounds down to a millisecond")
+  void test_toEpochMilli() {
+    long[][] rows = {{1, 1000000, 1001}, {1, 2000000, 1002}, {1, 567, 1000},
+        {Long.MAX_VALUE / 1000, 0, (Long.MAX_VALUE / 1000) * 1000},
+        {Long.MIN_VALUE / 1000, 0, (Long.MIN_VALUE / 1000) * 1000},
+        {0, -1000000, -1}, {0, 1000000, 1}, {0, 999999, 0}, {0, 1, 0}, {0, 0, 0}, {0, -1, -1},
+        {0, -999999, -1}, {0, -1000000, -1}, {0, -1000001, -2}};
+    assertArrayEquals(column(rows, 2), instants(rows).toEpochMilli());
+  }
+
+  @Test
+  @DisplayName("toEpochMilli throws for a second past the last count")
+  void test_toEpochMilli_tooBig() {
+    var in = instants(new long[][] {{Long.MAX_VALUE / 1000 + 1, 0}});
+    refused(ArithmeticException.class, in::toEpochMilli);
+  }
+
+  @Test
+  @DisplayName("toEpochMilli throws a millisecond past the greatest long")
+  void test_toEpochMilli_tooBigDueToNanos() {
+    var in = InstantVector.ofEpochMilli(new long[] {Long.MAX_VALUE}).plusNanos(1_000_000);
+    refused(ArithmeticException.class, in::toEpochMilli);
+  }
+
+  @Test
+  @DisplayName("toEpochMilli throws for a second before the first count")
+  void test_toEpochMilli_tooSmall() {
+    var in = instants(new long[][] {{Long.MIN_VALUE / 1000 - 1, 0}});
+    refused(ArithmeticException.class, in::toEpochMilli);
+  }
+
+  @Test
+  @DisplayName("toEpochMilli throws a millisecond before the least long")
+  void test_toEpochMilli_tooSmallDueToNanos() {
+    var in = InstantVector.ofEpochMilli(new long[] {Long.MIN_VALUE}).plusNanos(-1_000_000);
+    refused(ArithmeticException.class, in::toEpochMilli);
+  }
+
   private static void refused(Class<? extends Exception> thrown, Executable call) {
     assertEquals(thrown, assertThrows(thrown, call).getClass());
+  }
+
+  @Test
+  @DisplayName("truncatedTo SECONDS goes down to the whole second, before 1970 too")
+  void test_truncatedTo() {
+    // The nanosecond adjustment of the source, and the second that it expects.
+    long[][] table = {
+        {2, 1000000, 2}, {2, -1000000, 1}, {0, -1000000, -1},
+        {-1, 0, -1}, {-1, -1000000, -2}, {-2, 0, -2},
+    };
+    for (long[] row : table) {
+      assertEquals(Instant.ofEpochSecond(row[2]),
+          Instant.ofEpochSecond(row[0], row[1]).truncatedTo(ChronoUnit.SECONDS), "java.time");
+    }
+    InstantVector got = instants(table).truncatedTo(ChronoUnit.SECONDS);
+    assertArrayEquals(column(table, 2), got.getEpochSecond());
+    assertArrayEquals(new long[table.length], got.getNano());
   }
 }

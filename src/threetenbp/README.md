@@ -24,16 +24,18 @@ steps, by table and scalar, in the three shapes, at each width, in each lane, li
 sums with a delta of two words, so their cases run through `plusNanos` and `plusNanosNano`. The
 finer shapes take the cases that a long of theirs holds, and each test names how many.
 
-`InstantVector` has `ofEpochSecond`, `plusSeconds` and `plusNanos` themselves, so the cases of
-`factory_seconds_*` and of the two sums, with the ones that expect an exception, run through it, in
-`PortedInstantVectorTest`.
+`InstantVector` has `ofEpochSecond`, `plusSeconds`, `plusNanos`, `ofEpochMilli` and `toEpochMilli`
+themselves, so the cases of `factory_seconds_*`, of the two sums, of `factory_millis_long` and of
+`test_toEpochMilli*`, with the ones that expect an exception, run through it, in
+`PortedInstantVectorTest`, as does `test_truncatedTo`.
 
 ## What the tests of `LocalDateTime` and `ZonedDateTime` become
 
 - `ofInstant` and `ofEpochSecond` become `toLocal`; `atZone`, `toInstant` and `toEpochSecond`
   become `toInstant`.
 - `LocalDateTimeVector` has `ofInstant`, `ofEpochSecond`, `toEpochSecond`, `atZone`, `getHour`,
-  `getMinute`, `getSecond` and `getNano` themselves, so their cases, with the ones
+  `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth` and
+  `getDayOfYear` and `get` themselves, so their cases, with the ones
   that expect an exception, run through it too, in `PortedLocalDateTimeVectorTest`.
 - `ZonedDateTime.ofInstant` is `InstantVector.atZone`, and `ZonedDateTime.of` is
   `LocalDateTimeVector.atZone`. Both make a `ZonedDateTimeVector`, which has `getNano`,
@@ -95,9 +97,8 @@ From `TestInstant`:
 - Ported in `plusMillis_long_max`: `plusMillis_long_min`.
 - They expect an exception, and `InstantVector` has no such method: `plus_Duration_overflow*`,
   `plus_longTemporalUnit_overflow*`, `plusMillis_long_overflow*`.
-- The library has no such method: `minus*`, `test_truncatedTo`, `test_toEpochMilli*`, `now*`,
-  `factory_millis_*`, `factory_parse*`, `test_get_*`, `test_getLong_*`, `test_query*`,
-  `test_parse*`, and the comparisons (`test_comparisons`,
+- The library has no such method: `minus*`, `now*`, `factory_parse*`, `test_get_*`,
+  `test_getLong_*`, `test_query*`, `test_parse*`, and the comparisons (`test_comparisons`,
   `test_compareTo_*`, `test_isBefore_*`, `test_isAfter_*`, `compareToNonInstant`).
 - They test the object: `constant_*`, `test_equals*`, `test_hashCode`, `test_toString`,
   `test_serialization*`.
@@ -109,6 +110,10 @@ From `TestLocalDateTime`:
   ported for `LocalDateTimeVector` alone.
 - `test_get_times` is ported for `LocalDateTimeVector`, whose `getHour`, `getMinute`, `getSecond` and
   `getNano` it checks.
+- `test_get_DateTimeField` (there through `getLong`) and `test_getDayOfWeek` are ported for
+  `LocalDateTimeVector.get`.
+- `test_get_dates` and `test_getDOY` are ported in
+  `PortedLocalDateTimeTest`, through `VChrono`, and in `PortedLocalDateTimeVectorTest`.
 - The library has no such method: the fields and factories (`factory_of_*`, the other `test_get*`,
   `test_with*`, `test_from_*`, `test_query*`), a period or a larger unit (`test_plus_Period_*`,
   `test_plus_longPeriodUnit_*`, `test_plusYears_*`, `test_plusMonths_*`, `test_plusWeeks_*`,
@@ -126,8 +131,10 @@ From `TestZonedDateTime`, besides the same kinds of test as from `TestLocalDateT
 - Ported in the test of the same data: `test_withLaterOffsetAtOverlap_atOverlap_noChange`, and for
   the forms `test_toEpochSecond_UTC`, `test_toEpochSecond_P0100` and `test_toEpochSecond_M0100`,
   which `PortedZonedDateTimeVectorTest` has under their names.
-- Of `test_get`, only `getNano`, `toLocalDateTime` and the offset are ported, for
-  `ZonedDateTimeVector` alone.
+- `test_get`, `test_get_DateTimeField` and `test_get_DateTimeField_long` are ported for
+  `ZonedDateTimeVector`, in `PortedZonedDateTimeVectorTest`. Of `test_get`, `getMonth`,
+  `getDayOfWeek`, `toLocalDate`, `toLocalTime` and `toString` are not: the first two are read
+  through `get`, and the types over arrays have no date, time or text.
 - Their case is among the others here, at a fixed offset or away from a change:
   `test_withZoneLocked`, `test_with_WithAdjuster_Year`,
   `test_plusMinutes_minutes`, `test_plusSeconds_seconds`, `test_plusNanos_nanos`.

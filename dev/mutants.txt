@@ -148,3 +148,12 @@ ZoneOffsets.block ConditionalsBoundary | for (int k = 0; k < far && !FAR_UNSEARC
 # row at a time, and a shorter one as a block, which searches for it whole.
 ZoneOffsets.toLocal ConditionalsBoundary | if (form == Form.BLOCKS && second.length >= SHORTEST_LOOP) {
 ZoneOffsets.toLocal NegateConditionals | if (form == Form.BLOCKS && second.length >= SHORTEST_LOOP) {
+
+# This decides only whether a block of rows is looked at one by one. Changed so, more are looked at
+# and the same rows are refused.
+InstantVector.anyAtAnEnd ConditionalsBoundary | return signs < 0;
+InstantVector.anyAtAnEnd BooleanTrueReturnVals | return signs < 0;
+
+# With the sum in place of this difference, a second below the other end says yes: more blocks are
+# looked at, also where a sum wraps, and the same rows are refused.
+InstantVector.anyAtAnEnd Math | signs |= second[i] - low | high - second[i];

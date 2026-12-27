@@ -268,7 +268,10 @@
                 <exclude>**/OfInstantCallerTest.java</exclude>
                 <exclude>**/OfLocalTest.java</exclude>
                 <exclude>**/SumsCallerTest.java</exclude>
+                <exclude>**/EpochCallerTest.java</exclude>
                 <exclude>**/ClockCallerTest.java</exclude>
+                <exclude>**/CalendarCallerTest.java</exclude>
+                <exclude>**/CalendarWeekCallerTest.java</exclude>
                 <exclude>**/ZonedCallsTest.java</exclude>
               </excludes>
             </configuration>
@@ -337,6 +340,18 @@
             </configuration>
           </execution>
           <execution>
+            <id>alone-epochCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/EpochCallerTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
             <id>alone-clockCaller</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>
@@ -345,6 +360,42 @@
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/ClockCallerTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-truncatedToCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/TruncatedToCallerTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-calendarCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/CalendarCallerTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-calendarWeekCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/CalendarWeekCallerTest.java</include>
               </includes>
             </configuration>
           </execution>
@@ -718,6 +769,46 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-epochUnits.magicShort</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=epochUnits.magicShort</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-epochUnits.quotientRounded</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=epochUnits.quotientRounded</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-epochUnits.maskedLaneTouched</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=epochUnits.maskedLaneTouched</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-epochUnits.endUnchecked</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=epochUnits.endUnchecked</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-clock.dayBiasShort</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>
@@ -745,6 +836,106 @@
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=clock.maskedLaneTouched</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-truncatedTo.halfShort</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=truncatedTo.halfShort</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-truncatedTo.maskedLaneTouched</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=truncatedTo.maskedLaneTouched</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-truncatedTo.minutesKept</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=truncatedTo.minutesKept</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-truncatedTo.offsetForgotten</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=truncatedTo.offsetForgotten</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendar.marchShiftShort</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendar.marchShiftShort</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendar.januaryLate</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendar.januaryLate</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendar.monthTurnLate</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendar.monthTurnLate</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendar.weekdayShort</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendar.weekdayShort</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendar.thursdayLate</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendar.thursdayLate</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendar.maskedLaneTouched</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendar.maskedLaneTouched</argLine>
             </configuration>
           </execution>
           <execution>
@@ -875,6 +1066,16 @@
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=zoned.zoneKept</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-zoned.fieldsAtUtc</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zoned.fieldsAtUtc</argLine>
             </configuration>
           </execution>
           <execution>

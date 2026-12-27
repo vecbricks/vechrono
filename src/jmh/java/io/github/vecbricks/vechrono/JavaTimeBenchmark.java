@@ -10,9 +10,12 @@ package io.github.vecbricks.vechrono;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.Year;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.zone.ZoneRules;
+import java.time.temporal.ChronoField;
+import java.time.temporal.IsoFields;
 import java.util.Arrays;
 import java.util.SplittableRandom;
 import java.util.concurrent.TimeUnit;
@@ -38,7 +41,8 @@ import org.openjdk.jmh.annotations.State;
  * <p>The clock fields have no zone, so their {@code scalarLongs*} row takes the second of the day
  * with {@code Math.floorMod}. They have two rows of {@code java.time}: {@code javaTimeGetHour}
  * reads the field of objects that are there, and {@code javaTimeGetHourOfSeconds} starts from the
- * longs that the other rows take, so it makes each object first.
+ * longs that the other rows take, so it makes each object first. The date fields'
+ * {@code scalarLongs*} rows compute the calendar by hand.
  *
  * <p>These rows are for a program's own loop, so run them with C2's own choice of what to inline
  * ({@code -f inline=false} of {@code benchmark.yml}).
@@ -174,7 +178,7 @@ public class JavaTimeBenchmark {
     }
   }
 
-  /** Local times of 1970 to 2038, for the clock fields. */
+  /** Local times of 1970 to 2038, for the clock and the date fields. */
   @State(Scope.Thread)
   public static class Clock {
 
@@ -199,6 +203,58 @@ public class JavaTimeBenchmark {
           c -> LocalDateTimeVector.wrap(part(local, c, size), new long[size]));
       out = new long[calls][size];
     }
+  }
+
+  // The calendar by hand, over the longs of one value: the Julian map that the library's vector
+  // forms use, with divisions by constants, which C2 makes multiplies.
+
+  /** The days since 0000-03-01 of a count of seconds. */
+  private static long marchDay(long second) {
+    return Math.floorDiv(second, 86_400L) + 719_468;
+  }
+
+  /** The day of a 400-year era as a count in which every fourth year is leap. */
+  private static int julian(long marchDay) {
+    int quad = 4 * (int) Math.floorMod(marchDay, 146_097L) + 3;
+    return quad + 4 * (quad / 146_097);
+  }
+
+  private static long year(long second) {
+    long march = marchDay(second);
+    int julian = julian(march);
+    // January and February are from the 306th day of a year that begins with March.
+    return Math.floorDiv(march, 146_097L) * 400 + julian / 1461
+        + (julian % 1461 / 4 >= 306 ? 1 : 0);
+  }
+
+  /** Neri and Schneider's numerator: the month and the day of the month of a March year's day. */
+  private static int numerator(long second) {
+    return 2141 * (julian(marchDay(second)) % 1461 / 4) + 197_913;
+  }
+
+  private static long month(long second) {
+    int month = numerator(second) >>> 16;
+    return month > 12 ? month - 12 : month;
+  }
+
+  private static long dayOfMonth(long second) {
+    return (numerator(second) & 0xFFFF) / 2141 + 1;
+  }
+
+  private static long dayOfYear(long second) {
+    int julian = julian(marchDay(second));
+    int day = julian % 1461 / 4;
+    return day >= 306 ? day - 305 : day + 60 + (Year.isLeap(julian / 1461) ? 1 : 0);
+  }
+
+  /** The day of the week, Monday as 1: 1970-01-01 was a Thursday. */
+  private static long dayOfWeek(long second) {
+    return Math.floorMod(Math.floorDiv(second, 86_400L) + 3, 7L) + 1;
+  }
+
+  /** A second of the Thursday of the same week, which is always in the week-based year. */
+  private static long thursday(long second) {
+    return second + (4 - dayOfWeek(second)) * 86_400L;
   }
 
   private static long[] part(long[] all, int call, int size) {
@@ -453,6 +509,331 @@ public class JavaTimeBenchmark {
   public long[][] vechronoGetSecond(Clock s) {
     for (int c = 0; c < s.in.length; c++) {
       s.in[c].getSecond(s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].getYear();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetYearOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC).getYear();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = year(s.local[i]);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetYear(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].getYear(s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetMonthValue(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].getMonthValue();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetMonthValueOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC).getMonthValue();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetMonthValue(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = month(s.local[i]);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetMonthValue(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].getMonthValue(s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetDayOfMonth(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].getDayOfMonth();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetDayOfMonthOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC).getDayOfMonth();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetDayOfMonth(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = dayOfMonth(s.local[i]);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetDayOfMonth(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].getDayOfMonth(s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetDayOfYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].getDayOfYear();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetDayOfYearOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC).getDayOfYear();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetDayOfYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = dayOfYear(s.local[i]);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetDayOfYear(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].getDayOfYear(s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetDayOfWeek(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].getDayOfWeek().getValue();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetDayOfWeekOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC)
+          .getDayOfWeek().getValue();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetDayOfWeek(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = dayOfWeek(s.local[i]);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetDayOfWeek(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].get(ChronoField.DAY_OF_WEEK, s.out[c]);
+    }
+    return s.out;
+  }
+
+  /** The quarter as a user would write it for speed, from the month. */
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetQuarterOfYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = (s.locals[i].getMonthValue() + 2) / 3;
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetQuarterOfYearOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = (LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC).getMonthValue()
+          + 2) / 3;
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetQuarterOfYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = (month(s.local[i]) + 2) / 3;
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetQuarterOfYear(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].get(IsoFields.QUARTER_OF_YEAR, s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetWeekOfWeekBasedYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetWeekOfWeekBasedYearOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC)
+          .get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetWeekOfWeekBasedYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = (dayOfYear(thursday(s.local[i])) - 1) / 7 + 1;
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetWeekOfWeekBasedYear(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].get(IsoFields.WEEK_OF_WEEK_BASED_YEAR, s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetWeekBasedYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].get(IsoFields.WEEK_BASED_YEAR);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetWeekBasedYearOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC)
+          .get(IsoFields.WEEK_BASED_YEAR);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetWeekBasedYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = year(thursday(s.local[i]));
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetWeekBasedYear(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].get(IsoFields.WEEK_BASED_YEAR, s.out[c]);
     }
     return s.out;
   }

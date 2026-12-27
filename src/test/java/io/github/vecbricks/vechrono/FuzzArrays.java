@@ -8,6 +8,7 @@
  */
 package io.github.vecbricks.vechrono;
 
+import java.math.BigInteger;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -15,8 +16,11 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoField;
+import java.time.temporal.ChronoUnit;
 import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneRules;
+import java.time.temporal.IsoFields;
+import java.time.temporal.TemporalField;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -90,7 +94,10 @@ final class FuzzArrays {
   }
 
   /** The number of values that {@link #run} takes. */
-  static final int METHODS = 9;
+  static final int METHODS = 10;
+
+  /** A further value of {@link #run}, which a case takes after its other parts. */
+  static final int TRUNCATED = METHODS;
 
   void run(int method) {
     // The thread keeps its last zone. Another one first, so that what it leaves behind is a part of
@@ -122,7 +129,9 @@ final class FuzzArrays {
       case 5 -> atZone(false);
       case 6 -> atZone(true);
       case 7 -> toEpochSecond();
-      default -> ofLocal();
+      case 8 -> ofLocal();
+      case 9 -> epochCounts();
+      default -> truncated();
     }
   }
 
@@ -338,6 +347,50 @@ final class FuzzArrays {
         i -> words(Instant.ofEpochSecond(s[i], n[i])), s, n);
   }
 
+  /** A count of milliseconds or microseconds to instants, and instants at the ends back. */
+  private void epochCounts() {
+    boolean micros = random.nextBoolean();
+    long[] counts = longs(valid, this::anyNanos, this::junk);
+    String of = micros ? "InstantVector.ofEpochMicros" : "InstantVector.ofEpochMilli";
+    // A count is another word than a second, so the result shares no array with it.
+    hold(of, valid, null, instantResult(null, counts.clone(), counts.clone()),
+        to -> {
+          if (micros) {
+            return valid == null
+                ? to == null ? InstantVector.ofEpochMicros(counts)
+                    : InstantVector.ofEpochMicros(counts, to)
+                : to == null ? InstantVector.ofEpochMicros(counts, valid)
+                    : InstantVector.ofEpochMicros(counts, valid, to);
+          }
+          return valid == null
+              ? to == null ? InstantVector.ofEpochMilli(counts)
+                  : InstantVector.ofEpochMilli(counts, to)
+              : to == null ? InstantVector.ofEpochMilli(counts, valid)
+                  : InstantVector.ofEpochMilli(counts, valid, to);
+        },
+        i -> words(micros ? Instant.EPOCH.plus(counts[i], ChronoUnit.MICROS)
+            : Instant.ofEpochMilli(counts[i])), counts);
+    long perSecond = micros ? 1_000_000 : 1000;
+    long[] ends = {Math.floorDiv(Long.MIN_VALUE, perSecond),
+        Math.floorDiv(Long.MAX_VALUE, perSecond)};
+    long[] s = longs(valid, () -> signed(ends[1]),
+        () -> ends[random.nextInt(2)] + random.nextInt(-2, 3));
+    long[] n = longs(valid, this::nano, this::nano);
+    var in = InstantVector.wrap(s, n, valid);
+    hold(micros ? "InstantVector.toEpochMicros" : "InstantVector.toEpochMilli", valid, null,
+        random.nextBoolean() ? null : filled(new long[length]),
+        to -> micros ? to == null ? in.toEpochMicros() : in.toEpochMicros(to)
+            : to == null ? in.toEpochMilli() : in.toEpochMilli(to),
+        i -> new long[] {micros ? exactMicros(s[i], n[i])
+            : Instant.ofEpochSecond(s[i], n[i]).toEpochMilli()}, s, n);
+  }
+
+  /** Rounded down, by arithmetic that java.time has no method for at every instant. */
+  private static long exactMicros(long second, long nano) {
+    return BigInteger.valueOf(second).multiply(BigInteger.valueOf(1_000_000))
+        .add(BigInteger.valueOf(nano / 1000)).longValueExact();
+  }
+
   private void wraps() {
     long[] n = longs(valid, this::nano, this::badNano);
     long[] s = seconds(INSTANT_MIN, INSTANT_MAX);
@@ -356,6 +409,26 @@ final class FuzzArrays {
         i -> words(LocalDateTime.ofEpochSecond(l[i], nanoOfSecond(n[i]), ZoneOffset.UTC)), l, n);
     if (locals != null) {
       getter("LocalDateTimeVector.getNano", n, locals.getNano(), locals.getNano(new long[length]));
+      field("getYear", l, locals.getYear(), locals.getYear(new long[length]),
+          LocalDateTime::getYear);
+      field("getMonthValue", l, locals.getMonthValue(), locals.getMonthValue(new long[length]),
+          LocalDateTime::getMonthValue);
+      field("getDayOfMonth", l, locals.getDayOfMonth(), locals.getDayOfMonth(new long[length]),
+          LocalDateTime::getDayOfMonth);
+      field("getDayOfYear", l, locals.getDayOfYear(), locals.getDayOfYear(new long[length]),
+          LocalDateTime::getDayOfYear);
+      field("get(DAY_OF_WEEK)", l, locals.get(ChronoField.DAY_OF_WEEK),
+          locals.get(ChronoField.DAY_OF_WEEK, new long[length]),
+          at -> at.get(ChronoField.DAY_OF_WEEK));
+      field("get(QUARTER_OF_YEAR)", l, locals.get(IsoFields.QUARTER_OF_YEAR),
+          locals.get(IsoFields.QUARTER_OF_YEAR, new long[length]),
+          at -> at.get(IsoFields.QUARTER_OF_YEAR));
+      field("get(WEEK_OF_WEEK_BASED_YEAR)", l, locals.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR),
+          locals.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR, new long[length]),
+          at -> at.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR));
+      field("get(WEEK_BASED_YEAR)", l, locals.get(IsoFields.WEEK_BASED_YEAR),
+          locals.get(IsoFields.WEEK_BASED_YEAR, new long[length]),
+          at -> at.get(IsoFields.WEEK_BASED_YEAR));
       field("getHour", l, locals.getHour(), locals.getHour(new long[length]),
           LocalDateTime::getHour);
       field("getMinute", l, locals.getMinute(), locals.getMinute(new long[length]),
@@ -451,6 +524,76 @@ final class FuzzArrays {
                 : in.toEpochSecond(o, b, to == null ? new long[length] : to),
         i -> new long[] {LocalDateTime.ofEpochSecond(s[i], (int) n[i], ZoneOffset.UTC)
             .toEpochSecond(offset(o[i]))}, s, n, o);
+  }
+
+  private void truncated() {
+    ChronoUnit unit = Truncated.UNITS[random.nextInt(Truncated.UNITS.length)];
+    Lanes lanes = values(false);
+    long[] s = lanes.first();
+    long[] n = lanes.second();
+    var in = InstantVector.wrap(s, n, valid);
+    hold("InstantVector.truncatedTo " + unit, valid, null, instantResult(in, s, n),
+        to -> to == null ? in.truncatedTo(unit) : in.truncatedTo(unit, to),
+        i -> words(Instant.ofEpochSecond(s[i], n[i]).truncatedTo(unit)), s, n);
+    Lanes times = values(true);
+    long[] ls = times.first();
+    long[] ln = times.second();
+    var locals = LocalDateTimeVector.wrap(ls, ln, valid);
+    hold("LocalDateTimeVector.truncatedTo " + unit, valid, null, localResult(ls, ln),
+        to -> to == null ? locals.truncatedTo(unit) : locals.truncatedTo(unit, to),
+        i -> words(LocalDateTime.ofEpochSecond(ls[i], (int) ln[i], ZoneOffset.UTC)
+            .truncatedTo(unit)), ls, ln);
+    zonedTruncated(unit);
+  }
+
+  private void zonedTruncated(ChronoUnit unit) {
+    Lanes lanes = values(false);
+    var instants = InstantVector.wrap(lanes.first(), lanes.second(), valid);
+    ZonedDateTimeVector in;
+    try {
+      in = zone == null ? new ZonedDateTimeVector(length).set(instants, NO_ID, rules)
+          : instants.atZone(zone);
+    } catch (DateTimeException e) {
+      return; // A local time past an end, which atZone's part holds to java.time's.
+    }
+    long[] s = in.secondArray();
+    long[] n = in.nanoArray();
+    long[] o = in.offsetArray();
+    IntFunction<long[]> expected = i -> {
+      Instant instant = Instant.ofEpochSecond(s[i], n[i]);
+      return zone != null ? words(instant.atZone(zone).truncatedTo(unit))
+          : ofLocal(local(instant).truncatedTo(unit), rules.getOffset(instant));
+    };
+    // A call that throws here, which only one at an end of the local times does, has written the
+    // local seconds into its result by then, so such a call is given no result to look at.
+    ZonedDateTimeVector to = throwsForARow(expected) ? null
+        : random.nextInt(3) == 0 ? in : zonedResult();
+    var got = hold("ZonedDateTimeVector.truncatedTo " + unit + ", " + name, in.validArray(), null,
+        to,
+        r -> {
+          if (zone == null) {
+            return in.truncatedTo(
+                unit, rules, r == null ? new ZonedDateTimeVector(length) : r);
+          }
+          return r == null ? in.truncatedTo(unit) : in.truncatedTo(unit, r);
+        },
+        expected, s, n, o);
+    if (got != null) {
+      zoneOf(got);
+    }
+  }
+
+  private boolean throwsForARow(IntFunction<long[]> expected) {
+    for (int i = 0; i < length; i++) {
+      if (Rows.isValid(valid, i)) {
+        try {
+          expected.apply(i);
+        } catch (DateTimeException e) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   private void ofInstant() {
@@ -641,6 +784,8 @@ final class FuzzArrays {
     long[] s = in.secondArray();
     long[] n = in.nanoArray();
     long[] o = in.offsetArray();
+    // The rows as they are now, since the calls below may write into the arrays of the receiver.
+    long[][] rows = copies(s, n, o);
     getter("ZonedDateTimeVector.toEpochSecond", s,
         in.toEpochSecond(), in.toEpochSecond(new long[length]));
     getter("ZonedDateTimeVector.getNano", n, in.getNano(), in.getNano(new long[length]));
@@ -658,6 +803,11 @@ final class FuzzArrays {
     hold("ZonedDateTimeVector.toLocalDateTime, " + name, in.validArray(), null,
         localResult(s, n), to -> to == null ? in.toLocalDateTime() : in.toLocalDateTime(to),
         i -> words(LocalDateTime.ofEpochSecond(s[i], (int) n[i], offset(o[i]))), s, n, o);
+    // The fields after toLocalDateTime, which shares their sum, so that a fault there names it.
+    System.arraycopy(rows[0], 0, s, 0, length);
+    System.arraycopy(rows[1], 0, n, 0, length);
+    System.arraycopy(rows[2], 0, o, 0, length);
+    zonedFields(in);
   }
 
   /** Into a new result, one used before, or the receiver, whose rows are right after it too. */
@@ -744,6 +894,51 @@ final class FuzzArrays {
         if (made[i] != want || given[i] != want) {
           throw new Fuzz.Mismatch("LocalDateTimeVector." + name + ", row " + i + ": " + second[i]
               + " s expected " + want + " got " + made[i] + " and " + given[i], 0);
+        }
+      }
+    }
+  }
+
+  /** Each field of each valid row is that of the local time, second plus offset. */
+  private void zonedFields(ZonedDateTimeVector in) {
+    zonedField("getYear", in, in.getYear(), in.getYear(new long[length]),
+        LocalDateTime::getYear);
+    zonedField("getMonthValue", in, in.getMonthValue(), in.getMonthValue(new long[length]),
+        LocalDateTime::getMonthValue);
+    zonedField("getDayOfMonth", in, in.getDayOfMonth(), in.getDayOfMonth(new long[length]),
+        LocalDateTime::getDayOfMonth);
+    zonedField("getDayOfYear", in, in.getDayOfYear(), in.getDayOfYear(new long[length]),
+        LocalDateTime::getDayOfYear);
+    zonedField("getHour", in, in.getHour(), in.getHour(new long[length]), LocalDateTime::getHour);
+    zonedField("getMinute", in, in.getMinute(), in.getMinute(new long[length]),
+        LocalDateTime::getMinute);
+    zonedField("getSecond", in, in.getSecond(), in.getSecond(new long[length]),
+        LocalDateTime::getSecond);
+    for (TemporalField field : new TemporalField[] {ChronoField.DAY_OF_WEEK,
+        IsoFields.QUARTER_OF_YEAR, IsoFields.WEEK_OF_WEEK_BASED_YEAR, IsoFields.WEEK_BASED_YEAR}) {
+      zonedField("get(" + field + ")", in, in.get(field), in.get(field, new long[length]),
+          at -> at.get(field));
+    }
+    // A field that is asked of java.time a row at a time, which needs a zone of the JDK.
+    if (zone != null) {
+      var field = ChronoField.ALIGNED_WEEK_OF_YEAR;
+      zonedField("get(" + field + ")", in, in.get(field), in.get(field, new long[length]),
+          at -> at.get(field));
+    }
+  }
+
+  private void zonedField(String name, ZonedDateTimeVector in, long[] made, long[] given,
+      ToIntFunction<LocalDateTime> definition) {
+    long[] second = in.secondArray();
+    long[] offset = in.offsetArray();
+    for (int i = 0; i < length; i++) {
+      if (Rows.isValid(in.validArray(), i)) {
+        long local = second[i] + offset[i];
+        long want = definition.applyAsInt(LocalDateTime.ofEpochSecond(local, 0, ZoneOffset.UTC));
+        if (made[i] != want || given[i] != want) {
+          throw new Fuzz.Mismatch("ZonedDateTimeVector." + name + ", " + this.name + ", row " + i
+              + ": " + local + " s local, expected " + want + " got " + made[i] + " and "
+              + given[i], 0);
         }
       }
     }
