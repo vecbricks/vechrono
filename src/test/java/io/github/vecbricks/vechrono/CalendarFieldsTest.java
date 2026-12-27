@@ -326,9 +326,25 @@ class CalendarFieldsTest {
       clock.size = size;
       clock.setUp();
       same(benchmark.javaTimeGetYear(clock), benchmark.vechronoGetYear(clock));
+      assertArrayEquals(benchmark.javaTimeGetYear(clock).clone(),
+          benchmark.javaTimeGetYearOfSeconds(clock));
+      assertArrayEquals(benchmark.javaTimeGetYear(clock).clone(),
+          benchmark.scalarLongsGetYear(clock));
       same(benchmark.javaTimeGetMonthValue(clock), benchmark.vechronoGetMonthValue(clock));
+      assertArrayEquals(benchmark.javaTimeGetMonthValue(clock).clone(),
+          benchmark.javaTimeGetMonthValueOfSeconds(clock));
+      assertArrayEquals(benchmark.javaTimeGetMonthValue(clock).clone(),
+          benchmark.scalarLongsGetMonthValue(clock));
       same(benchmark.javaTimeGetDayOfMonth(clock), benchmark.vechronoGetDayOfMonth(clock));
+      assertArrayEquals(benchmark.javaTimeGetDayOfMonth(clock).clone(),
+          benchmark.javaTimeGetDayOfMonthOfSeconds(clock));
+      assertArrayEquals(benchmark.javaTimeGetDayOfMonth(clock).clone(),
+          benchmark.scalarLongsGetDayOfMonth(clock));
       same(benchmark.javaTimeGetDayOfYear(clock), benchmark.vechronoGetDayOfYear(clock));
+      assertArrayEquals(benchmark.javaTimeGetDayOfYear(clock).clone(),
+          benchmark.javaTimeGetDayOfYearOfSeconds(clock));
+      assertArrayEquals(benchmark.javaTimeGetDayOfYear(clock).clone(),
+          benchmark.scalarLongsGetDayOfYear(clock));
     }
   }
 
