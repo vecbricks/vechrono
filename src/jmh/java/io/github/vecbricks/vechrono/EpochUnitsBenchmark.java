@@ -22,9 +22,11 @@ import org.openjdk.jmh.annotations.State;
 
 /**
  * The cost of a row of the methods of epoch milliseconds and microseconds, against the loop that a
- * caller of {@link InstantVector} writes without them: a row ending in {@code ByHand} splits the
- * longs itself and calls {@code ofEpochSecond}, or joins the two words with exact arithmetic. A
- * row ending in {@code Preferred} is the method, into a result that is there.
+ * caller of {@link InstantVector} writes without them: a row ending in {@code ByHand} splits each
+ * long by {@code Math.floorDiv} and {@code Math.floorMod} straight into the arrays of the result,
+ * or joins the two words with exact arithmetic. A row ending in {@code Preferred} is the method.
+ * Both rows of a pair take the same values, write into arrays that are there and allocate
+ * nothing.
  */
 @State(Scope.Thread)
 @BenchmarkMode(Mode.AverageTime)
@@ -36,8 +38,6 @@ public class EpochUnitsBenchmark {
 
   long[] millis;
   long[] micros;
-  long[] second;
-  long[] nano;
   InstantVector in;
   InstantVector out;
   long[] counts;
@@ -51,8 +51,6 @@ public class EpochUnitsBenchmark {
     for (int i = 0; i < SIZE; i++) {
       millis[i] = Math.floorDiv(micros[i], 1000);
     }
-    second = new long[SIZE];
-    nano = new long[SIZE];
     in = InstantVector.ofEpochMicros(micros);
     out = InstantVector.wrap(new long[SIZE], new long[SIZE]);
     counts = new long[SIZE];
@@ -62,11 +60,13 @@ public class EpochUnitsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(SIZE)
   public InstantVector ofEpochMilliByHand() {
+    long[] second = out.secondArray();
+    long[] nano = out.nanoArray();
     for (int i = 0; i < SIZE; i++) {
       second[i] = Math.floorDiv(millis[i], 1000L);
       nano[i] = Math.floorMod(millis[i], 1000L) * 1_000_000L;
     }
-    return InstantVector.ofEpochSecond(second, nano, out);
+    return out;
   }
 
   @Benchmark
@@ -80,11 +80,13 @@ public class EpochUnitsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(SIZE)
   public InstantVector ofEpochMicrosByHand() {
+    long[] second = out.secondArray();
+    long[] nano = out.nanoArray();
     for (int i = 0; i < SIZE; i++) {
       second[i] = Math.floorDiv(micros[i], 1_000_000L);
       nano[i] = Math.floorMod(micros[i], 1_000_000L) * 1_000L;
     }
-    return InstantVector.ofEpochSecond(second, nano, out);
+    return out;
   }
 
   @Benchmark

@@ -23,8 +23,6 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.SplittableRandom;
-import java.util.function.BiFunction;
-import java.util.function.Function;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -76,8 +74,8 @@ class InstantVectorEpochTest {
 
     /**
      * Rounded down; ArithmeticException where it is no long. For milliseconds it is {@code
-     * Instant}'s own. For microseconds it is exact arithmetic, held to {@code java.time} by the
-     * tests of the main range and of the ends.
+     * Instant}'s own. For microseconds it is exact arithmetic, since {@code java.time} has no
+     * method with this rule.
      */
     long count(long second, long nano) {
       if (this == MILLI) {
@@ -156,10 +154,10 @@ class InstantVectorEpochTest {
     }
   }
 
-  /** An instant of whole microseconds is what the issue defines the method by. */
+  /** Where {@code MICROS.between} answers for whole microseconds, it is the same count. */
   @Test
-  @DisplayName("toEpochMicros is what MICROS.between gives of the whole microsecond at or before")
-  void microsAreJavaTimes() {
+  @DisplayName("toEpochMicros rounds down, and agrees with MICROS.between on whole microseconds")
+  void microsBesideJavaTime() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     int length = 4099;
     long most = Long.MAX_VALUE / 1_000_000 - 1;
@@ -171,10 +169,38 @@ class InstantVectorEpochTest {
     }
     long[] got = InstantVector.wrap(s, n).toEpochMicros();
     for (int i = 0; i < length; i++) {
-      Instant instant = Instant.ofEpochSecond(s[i], n[i]);
-      Instant whole = i % 2 == 0 ? instant : instant.truncatedTo(ChronoUnit.MICROS);
-      assertEquals(ChronoUnit.MICROS.between(Instant.EPOCH, whole), got[i], "row " + i);
+      assertEquals(Unit.MICRO.count(s[i], n[i]), got[i], "row " + i);
+      if (i % 2 == 0) {
+        Instant instant = Instant.ofEpochSecond(s[i], n[i]);
+        assertEquals(ChronoUnit.MICROS.between(Instant.EPOCH, instant), got[i], "row " + i);
+      }
     }
+  }
+
+  /** What the Javadoc of {@code toEpochMicros} says of {@code MICROS.between}. */
+  @Test
+  @DisplayName("MICROS.between rounds toward zero and throws for some counts that are longs")
+  void whereMicrosBetweenDiffers() {
+    Instant instant = Instant.ofEpochSecond(0, -1999);
+    assertEquals(-1, ChronoUnit.MICROS.between(Instant.EPOCH, instant));
+    assertArrayEquals(new long[] {-2},
+        InstantVector.wrap(new long[] {-1}, new long[] {SECOND - 1999}).toEpochMicros());
+    for (long count : new long[] {Long.MIN_VALUE, -9_223_372_036_854_774_838L}) {
+      Instant end = Instant.EPOCH.plus(count, ChronoUnit.MICROS);
+      assertThrows(ArithmeticException.class,
+          () -> ChronoUnit.MICROS.between(Instant.EPOCH, end));
+      assertArrayEquals(new long[] {count},
+          InstantVector.ofEpochMicros(new long[] {count}).toEpochMicros());
+    }
+  }
+
+  @Test
+  @DisplayName("a count at either end of a long comes back from the instant made of it")
+  void roundTripsAtTheEnds() {
+    long[] counts = {Long.MIN_VALUE, Long.MIN_VALUE + 1, -9_223_372_036_854_774_838L, -1, 0, 1,
+        Long.MAX_VALUE - 1, Long.MAX_VALUE};
+    assertArrayEquals(counts, InstantVector.ofEpochMilli(counts).toEpochMilli());
+    assertArrayEquals(counts, InstantVector.ofEpochMicros(counts).toEpochMicros());
   }
 
   /**
@@ -229,36 +255,36 @@ class InstantVectorEpochTest {
     assertEquals(want, unit.to(in, result)[at], what);
   }
 
-  /** What java.time says at the ends, where this library's exception is to be its own. */
+  /**
+   * Instants in steps across both ends, of whole microseconds and not: the arrays give each count
+   * that is a long and throw for each that is not. {@code MICROS.between} is compared where it
+   * answers for whole microseconds.
+   */
   @Test
-  @DisplayName("Instant throws at the ends of a long exactly where the arrays do")
-  void javaTimeAtTheEnds() {
-    BiFunction<Unit, Instant, Long> scalar = (unit, instant) -> unit == Unit.MILLI
-        ? instant.toEpochMilli()
-        : ChronoUnit.MICROS.between(Instant.EPOCH, instant.truncatedTo(ChronoUnit.MICROS));
-    Function<Executable, Boolean> throwsArithmetic = call -> {
-      try {
-        call.execute();
-        return false;
-      } catch (ArithmeticException e) {
-        return true;
-      } catch (Throwable e) {
-        throw new AssertionError(e);
-      }
-    };
+  @DisplayName("at the ends of a long, each count that fits is given and each other one throws")
+  void stepsAcrossTheEnds() {
     for (Unit unit : Unit.values()) {
       for (long end : new long[] {Long.MIN_VALUE, Long.MAX_VALUE}) {
-        for (long beside = -2_000_000; beside <= 2_000_000; beside += 997) {
+        for (long beside = -2_000_000_000; beside <= 2_000_000_000; beside += 999_500) {
           Instant instant = Instant.ofEpochSecond(Math.floorDiv(end, unit.perSecond),
               Math.floorMod(end, unit.perSecond) * (SECOND / unit.perSecond) + beside);
           var in = InstantVector.wrap(
               new long[] {instant.getEpochSecond()}, new long[] {instant.getNano()});
-          boolean refused = throwsArithmetic.apply(() -> scalar.apply(unit, instant));
-          assertEquals(refused, throwsArithmetic.apply(() -> unit.to(in, null)),
-              unit + " at " + instant);
-          if (!refused) {
-            assertEquals(scalar.apply(unit, instant), unit.to(in, null)[0],
-                unit + " at " + instant);
+          String what = unit + " at " + instant;
+          long want;
+          try {
+            want = unit.count(instant.getEpochSecond(), instant.getNano());
+          } catch (ArithmeticException e) {
+            assertThrows(ArithmeticException.class, () -> unit.to(in, null), what);
+            continue;
+          }
+          assertEquals(want, unit.to(in, null)[0], what);
+          if (unit == Unit.MICRO && instant.getNano() % 1000 == 0) {
+            try {
+              assertEquals(ChronoUnit.MICROS.between(Instant.EPOCH, instant), want, what);
+            } catch (ArithmeticException e) {
+              // It refuses some counts that are longs: whereMicrosBetweenDiffers holds that.
+            }
           }
         }
       }

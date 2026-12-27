@@ -258,9 +258,11 @@ public final class InstantVector {
 
   /**
    * The microseconds since the epoch of each row, rounded down to a microsecond, in a new array:
-   * {@code ChronoUnit.MICROS.between(Instant.EPOCH, instant)} for an instant of whole microseconds,
-   * and for any other the count of the whole microsecond before it, as {@link #toEpochMilli()}
-   * does. {@code java.time} has no method of this name. The rows that are valid are those of
+   * the rule of {@code Instant.toEpochMilli}, applied to microseconds, so every count that is a
+   * long is given, and {@code ofEpochMicros(v).toEpochMicros()} is {@code v} for every long.
+   * {@code java.time} has no method of this name: {@code ChronoUnit.MICROS.between(Instant.EPOCH,
+   * instant)} differs in that it rounds a negative part of a microsecond toward zero and throws for
+   * some counts beside {@code Long.MIN_VALUE} that are longs. The rows that are valid are those of
    * {@link #validArray}, and the longs of the others are unspecified.
    *
    * @throws ArithmeticException if the count of a valid row is no long
