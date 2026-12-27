@@ -785,6 +785,26 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-offsets.farUnsearched</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=offsets.farUnsearched</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-offsets.firstBitmap</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=offsets.firstBitmap</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-zoned.offsetLost</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>

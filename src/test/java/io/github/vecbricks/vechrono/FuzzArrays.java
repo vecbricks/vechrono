@@ -107,6 +107,10 @@ final class FuzzArrays {
       // ofLocal does a block of rows at a time, so some calls are to have more than one.
       length = ZoneInstants.BLOCK * random.nextInt(1, 3) + random.nextInt(-9, 10);
     }
+    if (method == 4 && random.nextInt(4) == 0) {
+      // So does ofInstant, with blocks of its own.
+      length = ZoneOffsets.BLOCK * random.nextInt(1, 3) + random.nextInt(-9, 10);
+    }
     valid = bitmap();
     switch (method) {
       case 0 -> instantOfEpochSecond();
@@ -446,6 +450,9 @@ final class FuzzArrays {
     Lanes lanes = values(false);
     long[] s = lanes.first();
     long[] n = lanes.second();
+    if (random.nextBoolean()) {
+      nearWithFar(s);
+    }
     var in = InstantVector.wrap(s, n, valid);
     var got = hold("LocalDateTimeVector.ofInstant, " + name, valid, null,
         localResult(s, n),
@@ -457,6 +464,36 @@ final class FuzzArrays {
     if (got != null) {
       count("", Rows.workspace().offsets.form());
     }
+  }
+
+  /**
+   * Makes the valid rows of {@code second} instants of a range in the table's years, but for some
+   * outside them, of any share of the rows.
+   */
+  private void nearWithFar(long[] second) {
+    long span = Fuzz.span(random, 1, Y2100 - Y1900);
+    long least = Y1900 + random.nextLong(Y2100 - Y1900 - span + 1);
+    int share = 1 << random.nextInt(4);
+    boolean most = share > 1 && random.nextInt(4) == 0;
+    for (int i = 0; i < length; i++) {
+      if (!Rows.isValid(valid, i)) {
+        continue;
+      }
+      boolean far = (random.nextInt(8 * share) == 0) != most;
+      second[i] = far ? farSecond() : least + random.nextLong(span);
+    }
+  }
+
+  /** An instant beside the table's years, or a long way off, which a local time holds. */
+  private long farSecond() {
+    long beside = random.nextInt(-2, 3);
+    return switch (random.nextInt(4)) {
+      case 0 -> Y1900 - 1 - Math.abs(beside);
+      case 1 -> Y2100 + Math.abs(beside);
+      case 2 -> Y2100 + Fuzz.span(random, 1, 8000 * YEAR);
+      default -> random.nextBoolean()
+          ? Y1900 - Fuzz.span(random, 1, 8000 * YEAR) : signed(LOCAL_MAX / 2);
+    };
   }
 
   private void atZone(boolean local) {

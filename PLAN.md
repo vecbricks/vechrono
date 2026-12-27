@@ -144,8 +144,8 @@ and returns it.
   bitmap or the result. It has a form with neither and one with both, whose bitmap may be null.
 - The second form allocates nothing after warm-up, but for a zone that `ZoneData` does not serve,
   and for a zone other than the last call's, whose entry is looked up. A workspace for each thread holds the numbers of
-  the steps, the table's scratch, the last zone with its entry, and a buffer of one vector for each
-  word. The rows after the last whole vector go through that buffer, so there is no scalar tail and
+  the steps, the table's scratch, the last zone with its entry, a copy of one block of rows where
+  `ofInstant` takes blocks, and a buffer of one vector for each word. The rows after the last whole vector go through that buffer, so there is no scalar tail and
   no mask. An object that gets its first bitmap allocates it once and keeps it.
 - C2 stops inlining at a limit on the size of all it compiles together, and a vector that meets a
   call past it is an object. So each loop over vectors is a method of a class that C2 does not inline
@@ -173,7 +173,10 @@ There is no `wrap` of a `ZonedDateTimeVector`, since an offset must belong to it
 
 **From an instant to a local time,** a method takes the least and the greatest valid value and then
 the first of these that serves it: the steps, for at most 8 changes; the table, where the zone has
-one and it covers the range; a scalar answer a row, from the zone's entry, which equals `java.time`. **From a local time to an instant**
+one and it covers the range; where the zone has a table and the range meets its years and goes past
+them, a block of rows at a time, in which the valid rows inside those years take the steps or the
+table of their own range and each of the others a scalar answer; else a scalar answer a row, from
+the zone's entry. A scalar answer equals `java.time`. **From a local time to an instant**
 there is no table before a later release: the steps, then the scalar answer. A zone that `ZoneData`
 does not serve always takes the scalar answer, from its `ZoneRules`. So no call throws where `java.time` does not.
 

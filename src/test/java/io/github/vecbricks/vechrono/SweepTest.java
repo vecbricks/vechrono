@@ -43,11 +43,21 @@ class SweepTest {
 
   @ParameterizedTest
   @DisplayName("a slice of the sweep finds no mismatch")
-  @ValueSource(strings = {"toLocal", "table", "earlier", "later", "gapEnd", "kept"})
+  @ValueSource(
+      strings = {"toLocal", "table", "earlier", "later", "gapEnd", "kept", "ofInstant"})
   void everyForm(String form) throws IOException {
     List<String> lines =
         run(0, results -> {}, "--form", form, "--shard", "0/64", "--step", "900");
     assertEquals("0 mismatches", lines.getLast());
+  }
+
+  @Test
+  @DisplayName("the sweep of the arrays answers arrays a block at a time")
+  void theArraysTakeBlocks() throws IOException {
+    List<String> lines =
+        run(0, results -> {}, "--form", "ofInstant", "--shard", "0/64", "--step", "900");
+    assertTrue(lines.stream().anyMatch(line -> line.matches(".*, [1-9]\\d* arrays by blocks")),
+        lines::toString);
   }
 
   @Test

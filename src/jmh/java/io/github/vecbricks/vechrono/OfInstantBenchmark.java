@@ -43,8 +43,9 @@ public class OfInstantBenchmark {
   private static final long Y2020 = 1_577_836_800;
 
   /**
-   * The range, by the form it takes: no step, at a fixed offset; 2 steps; 8; the table; and a row
-   * at a time, past the table's end. All but the first are in {@code America/New_York}.
+   * The range, by the form it takes: no step, at a fixed offset; 2 steps; 8; the table; and blocks,
+   * most of whose rows are past the table's end and searched for one at a time. All but the first
+   * are in {@code America/New_York}.
    */
   @Param({"fixed", "year", "fouryears", "century", "millennium"})
   public String inputs;
