@@ -208,6 +208,28 @@ class ClockFieldsTest {
     isNull("live", () -> VChrono.getHour(x, null));
   }
 
+  @Test
+  @DisplayName("the benchmark's rows of each field give the same values")
+  void theBenchmarksRowsGiveTheSameValues() {
+    var benchmark = new JavaTimeBenchmark();
+    for (int size : new int[] {64, 1024, 4096}) {
+      var clock = new JavaTimeBenchmark.Clock();
+      clock.size = size;
+      clock.setUp();
+      same(benchmark.javaTimeGetHour(clock), benchmark.scalarLongsGetHour(clock),
+          benchmark.vechronoGetHour(clock));
+      same(benchmark.javaTimeGetMinute(clock), benchmark.scalarLongsGetMinute(clock),
+          benchmark.vechronoGetMinute(clock));
+      same(benchmark.javaTimeGetSecond(clock), benchmark.scalarLongsGetSecond(clock),
+          benchmark.vechronoGetSecond(clock));
+    }
+  }
+
+  private static void same(long[] javaTime, long[] scalar, long[][] vechrono) {
+    assertArrayEquals(javaTime, scalar);
+    assertArrayEquals(javaTime, Arrays.stream(vechrono).flatMapToLong(Arrays::stream).toArray());
+  }
+
   private static void isNull(String name, Executable call) {
     assertEquals(name, assertThrows(NullPointerException.class, call).getMessage());
   }

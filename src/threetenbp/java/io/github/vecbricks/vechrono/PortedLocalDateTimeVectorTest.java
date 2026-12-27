@@ -184,9 +184,8 @@ class PortedLocalDateTimeVectorTest {
     assertThrows(NullPointerException.class, () -> in.atZone(null));
   }
 
-  /** Of the source's getters the type has {@code getNano}. */
   @Test
-  @DisplayName("getNano gives the nanosecond of each row, whatever its time")
+  @DisplayName("getHour, getMinute, getSecond and getNano give each row's time of day")
   void test_get_times() {
     List<LocalDateTime> cases = new ArrayList<>();
     // The source's table: each of the four is 0 or 1, the last one the fastest.
@@ -194,9 +193,17 @@ class PortedLocalDateTimeVectorTest {
       cases.add(LocalDateTime.of(2007, 7, 15, i >> 3, i >> 2 & 1, i >> 1 & 1, i & 1));
     }
     PortedRows.everyRow(cases, rows -> {
-      long[] expected = rows.stream().mapToLong(row -> cases.indexOf(row) & 1).toArray();
-      assertArrayEquals(expected, PortedRows.locals(rows).getNano());
+      var got = PortedRows.locals(rows);
+      assertArrayEquals(field(rows, cases, 3), got.getHour());
+      assertArrayEquals(field(rows, cases, 2), got.getMinute());
+      assertArrayEquals(field(rows, cases, 1), got.getSecond());
+      assertArrayEquals(field(rows, cases, 0), got.getNano());
     });
+  }
+
+  /** Bit {@code bit} of the number of each row's case, as the source's table has its fields. */
+  private static long[] field(List<LocalDateTime> rows, List<LocalDateTime> cases, int bit) {
+    return rows.stream().mapToLong(row -> cases.indexOf(row) >> bit & 1).toArray();
   }
 
   private static void ofEpochSecond(int sign) {

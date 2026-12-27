@@ -15,8 +15,8 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 ### Added
 
-- `VChrono.getHour`, `getMinute` and `getSecond`, the clock fields of a local time, in seconds,
-  microseconds (`getHourMicros`) and one long of nanoseconds (`getHourNanos`).
+- `LocalDateTimeVector.getHour`, `getMinute` and `getSecond`, and `VChrono`'s forms of them on one
+  vector in seconds, microseconds (`getHourMicros`) and one long of nanoseconds (`getHourNanos`).
 
 ## [0.1.0] - 2026-12-27
 

@@ -16,6 +16,7 @@ import java.time.temporal.ChronoField;
 import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneRules;
 import java.util.function.IntToLongFunction;
+import jdk.incubator.vector.LongVector;
 
 /**
  * An array of {@code LocalDateTime}s: for each row the seconds since the epoch of the local time as
@@ -205,6 +206,54 @@ public final class LocalDateTimeVector {
     return second.length;
   }
 
+  /** {@code LocalDateTime.getHour()} of each row, in a new array. */
+  public long[] getHour() {
+    return getHour(new long[length()]);
+  }
+
+  /** As {@link #getHour()}, into {@code result}. */
+  public long[] getHour(long[] result) {
+    Rows.requireLength("result", result.length, length());
+    Rows.Workspace w = Rows.workspace();
+    w.start(second, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.hour(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** {@code LocalDateTime.getMinute()} of each row, in a new array. */
+  public long[] getMinute() {
+    return getMinute(new long[length()]);
+  }
+
+  /** As {@link #getMinute()}, into {@code result}. */
+  public long[] getMinute(long[] result) {
+    Rows.requireLength("result", result.length, length());
+    Rows.Workspace w = Rows.workspace();
+    w.start(second, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.minute(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** {@code LocalDateTime.getSecond()} of each row, in a new array. */
+  public long[] getSecond() {
+    return getSecond(new long[length()]);
+  }
+
+  /** As {@link #getSecond()}, into {@code result}. */
+  public long[] getSecond(long[] result) {
+    Rows.requireLength("result", result.length, length());
+    Rows.Workspace w = Rows.workspace();
+    w.start(second, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.second(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
   /** {@code LocalDateTime.getNano()} of each row, in a new array. */
   public long[] getNano() {
     return nano.clone();
@@ -390,5 +439,31 @@ public final class LocalDateTimeVector {
     Rows.copy(nanoOfSecond, nano);
     setValid(from);
     return this;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The loops
+
+  /** A method for each field, so that no loop chooses a field a vector. */
+  @SuppressWarnings("serial")
+  private static final class Loops extends NotInlined {
+
+    static void hour(long[] second, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.getHour(LongVector.fromArray(Rows.SPECIES, second, i)).intoArray(result, i);
+      }
+    }
+
+    static void minute(long[] second, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.getMinute(LongVector.fromArray(Rows.SPECIES, second, i)).intoArray(result, i);
+      }
+    }
+
+    static void second(long[] second, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.getSecond(LongVector.fromArray(Rows.SPECIES, second, i)).intoArray(result, i);
+      }
+    }
   }
 }
