@@ -78,9 +78,9 @@ class EpochUnitsTest {
     var species = LongVector.SPECIES_PREFERRED;
     var catchers = new LinkedHashMap<String, Executable>();
     catchers.put("epochUnits.magicShort",
-        () -> PlantedFaultTest.assertCaught("epochUnits.magicShort", () -> splitEdges(species)));
-    catchers.put("epochUnits.microsRounded",
-        () -> PlantedFaultTest.assertCaught("epochUnits.microsRounded", () -> splitEdges(species)));
+        () -> PlantedFaultTest.assertCaught("epochUnits.magicShort", () -> nanos(species)));
+    catchers.put("epochUnits.quotientRounded", () -> PlantedFaultTest.assertCaught(
+        "epochUnits.quotientRounded", () -> splitEdges(species)));
     catchers.put("epochUnits.maskedLaneTouched", () -> PlantedFaultTest.assertCaught(
         "epochUnits.maskedLaneTouched", () -> masks(species)));
     return catchers;
@@ -134,7 +134,7 @@ class EpochUnitsTest {
       long[] beside = Arrays.stream(billions).flatMap(b -> Arrays.stream(rests)
           .flatMap(r -> LongStream.of(b * SECOND + r, b * SECOND - r))).toArray();
       checkSplit(species, unit, beside);
-      // Beside whole and half seconds, where the estimate of the second may round either way.
+      // Beside whole and half seconds, where the last step of the floor may round either way.
       checkSplit(species, unit, random.longs(2000, Long.MIN_VALUE / p, Long.MAX_VALUE / p)
           .flatMap(s -> LongStream.of(-1, 0, 1, p / 2 - 1, p / 2, p / 2 + 1, p - 1)
               .map(r -> s * p + r)).toArray());
@@ -171,10 +171,7 @@ class EpochUnitsTest {
   }
 
   /** Nanoseconds beside each whole unit: the first 2,000, the last, and random ones. */
-  @ParameterizedTest
-  @DisplayName("a nanosecond beside a whole unit is rounded down")
-  @EnumSource(VectorWidth.class)
-  void nanosRoundDown(VectorWidth width) {
+  private static void nanos(VectorSpecies<Long> species) {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     for (Unit unit : Unit.values()) {
       long last = SECOND / unit.nanos - 1;
@@ -186,8 +183,15 @@ class EpochUnitsTest {
           .filter(n -> n >= 0 && n < SECOND).toArray();
       long[] seconds = new long[nanos.length];
       Arrays.setAll(seconds, i -> i % 2 == 0 ? -1 : 1);
-      checkJoin(width.species(), unit, seconds, nanos);
+      checkJoin(species, unit, seconds, nanos);
     }
+  }
+
+  @ParameterizedTest
+  @DisplayName("a nanosecond beside a whole unit is rounded down")
+  @EnumSource(VectorWidth.class)
+  void nanosRoundDown(VectorWidth width) {
+    nanos(width.species());
   }
 
   /** Both ends of a long, where the product alone may be no long though the count is one. */

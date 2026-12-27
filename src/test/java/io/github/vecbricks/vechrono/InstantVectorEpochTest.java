@@ -238,6 +238,9 @@ class InstantVectorEpochTest {
   @Test
   @DisplayName("rows at both ends of a long are given, and the first one past an end is named")
   void manyRowsAtTheEnds() {
+    int most = Integer.MAX_VALUE;
+    assertEquals(64, InstantVector.blockEnd(0, most));
+    assertEquals(most, InstantVector.blockEnd(most - 63, most));
     for (Unit unit : Unit.values()) {
       for (int length : LENGTHS) {
         long[] counts = new long[length];
