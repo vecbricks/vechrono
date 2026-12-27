@@ -311,14 +311,15 @@ public final class Consumer {
   private static final String OFFERED = """
       InstantVector: atZone*2 getEpochSecond*2 getNano*2 length nanoArray \
           ofEpochSecond*4 plusNanos*6 plusSeconds*6 secondArray validArray wrap*2
-      LocalDateTimeVector: atZone*2 getNano*2 length nanoArray ofEpochSecond*8 \
-          ofInstant*2 secondArray toEpochSecond*4 validArray wrap*2
+      LocalDateTimeVector: atZone*2 getHour*2 getMinute*2 getNano*2 getSecond*2 length \
+          nanoArray ofEpochSecond*8 ofInstant*2 secondArray toEpochSecond*4 validArray wrap*2
       LocalSteps: count greatest least of*2 ofMicros*2 ofNanos*2 rule unit
       Resolve:
-      VChrono: insideGap joinMicros*2 joinMillis*2 plusNanos*2 plusNanosMicros*2 \
-          plusNanosMicrosNano*2 plusNanosNano*2 plusNanosOneLong*2 splitMicros*2 \
-          splitMicrosNano*2 splitMillis*2 splitMillisNano*2 splitNanos splitNanosNano \
-          toInstant*3 \
+      VChrono: getHour*2 getHourMicros*2 getHourNanos*2 getMinute*2 getMinuteMicros*2 \
+          getMinuteNanos*2 getSecond*2 getSecondMicros*2 getSecondNanos*2 insideGap \
+          joinMicros*2 joinMillis*2 plusNanos*2 plusNanosMicros*2 plusNanosMicrosNano*2 \
+          plusNanosNano*2 plusNanosOneLong*2 splitMicros*2 splitMicrosNano*2 splitMillis*2 \
+          splitMillisNano*2 splitNanos splitNanosNano toInstant*3 \
           toInstantGapEnd*2 toInstantGapEndMicros*2 toInstantGapEndNanos*2 \
           toInstantKept*3 toInstantKeptMicros*3 toInstantKeptNanos*3 toInstantMicros*3 \
           toInstantNanos*3 toLocal*5 toLocalMicros*5 toLocalNanos*5

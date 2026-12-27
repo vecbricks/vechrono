@@ -24,6 +24,9 @@ import jdk.incubator.vector.VectorMask;
  * forms, {@code joinMillis} and {@code joinMicros} are apart: they convert between a count since
  * the epoch and the two words.
  *
+ * <p>A clock field, such as {@code getHour}, is of a local time, and reads the first word alone. So
+ * it takes no steps: an instant goes through {@code toLocal} first.
+ *
  * <p>A method whose name ends in {@code Nanos}, {@code plusNanos} and {@code splitNanos} aside, is
  * for values of one long of nanoseconds, which holds the years 1677 to 2262 and has no second word.
  *
@@ -42,6 +45,7 @@ public final class VChrono {
 
   private static final boolean EPOCH_LANE_TOUCHED =
       Faults.is("epochUnits.maskedLaneTouched");
+  private static final boolean FIELD_IN_EVERY_LANE = Faults.is("clock.maskedLaneTouched");
 
   private static final long NANOS_PER_SECOND = 1_000_000_000;
   private static final long NANOS_PER_MICRO = 1000;
@@ -631,6 +635,126 @@ public final class VChrono {
       LongVector input, LongVector result, VectorMask<Long> live) {
     Objects.requireNonNull(live, "live");
     return SUM_IN_EVERY_LANE ? result : keepOthers(input, result, live);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The clock fields
+
+  /**
+   * The hour of the day, 0 to 23, of each local time, as {@code LocalDateTime.getHour()}
+   * gives it for the seconds since 1970-01-01T00:00 of the local time. Every second that {@code
+   * LocalDateTime} holds is taken; a lane past them has an unspecified value.
+   */
+  public static LongVector getHour(LongVector localSecond) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return ClockFields.hour(ClockFields.secondOfDay(localSecond));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getHour(LongVector localSecond, VectorMask<Long> live) {
+    return whereLiveField(localSecond, getHour(localSecond), live);
+  }
+
+  /** As {@link #getHour(LongVector)}, for microseconds. Every long is taken. */
+  public static LongVector getHourMicros(LongVector localMicro) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return ClockFields.hour(ClockFields.secondOfDayMicros(localMicro));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getHourMicros(LongVector localMicro, VectorMask<Long> live) {
+    return whereLiveField(localMicro, getHourMicros(localMicro), live);
+  }
+
+  /** As {@link #getHour(LongVector)}, for one long of nanoseconds. Every long is taken. */
+  public static LongVector getHourNanos(LongVector localNano) {
+    Objects.requireNonNull(localNano, "localNano");
+    return ClockFields.hour(ClockFields.secondOfDayNanos(localNano));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getHourNanos(LongVector localNano, VectorMask<Long> live) {
+    return whereLiveField(localNano, getHourNanos(localNano), live);
+  }
+
+  /**
+   * The minute of the hour, 0 to 59, of each local time, as {@code LocalDateTime.getMinute()}
+   * gives it for the seconds since 1970-01-01T00:00 of the local time. Every second that {@code
+   * LocalDateTime} holds is taken; a lane past them has an unspecified value.
+   */
+  public static LongVector getMinute(LongVector localSecond) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return ClockFields.minute(ClockFields.secondOfDay(localSecond));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getMinute(LongVector localSecond, VectorMask<Long> live) {
+    return whereLiveField(localSecond, getMinute(localSecond), live);
+  }
+
+  /** As {@link #getMinute(LongVector)}, for microseconds. Every long is taken. */
+  public static LongVector getMinuteMicros(LongVector localMicro) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return ClockFields.minute(ClockFields.secondOfDayMicros(localMicro));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getMinuteMicros(LongVector localMicro, VectorMask<Long> live) {
+    return whereLiveField(localMicro, getMinuteMicros(localMicro), live);
+  }
+
+  /** As {@link #getMinute(LongVector)}, for one long of nanoseconds. Every long is taken. */
+  public static LongVector getMinuteNanos(LongVector localNano) {
+    Objects.requireNonNull(localNano, "localNano");
+    return ClockFields.minute(ClockFields.secondOfDayNanos(localNano));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getMinuteNanos(LongVector localNano, VectorMask<Long> live) {
+    return whereLiveField(localNano, getMinuteNanos(localNano), live);
+  }
+
+  /**
+   * The second of the minute, 0 to 59, of each local time, as {@code LocalDateTime.getSecond()}
+   * gives it for the seconds since 1970-01-01T00:00 of the local time. Every second that {@code
+   * LocalDateTime} holds is taken; a lane past them has an unspecified value.
+   */
+  public static LongVector getSecond(LongVector localSecond) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return ClockFields.second(ClockFields.secondOfDay(localSecond));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getSecond(LongVector localSecond, VectorMask<Long> live) {
+    return whereLiveField(localSecond, getSecond(localSecond), live);
+  }
+
+  /** As {@link #getSecond(LongVector)}, for microseconds. Every long is taken. */
+  public static LongVector getSecondMicros(LongVector localMicro) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return ClockFields.second(ClockFields.secondOfDayMicros(localMicro));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getSecondMicros(LongVector localMicro, VectorMask<Long> live) {
+    return whereLiveField(localMicro, getSecondMicros(localMicro), live);
+  }
+
+  /** As {@link #getSecond(LongVector)}, for one long of nanoseconds. Every long is taken. */
+  public static LongVector getSecondNanos(LongVector localNano) {
+    Objects.requireNonNull(localNano, "localNano");
+    return ClockFields.second(ClockFields.secondOfDayNanos(localNano));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getSecondNanos(LongVector localNano, VectorMask<Long> live) {
+    return whereLiveField(localNano, getSecondNanos(localNano), live);
+  }
+
+  private static LongVector whereLiveField(
+      LongVector input, LongVector result, VectorMask<Long> live) {
+    Objects.requireNonNull(live, "live");
+    return FIELD_IN_EVERY_LANE ? result : keepOthers(input, result, live);
   }
 
   // ---------------------------------------------------------------------------------------------
