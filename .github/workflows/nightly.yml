@@ -187,7 +187,8 @@ jobs:
       (github.event_name != 'schedule' || github.repository == 'vecbricks/vechrono')
       && inputs.fault == ''
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Each class of `alone` tests adds its own starts.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
