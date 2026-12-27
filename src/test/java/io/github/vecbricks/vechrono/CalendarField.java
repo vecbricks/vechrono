@@ -1,0 +1,47 @@
+/*
+ * Licensed to the vecbricks contributors under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy of the
+ * License at http://www.apache.org/licenses/LICENSE-2.0. Software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.vecbricks.vechrono;
+
+import java.time.LocalDateTime;
+import java.util.function.ToLongFunction;
+import jdk.incubator.vector.LongVector;
+import jdk.incubator.vector.VectorMask;
+
+/** The calendar fields, each with its {@code java.time} definition and its forms in the shapes. */
+enum CalendarField implements LocalField {
+  EPOCH_DAY(local -> local.toLocalDate().toEpochDay()),
+  YEAR(LocalDateTime::getYear);
+
+  private final ToLongFunction<LocalDateTime> definition;
+
+  CalendarField(ToLongFunction<LocalDateTime> definition) {
+    this.definition = definition;
+  }
+
+  @Override
+  public long of(Shape shape, long first) {
+    return definition.applyAsLong(shape.pair(first, 0).local());
+  }
+
+  @Override
+  public LongVector run(Shape shape, LongVector x, VectorMask<Long> live) {
+    return switch (this) {
+      case EPOCH_DAY -> switch (shape) {
+        case SECONDS -> live == null ? VChrono.epochDay(x) : VChrono.epochDay(x, live);
+        case MICROS -> live == null ? VChrono.epochDayMicros(x) : VChrono.epochDayMicros(x, live);
+        case NANOS -> live == null ? VChrono.epochDayNanos(x) : VChrono.epochDayNanos(x, live);
+      };
+      case YEAR -> switch (shape) {
+        case SECONDS -> live == null ? VChrono.getYear(x) : VChrono.getYear(x, live);
+        case MICROS -> live == null ? VChrono.getYearMicros(x) : VChrono.getYearMicros(x, live);
+        case NANOS -> live == null ? VChrono.getYearNanos(x) : VChrono.getYearNanos(x, live);
+      };
+    };
+  }
+}

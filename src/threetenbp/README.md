@@ -109,6 +109,7 @@ From `TestLocalDateTime`:
   ported for `LocalDateTimeVector` alone.
 - `test_get_times` is ported for `LocalDateTimeVector`, whose `getHour`, `getMinute`, `getSecond` and
   `getNano` it checks.
+- `test_get_dates` is ported in `PortedLocalDateTimeTest` for `VChrono.getYear`.
 - The library has no such method: the fields and factories (`factory_of_*`, the other `test_get*`,
   `test_with*`, `test_from_*`, `test_query*`), a period or a larger unit (`test_plus_Period_*`,
   `test_plus_longPeriodUnit_*`, `test_plusYears_*`, `test_plusMonths_*`, `test_plusWeeks_*`,

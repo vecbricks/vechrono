@@ -1,0 +1,137 @@
+/*
+ * Licensed to the vecbricks contributors under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy of the
+ * License at http://www.apache.org/licenses/LICENSE-2.0. Software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.vecbricks.vechrono;
+
+import jdk.incubator.vector.IntVector;
+import jdk.incubator.vector.LongVector;
+import jdk.incubator.vector.VectorOperators;
+
+/**
+ * The calendar fields of a day, a count of days since 1970-01-01: the year.
+ * The algorithm is that of {@code VarkaChrono} in {@code vecbricks/varka}, ported: the Gregorian
+ * calendar repeats every 400 years, an <em>era</em> of 146,097 days, and counted from 1 March a
+ * leap day is the last day of its year, so the day of an era gives its year, and the day of that
+ * year, by two divisions. What differs from {@code VarkaChrono} is the range, which is every day of
+ * {@code LocalDateTime}: years -999,999,999 to 999,999,999, not -12800 to 42400.
+ *
+ * <p><b>The era.</b> Let {@code z = day + 719,468}, the days since 0000-03-01. Then the era is
+ * {@code e = floorDiv(z, D)} with {@code D = 146,097}, and {@link ClockFields#quotient} finds it in
+ * doubles. {@code z - 73,048} is exact, since {@code |z|} is under 2^39. The two roundings, of
+ * {@code 1 / D} and of the product, leave an error of less than {@code |e| 2^-52}, and {@code |e|}
+ * is under 2^22, so under 2^-30; the estimate is at most {@code 1/2 - 1/(2 D)} from {@code e}, and
+ * {@code 1/(2 D)} is over 2^-19. So the nearest whole number is {@code e} for every day, with no
+ * correction and no guard. A day of {@code LocalDateTime} is within 3.66e11 of 0; {@code e} is
+ * within 2.5e6.
+ *
+ * <p>{@code VarkaChrono} finds the era by a multiply and a shift on int lanes, which holds only for
+ * years -12800 to 42400 and needs a guard outside them. This form has no range to guard, so no call
+ * declines, a row that is far costs what a near one does, and what is in a lane that is not valid
+ * changes nothing. It is the shift by whole 400-year cycles applied to every lane: the cycles are
+ * the era, and they are added back to the year.
+ *
+ * <p><b>The day of the era</b>, {@code z - e D}, is from 0 to 146,096. The difference is computed
+ * in int lanes, modulo 2^32, which is exact since the true value is an int. A long lane is two int
+ * lanes: the upper one holds what the same operations make of the upper half, and it is dropped at
+ * the end. No int lane carries into the next, so it cannot spoil the lower one.
+ *
+ * <p><b>Year of the era</b>, through Joffe's Julian map, as {@code VarkaChrono.fromEraJulian} does:
+ * <table>
+ *   <caption>The two divisions, each by a multiply and a shift, and one carry</caption>
+ *   <tr><th>quotient</th><th>dividend</th><th>the largest it is</th>
+ *       <th>first wrong dividend</th></tr>
+ *   <tr><td>century: {@code q / 146097}, {@code q = 4 doe + 3}</td>
+ *       <td>{@code q * 1837 >>> 28}</td><td>584,387</td><td>2,338,035</td></tr>
+ *   <tr><td>year: {@code j / 1461}, {@code j = q + 4 century}</td>
+ *       <td>{@code j * 2870 >>> 22}</td><td>584,399</td><td>1,496,507</td></tr>
+ * </table>
+ * The first wrong dividends are proved by {@code chrono_divide.smt2} of VARKA-242, and every day of
+ * an era is held to {@code java.time} by the tests. Both products are under 2^31. The day of the
+ * March-based year is what is left of the year, divided by 4; it is from 0 to 365, and January
+ * arrives at 306.
+ *
+ * <p>Neither a mask nor a branch is made, since C2 puts a mask of two long lanes on the heap on
+ * x86.
+ */
+final class CalendarFields {
+
+  private static final boolean SHIFT_SHORT = Faults.is("calendar.marchShiftShort");
+  private static final boolean JANUARY_LATE = Faults.is("calendar.januaryLate");
+
+  /** Days in 400 years: 400 * 365 and 97 leap days. */
+  static final int ERA_DAYS = 146_097;
+  /** Days from 0000-03-01 to 1970-01-01. */
+  static final long MARCH_EPOCH_SHIFT = SHIFT_SHORT ? 719_467 : 719_468;
+
+  private static final double ERA_HALF = 73_048;
+  private static final int CENTURY_M = 1837;
+  private static final int CENTURY_K = 28;
+  private static final int CYCLE_DAYS = 1461;
+  private static final int YEAR_M = 2870;
+  private static final int YEAR_K = 22;
+  /** The day of the March-based year on which January arrives. */
+  private static final int JANUARY = JANUARY_LATE ? 307 : 306;
+
+  private CalendarFields() {}
+
+  /** The year of each day since the epoch. */
+  static LongVector year(LongVector epochDay) {
+    LongVector march = epochDay.add(MARCH_EPOCH_SHIFT);
+    LongVector era = era(march);
+    IntVector julian = julian(dayOfEra(march, era));
+    IntVector yearOfEra = yearOfEra(julian);
+    return signed(year(era.reinterpretAsInts(), yearOfEra, dayOfMarchYear(julian, yearOfEra)));
+  }
+
+  /** The era of each count of days since 0000-03-01. */
+  static LongVector era(LongVector march) {
+    return ClockFields.quotient(march, ERA_HALF, 1.0 / ERA_DAYS);
+  }
+
+  /** {@code march - era * ERA_DAYS}, in the lower int lane of each long. */
+  static IntVector dayOfEra(LongVector march, LongVector era) {
+    return march.reinterpretAsInts().sub(era.reinterpretAsInts().mul(ERA_DAYS));
+  }
+
+  /**
+   * The day of an era as a count in which every fourth year is leap: four times the day, plus 3,
+   * plus four for each century.
+   */
+  static IntVector julian(IntVector dayOfEra) {
+    IntVector quad = dayOfEra.mul(4).add(3);
+    IntVector century = quad.mul(CENTURY_M).lanewise(VectorOperators.LSHR, CENTURY_K);
+    // The quotient is one short where what is left is ERA_DAYS or more.
+    century = century.add(quad.sub(century.mul(ERA_DAYS)).neg().add(ERA_DAYS - 1)
+        .lanewise(VectorOperators.LSHR, 31));
+    return quad.add(century.mul(4));
+  }
+
+  /** The March-based year of the era, 0 to 399. */
+  static IntVector yearOfEra(IntVector julian) {
+    IntVector year = julian.mul(YEAR_M).lanewise(VectorOperators.LSHR, YEAR_K);
+    return year.add(julian.sub(year.mul(CYCLE_DAYS)).neg().add(CYCLE_DAYS - 1)
+        .lanewise(VectorOperators.LSHR, 31));
+  }
+
+  /** The day of the March-based year, 0 to 365. */
+  static IntVector dayOfMarchYear(IntVector julian, IntVector yearOfEra) {
+    return julian.sub(yearOfEra.mul(CYCLE_DAYS)).lanewise(VectorOperators.LSHR, 2);
+  }
+
+  /** The year, in the lower int lanes: a March year becomes the next in January. */
+  static IntVector year(IntVector era, IntVector yearOfEra, IntVector dayOfMarchYear) {
+    IntVector january = dayOfMarchYear.neg().add(JANUARY - 1).lanewise(VectorOperators.LSHR, 31);
+    return era.mul(400).add(yearOfEra).add(january);
+  }
+
+  /** The lower int lane of each long, with its sign. */
+  static LongVector signed(IntVector low) {
+    return low.reinterpretAsLongs().lanewise(VectorOperators.LSHL, 32)
+        .lanewise(VectorOperators.ASHR, 32);
+  }
+}

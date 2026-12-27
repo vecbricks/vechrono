@@ -56,6 +56,7 @@ class PlantedFaultTest {
     CATCHERS.putAll(PlusNanosTest.faultCatchers());
     CATCHERS.putAll(SplitNanosTest.faultCatchers());
     CATCHERS.putAll(ClockFieldsTest.faultCatchers());
+    CATCHERS.putAll(CalendarFieldsTest.faultCatchers());
     CATCHERS.putAll(InstantVectorTest.faultCatchers());
     CATCHERS.putAll(LocalDateTimeVectorTest.faultCatchers());
     CATCHERS.putAll(OfInstantTest.faultCatchers());

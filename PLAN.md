@@ -110,6 +110,8 @@ several loops of 8 steps has no such promise. `toInstantKept` takes the most of 
 - `VChrono.getHour`, `getMinute` and `getSecond`, and their `*Micros` and `*Nanos` arms, each with
   its `VectorMask` overload: the clock fields of a local time. They take no steps and read the first
   word alone.
+- `VChrono.epochDay` and `getYear`, with the same two arms and masks: the day of a
+  local time and its calendar fields, for every day that `LocalDateTime` holds.
 - `VChrono.splitNanos` and `splitNanosNano`: a count of nanoseconds as seconds and a nanosecond, by
   `floorDiv` and `floorMod`.
 - `ZoneTable`: the table form, in seconds, micros (`ofMicros`) or nanos (`ofNanos`), a bucket of
@@ -218,6 +220,7 @@ For a lane `(s, n)`, `instantOf(s, n)` is `Instant.ofEpochSecond(s, n)` and `loc
 | `toInstantKept` | `ZonedDateTime.ofLocal(localOf(s, n), zone, kept).toInstant()` |
 | `plusNanos` | `instantOf(s, n).plusSeconds(ds).plusNanos(dn)`, for a delta of two words `(ds, dn)` |
 | `getHour`, `getMinute`, `getSecond` | `localOf(s, n).getHour()`, `.getMinute()`, `.getSecond()`; `n` is not read |
+| `epochDay`, `getYear` | `localOf(s, n).toLocalDate().toEpochDay()`, `.getYear()`; `n` is not read |
 
 The later offset is that of `withLaterOffsetAtOverlap`, but for one case that no zone of the JDK
 has: a gap that moves the local time to or past the next change. The gap's end is a rule of Spark's,
