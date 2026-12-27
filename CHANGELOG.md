@@ -23,6 +23,7 @@ lane's value is unspecified, and nothing is checked or thrown.
 - `LocalDateTimeVector.getYear`, `getMonthValue`, `getDayOfMonth` and `getDayOfYear`.
 - `VChrono.dayOfWeek`, `quarterOfYear`, `weekOfWeekBasedYear` and `weekBasedYear` on one vector, in
   the same three shapes.
+- `LocalDateTimeVector.get(TemporalField)`.
 
 ## [0.1.0] - 2026-12-27
 

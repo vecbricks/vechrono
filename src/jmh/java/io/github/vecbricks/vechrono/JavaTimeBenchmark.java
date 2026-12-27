@@ -14,6 +14,8 @@ import java.time.Year;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.zone.ZoneRules;
+import java.time.temporal.ChronoField;
+import java.time.temporal.IsoFields;
 import java.util.Arrays;
 import java.util.SplittableRandom;
 import java.util.concurrent.TimeUnit;
@@ -233,6 +235,16 @@ public class JavaTimeBenchmark {
     int julian = julian(marchDay(second));
     int day = julian % 1461 / 4;
     return day >= 306 ? day - 305 : day + 60 + (Year.isLeap(julian / 1461) ? 1 : 0);
+  }
+
+  /** The day of the week, Monday as 1: 1970-01-01 was a Thursday. */
+  private static long dayOfWeek(long second) {
+    return Math.floorMod(Math.floorDiv(second, 86_400L) + 3, 7L) + 1;
+  }
+
+  /** A second of the Thursday of the same week, which is always in the week-based year. */
+  private static long thursday(long second) {
+    return second + (4 - dayOfWeek(second)) * 86_400L;
   }
 
   private static long[] part(long[] all, int call, int size) {
@@ -647,6 +659,171 @@ public class JavaTimeBenchmark {
   public long[][] vechronoGetDayOfYear(Clock s) {
     for (int c = 0; c < s.in.length; c++) {
       s.in[c].getDayOfYear(s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetDayOfWeek(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].getDayOfWeek().getValue();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetDayOfWeekOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC)
+          .getDayOfWeek().getValue();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetDayOfWeek(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = dayOfWeek(s.local[i]);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetDayOfWeek(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].get(ChronoField.DAY_OF_WEEK, s.out[c]);
+    }
+    return s.out;
+  }
+
+  /** The quarter as a user would write it for speed, from the month. */
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetQuarterOfYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = (s.locals[i].getMonthValue() + 2) / 3;
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetQuarterOfYearOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = (LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC).getMonthValue()
+          + 2) / 3;
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetQuarterOfYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = (month(s.local[i]) + 2) / 3;
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetQuarterOfYear(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].get(IsoFields.QUARTER_OF_YEAR, s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetWeekOfWeekBasedYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetWeekOfWeekBasedYearOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC)
+          .get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetWeekOfWeekBasedYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = (dayOfYear(thursday(s.local[i])) - 1) / 7 + 1;
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetWeekOfWeekBasedYear(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].get(IsoFields.WEEK_OF_WEEK_BASED_YEAR, s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetWeekBasedYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].get(IsoFields.WEEK_BASED_YEAR);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetWeekBasedYearOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC)
+          .get(IsoFields.WEEK_BASED_YEAR);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetWeekBasedYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = year(thursday(s.local[i]));
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetWeekBasedYear(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].get(IsoFields.WEEK_BASED_YEAR, s.out[c]);
     }
     return s.out;
   }

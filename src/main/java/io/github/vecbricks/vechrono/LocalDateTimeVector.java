@@ -8,13 +8,18 @@
  */
 package io.github.vecbricks.vechrono;
 
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoField;
+import java.time.temporal.IsoFields;
+import java.time.temporal.TemporalField;
+import java.time.temporal.UnsupportedTemporalTypeException;
 import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneRules;
+import java.util.Objects;
 import java.util.function.IntToLongFunction;
 import jdk.incubator.vector.LongVector;
 
@@ -328,6 +333,139 @@ public final class LocalDateTimeVector {
     return Rows.copy(nano, result);
   }
 
+  /**
+   * {@code LocalDateTime.get(field)} of each row, in a new array, where a row that is not valid
+   * has an unspecified value.
+   *
+   * <p>The fields that have a getter here and {@code DAY_OF_WEEK}, {@code QUARTER_OF_YEAR}, {@code
+   * WEEK_OF_WEEK_BASED_YEAR} and {@code WEEK_BASED_YEAR} are computed on vectors, without an
+   * exception. Any other field is asked of {@code java.time}, a valid row at a time from the first,
+   * which makes a {@code LocalDateTime} for each.
+   *
+   * <p>A null field is refused whatever the rows are. Otherwise, with no valid row nothing is asked
+   * and nothing thrown.
+   *
+   * @throws java.time.temporal.UnsupportedTemporalTypeException if a valid row's {@code get}
+   *     throws it, as for {@code EPOCH_DAY}, which is too large for an int. Its message names the
+   *     first such row
+   * @throws java.time.DateTimeException likewise. What else a field of the caller's throws is
+   *     thrown as it is
+   */
+  public long[] get(TemporalField field) {
+    return get(field, new long[length()]);
+  }
+
+  /**
+   * As {@link #get(TemporalField)}, into {@code result}. A call that throws may have written the
+   * rows before the one that it names.
+   */
+  public long[] get(TemporalField field, long[] result) {
+    Objects.requireNonNull(field, "field");
+    Rows.requireLength("result", result.length, length());
+    if (field == ChronoField.YEAR) {
+      return getYear(result);
+    }
+    if (field == ChronoField.MONTH_OF_YEAR) {
+      return getMonthValue(result);
+    }
+    if (field == ChronoField.DAY_OF_MONTH) {
+      return getDayOfMonth(result);
+    }
+    if (field == ChronoField.DAY_OF_YEAR) {
+      return getDayOfYear(result);
+    }
+    if (field == ChronoField.HOUR_OF_DAY) {
+      return getHour(result);
+    }
+    if (field == ChronoField.MINUTE_OF_HOUR) {
+      return getMinute(result);
+    }
+    if (field == ChronoField.SECOND_OF_MINUTE) {
+      return getSecond(result);
+    }
+    if (field == ChronoField.NANO_OF_SECOND) {
+      return getNano(result);
+    }
+    if (field == ChronoField.DAY_OF_WEEK) {
+      return dayOfWeek(result);
+    }
+    if (field == IsoFields.QUARTER_OF_YEAR) {
+      return quarterOfYear(result);
+    }
+    if (field == IsoFields.WEEK_OF_WEEK_BASED_YEAR) {
+      return weekOfWeekBasedYear(result);
+    }
+    if (field == IsoFields.WEEK_BASED_YEAR) {
+      return weekBasedYear(result);
+    }
+    return getEach(field, result);
+  }
+
+  private long[] dayOfWeek(long[] result) {
+    Rows.Workspace w = Rows.workspace();
+    w.start(second, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.dayOfWeek(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  private long[] quarterOfYear(long[] result) {
+    Rows.Workspace w = Rows.workspace();
+    w.start(second, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.quarterOfYear(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  private long[] weekOfWeekBasedYear(long[] result) {
+    Rows.Workspace w = Rows.workspace();
+    w.start(second, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.weekOfWeekBasedYear(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  private long[] weekBasedYear(long[] result) {
+    Rows.Workspace w = Rows.workspace();
+    w.start(second, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.weekBasedYear(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** The fields that no vector form computes. */
+  private long[] getEach(TemporalField field, long[] result) {
+    for (int i = 0; i < result.length; i++) {
+      if (Rows.isValid(valid, i)) {
+        var local = LocalDateTime.ofEpochSecond(second[i], (int) nano[i], ZoneOffset.UTC);
+        try {
+          result[i] = local.get(field);
+        } catch (DateTimeException e) {
+          throw named(e, "row " + i + ", " + second[i] + " s and " + nano[i] + " ns: ");
+        }
+      }
+    }
+    return result;
+  }
+
+  /**
+   * The exception with the row in front of its message. One of a class of the caller's own stays as
+   * it is, since only its class is known to have this constructor.
+   */
+  private static DateTimeException named(DateTimeException e, String row) {
+    if (e.getClass() == UnsupportedTemporalTypeException.class) {
+      var named = new UnsupportedTemporalTypeException(row + e.getMessage());
+      named.initCause(e);
+      return named;
+    }
+    return e.getClass() == DateTimeException.class
+        ? new DateTimeException(row + e.getMessage(), e) : e;
+  }
+
   /** Makes the valid rows those of {@code from}. */
   void setValid(long[] from) {
     valid = Rows.and(from, null, valid, length());
@@ -551,6 +689,31 @@ public final class LocalDateTimeVector {
     static void dayOfYear(long[] second, long[] result, int end) {
       for (int i = 0; i < end; i += Rows.LANES) {
         VChrono.getDayOfYear(LongVector.fromArray(Rows.SPECIES, second, i)).intoArray(result, i);
+      }
+    }
+
+    static void dayOfWeek(long[] second, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.dayOfWeek(LongVector.fromArray(Rows.SPECIES, second, i)).intoArray(result, i);
+      }
+    }
+
+    static void quarterOfYear(long[] second, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.quarterOfYear(LongVector.fromArray(Rows.SPECIES, second, i)).intoArray(result, i);
+      }
+    }
+
+    static void weekOfWeekBasedYear(long[] second, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.weekOfWeekBasedYear(LongVector.fromArray(Rows.SPECIES, second, i))
+            .intoArray(result, i);
+      }
+    }
+
+    static void weekBasedYear(long[] second, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.weekBasedYear(LongVector.fromArray(Rows.SPECIES, second, i)).intoArray(result, i);
       }
     }
   }

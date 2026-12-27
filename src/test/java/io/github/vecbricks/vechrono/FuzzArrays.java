@@ -17,6 +17,7 @@ import java.time.ZonedDateTime;
 import java.time.temporal.ChronoField;
 import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneRules;
+import java.time.temporal.IsoFields;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -360,6 +361,18 @@ final class FuzzArrays {
           LocalDateTime::getDayOfMonth);
       field("getDayOfYear", l, locals.getDayOfYear(), locals.getDayOfYear(new long[length]),
           LocalDateTime::getDayOfYear);
+      field("get(DAY_OF_WEEK)", l, locals.get(ChronoField.DAY_OF_WEEK),
+          locals.get(ChronoField.DAY_OF_WEEK, new long[length]),
+          at -> at.get(ChronoField.DAY_OF_WEEK));
+      field("get(QUARTER_OF_YEAR)", l, locals.get(IsoFields.QUARTER_OF_YEAR),
+          locals.get(IsoFields.QUARTER_OF_YEAR, new long[length]),
+          at -> at.get(IsoFields.QUARTER_OF_YEAR));
+      field("get(WEEK_OF_WEEK_BASED_YEAR)", l, locals.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR),
+          locals.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR, new long[length]),
+          at -> at.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR));
+      field("get(WEEK_BASED_YEAR)", l, locals.get(IsoFields.WEEK_BASED_YEAR),
+          locals.get(IsoFields.WEEK_BASED_YEAR, new long[length]),
+          at -> at.get(IsoFields.WEEK_BASED_YEAR));
       field("getHour", l, locals.getHour(), locals.getHour(new long[length]),
           LocalDateTime::getHour);
       field("getMinute", l, locals.getMinute(), locals.getMinute(new long[length]),

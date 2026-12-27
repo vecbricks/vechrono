@@ -11,6 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.lang.management.ManagementFactory;
+import java.time.temporal.ChronoField;
+import java.time.temporal.IsoFields;
 import java.util.SplittableRandom;
 import jdk.incubator.vector.LongVector;
 import org.junit.jupiter.api.DisplayName;
@@ -18,10 +20,10 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * One method that calls each form of the week fields, in each shape, in a loop of its own that C2
- * does not take into it ({@link NotInlined}), as {@link CalendarCallerTest} does for the other
- * calendar fields. What C2 inlines depends on what has run before, so {@code pom.xml} runs this in
- * a JVM of its own.
+ * One method that calls the week fields of the upper level, and each form of them in each shape, in
+ * a loop of its own that C2 does not take into it ({@link NotInlined}), as {@link
+ * CalendarCallerTest} does for the other calendar fields. What C2 inlines depends on what has run
+ * before, so {@code pom.xml} runs this in a JVM of its own.
  */
 @DisplayName("CalendarWeekCallerTest: one method that calls every week field")
 class CalendarWeekCallerTest {
@@ -33,6 +35,7 @@ class CalendarWeekCallerTest {
   private static final long[] MICROS = new long[ROWS];
   private static final long[] NANOS = new long[ROWS];
   private static final long[] TO = new long[ROWS];
+  private static LocalDateTimeVector in;
 
   @Test
   @Tag("alone")
@@ -47,6 +50,7 @@ class CalendarWeekCallerTest {
       MICROS[i] = random.nextLong();
       NANOS[i] = random.nextLong();
     }
+    in = LocalDateTimeVector.wrap(SECONDS, new long[ROWS]);
     calls();
     // The JIT compiles beside this thread, and may replace code that allocates nothing with code
     // that does. So the calls run until 300 rounds in a row allocate nothing. A run whose time is
@@ -67,6 +71,10 @@ class CalendarWeekCallerTest {
   }
 
   private static void calls() {
+    in.get(ChronoField.DAY_OF_WEEK, TO);
+    in.get(IsoFields.QUARTER_OF_YEAR, TO);
+    in.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR, TO);
+    in.get(IsoFields.WEEK_BASED_YEAR, TO);
     dayOfWeekSeconds();
     dayOfWeekMicros();
     dayOfWeekNanos();

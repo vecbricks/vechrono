@@ -338,6 +338,21 @@ class CalendarFieldsTest {
       same(benchmark.vechronoGetDayOfYear(clock), benchmark.javaTimeGetDayOfYear(clock).clone(),
           benchmark.javaTimeGetDayOfYearOfSeconds(clock).clone(),
           benchmark.scalarLongsGetDayOfYear(clock));
+      same(benchmark.vechronoGetDayOfWeek(clock), benchmark.javaTimeGetDayOfWeek(clock).clone(),
+          benchmark.javaTimeGetDayOfWeekOfSeconds(clock).clone(),
+          benchmark.scalarLongsGetDayOfWeek(clock));
+      same(benchmark.vechronoGetQuarterOfYear(clock),
+          benchmark.javaTimeGetQuarterOfYear(clock).clone(),
+          benchmark.javaTimeGetQuarterOfYearOfSeconds(clock).clone(),
+          benchmark.scalarLongsGetQuarterOfYear(clock));
+      same(benchmark.vechronoGetWeekOfWeekBasedYear(clock),
+          benchmark.javaTimeGetWeekOfWeekBasedYear(clock).clone(),
+          benchmark.javaTimeGetWeekOfWeekBasedYearOfSeconds(clock).clone(),
+          benchmark.scalarLongsGetWeekOfWeekBasedYear(clock));
+      same(benchmark.vechronoGetWeekBasedYear(clock),
+          benchmark.javaTimeGetWeekBasedYear(clock).clone(),
+          benchmark.javaTimeGetWeekBasedYearOfSeconds(clock).clone(),
+          benchmark.scalarLongsGetWeekBasedYear(clock));
     }
   }
 
