@@ -55,6 +55,12 @@ import jdk.incubator.vector.VectorOperators;
  * March-based year is what is left of the year, divided by 4; it is from 0 to 365, and January
  * arrives at 306.
  *
+ * <p><b>What C2 inlines.</b> C2 stops inlining a method's calls once the compiled loop has grown
+ * past a count of nodes, and a call that it leaves puts its vectors on the heap; the Vector API's
+ * own methods are inlined past it. The calendar is near that count. So each form calls {@code era},
+ * {@code dayOfEra} and {@code marchDate} and no other helper after them, and what two forms share
+ * after {@code marchDate} is written out in each. {@code CalendarCallerTest} holds this.
+ *
  * <p>Neither a mask nor a branch is made, since C2 puts a mask of two long lanes on the heap on
  * x86.
  */
@@ -69,6 +75,9 @@ final class CalendarFields {
   static final long MARCH_EPOCH_SHIFT = SHIFT_SHORT ? 719_467 : 719_468;
 
   private static final double ERA_HALF = 73_048;
+  /** The bits of marchDate's day of the year, below its year. */
+  private static final int DAY_BITS = 9;
+  private static final int DAY_MASK = (1 << DAY_BITS) - 1;
   private static final int CENTURY_M = 1837;
   private static final int CENTURY_K = 28;
   private static final int CYCLE_DAYS = 1461;
@@ -83,9 +92,13 @@ final class CalendarFields {
   static LongVector year(LongVector epochDay) {
     LongVector march = epochDay.add(MARCH_EPOCH_SHIFT);
     LongVector era = era(march);
-    IntVector julian = julian(dayOfEra(march, era));
-    IntVector yearOfEra = yearOfEra(julian);
-    return signed(year(era.reinterpretAsInts(), yearOfEra, dayOfMarchYear(julian, yearOfEra)));
+    IntVector date = marchDate(dayOfEra(march, era));
+    // No helper after marchDate: see "What C2 inlines" above.
+    IntVector yearOfEra = date.lanewise(VectorOperators.LSHR, DAY_BITS);
+    IntVector january = date.and(DAY_MASK).neg().add(JANUARY - 1)
+        .lanewise(VectorOperators.LSHR, 31);
+    return era.reinterpretAsInts().mul(400).add(yearOfEra).add(january).reinterpretAsLongs()
+        .lanewise(VectorOperators.LSHL, 32).lanewise(VectorOperators.ASHR, 32);
   }
 
   /** The era of each count of days since 0000-03-01. */
@@ -99,39 +112,21 @@ final class CalendarFields {
   }
 
   /**
-   * The day of an era as a count in which every fourth year is leap: four times the day, plus 3,
-   * plus four for each century.
+   * The March-based year of the era, 0 to 399, and the day of that year, 0 to 365, of each day of
+   * an era: {@code yearOfEra << 9 | day}. The julian count is one in which every fourth year is
+   * leap: four times the day, plus 3, plus four for each century.
    */
-  static IntVector julian(IntVector dayOfEra) {
+  static IntVector marchDate(IntVector dayOfEra) {
     IntVector quad = dayOfEra.mul(4).add(3);
     IntVector century = quad.mul(CENTURY_M).lanewise(VectorOperators.LSHR, CENTURY_K);
     // The quotient is one short where what is left is ERA_DAYS or more.
     century = century.add(quad.sub(century.mul(ERA_DAYS)).neg().add(ERA_DAYS - 1)
         .lanewise(VectorOperators.LSHR, 31));
-    return quad.add(century.mul(4));
-  }
-
-  /** The March-based year of the era, 0 to 399. */
-  static IntVector yearOfEra(IntVector julian) {
+    IntVector julian = quad.add(century.mul(4));
     IntVector year = julian.mul(YEAR_M).lanewise(VectorOperators.LSHR, YEAR_K);
-    return year.add(julian.sub(year.mul(CYCLE_DAYS)).neg().add(CYCLE_DAYS - 1)
+    year = year.add(julian.sub(year.mul(CYCLE_DAYS)).neg().add(CYCLE_DAYS - 1)
         .lanewise(VectorOperators.LSHR, 31));
-  }
-
-  /** The day of the March-based year, 0 to 365. */
-  static IntVector dayOfMarchYear(IntVector julian, IntVector yearOfEra) {
-    return julian.sub(yearOfEra.mul(CYCLE_DAYS)).lanewise(VectorOperators.LSHR, 2);
-  }
-
-  /** The year, in the lower int lanes: a March year becomes the next in January. */
-  static IntVector year(IntVector era, IntVector yearOfEra, IntVector dayOfMarchYear) {
-    IntVector january = dayOfMarchYear.neg().add(JANUARY - 1).lanewise(VectorOperators.LSHR, 31);
-    return era.mul(400).add(yearOfEra).add(january);
-  }
-
-  /** The lower int lane of each long, with its sign. */
-  static LongVector signed(IntVector low) {
-    return low.reinterpretAsLongs().lanewise(VectorOperators.LSHL, 32)
-        .lanewise(VectorOperators.ASHR, 32);
+    IntVector day = julian.sub(year.mul(CYCLE_DAYS)).lanewise(VectorOperators.LSHR, 2);
+    return year.lanewise(VectorOperators.LSHL, DAY_BITS).add(day);
   }
 }
