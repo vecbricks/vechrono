@@ -456,7 +456,7 @@ public final class LocalDateTimeVector {
    * The exception with the row in front of its message. One of a class of the caller's own stays as
    * it is, since only its class is known to have this constructor.
    */
-  private static DateTimeException named(DateTimeException e, String row) {
+  static DateTimeException named(DateTimeException e, String row) {
     if (e.getClass() == UnsupportedTemporalTypeException.class) {
       var named = new UnsupportedTemporalTypeException(row + e.getMessage());
       named.initCause(e);
@@ -648,7 +648,7 @@ public final class LocalDateTimeVector {
 
   /** A method for each field, so that no loop chooses a field a vector. */
   @SuppressWarnings("serial")
-  private static final class Loops extends NotInlined {
+  static final class Loops extends NotInlined {
 
     static void hour(long[] second, long[] result, int end) {
       for (int i = 0; i < end; i += Rows.LANES) {
