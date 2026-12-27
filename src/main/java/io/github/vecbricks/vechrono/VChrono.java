@@ -700,7 +700,9 @@ public final class VChrono {
 
   /**
    * The nanosecond of the second of what {@link #truncatedTo} gives the seconds of. The input is
-   * from 0 to 999,999,999. A unit of a second or more gives 0.
+   * the value's nanosecond word, from 0 to 999,999,999, and not its seconds: both are a {@code
+   * LongVector}, so neither the compiler nor this method tells one from the other, and seconds
+   * give a wrong lane without an error. A unit of a second or more gives 0.
    */
   public static LongVector truncatedToNano(LongVector nano, ChronoUnit unit) {
     Objects.requireNonNull(nano, "nano");
@@ -731,7 +733,8 @@ public final class VChrono {
 
   /**
    * The nanoseconds within the microsecond, 0 to 999, of what {@link #truncatedToMicros} gives the
-   * microseconds of. A unit of a microsecond or more gives 0.
+   * microseconds of. The input is that word of the value, and not its microseconds, as in {@link
+   * #truncatedToNano}. A unit of a microsecond or more gives 0.
    */
   public static LongVector truncatedToMicrosNano(LongVector nano, ChronoUnit unit) {
     Objects.requireNonNull(nano, "nano");
