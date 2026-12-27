@@ -178,3 +178,25 @@ about as fast or faster.
 With 64 values a call, the ready objects are as fast as the library or faster on every CPU, and at
 128 bits the plain loop is about as fast. The files are `clock-fields-*`; those with a `2` have the
 row from seconds.
+
+## One date far from the others (`ofInstant`)
+
+`JavaTimeBenchmark`, nanoseconds a value for `ofInstant` in America/New_York. *One far* is the
+input of four years with one 9999-12-31 in each array, which lies outside the table's years, 1900
+to 2100.
+
+| CPU, vectors | values a call | four years | one far | two centuries | `java.time`, one far | plain loop, one far |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| EPYC 9V74, 512 bits | 4096 | 0.66 | 1.40 | 6.18 | 41.0 | 19.0 |
+| | 64 | 2.82 | 5.22 | 8.66 | 41.8 | 19.9 |
+| Xeon 8573C, 512 bits | 4096 | 0.95 | 1.33 | 5.06 | 33.3 | 13.3 |
+| | 64 | 3.02 | 4.55 | 6.61 | 33.6 | 13.7 |
+| EPYC 9V45, 128 bits | 4096 | 1.46 | 2.17 | 5.14 | 29.4 | 11.9 |
+| | 64 | 2.82 | 4.47 | 6.46 | 29.6 | 12.6 |
+
+So a call with one far date takes 1.4 to 2.1 times what it takes without it: it is not free, but it
+no longer costs every row a search. Before, `ofInstant` searched for each row of such an array;
+the input of two centuries, whose arrays took that way too, went from 12.0 to 6.18 on the EPYC 9V74
+at 4096 values. The other inputs are within the spread of JVM starts of what they were on that CPU
+(0.41, 0.58, 0.59 and 1.76 for a week, a year, four years and a decade in 0.1.0; 0.44, 0.60, 0.66 and
+1.75 now). The files are `ofinstant-far-*`.
