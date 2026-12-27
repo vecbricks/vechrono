@@ -36,7 +36,8 @@ import org.openjdk.jmh.annotations.State;
  * there.
  *
  * <p>The clock fields have no zone, so their {@code scalarLongs*} row takes the second of the day
- * with {@code Math.floorMod}.
+ * with {@code Math.floorMod}. The date fields have no {@code scalarLongs*} row, since the library has no scalar
+ * code for them.
  *
  * <p>These rows are for a program's own loop, so run them with C2's own choice of what to inline
  * ({@code -f inline=false} of {@code benchmark.yml}).
