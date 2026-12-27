@@ -404,20 +404,16 @@ public final class ZonedDateTimeVector {
   /** The workspace for a loop over the local seconds of the rows, which are then in result. */
   private Rows.Workspace localWords(long[] result) {
     Rows.requireLength("result", result.length, length());
-    if (FIELDS_AT_UTC) {
-      System.arraycopy(second, 0, result, 0, result.length);
-    } else {
-      localSeconds(result);
-    }
+    localSeconds(result, FIELDS_AT_UTC);
     Rows.Workspace w = Rows.workspace();
     w.start(result, null, null, result, null);
     return w;
   }
 
   /** The seconds of each local time, into {@code to}, which may be any array of this object. */
-  private void localSeconds(long[] to) {
+  private void localSeconds(long[] to, boolean atUtc) {
     for (int i = 0; i < to.length; i++) {
-      to[i] = OFFSET_LOST ? second[i] : second[i] + offset[i];
+      to[i] = OFFSET_LOST || atUtc ? second[i] : second[i] + offset[i];
     }
   }
 
@@ -445,7 +441,7 @@ public final class ZonedDateTimeVector {
   /** As {@link #toLocalDateTime()}, into {@code result}. */
   public LocalDateTimeVector toLocalDateTime(LocalDateTimeVector result) {
     Rows.requireLength("result", result.length(), length());
-    localSeconds(result.secondArray());
+    localSeconds(result.secondArray(), false);
     Rows.copy(nano, result.nanoArray());
     result.setValid(valid);
     return result;
