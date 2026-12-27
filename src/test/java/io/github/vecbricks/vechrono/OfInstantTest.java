@@ -68,7 +68,8 @@ class OfInstantTest {
         "offsets.tableUncovered", () -> new OfInstantTest().tableFrom1900To2100(),
         "offsets.farUnsearched", () -> new OfInstantTest().farRowsAmongNearOnes(),
         "offsets.firstBitmap", () -> new OfInstantTest().farRowsUnderAnotherBitmapInEachBlock(),
-        "offsets.fewNearUnwritten", () -> new OfInstantTest().blocksOnBothSidesOfTheNearShare(),
+        "offsets.wholeBlockUnwritten",
+        () -> new OfInstantTest().blocksOnBothSidesOfTheShortLimit(),
         "offsets.zoneKept", () -> new OfInstantTest().zonesInTurn())
         .forEach((fault, check) ->
             catchers.put(fault, () -> PlantedFaultTest.assertCaught(fault, check)));
@@ -297,28 +298,30 @@ class OfInstantTest {
   }
 
   /**
-   * Each block has as few near rows as take a loop, or one fewer, at its start or at its end, and
-   * the last block is shorter than the shortest that takes one, as long, or longer.
+   * Arrays and last blocks on both sides of {@link ZoneOffsets#SHORTEST_LOOP}, and blocks with no
+   * row, one row or half their rows inside the table's years: the short ones and those with none
+   * are searched for whole. The far rows lie on both sides of the years, so the range of a block
+   * with none inside meets them all the same.
    */
   @Test
-  @DisplayName("blocks with few rows of the table's years match java.time, on both sides of a share")
-  void blocksOnBothSidesOfTheNearShare() {
+  @DisplayName("short arrays and blocks of far rows match java.time, on both sides of the limit")
+  void blocksOnBothSidesOfTheShortLimit() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     ZoneRules rules = LOS_ANGELES.getRules();
     int shortest = ZoneOffsets.SHORTEST_LOOP;
     for (int length : new int[] {shortest - 1, shortest, shortest + 1, BLOCK, BLOCK + 1,
         BLOCK + shortest - 1, BLOCK + shortest, 2 * BLOCK}) {
-      for (int fewer : new int[] {0, 1}) {
+      for (int share : new int[] {0, 1, 2}) {
         for (boolean atEnd : new boolean[] {false, true}) {
           long[] second = new long[length];
           for (int from = 0; from < length; from += BLOCK) {
             int rows = Math.min(BLOCK, length - from);
-            // A last block of one row has none to give up.
-            int near = Math.max(Math.ceilDiv(rows, ZoneOffsets.NEAR_SHARE) - fewer, 0);
+            int near = share == 2 ? rows / 2 : share;
             for (int i = 0; i < rows; i++) {
               boolean inside = atEnd ? i >= rows - near : i < near;
+              // The far rows take turns, so a block has them on both sides of the years.
               second[from + i] = inside ? random.nextLong(1_600_000_000L, 1_700_000_000L)
-                  : FAR[random.nextInt(FAR.length)];
+                  : FAR[i % FAR.length];
             }
           }
           long[] nano = random.longs(length, 0, 1_000_000_000).toArray();

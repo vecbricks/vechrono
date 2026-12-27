@@ -23,7 +23,7 @@ final class ZoneOffsets {
   private static final boolean TABLE_UNCOVERED = Faults.is("offsets.tableUncovered");
   private static final boolean FAR_UNSEARCHED = Faults.is("offsets.farUnsearched");
   private static final boolean FIRST_BITMAP = Faults.is("offsets.firstBitmap");
-  private static final boolean FEW_NEAR_UNWRITTEN = Faults.is("offsets.fewNearUnwritten");
+  private static final boolean WHOLE_UNWRITTEN = Faults.is("offsets.wholeBlockUnwritten");
   private static final boolean ZONE_KEPT = Faults.is("offsets.zoneKept");
 
   private static final int MOST_CHANGES = NINE_CHANGES ? ZoneSteps.MOST + 1 : ZoneSteps.MOST;
@@ -32,15 +32,9 @@ final class ZoneOffsets {
   static final int BLOCK = 1024;
 
   /**
-   * A block that goes past the table's years takes a loop over vectors only where at least one row
-   * in this many is a valid row inside them: the loop and the passes before it run over every row,
-   * and save the searches of those rows alone. In {@code
-   * bench/results/array-types-release-*-2026-12-26.txt} the search of a value costs from about 6
-   * to 9 times what the table's loop does.
+   * A shorter array that goes past the table's years, or a shorter block of one, is searched for a
+   * row at a time: it takes no loop over vectors and none of the passes around it.
    */
-  static final int NEAR_SHARE = 4;
-
-  /** A shorter block that goes past the table's years is searched for whole. */
   static final int SHORTEST_LOOP = 32;
 
   /** The ways to find an offset, the fastest first. */
@@ -76,8 +70,6 @@ final class ZoneOffsets {
     final long[] valid = new long[BLOCK / Long.SIZE];
     /** The valid rows of the block that are outside the table's years. */
     final int[] far = new int[BLOCK];
-    /** The number of those inside them, where there are some outside. */
-    int near;
   }
 
   /** The entry of {@code of}, which the thread keeps until it asks for another. */
@@ -119,7 +111,7 @@ final class ZoneOffsets {
       vectors(second, nano, toSecond, toNano, second.length, w);
       return;
     }
-    if (form == Form.BLOCKS) {
+    if (form == Form.BLOCKS && second.length >= SHORTEST_LOOP) {
       blocks(second, valid, toSecond, w);
     } else {
       rows(second, valid, toSecond, second.length);
@@ -167,7 +159,7 @@ final class ZoneOffsets {
    * own range says. The loop runs over every row, so the valid rows outside those years are then
    * searched for, from the copy of the block, which the loop does not write even where the result
    * shares the input's array. A block that goes past those years is searched for whole, from the
-   * copy too, where it is short or few of its rows are valid rows inside them ({@link #NEAR_SHARE}).
+   * copy too, where it is shorter than {@link #SHORTEST_LOOP} or no valid row of it is inside them.
    */
   private void block(int from, int rows, long[] second, long[] valid, long[] toSecond, Blocks b,
       Rows.Workspace w) {
@@ -190,15 +182,17 @@ final class ZoneOffsets {
     }
     int far = 0;
     if (!ZoneTable.coversSeconds(least, greatest)) {
-      far = split(in, live, rows, b, w);
-      if (rows < SHORTEST_LOOP || b.near * NEAR_SHARE < rows) {
-        if (!FEW_NEAR_UNWRITTEN) {
+      if (rows >= SHORTEST_LOOP) {
+        far = split(in, live, rows, b, w);
+        least = w.least;
+        greatest = w.greatest;
+      }
+      if (rows < SHORTEST_LOOP || least > greatest) {
+        if (!WHOLE_UNWRITTEN) {
           searched(in, live, b.result, rows, from, toSecond);
         }
         return;
       }
-      least = w.least;
-      greatest = w.greatest;
     }
     choose(rules, least, greatest);
     vectors(in, b.nano, b.result, b.nano, rows, w);
@@ -210,14 +204,12 @@ final class ZoneOffsets {
   }
 
   /**
-   * Writes the valid rows outside 1900 to 2100 into {@code b.far} and returns their number, leaves
-   * the number of the others in {@code b.near}, and their range in {@code w}, crossed if there is
-   * none.
+   * Writes the valid rows outside 1900 to 2100 into {@code b.far} and returns their number, and
+   * leaves the range of the other valid rows in {@code w}, crossed if there is none.
    */
   private static int split(long[] in, long[] live, int rows, Blocks b, Rows.Workspace w) {
     long least = Long.MAX_VALUE;
     long greatest = Long.MIN_VALUE;
-    int near = 0;
     int far = 0;
     for (int i = 0; i < rows; i++) {
       if (Rows.isValid(live, i)) {
@@ -225,13 +217,11 @@ final class ZoneOffsets {
         if (ZoneTable.coversSeconds(s, s)) {
           least = Math.min(least, s);
           greatest = Math.max(greatest, s);
-          near++;
         } else {
           b.far[far++] = i;
         }
       }
     }
-    b.near = near;
     w.least = least;
     w.greatest = greatest;
     return far;

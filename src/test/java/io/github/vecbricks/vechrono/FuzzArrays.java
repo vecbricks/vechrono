@@ -475,31 +475,32 @@ final class FuzzArrays {
 
   /**
    * Makes the valid rows of {@code second} instants of a range in the table's years, but for some
-   * outside them, of any share of the rows.
+   * outside them, of any share of the rows, or at times all of them, so that a block has none
+   * inside.
    */
   private void nearWithFar(long[] second) {
     long span = Fuzz.span(random, 1, Y2100 - Y1900);
     long least = Y1900 + random.nextLong(Y2100 - Y1900 - span + 1);
     int share = 1 << random.nextInt(4);
     boolean most = share > 1 && random.nextInt(4) == 0;
+    boolean all = random.nextInt(8) == 0;
     for (int i = 0; i < length; i++) {
       if (!Rows.isValid(valid, i)) {
         continue;
       }
-      boolean far = (random.nextInt(8 * share) == 0) != most;
+      boolean far = all || (random.nextInt(8 * share) == 0) != most;
       second[i] = far ? farSecond() : least + random.nextLong(span);
     }
   }
 
-  /** An instant beside the table's years, or a long way off, which a local time holds. */
+  /** An instant outside the table's years, beside them or a long way off. */
   private long farSecond() {
     long beside = random.nextInt(-2, 3);
     return switch (random.nextInt(4)) {
       case 0 -> Y1900 - 1 - Math.abs(beside);
       case 1 -> Y2100 + Math.abs(beside);
       case 2 -> Y2100 + Fuzz.span(random, 1, 8000 * YEAR);
-      default -> random.nextBoolean()
-          ? Y1900 - Fuzz.span(random, 1, 8000 * YEAR) : signed(LOCAL_MAX / 2);
+      default -> Y1900 - Fuzz.span(random, 1, 8000 * YEAR);
     };
   }
 

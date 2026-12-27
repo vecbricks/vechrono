@@ -848,13 +848,13 @@
             </configuration>
           </execution>
           <execution>
-            <id>fault-offsets.fewNearUnwritten</id>
+            <id>fault-offsets.wholeBlockUnwritten</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>
             <configuration>
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
-              <argLine>${vechrono.test.argLine} -Dvechrono.fault=offsets.fewNearUnwritten</argLine>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=offsets.wholeBlockUnwritten</argLine>
             </configuration>
           </execution>
           <execution>

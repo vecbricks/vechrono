@@ -154,7 +154,7 @@ class FuzzTest {
       Map.entry("offsets.zoneKept", "LocalDateTimeVector.ofInstant"),
       Map.entry("offsets.farUnsearched", "LocalDateTimeVector.ofInstant"),
       Map.entry("offsets.firstBitmap", "LocalDateTimeVector.ofInstant"),
-      Map.entry("offsets.fewNearUnwritten", "LocalDateTimeVector.ofInstant"),
+      Map.entry("offsets.wholeBlockUnwritten", "LocalDateTimeVector.ofInstant"),
       Map.entry("instants.nineChanges", "LocalDateTimeVector.atZone"),
       Map.entry("instants.preferredInGap", "ZonedDateTimeVector.ofLocal"),
       Map.entry("instants.closeBySteps", "OffsetAtOverlap, "),
