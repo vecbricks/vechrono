@@ -487,8 +487,17 @@ final class FuzzArrays {
     long[] s = in.secondArray();
     long[] n = in.nanoArray();
     long[] o = in.offsetArray();
+    IntFunction<long[]> expected = i -> {
+      Instant instant = Instant.ofEpochSecond(s[i], n[i]);
+      return zone != null ? words(instant.atZone(zone).truncatedTo(unit))
+          : ofLocal(local(instant).truncatedTo(unit), rules.getOffset(instant));
+    };
+    // A call that throws here, which only one at an end of the local times does, has written the
+    // local seconds into its result by then, so such a call is given no result to look at.
+    ZonedDateTimeVector to = throwsForARow(expected) ? null
+        : random.nextInt(3) == 0 ? in : zonedResult();
     var got = hold("ZonedDateTimeVector.truncatedTo " + unit + ", " + name, in.validArray(), null,
-        random.nextInt(3) == 0 ? in : zonedResult(),
+        to,
         r -> {
           if (zone == null) {
             return in.truncatedTo(
@@ -496,14 +505,23 @@ final class FuzzArrays {
           }
           return r == null ? in.truncatedTo(unit) : in.truncatedTo(unit, r);
         },
-        i -> {
-          Instant instant = Instant.ofEpochSecond(s[i], n[i]);
-          return zone != null ? words(instant.atZone(zone).truncatedTo(unit))
-              : ofLocal(local(instant).truncatedTo(unit), rules.getOffset(instant));
-        }, s, n, o);
+        expected, s, n, o);
     if (got != null) {
       zoneOf(got);
     }
+  }
+
+  private boolean throwsForARow(IntFunction<long[]> expected) {
+    for (int i = 0; i < length; i++) {
+      if (Rows.isValid(valid, i)) {
+        try {
+          expected.apply(i);
+        } catch (DateTimeException e) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   private void ofInstant() {
