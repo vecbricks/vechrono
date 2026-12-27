@@ -1,5 +1,7 @@
 # Working in vechrono, for agents and people alike
 
+**To use vechrono in another project, read `docs/USING.md` instead.** This page is for changing it.
+
 vechrono is `java.time`'s API over the Java Vector API: the same names and the same meaning,
 value by value, so scalar code ports line for line, and each valid row equals what `java.time`
 returns on the running JVM, to the nanosecond. `PLAN.md` is the plan and the rules;
