@@ -335,6 +335,27 @@ class OfInstantTest {
   }
 
   @Test
+  @DisplayName("rows that are not valid choose no loop, though they hold times of the table's years")
+  void rowsThatAreNotValidChooseNoLoop() {
+    ZoneRules rules = LOS_ANGELES.getRules();
+    for (int length : new int[] {BLOCK, 2 * BLOCK + 67}) {
+      long[] second = new long[length];
+      long[] valid = new long[Rows.words(length)];
+      for (int i = 0; i < length; i++) {
+        // Summer in the valid rows and winter in the others, whose offset is not theirs.
+        if (i % 2 == 0) {
+          valid[i / 64] |= 1L << i;
+          second[i] = i % 4 == 0 ? july(9999) : july(2021);
+        } else {
+          second[i] = 1_578_000_000L + i;
+        }
+      }
+      check(rules, InstantVector.wrap(second, new long[length], valid), made(length),
+          Form.BLOCKS);
+    }
+  }
+
+  @Test
   @DisplayName("rows that are not valid hold anything and change no valid row of any block")
   void farRowsUnderAnotherBitmapInEachBlock() {
     var random = new SplittableRandom(ZoneFixtures.SEED);

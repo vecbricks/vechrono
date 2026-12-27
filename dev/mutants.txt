@@ -126,3 +126,25 @@ ToInstant.noMask NegateConditionals | return ToLocal.X86 && x.length() == 2 && s
 ToLocal.maskedOffset ConditionalsBoundary | if (s.count() > 0) {
 ToLocal.offset NegateConditionals | return X86 && x.length() == 2 && s.noMaskExact() ? noMaskOffset(x, s) : maskedOffset(x, s);
 ToLocal.offset NegateConditionals | return X86 && x.length() == 2 && s.noMaskExact() ? noMaskOffset(x, s) : maskedOffset(x, s);
+
+# A block of the far dates is searched for whole, from its copy, or takes the loop and then a search
+# of each far row. Both answer every valid row exactly, so which one a block took shows in no result.
+# A block that meets none of the table's years has no row inside them: the pass that sorts its rows,
+# if it gets there, finds none, and it is searched for whole all the same.
+ZoneOffsets.block NegateConditionals | if (!ZoneTable.meetsSeconds(least, greatest)) {
+# A block of SHORTEST_LOOP rows, or one whose rows inside are all one instant, is searched for
+# instead of taking the loop. With the second test negated, a block with rows inside is searched
+# for, and a block with none runs the loop, after which each valid row, being far, is searched for.
+ZoneOffsets.block ConditionalsBoundary | if (rows < SHORTEST_LOOP || least > greatest) {
+ZoneOffsets.block ConditionalsBoundary | if (rows < SHORTEST_LOOP || least > greatest) {
+ZoneOffsets.block NegateConditionals | if (rows < SHORTEST_LOOP || least > greatest) {
+# A split that looks at no row finds none inside, so the block is searched for whole.
+ZoneOffsets.split NegateConditionals | for (int i = 0; i < rows; i++) {
+# The one entry past the far rows is a row's number, from this block or an earlier one, or 0, and
+# there is room for it, since a block that gets here has a row inside. Searching for that row writes
+# its exact answer over the loop's, or writes a result past the block's end, which is not copied.
+ZoneOffsets.block ConditionalsBoundary | for (int k = 0; k < far && !FAR_UNSEARCHED; k++) {
+# An array of SHORTEST_LOOP rows, or with the length's test negated a longer one, is searched for a
+# row at a time, and a shorter one as a block, which searches for it whole.
+ZoneOffsets.toLocal ConditionalsBoundary | if (form == Form.BLOCKS && second.length >= SHORTEST_LOOP) {
+ZoneOffsets.toLocal NegateConditionals | if (form == Form.BLOCKS && second.length >= SHORTEST_LOOP) {
