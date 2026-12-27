@@ -15,6 +15,7 @@ import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -36,7 +37,8 @@ import jdk.incubator.vector.VectorSpecies;
  * {@code plusNanos} reads no zone and is not here. The form {@code clock} is {@code getHour},
  * {@code getMinute} and {@code getSecond}, the form {@code calendar} {@code epochDay} and the
  * calendar getters, and the form {@code truncated} {@code truncatedTo} every unit, on the local
- * times around each change. The nightly workflow runs it; by hand:
+ * times around each change. The form {@code zoned} is {@code ZonedDateTimeVector.truncatedTo} on
+ * the instants around each change. The nightly workflow runs it; by hand:
  *
  * <pre>
  *   mvn -q test-compile
@@ -44,10 +46,9 @@ import jdk.incubator.vector.VectorSpecies;
  *       io.github.vecbricks.vechrono.Sweep --form toLocal --species max
  * </pre>
  *
- * <p>The options are {@code --form} (toLocal, table, earlier, later, gapEnd, kept, clock, calendar
- * or truncated),
- * {@code --species} (128, 256, 512 or max), {@code --shard i/n} (the sets whose index is i modulo
- * n), {@code --step}
+ * <p>The options are {@code --form} (toLocal, table, earlier, later, gapEnd, kept, clock, calendar,
+ * truncated or zoned), {@code --species} (128, 256, 512 or max), {@code --shard i/n} (the sets whose
+ * index is i modulo n), {@code --step}
  * (seconds between two points, 1 unless given) and {@code --out} (a file for the mismatches, each
  * written as it is found). The last line of both is the number of mismatches: a file without it is
  * of a run cut short. The exit status is 0 only for none, with every zone read.
@@ -71,7 +72,7 @@ final class Sweep {
 
   private static final Set<String> FORMS =
       Set.of("toLocal", "table", "earlier", "later", "gapEnd", "kept", "clock", "calendar",
-      "truncated");
+      "truncated", "zoned");
 
   private final String form;
   private final VectorSpecies<Long> species;
@@ -230,7 +231,8 @@ final class Sweep {
       throw new IllegalStateException("the zone is refused");
     }
     ZoneId zone = ZoneId.of(set.id());
-    boolean instants = form.equals("toLocal") || form.equals("table");
+    boolean instants =
+        form.equals("toLocal") || form.equals("table") || form.equals("zoned");
     for (int r = 0; r < data.size(); r++) {
       long lo = instants ? data.atOf(r) : data.loOf(r);
       long hi = instants ? lo : data.hiOf(r);
@@ -247,6 +249,7 @@ final class Sweep {
           case "clock" -> fields(zone, in, ClockField.values());
           case "calendar" -> fields(zone, in, CalendarField.values());
           case "truncated" -> truncated(zone, in);
+          case "zoned" -> zoned(zone, in);
           default -> kept(zone, data, in, lo, hi, r);
         }
         checked.get(shape).add(covered ? 1 : 0);
@@ -501,6 +504,29 @@ final class Sweep {
         }
         hold(unit + (masked ? ", a mask" : ""), zone, new Lanes(shape, first, second), gotFirst,
             gotSecond, want, live);
+      }
+    }
+  }
+
+  /** The type over arrays, in the units that a change can reach, on instants around one. */
+  private void zoned(ZoneId zone, Lanes in) {
+    if (in.shape() != Shape.SECONDS) {
+      return; // The type has one shape.
+    }
+    var rows = InstantVector.wrap(in.first(), in.second()).atZone(zone);
+    for (ChronoUnit unit : new ChronoUnit[] {
+        ChronoUnit.MINUTES, ChronoUnit.HOURS, ChronoUnit.HALF_DAYS, ChronoUnit.DAYS}) {
+      ZonedDateTimeVector got = rows.truncatedTo(unit);
+      tamper.accept(got.secondArray());
+      lanes.add(in.length());
+      for (int i = 0; i < in.length(); i++) {
+        ZonedDateTime want = in.pair(i).instant().atZone(zone).truncatedTo(unit);
+        if (got.secondArray()[i] != want.toEpochSecond() || got.nanoArray()[i] != want.getNano()
+            || got.offsetArray()[i] != want.getOffset().getTotalSeconds()) {
+          wrong(unit.name(), zone.getId(), "input " + in.first()[i] + " " + in.second()[i]
+              + " expected " + want + " got " + got.secondArray()[i] + " s, "
+              + got.nanoArray()[i] + " ns, offset " + got.offsetArray()[i]);
+        }
       }
     }
   }

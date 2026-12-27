@@ -493,6 +493,57 @@ final class FuzzArrays {
         to -> to == null ? locals.truncatedTo(unit) : locals.truncatedTo(unit, to),
         i -> words(LocalDateTime.ofEpochSecond(ls[i], (int) ln[i], ZoneOffset.UTC)
             .truncatedTo(unit)), ls, ln);
+    zonedTruncated(unit);
+  }
+
+  private void zonedTruncated(ChronoUnit unit) {
+    Lanes lanes = values(false);
+    var instants = InstantVector.wrap(lanes.first(), lanes.second(), valid);
+    ZonedDateTimeVector in;
+    try {
+      in = zone == null ? new ZonedDateTimeVector(length).set(instants, NO_ID, rules)
+          : instants.atZone(zone);
+    } catch (DateTimeException e) {
+      return; // A local time past an end, which atZone's part holds to java.time's.
+    }
+    long[] s = in.secondArray();
+    long[] n = in.nanoArray();
+    long[] o = in.offsetArray();
+    IntFunction<long[]> expected = i -> {
+      Instant instant = Instant.ofEpochSecond(s[i], n[i]);
+      return zone != null ? words(instant.atZone(zone).truncatedTo(unit))
+          : ofLocal(local(instant).truncatedTo(unit), rules.getOffset(instant));
+    };
+    // A call that throws here, which only one at an end of the local times does, has written the
+    // local seconds into its result by then, so such a call is given no result to look at.
+    ZonedDateTimeVector to = throwsForARow(expected) ? null
+        : random.nextInt(3) == 0 ? in : zonedResult();
+    var got = hold("ZonedDateTimeVector.truncatedTo " + unit + ", " + name, in.validArray(), null,
+        to,
+        r -> {
+          if (zone == null) {
+            return in.truncatedTo(
+                unit, rules, r == null ? new ZonedDateTimeVector(length) : r);
+          }
+          return r == null ? in.truncatedTo(unit) : in.truncatedTo(unit, r);
+        },
+        expected, s, n, o);
+    if (got != null) {
+      zoneOf(got);
+    }
+  }
+
+  private boolean throwsForARow(IntFunction<long[]> expected) {
+    for (int i = 0; i < length; i++) {
+      if (Rows.isValid(valid, i)) {
+        try {
+          expected.apply(i);
+        } catch (DateTimeException e) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   private void ofInstant() {

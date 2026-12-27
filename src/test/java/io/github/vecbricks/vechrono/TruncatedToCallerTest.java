@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.lang.management.ManagementFactory;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.SplittableRandom;
 import jdk.incubator.vector.LongVector;
@@ -36,6 +37,9 @@ class TruncatedToCallerTest {
   private static LocalDateTimeVector locals;
   private static InstantVector instantResult;
   private static LocalDateTimeVector localResult;
+  private static ZonedDateTimeVector zoned;
+  private static ZonedDateTimeVector zonedResult;
+  private static ZonedDateTimeVector aYear;
 
   @Test
   @Tag("alone")
@@ -54,6 +58,14 @@ class TruncatedToCallerTest {
     locals = LocalDateTimeVector.wrap(seconds, nanos);
     instantResult = new InstantVector(ROWS);
     localResult = new LocalDateTimeVector(ROWS);
+    zoned = instants.atZone(ZoneId.of("America/New_York"));
+    zonedResult = new ZonedDateTimeVector(ROWS);
+    // Rows of one year, whose two changes the steps serve; the years of the rows above have more
+    // than the steps do, so those are done a row at a time.
+    long year2025 = 1_735_689_600;
+    aYear = InstantVector
+        .wrap(random.longs(ROWS, year2025, year2025 + 365 * 86_400).toArray(), nanos)
+        .atZone(ZoneId.of("America/New_York"));
     calls();
     // As in ClockCallerTest: until 300 rounds in a row allocate nothing or time is up.
     long until = System.nanoTime() + 5_000_000_000L;
@@ -75,6 +87,10 @@ class TruncatedToCallerTest {
     instants.truncatedTo(ChronoUnit.HOURS, instantResult);
     locals.truncatedTo(ChronoUnit.MICROS, localResult);
     locals.truncatedTo(ChronoUnit.DAYS, localResult);
+    zoned.truncatedTo(ChronoUnit.HOURS, zonedResult);
+    zoned.truncatedTo(ChronoUnit.DAYS, zonedResult);
+    aYear.truncatedTo(ChronoUnit.HOURS, zonedResult);
+    aYear.truncatedTo(ChronoUnit.DAYS, zonedResult);
     micros();
     oneLong();
   }
