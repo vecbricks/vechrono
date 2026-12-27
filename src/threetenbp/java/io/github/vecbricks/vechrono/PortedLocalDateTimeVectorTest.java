@@ -36,13 +36,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.DateTimeException;
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Month;
 import java.time.Year;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoField;
+import java.time.temporal.TemporalField;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -225,6 +229,44 @@ class PortedLocalDateTimeVectorTest {
       }
       return total;
     }), PortedRows.locals(rows).getDayOfYear()));
+  }
+
+  @Test
+  @DisplayName("get gives each int field of the source's sample time")
+  void test_get_DateTimeField() {
+    var sample = LocalDateTime.of(2008, 6, 30, 12, 30, 40, 987654321);
+    var later = sample.plusDays(1);
+    PortedRows.everyRow(List.of(sample, later), rows -> {
+      var got = PortedRows.locals(rows);
+      TemporalField[] fields = {ChronoField.YEAR, ChronoField.MONTH_OF_YEAR,
+          ChronoField.DAY_OF_MONTH, ChronoField.DAY_OF_WEEK, ChronoField.DAY_OF_YEAR,
+          ChronoField.HOUR_OF_DAY, ChronoField.MINUTE_OF_HOUR, ChronoField.SECOND_OF_MINUTE,
+          ChronoField.NANO_OF_SECOND, ChronoField.HOUR_OF_AMPM, ChronoField.AMPM_OF_DAY};
+      long[] expected = {2008, 6, 30, 1, 182, 12, 30, 40, 987654321, 0, 1};
+      for (int f = 0; f < fields.length; f++) {
+        long[] values = got.get(fields[f]);
+        for (int i = 0; i < rows.size(); i++) {
+          if (rows.get(i).equals(sample)) {
+            assertEquals(expected[f], values[i], fields[f].toString());
+          }
+        }
+      }
+    });
+  }
+
+  @Test
+  @DisplayName("get of DAY_OF_WEEK walks from Monday through every day of 2007")
+  void test_getDayOfWeek() {
+    var rows = new ArrayList<LocalDateTime>();
+    for (var day = LocalDate.of(2007, 1, 1); day.getYear() == 2007; day = day.plusDays(1)) {
+      rows.add(day.atTime(12, 30, 40, 987654321));
+    }
+    long[] got = PortedRows.locals(rows).get(ChronoField.DAY_OF_WEEK);
+    DayOfWeek expected = DayOfWeek.MONDAY;
+    for (long value : got) {
+      assertEquals(expected.getValue(), value);
+      expected = expected.plus(1);
+    }
   }
 
   private static final int[][] DATES = {

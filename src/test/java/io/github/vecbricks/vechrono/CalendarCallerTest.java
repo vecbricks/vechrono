@@ -11,6 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.lang.management.ManagementFactory;
+import java.time.temporal.ChronoField;
+import java.time.temporal.IsoFields;
 import java.util.SplittableRandom;
 import jdk.incubator.vector.LongVector;
 import org.junit.jupiter.api.DisplayName;
@@ -69,6 +71,10 @@ class CalendarCallerTest {
     in.getMonthValue(TO);
     in.getDayOfMonth(TO);
     in.getDayOfYear(TO);
+    in.get(ChronoField.DAY_OF_WEEK, TO);
+    in.get(IsoFields.QUARTER_OF_YEAR, TO);
+    in.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR, TO);
+    in.get(IsoFields.WEEK_BASED_YEAR, TO);
     epochDaySeconds();
     epochDayMicros();
     epochDayNanos();

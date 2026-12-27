@@ -303,6 +303,11 @@ class CalendarFieldsTest {
       same(benchmark.javaTimeGetMonthValue(clock), benchmark.vechronoGetMonthValue(clock));
       same(benchmark.javaTimeGetDayOfMonth(clock), benchmark.vechronoGetDayOfMonth(clock));
       same(benchmark.javaTimeGetDayOfYear(clock), benchmark.vechronoGetDayOfYear(clock));
+      same(benchmark.javaTimeGetDayOfWeek(clock), benchmark.vechronoGetDayOfWeek(clock));
+      same(benchmark.javaTimeGetQuarterOfYear(clock), benchmark.vechronoGetQuarterOfYear(clock));
+      same(benchmark.javaTimeGetWeekOfWeekBasedYear(clock),
+          benchmark.vechronoGetWeekOfWeekBasedYear(clock));
+      same(benchmark.javaTimeGetWeekBasedYear(clock), benchmark.vechronoGetWeekBasedYear(clock));
     }
   }
 
