@@ -50,8 +50,8 @@ import jdk.incubator.vector.VectorSpecies;
  * {@link Sweep} takes every second around the changes that the JDK's zones have; this takes what
  * they do not have. Half of the zones are made up: changes at random times between random offsets,
  * with or without rules for every later year. Each is put to all the forms over a few ranges, and
- * to the types over arrays ({@link FuzzArrays}); {@code plusNanos}, {@code splitNanos} and the
- * clock fields get random values. By hand:
+ * to the types over arrays ({@link FuzzArrays}); {@code plusNanos}, {@code splitNanos}, the
+ * clock fields and the calendar fields get random values. By hand:
  *
  * <pre>
  *   mvn -q test-compile
@@ -329,7 +329,11 @@ final class Fuzz {
           new FuzzArrays(own, name, rules, data, tamper, arrays).run(method));
     }
     // Last, so that the parts above draw what they drew before it was here.
-    part.run(FORMS, this::clockFields);
+    part.run(FORMS, own -> localFields(own, ClockField.values()));
+    part.run(FORMS, own -> localFields(own, CalendarField.values()));
+    part.run(FORMS, this::truncated);
+    part.run(ARRAYS, own -> new FuzzArrays(own, name, rules, data, tamper, arrays)
+        .run(FuzzArrays.TRUNCATED));
     part.run(FORMS, this::epochCounts);
   }
 
@@ -682,8 +686,8 @@ final class Fuzz {
         (x, i, live) -> VChrono.splitNanos(x), null);
   }
 
-  /** Each clock field in each shape, on values of every size, for every lane and for some. */
-  private void clockFields(SplittableRandom random) {
+  /** Each field in each shape, on values of every size, for every lane and for some. */
+  private void localFields(SplittableRandom random, LocalField[] fields) {
     for (Shape shape : Shape.values()) {
       long[] in = new long[LANES];
       boolean[] live = new boolean[LANES];
@@ -694,7 +698,7 @@ final class Fuzz {
             ? any % LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC) : any;
         live[i] = random.nextBoolean();
       }
-      for (ClockField field : ClockField.values()) {
+      for (LocalField field : fields) {
         for (boolean masked : new boolean[] {false, true}) {
           long[] got = new long[LANES];
           for (int i = 0; i < LANES; i += species.length()) {
@@ -714,6 +718,28 @@ final class Fuzz {
           lanes.add(LANES);
         }
       }
+    }
+  }
+
+  /** Each unit in each shape, on values of every size, for every lane and for some. */
+  private void truncated(SplittableRandom random) {
+    ChronoUnit unit = Truncated.UNITS[random.nextInt(Truncated.UNITS.length)];
+    for (Shape shape : Shape.values()) {
+      Lanes in = Lanes.empty(shape, LANES);
+      for (int i = 0; i < LANES; i++) {
+        long any = random.nextLong() >> random.nextInt(64);
+        // Past Instant's range there is no result, and below the first whole day of the longs a
+        // long may not hold it.
+        in.first()[i] = shape == Shape.SECONDS ? any % Instant.MAX.getEpochSecond()
+            : Math.max(any, Long.MIN_VALUE + 86_400 * shape.perSecond);
+        in.second()[i] = shape.hasSecondWord() ? second(random, shape) : 0;
+      }
+      check(random, "truncatedTo " + unit, in,
+          // A body is given the first word, so the form of the second word loads its own.
+          (x, i, live) -> Truncated.second(
+              shape, LongVector.fromArray(species, in.second(), i), unit, live),
+          i -> Pair.of(in.pair(i).instant().truncatedTo(unit)),
+          (x, i, live) -> Truncated.first(shape, x, unit, live));
     }
   }
 

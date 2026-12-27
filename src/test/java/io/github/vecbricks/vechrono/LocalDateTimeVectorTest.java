@@ -250,6 +250,18 @@ class LocalDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("the date getters fill and return the caller's array")
+  void dateGettersReturnTheCallersArray() {
+    for (int length : new int[] {0, 1, 65}) {
+      long[] result = new long[length];
+      assertSame(result, made(length).getYear(result));
+      assertSame(result, made(length).getMonthValue(result));
+      assertSame(result, made(length).getDayOfMonth(result));
+      assertSame(result, made(length).getDayOfYear(result));
+    }
+  }
+
+  @Test
   @DisplayName("arrays, results and bitmaps of another length are refused")
   void lengthsMustAgree() {
     Class<IllegalArgumentException> e = IllegalArgumentException.class;
@@ -266,6 +278,14 @@ class LocalDateTimeVectorTest {
     refused("result has 1", e, () -> made(2).toEpochSecond(utc, one));
     refused("result has 1", e, () -> made(2).toEpochSecond(two, null, one));
     refused("result has 1", e, () -> made(2).getNano(one));
+    refused("result has 1", e, () -> made(2).getYear(one));
+    refused("result has 1", e, () -> made(2).getMonthValue(one));
+    refused("result has 1", e, () -> made(2).getDayOfMonth(one));
+    refused("result has 1", e, () -> made(2).getDayOfYear(one));
+    refused("result has 65", e, () -> made(64).getYear(many));
+    refused("result has 65", e, () -> made(64).getMonthValue(many));
+    refused("result has 65", e, () -> made(64).getDayOfMonth(many));
+    refused("result has 65", e, () -> made(64).getDayOfYear(many));
     refused("result has 1", e, () -> made(2).getHour(one));
     refused("result has 1", e, () -> made(2).getMinute(one));
     refused("result has 1", e, () -> made(2).getSecond(one));

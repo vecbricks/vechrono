@@ -8,6 +8,7 @@
  */
 package io.github.vecbricks.vechrono;
 
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
@@ -24,8 +25,15 @@ import jdk.incubator.vector.VectorMask;
  * forms, {@code joinMillis} and {@code joinMicros} are apart: they convert between a count since
  * the epoch and the two words.
  *
- * <p>A clock field, such as {@code getHour}, is of a local time, and reads the first word alone. So
- * it takes no steps: an instant goes through {@code toLocal} first.
+ * <p>A clock field, such as {@code getHour}, and a calendar field, such as {@code getYear}, are of
+ * a local time, and read the first word alone. So they take no steps: an instant goes through
+ * {@code toLocal} first.
+ *
+ * <p>{@code truncatedTo} changes both words, and has a method for each. It takes no steps either:
+ * {@code Instant.truncatedTo} is of the seconds since the epoch and {@code
+ * LocalDateTime.truncatedTo} of the local ones, by the same forms. {@code
+ * ZonedDateTime.truncatedTo} is {@code toLocal}, then these, then {@code toInstantKept} with the
+ * offset the value had.
  *
  * <p>A method whose name ends in {@code Nanos}, {@code plusNanos} and {@code splitNanos} aside, is
  * for values of one long of nanoseconds, which holds the years 1677 to 2262 and has no second word.
@@ -46,6 +54,11 @@ public final class VChrono {
   private static final boolean EPOCH_LANE_TOUCHED =
       Faults.is("epochUnits.maskedLaneTouched");
   private static final boolean FIELD_IN_EVERY_LANE = Faults.is("clock.maskedLaneTouched");
+
+  private static final boolean DATE_IN_EVERY_LANE = Faults.is("calendar.maskedLaneTouched");
+
+  private static final boolean TRUNCATED_IN_EVERY_LANE =
+      Faults.is("truncatedTo.maskedLaneTouched");
 
   private static final long NANOS_PER_SECOND = 1_000_000_000;
   private static final long NANOS_PER_MICRO = 1000;
@@ -755,6 +768,446 @@ public final class VChrono {
       LongVector input, LongVector result, VectorMask<Long> live) {
     Objects.requireNonNull(live, "live");
     return FIELD_IN_EVERY_LANE ? result : keepOthers(input, result, live);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The calendar fields
+
+  /**
+   * The days since 1970-01-01 of each local time, as {@code
+   * LocalDateTime.toLocalDate().toEpochDay()} gives them, for the seconds since 1970-01-01T00:00 of
+   * the local time. Every second that {@code LocalDateTime} holds is taken; a lane past them has an
+   * unspecified value.
+   */
+  public static LongVector epochDay(LongVector localSecond) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return ClockFields.day(localSecond);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector epochDay(LongVector localSecond, VectorMask<Long> live) {
+    return whereLiveDate(localSecond, epochDay(localSecond), live);
+  }
+
+  /** As {@link #epochDay(LongVector)}, for microseconds. Every long is taken. */
+  public static LongVector epochDayMicros(LongVector localMicro) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return ClockFields.dayMicros(localMicro);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector epochDayMicros(LongVector localMicro, VectorMask<Long> live) {
+    return whereLiveDate(localMicro, epochDayMicros(localMicro), live);
+  }
+
+  /** As {@link #epochDay(LongVector)}, for one long of nanoseconds. Every long is taken. */
+  public static LongVector epochDayNanos(LongVector localNano) {
+    Objects.requireNonNull(localNano, "localNano");
+    return ClockFields.dayNanos(localNano);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector epochDayNanos(LongVector localNano, VectorMask<Long> live) {
+    return whereLiveDate(localNano, epochDayNanos(localNano), live);
+  }
+
+  /**
+   * The year of each local time, as {@code LocalDateTime.getYear()} gives it, for the seconds since
+   * 1970-01-01T00:00 of the local time. Every second that {@code LocalDateTime} holds is taken; a
+   * lane past them has an unspecified value.
+   */
+  public static LongVector getYear(LongVector localSecond) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return CalendarFields.year(ClockFields.day(localSecond));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getYear(LongVector localSecond, VectorMask<Long> live) {
+    return whereLiveDate(localSecond, getYear(localSecond), live);
+  }
+
+  /** As {@link #getYear(LongVector)}, for microseconds. Every long is taken. */
+  public static LongVector getYearMicros(LongVector localMicro) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return CalendarFields.year(ClockFields.dayMicros(localMicro));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getYearMicros(LongVector localMicro, VectorMask<Long> live) {
+    return whereLiveDate(localMicro, getYearMicros(localMicro), live);
+  }
+
+  /** As {@link #getYear(LongVector)}, for one long of nanoseconds. Every long is taken. */
+  public static LongVector getYearNanos(LongVector localNano) {
+    Objects.requireNonNull(localNano, "localNano");
+    return CalendarFields.year(ClockFields.dayNanos(localNano));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getYearNanos(LongVector localNano, VectorMask<Long> live) {
+    return whereLiveDate(localNano, getYearNanos(localNano), live);
+  }
+
+  /**
+   * The month of the year, 1 to 12, as {@code LocalDateTime.getMonthValue()} gives it, of each
+   * local time, for the seconds since 1970-01-01T00:00 of the local time. Every second that {@code
+   * LocalDateTime} holds is taken; a lane past them has an unspecified value.
+   */
+  public static LongVector getMonthValue(LongVector localSecond) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return CalendarFields.month(ClockFields.day(localSecond));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getMonthValue(LongVector localSecond, VectorMask<Long> live) {
+    return whereLiveDate(localSecond, getMonthValue(localSecond), live);
+  }
+
+  /** As {@link #getMonthValue(LongVector)}, for microseconds. Every long is taken. */
+  public static LongVector getMonthValueMicros(LongVector localMicro) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return CalendarFields.month(ClockFields.dayMicros(localMicro));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getMonthValueMicros(LongVector localMicro, VectorMask<Long> live) {
+    return whereLiveDate(localMicro, getMonthValueMicros(localMicro), live);
+  }
+
+  /** As {@link #getMonthValue(LongVector)}, for one long of nanoseconds. Every long is taken. */
+  public static LongVector getMonthValueNanos(LongVector localNano) {
+    Objects.requireNonNull(localNano, "localNano");
+    return CalendarFields.month(ClockFields.dayNanos(localNano));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getMonthValueNanos(LongVector localNano, VectorMask<Long> live) {
+    return whereLiveDate(localNano, getMonthValueNanos(localNano), live);
+  }
+
+  /**
+   * The day of the month, 1 to 31, as {@code LocalDateTime.getDayOfMonth()} gives it, of each local
+   * time, for the seconds since 1970-01-01T00:00 of the local time. Every second that {@code
+   * LocalDateTime} holds is taken; a lane past them has an unspecified value.
+   */
+  public static LongVector getDayOfMonth(LongVector localSecond) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return CalendarFields.dayOfMonth(ClockFields.day(localSecond));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getDayOfMonth(LongVector localSecond, VectorMask<Long> live) {
+    return whereLiveDate(localSecond, getDayOfMonth(localSecond), live);
+  }
+
+  /** As {@link #getDayOfMonth(LongVector)}, for microseconds. Every long is taken. */
+  public static LongVector getDayOfMonthMicros(LongVector localMicro) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return CalendarFields.dayOfMonth(ClockFields.dayMicros(localMicro));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getDayOfMonthMicros(LongVector localMicro, VectorMask<Long> live) {
+    return whereLiveDate(localMicro, getDayOfMonthMicros(localMicro), live);
+  }
+
+  /** As {@link #getDayOfMonth(LongVector)}, for one long of nanoseconds. Every long is taken. */
+  public static LongVector getDayOfMonthNanos(LongVector localNano) {
+    Objects.requireNonNull(localNano, "localNano");
+    return CalendarFields.dayOfMonth(ClockFields.dayNanos(localNano));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getDayOfMonthNanos(LongVector localNano, VectorMask<Long> live) {
+    return whereLiveDate(localNano, getDayOfMonthNanos(localNano), live);
+  }
+
+  /**
+   * The day of the year, 1 to 366, of each local time, as {@code LocalDateTime.getDayOfYear()}
+   * gives it, for the seconds since 1970-01-01T00:00 of the local time. Every second that {@code
+   * LocalDateTime} holds is taken; a lane past them has an unspecified value.
+   */
+  public static LongVector getDayOfYear(LongVector localSecond) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return CalendarFields.dayOfYear(ClockFields.day(localSecond));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getDayOfYear(LongVector localSecond, VectorMask<Long> live) {
+    return whereLiveDate(localSecond, getDayOfYear(localSecond), live);
+  }
+
+  /** As {@link #getDayOfYear(LongVector)}, for microseconds. Every long is taken. */
+  public static LongVector getDayOfYearMicros(LongVector localMicro) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return CalendarFields.dayOfYear(ClockFields.dayMicros(localMicro));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getDayOfYearMicros(LongVector localMicro, VectorMask<Long> live) {
+    return whereLiveDate(localMicro, getDayOfYearMicros(localMicro), live);
+  }
+
+  /** As {@link #getDayOfYear(LongVector)}, for one long of nanoseconds. Every long is taken. */
+  public static LongVector getDayOfYearNanos(LongVector localNano) {
+    Objects.requireNonNull(localNano, "localNano");
+    return CalendarFields.dayOfYear(ClockFields.dayNanos(localNano));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector getDayOfYearNanos(LongVector localNano, VectorMask<Long> live) {
+    return whereLiveDate(localNano, getDayOfYearNanos(localNano), live);
+  }
+
+  /**
+   * The day of the week, 1 for Monday to 7 for Sunday, as {@code
+   * LocalDateTime.getDayOfWeek().getValue()} gives it, of each local time, for the seconds since
+   * 1970-01-01T00:00 of the local time. Every second that {@code LocalDateTime} holds is taken; a
+   * lane past them has an unspecified value.
+   */
+  public static LongVector dayOfWeek(LongVector localSecond) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return CalendarFields.dayOfWeek(ClockFields.day(localSecond));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector dayOfWeek(LongVector localSecond, VectorMask<Long> live) {
+    return whereLiveDate(localSecond, dayOfWeek(localSecond), live);
+  }
+
+  /** As {@link #dayOfWeek(LongVector)}, for microseconds. Every long is taken. */
+  public static LongVector dayOfWeekMicros(LongVector localMicro) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return CalendarFields.dayOfWeek(ClockFields.dayMicros(localMicro));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector dayOfWeekMicros(LongVector localMicro, VectorMask<Long> live) {
+    return whereLiveDate(localMicro, dayOfWeekMicros(localMicro), live);
+  }
+
+  /** As {@link #dayOfWeek(LongVector)}, for one long of nanoseconds. Every long is taken. */
+  public static LongVector dayOfWeekNanos(LongVector localNano) {
+    Objects.requireNonNull(localNano, "localNano");
+    return CalendarFields.dayOfWeek(ClockFields.dayNanos(localNano));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector dayOfWeekNanos(LongVector localNano, VectorMask<Long> live) {
+    return whereLiveDate(localNano, dayOfWeekNanos(localNano), live);
+  }
+
+  /**
+   * The quarter of the year, 1 to 4, as {@code LocalDateTime.get(IsoFields.QUARTER_OF_YEAR)}
+   * gives it, of each local time, for the seconds since 1970-01-01T00:00 of the local time. Every
+   * second that {@code LocalDateTime} holds is taken; a lane past them has an unspecified value.
+   */
+  public static LongVector quarterOfYear(LongVector localSecond) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return CalendarFields.quarterOfYear(ClockFields.day(localSecond));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector quarterOfYear(LongVector localSecond, VectorMask<Long> live) {
+    return whereLiveDate(localSecond, quarterOfYear(localSecond), live);
+  }
+
+  /** As {@link #quarterOfYear(LongVector)}, for microseconds. Every long is taken. */
+  public static LongVector quarterOfYearMicros(LongVector localMicro) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return CalendarFields.quarterOfYear(ClockFields.dayMicros(localMicro));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector quarterOfYearMicros(LongVector localMicro, VectorMask<Long> live) {
+    return whereLiveDate(localMicro, quarterOfYearMicros(localMicro), live);
+  }
+
+  /** As {@link #quarterOfYear(LongVector)}, for one long of nanoseconds. Every long is taken. */
+  public static LongVector quarterOfYearNanos(LongVector localNano) {
+    Objects.requireNonNull(localNano, "localNano");
+    return CalendarFields.quarterOfYear(ClockFields.dayNanos(localNano));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector quarterOfYearNanos(LongVector localNano, VectorMask<Long> live) {
+    return whereLiveDate(localNano, quarterOfYearNanos(localNano), live);
+  }
+
+  /**
+   * The week of the ISO week-based year, 1 to 53, as {@code
+   * LocalDateTime.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)} gives it, of each local time, for the
+   * seconds since 1970-01-01T00:00 of the local time. Every second that {@code LocalDateTime}
+   * holds is taken; a lane past them has an unspecified value.
+   */
+  public static LongVector weekOfWeekBasedYear(LongVector localSecond) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return CalendarFields.weekOfWeekBasedYear(ClockFields.day(localSecond));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector weekOfWeekBasedYear(LongVector localSecond, VectorMask<Long> live) {
+    return whereLiveDate(localSecond, weekOfWeekBasedYear(localSecond), live);
+  }
+
+  /** As {@link #weekOfWeekBasedYear(LongVector)}, for microseconds. Every long is taken. */
+  public static LongVector weekOfWeekBasedYearMicros(LongVector localMicro) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return CalendarFields.weekOfWeekBasedYear(ClockFields.dayMicros(localMicro));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector weekOfWeekBasedYearMicros(LongVector localMicro, VectorMask<Long> live) {
+    return whereLiveDate(localMicro, weekOfWeekBasedYearMicros(localMicro), live);
+  }
+
+  /**
+   * As {@link #weekOfWeekBasedYear(LongVector)}, for one long of nanoseconds. Every long is
+   * taken.
+   */
+  public static LongVector weekOfWeekBasedYearNanos(LongVector localNano) {
+    Objects.requireNonNull(localNano, "localNano");
+    return CalendarFields.weekOfWeekBasedYear(ClockFields.dayNanos(localNano));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector weekOfWeekBasedYearNanos(LongVector localNano, VectorMask<Long> live) {
+    return whereLiveDate(localNano, weekOfWeekBasedYearNanos(localNano), live);
+  }
+
+  /**
+   * The ISO week-based year, as {@code LocalDateTime.get(IsoFields.WEEK_BASED_YEAR)} gives it, of
+   * each local time, for the seconds since 1970-01-01T00:00 of the local time. Every second that
+   * {@code LocalDateTime} holds is taken; a lane past them has an unspecified value.
+   */
+  public static LongVector weekBasedYear(LongVector localSecond) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return CalendarFields.weekBasedYear(ClockFields.day(localSecond));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector weekBasedYear(LongVector localSecond, VectorMask<Long> live) {
+    return whereLiveDate(localSecond, weekBasedYear(localSecond), live);
+  }
+
+  /** As {@link #weekBasedYear(LongVector)}, for microseconds. Every long is taken. */
+  public static LongVector weekBasedYearMicros(LongVector localMicro) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return CalendarFields.weekBasedYear(ClockFields.dayMicros(localMicro));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector weekBasedYearMicros(LongVector localMicro, VectorMask<Long> live) {
+    return whereLiveDate(localMicro, weekBasedYearMicros(localMicro), live);
+  }
+
+  /** As {@link #weekBasedYear(LongVector)}, for one long of nanoseconds. Every long is taken. */
+  public static LongVector weekBasedYearNanos(LongVector localNano) {
+    Objects.requireNonNull(localNano, "localNano");
+    return CalendarFields.weekBasedYear(ClockFields.dayNanos(localNano));
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector weekBasedYearNanos(LongVector localNano, VectorMask<Long> live) {
+    return whereLiveDate(localNano, weekBasedYearNanos(localNano), live);
+  }
+
+  private static LongVector whereLiveDate(
+      LongVector input, LongVector result, VectorMask<Long> live) {
+    Objects.requireNonNull(live, "live");
+    return DATE_IN_EVERY_LANE ? result : keepOthers(input, result, live);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Truncating
+
+  /**
+   * The seconds of {@code instant.truncatedTo(unit)}, or of a local time's, for a unit from {@code
+   * NANOS} to {@code DAYS}. {@link #truncatedToNano} gives the other word of the result. Every
+   * second that {@code Instant} and {@code LocalDateTime} hold is taken; a lane past them has an
+   * unspecified value.
+   *
+   * @throws java.time.temporal.UnsupportedTemporalTypeException for a unit above {@code DAYS}
+   */
+  public static LongVector truncatedTo(LongVector epochSecond, ChronoUnit unit) {
+    Objects.requireNonNull(epochSecond, "epochSecond");
+    return TruncatedTo.second(epochSecond, unit);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector truncatedTo(
+      LongVector epochSecond, ChronoUnit unit, VectorMask<Long> live) {
+    return whereLiveTruncated(epochSecond, truncatedTo(epochSecond, unit), live);
+  }
+
+  /**
+   * The nanosecond of the second of what {@link #truncatedTo} gives the seconds of. The input is
+   * the value's nanosecond word, from 0 to 999,999,999, and not its seconds: both are a {@code
+   * LongVector}, so neither the compiler nor this method tells one from the other, and seconds
+   * give a wrong lane without an error. A unit of a second or more gives 0.
+   */
+  public static LongVector truncatedToNano(LongVector nano, ChronoUnit unit) {
+    Objects.requireNonNull(nano, "nano");
+    return TruncatedTo.nanoOfSecond(nano, unit);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector truncatedToNano(
+      LongVector nano, ChronoUnit unit, VectorMask<Long> live) {
+    return whereLiveTruncated(nano, truncatedToNano(nano, unit), live);
+  }
+
+  /**
+   * As {@link #truncatedTo}, for words of microseconds; {@link #truncatedToMicrosNano} gives the
+   * other word. Every long is taken, but that a lane whose result is below {@code Long.MIN_VALUE},
+   * which only one in the first day of the longs has, is unspecified.
+   */
+  public static LongVector truncatedToMicros(LongVector epochMicro, ChronoUnit unit) {
+    Objects.requireNonNull(epochMicro, "epochMicro");
+    return TruncatedTo.micro(epochMicro, unit);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector truncatedToMicros(
+      LongVector epochMicro, ChronoUnit unit, VectorMask<Long> live) {
+    return whereLiveTruncated(epochMicro, truncatedToMicros(epochMicro, unit), live);
+  }
+
+  /**
+   * The nanoseconds within the microsecond, 0 to 999, of what {@link #truncatedToMicros} gives the
+   * microseconds of. The input is that word of the value, and not its microseconds, as in {@link
+   * #truncatedToNano}. A unit of a microsecond or more gives 0.
+   */
+  public static LongVector truncatedToMicrosNano(LongVector nano, ChronoUnit unit) {
+    Objects.requireNonNull(nano, "nano");
+    return TruncatedTo.nanoOfMicro(nano, unit);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector truncatedToMicrosNano(
+      LongVector nano, ChronoUnit unit, VectorMask<Long> live) {
+    return whereLiveTruncated(nano, truncatedToMicrosNano(nano, unit), live);
+  }
+
+  /**
+   * As {@link #truncatedTo}, for one long of nanoseconds, which has no second word. A lane whose
+   * result is below {@code Long.MIN_VALUE} is unspecified, as in {@link #truncatedToMicros}.
+   */
+  public static LongVector truncatedToNanos(LongVector epochNano, ChronoUnit unit) {
+    Objects.requireNonNull(epochNano, "epochNano");
+    return TruncatedTo.oneLong(epochNano, unit);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector truncatedToNanos(
+      LongVector epochNano, ChronoUnit unit, VectorMask<Long> live) {
+    return whereLiveTruncated(epochNano, truncatedToNanos(epochNano, unit), live);
+  }
+
+  private static LongVector whereLiveTruncated(
+      LongVector input, LongVector result, VectorMask<Long> live) {
+    Objects.requireNonNull(live, "live");
+    return TRUNCATED_IN_EVERY_LANE ? result : keepOthers(input, result, live);
   }
 
   // ---------------------------------------------------------------------------------------------

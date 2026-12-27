@@ -21,6 +21,19 @@ lane's value is unspecified, and nothing is checked or thrown.
   way back.
 - `LocalDateTimeVector.getHour`, `getMinute` and `getSecond`, and `VChrono`'s forms of them on one
   vector in seconds, microseconds (`getHourMicros`) and one long of nanoseconds (`getHourNanos`).
+- `VChrono.epochDay` and `getYear` on one vector, for every day of `LocalDateTime`,
+  with the same two other forms (`getYearMicros`, `getYearNanos`).
+- `VChrono.getMonthValue`, `getDayOfMonth` and `getDayOfYear`, likewise.
+- `LocalDateTimeVector.getYear`, `getMonthValue`, `getDayOfMonth` and `getDayOfYear`.
+- `VChrono.dayOfWeek`, `quarterOfYear`, `weekOfWeekBasedYear` and `weekBasedYear` on one vector, in
+  the same three shapes.
+- `LocalDateTimeVector.get(TemporalField)`.
+- The same getters and `get(TemporalField)` on `ZonedDateTimeVector`, so that
+  `instants.atZone(zone).getHour()` gives the hours of a zone.
+- `VChrono.truncatedTo`, for a unit from nanoseconds to days, with `truncatedToNano` for the
+  nanosecond of the second, and the arms of microseconds (`truncatedToMicros`,
+  `truncatedToMicrosNano`) and of one long of nanoseconds (`truncatedToNanos`).
+- `truncatedTo` of `InstantVector`, `LocalDateTimeVector` and `ZonedDateTimeVector`.
 
 ## [0.1.0] - 2026-12-27
 

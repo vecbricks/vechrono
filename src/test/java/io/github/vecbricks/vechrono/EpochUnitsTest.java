@@ -161,7 +161,7 @@ class EpochUnitsTest {
   }
 
   @ParameterizedTest
-  @DisplayName("random counts of every size split as Instant splits them")
+  @DisplayName("random milliseconds and microseconds split as Instant splits them")
   @EnumSource(VectorWidth.class)
   void randomCounts(VectorWidth width) {
     var random = new SplittableRandom(ZoneFixtures.SEED);
@@ -269,7 +269,7 @@ class EpochUnitsTest {
   }
 
   @Test
-  @DisplayName("each null argument is refused by its name")
+  @DisplayName("each null argument of the epoch forms is refused by its name")
   void refusals() {
     LongVector x = LongVector.zero(LongVector.SPECIES_PREFERRED);
     isNull("millis", () -> VChrono.splitMillis(null));
