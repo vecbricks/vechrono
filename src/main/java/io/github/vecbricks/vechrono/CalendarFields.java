@@ -81,14 +81,13 @@ import jdk.incubator.vector.VectorOperators;
  * {@code t} that Thursday, the year of {@code t} is the week-based year and
  * {@code (dayOfYear(t) - 1) * 293 >>> 11}, plus 1, is the week, the multiply being exact to 684.
  * Both are {@code VarkaChrono}'s. The Thursday's day of the era is the day's plus 3 less its
- * weekday, so the era is found once: it is from 1 to 146,098, since day 0 is a Wednesday. Past
- * 146,096 it is the next era's, 146,097 days back.
+ * weekday, so the era is found once ({@code thursdayDate}).
  *
  * <p><b>What C2 inlines.</b> C2 stops inlining a method's calls once the compiled loop has grown
  * past a count of nodes, and a call that it leaves puts its vectors on the heap; the Vector API's
- * own methods are inlined past it. The calendar is near that count. So each form calls {@code era},
- * {@code dayOfEra} and {@code marchDate} and no other helper after them, and what two forms share
- * after {@code marchDate} is written out in each. {@code CalendarCallerTest} holds this.
+ * own methods are inlined past it. The calendar is near that count. So a form calls {@code era},
+ * {@code dayOfEra} and one of {@code marchDate} and {@code thursdayDate}, and no other helper, and
+ * what forms share after that is written out in each. {@code CalendarCallerTest} holds this.
  *
  * <p>Neither a mask nor a branch is made, since C2 puts a mask of two long lanes on the heap on
  * x86.
@@ -216,16 +215,8 @@ final class CalendarFields {
   /** The week of the ISO week-based year, 1 to 53, of each day since the epoch. */
   static LongVector weekOfWeekBasedYear(LongVector epochDay) {
     LongVector march = epochDay.add(MARCH_EPOCH_SHIFT);
-    IntVector dayOfEra = dayOfEra(march, era(march));
-    IntVector value = dayOfEra.add(ERA_WEEKDAY);
-    IntVector folded = value.and(0x7FFF).add(value.lanewise(VectorOperators.LSHR, 15));
-    IntVector weekday =
-        folded.sub(folded.mul(MOD7_M).lanewise(VectorOperators.LSHR, MOD7_K).mul(7));
-    IntVector thursday = dayOfEra.add(THURSDAY).sub(weekday);
-    // All ones where the Thursday is in the next era, else 0.
-    IntVector past = thursday.neg().add(ERA_DAYS - 1).lanewise(VectorOperators.ASHR, 31);
-    IntVector date = marchDate(thursday.sub(past.and(ERA_DAYS)));
-    // The day of the year of the Thursday. It does not depend on the era.
+    IntVector date = thursdayDate(dayOfEra(march, era(march)));
+    // The day of the year of the Thursday.
     IntVector day = date.and(DAY_MASK);
     IntVector hash = date.lanewise(VectorOperators.LSHR, DAY_BITS).mul(LEAP_M).and(LEAP_MASK);
     IntVector leap = hash.sub(LEAP_MAX + 1).and(hash.not()).lanewise(VectorOperators.LSHR, 31);
@@ -240,22 +231,12 @@ final class CalendarFields {
   static LongVector weekBasedYear(LongVector epochDay) {
     LongVector march = epochDay.add(MARCH_EPOCH_SHIFT);
     LongVector era = era(march);
-    IntVector dayOfEra = dayOfEra(march, era);
-    IntVector value = dayOfEra.add(ERA_WEEKDAY);
-    IntVector folded = value.and(0x7FFF).add(value.lanewise(VectorOperators.LSHR, 15));
-    IntVector weekday =
-        folded.sub(folded.mul(MOD7_M).lanewise(VectorOperators.LSHR, MOD7_K).mul(7));
-    IntVector thursday = dayOfEra.add(THURSDAY).sub(weekday);
-    // All ones where the Thursday is in the next era, else 0.
-    IntVector past = thursday.neg().add(ERA_DAYS - 1).lanewise(VectorOperators.ASHR, 31);
-    IntVector date = marchDate(thursday.sub(past.and(ERA_DAYS)));
+    IntVector date = thursdayDate(dayOfEra(march, era));
     IntVector yearOfEra = date.lanewise(VectorOperators.LSHR, DAY_BITS);
     IntVector january = date.and(DAY_MASK).neg().add(JANUARY - 1)
         .lanewise(VectorOperators.LSHR, 31);
-    // past is -1 where the Thursday is in the next era.
-    return era.reinterpretAsInts().sub(past).mul(400).add(yearOfEra).add(january)
-        .reinterpretAsLongs().lanewise(VectorOperators.LSHL, 32)
-        .lanewise(VectorOperators.ASHR, 32);
+    return era.reinterpretAsInts().mul(400).add(yearOfEra).add(january).reinterpretAsLongs()
+        .lanewise(VectorOperators.LSHL, 32).lanewise(VectorOperators.ASHR, 32);
   }
 
   /** The era of each count of days since 0000-03-01. */
@@ -277,6 +258,31 @@ final class CalendarFields {
     IntVector quad = dayOfEra.mul(4).add(3);
     IntVector century = quad.mul(CENTURY_M).lanewise(VectorOperators.LSHR, CENTURY_K);
     // The quotient is one short where what is left is ERA_DAYS or more.
+    century = century.add(quad.sub(century.mul(ERA_DAYS)).neg().add(ERA_DAYS - 1)
+        .lanewise(VectorOperators.LSHR, 31));
+    IntVector julian = quad.add(century.mul(4));
+    IntVector year = julian.mul(YEAR_M).lanewise(VectorOperators.LSHR, YEAR_K);
+    year = year.add(julian.sub(year.mul(CYCLE_DAYS)).neg().add(CYCLE_DAYS - 1)
+        .lanewise(VectorOperators.LSHR, 31));
+    IntVector day = julian.sub(year.mul(CYCLE_DAYS)).lanewise(VectorOperators.LSHR, 2);
+    return year.lanewise(VectorOperators.LSHL, DAY_BITS).add(day);
+  }
+
+  /**
+   * {@link #marchDate} of the Thursday of the week of each day of an era. It is written out and
+   * does not call {@code marchDate}, so that a form makes one call here (see "What C2 inlines").
+   * The Thursday is the day plus 3 less its weekday, from 1 to 146,098. Only the last is past the
+   * era, and {@code min} takes it for day 146,097, whose date is the one wanted, counted from the
+   * same era: year 400, day 1. No Thursday is day 146,097, which is a multiple of 7.
+   */
+  static IntVector thursdayDate(IntVector dayOfEra) {
+    IntVector value = dayOfEra.add(ERA_WEEKDAY);
+    IntVector folded = value.and(0x7FFF).add(value.lanewise(VectorOperators.LSHR, 15));
+    IntVector weekday =
+        folded.sub(folded.mul(MOD7_M).lanewise(VectorOperators.LSHR, MOD7_K).mul(7));
+    IntVector thursday = dayOfEra.add(THURSDAY).sub(weekday).min(ERA_DAYS);
+    IntVector quad = thursday.mul(4).add(3);
+    IntVector century = quad.mul(CENTURY_M).lanewise(VectorOperators.LSHR, CENTURY_K);
     century = century.add(quad.sub(century.mul(ERA_DAYS)).neg().add(ERA_DAYS - 1)
         .lanewise(VectorOperators.LSHR, 31));
     IntVector julian = quad.add(century.mul(4));

@@ -86,16 +86,14 @@ CalendarFields.dayOfYear LSHR>ASHR | IntVector hash = date.lanewise(VectorOperat
 # not negative. So no int that is kept has a sign bit, and the two right shifts give the same.
 CalendarFields.dayOfWeek LSHR>ASHR | IntVector folded = value.and(0x7FFF).add(value.lanewise(VectorOperators.LSHR, 15));
 CalendarFields.dayOfWeek LSHR>ASHR | folded.sub(folded.mul(MOD7_M).lanewise(VectorOperators.LSHR, MOD7_K).mul(7));
-CalendarFields.weekOfWeekBasedYear LSHR>ASHR | IntVector folded = value.and(0x7FFF).add(value.lanewise(VectorOperators.LSHR, 15));
-CalendarFields.weekOfWeekBasedYear LSHR>ASHR | folded.sub(folded.mul(MOD7_M).lanewise(VectorOperators.LSHR, MOD7_K).mul(7));
-CalendarFields.weekBasedYear LSHR>ASHR | IntVector folded = value.and(0x7FFF).add(value.lanewise(VectorOperators.LSHR, 15));
-CalendarFields.weekBasedYear LSHR>ASHR | folded.sub(folded.mul(MOD7_M).lanewise(VectorOperators.LSHR, MOD7_K).mul(7));
 CalendarFields.quarterOfYear LSHR>ASHR | IntVector month = numerator.lanewise(VectorOperators.LSHR, MONTH_NUM_K);
 CalendarFields.quarterOfYear LSHR>ASHR | return month.add(2).mul(QUARTER_M).lanewise(VectorOperators.LSHR, QUARTER_K)
 CalendarFields.weekOfWeekBasedYear LSHR>ASHR | IntVector hash = date.lanewise(VectorOperators.LSHR, DAY_BITS).mul(LEAP_M).and(LEAP_MASK);
 CalendarFields.weekOfWeekBasedYear LSHR>ASHR | return dayOfYear.sub(1).mul(WEEK_M).lanewise(VectorOperators.LSHR, WEEK_K).add(1)
 CalendarFields.weekBasedYear LSHR>ASHR | IntVector yearOfEra = date.lanewise(VectorOperators.LSHR, DAY_BITS);
-
-# Only the Thursday of day 146,098 is past the era, and 1 & 146,097 is 1, so it is taken for day
-# 146,097, whose year of the era is 400: leap as year 0 is, so the day of the year is 62 either way.
-CalendarFields.weekOfWeekBasedYear ASHR>LSHR | IntVector past = thursday.neg().add(ERA_DAYS - 1).lanewise(VectorOperators.ASHR, 31);
+# thursdayDate is the day of the week and marchDate written out, with the same bounds.
+CalendarFields.thursdayDate LSHR>ASHR | IntVector folded = value.and(0x7FFF).add(value.lanewise(VectorOperators.LSHR, 15));
+CalendarFields.thursdayDate LSHR>ASHR | folded.sub(folded.mul(MOD7_M).lanewise(VectorOperators.LSHR, MOD7_K).mul(7));
+CalendarFields.thursdayDate LSHR>ASHR | IntVector century = quad.mul(CENTURY_M).lanewise(VectorOperators.LSHR, CENTURY_K);
+CalendarFields.thursdayDate LSHR>ASHR | IntVector year = julian.mul(YEAR_M).lanewise(VectorOperators.LSHR, YEAR_K);
+CalendarFields.thursdayDate LSHR>ASHR | IntVector day = julian.sub(year.mul(CYCLE_DAYS)).lanewise(VectorOperators.LSHR, 2);
