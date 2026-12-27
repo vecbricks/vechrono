@@ -326,11 +326,10 @@ public class JavaTimeBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(VALUES)
   public long[] javaTimeGetHour(Clock s) {
-    var to = new long[VALUES];
     for (int i = 0; i < VALUES; i++) {
-      to[i] = s.locals[i].getHour();
+      s.to[i] = s.locals[i].getHour();
     }
-    return to;
+    return s.to;
   }
 
   @Benchmark
@@ -358,11 +357,10 @@ public class JavaTimeBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(VALUES)
   public long[] javaTimeGetMinute(Clock s) {
-    var to = new long[VALUES];
     for (int i = 0; i < VALUES; i++) {
-      to[i] = s.locals[i].getMinute();
+      s.to[i] = s.locals[i].getMinute();
     }
-    return to;
+    return s.to;
   }
 
   @Benchmark
@@ -390,11 +388,10 @@ public class JavaTimeBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(VALUES)
   public long[] javaTimeGetSecond(Clock s) {
-    var to = new long[VALUES];
     for (int i = 0; i < VALUES; i++) {
-      to[i] = s.locals[i].getSecond();
+      s.to[i] = s.locals[i].getSecond();
     }
-    return to;
+    return s.to;
   }
 
   @Benchmark
