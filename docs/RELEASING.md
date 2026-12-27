@@ -48,9 +48,9 @@ On a branch from `origin/main`. The pom stays at its `-SNAPSHOT`: step 3 sets th
    `Unreleased` stays above, and the file ends with
    `[0.1.0]: https://github.com/vecbricks/vechrono/releases/tag/v0.1.0`. Step 3 sets the date.
 2. `README.md`: the version of the dependency and the table of methods. `docs/USING.md` and
-   `llms.txt` name the version too (a test compares them), and the guide lists what is missing. For 0.1.0, take out the
-   paragraph that says it is not released, and add a section "Speed", whose numbers link to their
-   files under `bench/results/`.
+   `llms.txt` name the version too (a test compares them), and the guide lists what is missing. For
+   0.1.0, take out the paragraph that says it is not released, and add a section "Speed", whose
+   numbers link to their files under `bench/results/`.
 
 ```sh
 dev/pr.sh reviewed high main '<what the review found>'

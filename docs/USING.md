@@ -12,7 +12,8 @@ Do not use it, and keep `java.time`, when:
 
 - the program runs on another JDK, or cannot pass an option to `java`;
 - there are a few values, or each row has its own zone (group the rows by zone first);
-- you need parsing, formatting, or a method that the table below does not list;
+- you need parsing, formatting, or a method that the README's
+  [What it has](../README.md#what-it-has) does not list;
 - the times of one call span many years **and** you call `atZone`: little is gained, see "Speed".
 
 ## Setup
@@ -58,7 +59,10 @@ javaOptions += "--add-modules=jdk.incubator.vector"
 | `local.toEpochSecond(ZoneOffset.UTC)` | `locals.toEpochSecond(ZoneOffset.UTC)` |
 | `local.atZone(zone)` | `locals.atZone(zone)` |
 | `ZonedDateTime.ofLocal(local, zone, offset)` | `ZonedDateTimeVector.ofLocal(...)` |
-| `zoned.toInstant()`, `zoned.toEpochSecond()` | the same names |
+| `instant.atZone(zone)` | `instants.atZone(zone)` |
+| `zoned.withEarlierOffsetAtOverlap()`, `withLaterOffsetAtOverlap()` | the same names |
+| `zoned.toInstant()`, `toLocalDateTime()`, `toEpochSecond()`, `getOffset()` | the same names |
+| `getEpochSecond()`, `getNano()` | the same names, where the `java.time` type has them |
 
 **Not in 0.1.0:** `getHour`, `getYear`, `getDayOfWeek`, `truncatedTo`, `plusMonths`, `until`,
 `LocalDate`, `Duration`. Do not guess a name: the README's "What it has" lists every public
@@ -91,7 +95,7 @@ static void hourAndDayStart(
     midnight[i] = local[i] - secondOfDay;
   }
   long[] start = LocalDateTimeVector.wrap(midnight, new long[n], valid)
-      .atZone(zone)                                   // a gap or an overlap as java.time has it
+      .atZone(zone)                                   // gaps and overlaps as LocalDateTime
       .toEpochSecond();
   for (int i = 0; i < n; i++) {
     dayStartMicros[i] = start[i] * 1_000_000L;         // means nothing where isNull[i]
@@ -99,18 +103,23 @@ static void hourAndDayStart(
 }
 ```
 
+The start of the day is `date.atStartOfDay().atZone(zone)`. `date.atStartOfDay(zone)` differs from
+it where a gap starts before midnight and ends after it, as in America/Toronto on 31 March 1919.
+
 ## Speed
 
 - Speed depends on how many changes of the zone's offset the times of **one call** span. Up to 8,
   about four years where summer time is kept, every conversion is at its fastest.
 - Over more changes, `atZone` works a row at a time. It is then 1.2 to 2 times as fast as
-  `java.time` in [the results](../bench/results/README.md), and a plain loop with `ZoneRules` over
-  arrays of longs is about as fast or faster. Measure on your own data.
+  `java.time` in [the results](../bench/results/README.md). A loop that calls `ZoneRules` for each
+  row is slower than that. Only a loop of your own that searches the zone's changes in an array is
+  about as fast or faster.
 - Over more changes, `ofInstant` stays fast if every time is from 1900 on and before
   2100-01-01T00:00:00Z. One valid row outside makes the whole call work a row at a time.
 - So call it once for each batch, not for a whole column, if the times of a batch are close
   together.
-- Use the forms with a result as the last argument, and pass the same objects for each batch.
+- Use the forms with a result as the last argument, and pass the same objects for each batch. A
+  result must have as many rows as the input, so a shorter last batch needs a result of its own.
 
 ## Trust, and how to check
 

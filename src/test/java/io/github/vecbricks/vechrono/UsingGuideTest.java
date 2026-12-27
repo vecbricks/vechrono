@@ -61,7 +61,7 @@ class UsingGuideTest {
       midnight[i] = local[i] - secondOfDay;
     }
     long[] start = LocalDateTimeVector.wrap(midnight, new long[n], valid)
-        .atZone(zone)                                   // a gap or an overlap as java.time has it
+        .atZone(zone)                                   // gaps and overlaps as LocalDateTime
         .toEpochSecond();
     for (int i = 0; i < n; i++) {
       dayStartMicros[i] = start[i] * 1_000_000L;         // means nothing where isNull[i]
@@ -82,14 +82,15 @@ class UsingGuideTest {
   }
 
   @Test
-  @DisplayName("the guide's example gives java.time's hour and start of day, with null rows")
+  @DisplayName("the guide's example gives getHour and atStartOfDay().atZone(zone), with null rows")
   void sameAsJavaTime() {
     long from = LocalDate.of(1900, 1, 1).toEpochDay() * 86_400_000_000L;
     long to = LocalDate.of(2101, 1, 1).toEpochDay() * 86_400_000_000L;
     SplittableRandom random = new SplittableRandom(89);
     // Midnight is in a gap in Sao Paulo and Beirut, and Apia left out a whole day.
     assertAll(Stream.of("America/New_York", "Asia/Kathmandu", "America/Sao_Paulo",
-        "Asia/Beirut", "Pacific/Apia", "+05:30").map(ZoneId::of).map(zone -> () -> {
+        "Asia/Beirut", "America/Toronto", "Pacific/Apia", "+05:30").map(ZoneId::of)
+        .map(zone -> () -> {
           int n = 20_000;
           long[] micros = random.longs(n, from, to).toArray();
           boolean[] isNull = new boolean[n];
@@ -121,8 +122,9 @@ class UsingGuideTest {
         .matcher(Files.readString(Path.of("README.md")));
     assertTrue(readme.find(), "a version in the README");
     for (Path file : List.of(GUIDE, Path.of("llms.txt"))) {
-      Set<String> versions = Pattern.compile("\\b0\\.\\d+\\.\\d+\\b").matcher(Files.readString(file))
-          .results().map(MatchResult::group).collect(Collectors.toSet());
+      Set<String> versions = Pattern.compile("\\b0\\.\\d+\\.\\d+\\b")
+          .matcher(Files.readString(file)).results().map(MatchResult::group)
+          .collect(Collectors.toSet());
       assertEquals(Set.of(readme.group(1)), versions, file.toString());
     }
   }
