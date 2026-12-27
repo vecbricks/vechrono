@@ -7,6 +7,9 @@ a whole vector of values at a time with the Java Vector API. Every valid row equ
 It is for Java and Scala code that loops over many timestamps: a data source, a batch job, a
 function of Apache Spark. It has no dependencies, and no code of Spark in it.
 
+**For AI agents, and for a quick start:** [docs/USING.md](docs/USING.md) says when to use it and
+when not, maps `java.time` calls to it, and has the setup, a full example and the usual errors.
+
 ## An example
 
 The local time of each instant of an array, with `java.time`:
@@ -101,8 +104,10 @@ Each number is a median over many starts of the JVM, since the speed differs fro
 plain loop is as fast or faster in these cases:
 
 - `LocalDateTimeVector.atZone` over a range with more than 8 changes of the offset,
-- `LocalDateTimeVector.ofInstant` over such a range that also leaves the years 1900 to 2100,
+- `LocalDateTimeVector.ofInstant` over such a range that also leaves the years 1900 to 2099,
 - `InstantVector.plusNanos` on the EPYC 7763, and on 64 values at 128 bits on the EPYC 9V74.
+
+In the first two cases it works a row at a time, and is 1.2 to 2.8 times as fast as `java.time`.
 
 See [all the results](bench/results/README.md) and their files.
 
@@ -130,7 +135,7 @@ value. They also have forms for microseconds, and for one long of nanoseconds.
 | `ZoneData.Check` | what the check of a `ZoneData` against `java.time` found | `stored`, `ruleChanges`, `gaps`, `overlaps`, `closestWindowsSeconds`, `compared`, `failure` |
 | `ZoneSteps` | what `toLocal` needs for a range of instants | `of`, `ofMicros`, `ofNanos`, `count`, `unit`, `least`, `greatest` |
 | `LocalSteps` | what `toInstant` needs for a range of local times | `of`, `ofMicros`, `ofNanos`, `rule`, `count`, `unit`, `least`, `greatest` |
-| `ZoneTable` | the offsets of a zone from 1900 to 2100 | `has`, `hasMicros`, `hasNanos`, `of`, `ofMicros`, `ofNanos`, `unit`, `covers` |
+| `ZoneTable` | the offsets of a zone from 1900 up to the start of 2100 | `has`, `hasMicros`, `hasNanos`, `of`, `ofMicros`, `ofNanos`, `unit`, `covers` |
 
 `Resolve` names the rules for a local time in a gap or an overlap, and `ZoneSteps.Unit` the units.
 
