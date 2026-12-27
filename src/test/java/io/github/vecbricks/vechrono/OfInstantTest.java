@@ -235,6 +235,16 @@ class OfInstantTest {
     return second;
   }
 
+  /** No zone of the JDK has 9 changes before 1900, so no call shows the lower end. */
+  @Test
+  @DisplayName("a range meets the table's years from their first second to their last")
+  void aRangeMeetsTheTablesYears() {
+    assertTrue(ZoneTable.meetsSeconds(Y1900 - 9, Y1900));
+    assertFalse(ZoneTable.meetsSeconds(Y1900 - 9, Y1900 - 1));
+    assertTrue(ZoneTable.meetsSeconds(Y2100 - 1, Y2100 + 9));
+    assertFalse(ZoneTable.meetsSeconds(Y2100, Y2100 + 9));
+  }
+
   @Test
   @DisplayName("the end of the table gives a far July the wrong offset")
   void theTablesEndIsNotAFarRowsOffset() {
