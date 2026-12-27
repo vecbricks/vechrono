@@ -8,7 +8,6 @@
  */
 package io.github.vecbricks.vechrono;
 
-import jdk.incubator.vector.DoubleVector;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorOperators;
 
@@ -18,8 +17,9 @@ import jdk.incubator.vector.VectorOperators;
  *
  * <p><b>The products.</b> AVX2 has no instruction for a product of 64-bit lanes, and C2 makes one
  * of several. Where it sees that the upper half of both inputs is zero, it makes one {@code
- * vpmuludq}. So every product by a number below 2^32 here is {@code mul32}, which masks both
- * inputs.
+ * vpmuludq}. So every product here of two numbers below 2^32 is {@code mul32}, which masks both
+ * inputs. The joins' product of the second and the units in it is left as a 64-bit product, the
+ * second being any long.
  *
  * <p><b>Splitting.</b> The second of a count {@code x}, any long, is {@code floor(x / d)},
  * {@code d} being 1,000 or 1,000,000, and {@code d = D 2^t} with an odd {@code D}. Let {@code v}
