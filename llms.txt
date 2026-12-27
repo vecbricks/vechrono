@@ -1,0 +1,15 @@
+# vechrono
+
+> A Java library that converts whole arrays of timestamps between instants and local times in a time
+> zone, with SIMD through the Java Vector API. It has the names and the exact results of java.time.
+> It needs JDK 25. Maven Central: io.github.vecbricks:vechrono:0.1.0. Apache License 2.0.
+
+## Docs
+
+- [Using vechrono](https://github.com/vecbricks/vechrono/blob/main/docs/USING.md): when to use it and when not, setup, java.time to vechrono, a full example, errors, speed
+- [README](https://github.com/vecbricks/vechrono/blob/main/README.md): the contract, every public method, what is missing
+- [Changelog](https://github.com/vecbricks/vechrono/blob/main/CHANGELOG.md): what each version has
+
+## Optional
+
+- [Benchmark results](https://github.com/vecbricks/vechrono/blob/main/bench/results/README.md): the numbers by machine and vector width
