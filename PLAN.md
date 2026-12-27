@@ -120,6 +120,10 @@ several loops of 8 steps has no such promise. `toInstantKept` takes the most of 
   truncated to a unit from nanoseconds to days. An instant and a local time take the same forms.
 - `VChrono.splitNanos` and `splitNanosNano`: a count of nanoseconds as seconds and a nanosecond, by
   `floorDiv` and `floorMod`.
+- `VChrono.splitMillis` and `splitMicros` with `splitMillisNano` and `splitMicrosNano`: the same for
+  a count of milliseconds or microseconds. `joinMillis` and `joinMicros`: the count of the two
+  words, rounded down, modulo 2^64. These have no micros or one-long arm, being conversions between
+  such forms themselves.
 - `ZoneTable`: the table form, in seconds, micros (`ofMicros`) or nanos (`ofNanos`), a bucket of
   about six days from 1900 to 2100, with the layout Varka's row 686 reads.
 
