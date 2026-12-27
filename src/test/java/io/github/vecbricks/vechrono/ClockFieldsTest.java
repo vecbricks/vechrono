@@ -216,18 +216,21 @@ class ClockFieldsTest {
       var clock = new JavaTimeBenchmark.Clock();
       clock.size = size;
       clock.setUp();
-      same(benchmark.javaTimeGetHour(clock), benchmark.scalarLongsGetHour(clock),
-          benchmark.vechronoGetHour(clock));
-      same(benchmark.javaTimeGetMinute(clock), benchmark.scalarLongsGetMinute(clock),
-          benchmark.vechronoGetMinute(clock));
-      same(benchmark.javaTimeGetSecond(clock), benchmark.scalarLongsGetSecond(clock),
-          benchmark.vechronoGetSecond(clock));
+      same(benchmark.vechronoGetHour(clock), benchmark.javaTimeGetHour(clock).clone(),
+          benchmark.javaTimeGetHourOfSeconds(clock).clone(), benchmark.scalarLongsGetHour(clock));
+      same(benchmark.vechronoGetMinute(clock), benchmark.javaTimeGetMinute(clock).clone(),
+          benchmark.javaTimeGetMinuteOfSeconds(clock).clone(), benchmark.scalarLongsGetMinute(clock));
+      same(benchmark.vechronoGetSecond(clock), benchmark.javaTimeGetSecond(clock).clone(),
+          benchmark.javaTimeGetSecondOfSeconds(clock).clone(), benchmark.scalarLongsGetSecond(clock));
     }
   }
 
-  private static void same(long[] javaTime, long[] scalar, long[][] vechrono) {
-    assertArrayEquals(javaTime, scalar);
-    assertArrayEquals(javaTime, Arrays.stream(vechrono).flatMapToLong(Arrays::stream).toArray());
+  /** The scalar rows write into one array, so the caller copies all but the last. */
+  private static void same(long[][] vechrono, long[]... scalar) {
+    long[] values = Arrays.stream(vechrono).flatMapToLong(Arrays::stream).toArray();
+    for (long[] row : scalar) {
+      assertArrayEquals(row, values);
+    }
   }
 
   private static void isNull(String name, Executable call) {
