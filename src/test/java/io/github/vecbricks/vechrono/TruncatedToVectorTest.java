@@ -169,6 +169,9 @@ class TruncatedToVectorTest {
       new InstantVector(0).truncatedTo(unit);
       new LocalDateTimeVector(0).truncatedTo(unit);
     }
+    String message = assertThrows(
+        RuntimeException.class, () -> instants.truncatedTo(ChronoUnit.WEEKS)).getMessage();
+    assertEquals("row 0, Weeks: ", message.substring(0, 14));
     assertEquals("unit",
         assertThrows(NullPointerException.class, () -> instants.truncatedTo(null)).getMessage());
     assertEquals("unit",

@@ -129,7 +129,8 @@ final class TruncatedTo {
         try {
           Instant.EPOCH.truncatedTo(unit);
         } catch (UnsupportedTemporalTypeException e) {
-          throw new UnsupportedTemporalTypeException("row " + i + ": " + e.getMessage(), e);
+          throw new UnsupportedTemporalTypeException(
+              "row " + i + ", " + unit + ": " + e.getMessage(), e);
         }
       }
     }
