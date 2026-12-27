@@ -18,6 +18,7 @@ import java.time.temporal.ChronoField;
 import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneRules;
 import java.time.temporal.IsoFields;
+import java.time.temporal.TemporalField;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -628,6 +629,7 @@ final class FuzzArrays {
         in.toEpochSecond(), in.toEpochSecond(new long[length]));
     getter("ZonedDateTimeVector.getNano", n, in.getNano(), in.getNano(new long[length]));
     getter("ZonedDateTimeVector.getOffset", o, in.getOffset(), in.getOffset(new long[length]));
+    zonedFields(in);
     hold("ZonedDateTimeVector.toInstant, " + name, in.validArray(), null,
         instantResult(null, s, n), to -> to == null ? in.toInstant() : in.toInstant(to),
         i -> words(Instant.ofEpochSecond(s[i], n[i])), s, n);
@@ -727,6 +729,51 @@ final class FuzzArrays {
         if (made[i] != want || given[i] != want) {
           throw new Fuzz.Mismatch("LocalDateTimeVector." + name + ", row " + i + ": " + second[i]
               + " s expected " + want + " got " + made[i] + " and " + given[i], 0);
+        }
+      }
+    }
+  }
+
+  /** Each field of each valid row is that of the local time, second plus offset. */
+  private void zonedFields(ZonedDateTimeVector in) {
+    zonedField("getYear", in, in.getYear(), in.getYear(new long[length]),
+        LocalDateTime::getYear);
+    zonedField("getMonthValue", in, in.getMonthValue(), in.getMonthValue(new long[length]),
+        LocalDateTime::getMonthValue);
+    zonedField("getDayOfMonth", in, in.getDayOfMonth(), in.getDayOfMonth(new long[length]),
+        LocalDateTime::getDayOfMonth);
+    zonedField("getDayOfYear", in, in.getDayOfYear(), in.getDayOfYear(new long[length]),
+        LocalDateTime::getDayOfYear);
+    zonedField("getHour", in, in.getHour(), in.getHour(new long[length]), LocalDateTime::getHour);
+    zonedField("getMinute", in, in.getMinute(), in.getMinute(new long[length]),
+        LocalDateTime::getMinute);
+    zonedField("getSecond", in, in.getSecond(), in.getSecond(new long[length]),
+        LocalDateTime::getSecond);
+    for (TemporalField field : new TemporalField[] {ChronoField.DAY_OF_WEEK,
+        IsoFields.QUARTER_OF_YEAR, IsoFields.WEEK_OF_WEEK_BASED_YEAR, IsoFields.WEEK_BASED_YEAR}) {
+      zonedField("get(" + field + ")", in, in.get(field), in.get(field, new long[length]),
+          at -> at.get(field));
+    }
+    // A field that is asked of java.time a row at a time, which needs a zone of the JDK.
+    if (zone != null) {
+      var field = ChronoField.ALIGNED_WEEK_OF_YEAR;
+      zonedField("get(" + field + ")", in, in.get(field), in.get(field, new long[length]),
+          at -> at.get(field));
+    }
+  }
+
+  private void zonedField(String name, ZonedDateTimeVector in, long[] made, long[] given,
+      ToIntFunction<LocalDateTime> definition) {
+    long[] second = in.secondArray();
+    long[] offset = in.offsetArray();
+    for (int i = 0; i < length; i++) {
+      if (Rows.isValid(in.validArray(), i)) {
+        long local = second[i] + offset[i];
+        long want = definition.applyAsInt(LocalDateTime.ofEpochSecond(local, 0, ZoneOffset.UTC));
+        if (made[i] != want || given[i] != want) {
+          throw new Fuzz.Mismatch("ZonedDateTimeVector." + name + ", " + this.name + ", row " + i
+              + ": " + local + " s local, expected " + want + " got " + made[i] + " and "
+              + given[i], 0);
         }
       }
     }

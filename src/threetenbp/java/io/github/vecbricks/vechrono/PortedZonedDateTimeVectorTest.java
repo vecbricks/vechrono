@@ -42,6 +42,7 @@ import java.time.Year;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoField;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -288,18 +289,45 @@ class PortedZonedDateTimeVectorTest {
     return ZonedDateTime.ofStrict(local, zone.getRules().getOffset(local), zone);
   }
 
-  /** Of the source's getters the type has {@code getNano} and {@code toLocalDateTime}. */
+  /** The source's sample times: each getter, but those that give a date, a time or text. */
   @Test
-  @DisplayName("getNano and toLocalDateTime give back the local time, at an offset and in Paris")
+  @DisplayName("the getters give the fields of each sample time, at an offset and in Paris")
   void test_get() {
-    ofLocal(OFFSET_0100, List.of(
+    getters(OFFSET_0100, List.of(
         sample(2008, 11, 30, 20, 500, OFFSET_0100),
         sample(2008, 11, 0, 0, 0, OFFSET_0100),
         sample(2008, 23, 59, 59, 999999999, OFFSET_0100),
         sample(-1, 0, 0, 0, 0, OFFSET_0100)));
-    ofLocal(PARIS, List.of(
+    getters(PARIS, List.of(
         sample(2008, 11, 30, 20, 500, PARIS),
         sample(2008, 11, 0, 0, 0, PARIS)));
+  }
+
+  private static void getters(ZoneId zone, List<ZonedDateTime> expected) {
+    ofLocal(zone, expected);
+    PortedRows.aroundLocals(zone, expected.stream().map(ZonedDateTime::toLocalDateTime).toList(),
+        rows -> {
+          var zoned = PortedRows.locals(rows).atZone(zone);
+          long[] year = zoned.getYear();
+          long[] month = zoned.getMonthValue();
+          long[] day = zoned.getDayOfMonth();
+          long[] dayOfYear = zoned.getDayOfYear();
+          long[] hour = zoned.getHour();
+          long[] minute = zoned.getMinute();
+          long[] second = zoned.getSecond();
+          long[] nano = zoned.getNano();
+          for (int i = 0; i < rows.size(); i++) {
+            LocalDateTime local = rows.get(i).atZone(zone).toLocalDateTime();
+            assertEquals(local.getYear(), year[i]);
+            assertEquals(local.getMonthValue(), month[i]);
+            assertEquals(local.getDayOfMonth(), day[i]);
+            assertEquals(local.getDayOfYear(), dayOfYear[i]);
+            assertEquals(local.getHour(), hour[i]);
+            assertEquals(local.getMinute(), minute[i]);
+            assertEquals(local.getSecond(), second[i]);
+            assertEquals(local.getNano(), nano[i]);
+          }
+        });
   }
 
   /** A local time, and the instant that the source expects of it at UTC. */
@@ -402,5 +430,36 @@ class PortedZonedDateTimeVectorTest {
   @DisplayName("toEpochSecond is right around 1970 at -01:00")
   void test_toEpochSecond_M0100() {
     toEpochSecond(OFFSET_M0100, 3600);
+  }
+
+  // The getters and get
+
+  private static ZonedDateTimeVector sample() {
+    return PortedRows.locals(List.of(LocalDateTime.of(2008, 6, 30, 12, 30, 40, 987654321)))
+        .atZone(OFFSET_0100);
+  }
+
+  @Test
+  @DisplayName("get gives each field of a date-time at +01:00, the offset too")
+  void test_get_DateTimeField() {
+    ZonedDateTime one = ZonedDateTime.of(
+        LocalDateTime.of(2008, 6, 30, 12, 30, 40, 987654321), OFFSET_0100);
+    ChronoField[] fields = {ChronoField.YEAR, ChronoField.MONTH_OF_YEAR, ChronoField.DAY_OF_MONTH,
+        ChronoField.DAY_OF_WEEK, ChronoField.DAY_OF_YEAR, ChronoField.HOUR_OF_DAY,
+        ChronoField.MINUTE_OF_HOUR, ChronoField.SECOND_OF_MINUTE, ChronoField.NANO_OF_SECOND,
+        ChronoField.HOUR_OF_AMPM, ChronoField.AMPM_OF_DAY, ChronoField.OFFSET_SECONDS};
+    int[] expected = {2008, 6, 30, 1, 182, 12, 30, 40, 987654321, 0, 1, 3600};
+    for (int i = 0; i < fields.length; i++) {
+      assertEquals(expected[i], one.get(fields[i]), "java.time");
+      assertArrayEquals(new long[] {expected[i]}, sample().get(fields[i]), fields[i].toString());
+    }
+  }
+
+  @Test
+  @DisplayName("get throws for INSTANT_SECONDS, which is too large for an int")
+  void test_get_DateTimeField_long() {
+    ZonedDateTime one = ZonedDateTime.of(LocalDateTime.of(2008, 6, 30, 11, 30), OFFSET_0100);
+    assertThrows(DateTimeException.class, () -> one.get(ChronoField.INSTANT_SECONDS), "java.time");
+    assertThrows(DateTimeException.class, () -> sample().get(ChronoField.INSTANT_SECONDS));
   }
 }

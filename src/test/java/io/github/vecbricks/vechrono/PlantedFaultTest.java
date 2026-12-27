@@ -64,6 +64,7 @@ class PlantedFaultTest {
     CATCHERS.putAll(LocalAtZoneTest.faultCatchers());
     CATCHERS.putAll(OfLocalTest.faultCatchers());
     CATCHERS.putAll(OffsetAtOverlapTest.faultCatchers());
+    CATCHERS.putAll(ZonedFieldsTest.faultCatchers());
   }
 
   /**
