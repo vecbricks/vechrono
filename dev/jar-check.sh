@@ -311,18 +311,25 @@ public final class Consumer {
   private static final String OFFERED = """
       InstantVector: atZone*2 getEpochSecond*2 getNano*2 length nanoArray \
           ofEpochSecond*4 plusNanos*6 plusSeconds*6 secondArray validArray wrap*2
-      LocalDateTimeVector: atZone*2 getHour*2 getMinute*2 getNano*2 getSecond*2 length \
-          nanoArray ofEpochSecond*8 ofInstant*2 secondArray toEpochSecond*4 validArray wrap*2
+      LocalDateTimeVector: atZone*2 get*2 getDayOfMonth*2 getDayOfYear*2 getHour*2 getMinute*2 \
+          getMonthValue*2 getNano*2 getSecond*2 getYear*2 length nanoArray ofEpochSecond*8 \
+          ofInstant*2 secondArray toEpochSecond*4 validArray wrap*2
       LocalSteps: count greatest least of*2 ofMicros*2 ofNanos*2 rule unit
       Resolve:
-      VChrono: getHour*2 getHourMicros*2 getHourNanos*2 getMinute*2 getMinuteMicros*2 \
-          getMinuteNanos*2 getSecond*2 getSecondMicros*2 getSecondNanos*2 insideGap plusNanos*2 \
-          plusNanosMicros*2 plusNanosMicrosNano*2 \
-          plusNanosNano*2 plusNanosOneLong*2 splitNanos splitNanosNano toInstant*3 \
-          toInstantGapEnd*2 toInstantGapEndMicros*2 toInstantGapEndNanos*2 \
+      VChrono: dayOfWeek*2 dayOfWeekMicros*2 dayOfWeekNanos*2 epochDay*2 epochDayMicros*2 \
+          epochDayNanos*2 getDayOfMonth*2 getDayOfMonthMicros*2 getDayOfMonthNanos*2 \
+          getDayOfYear*2 getDayOfYearMicros*2 getDayOfYearNanos*2 getHour*2 getHourMicros*2 \
+          getHourNanos*2 getMinute*2 getMinuteMicros*2 getMinuteNanos*2 getMonthValue*2 \
+          getMonthValueMicros*2 getMonthValueNanos*2 getSecond*2 getSecondMicros*2 \
+          getSecondNanos*2 getYear*2 getYearMicros*2 getYearNanos*2 insideGap plusNanos*2 \
+          plusNanosMicros*2 plusNanosMicrosNano*2 plusNanosNano*2 plusNanosOneLong*2 \
+          quarterOfYear*2 quarterOfYearMicros*2 quarterOfYearNanos*2 splitNanos splitNanosNano \
+          toInstant*3 toInstantGapEnd*2 toInstantGapEndMicros*2 toInstantGapEndNanos*2 \
           toInstantKept*3 toInstantKeptMicros*3 toInstantKeptNanos*3 toInstantMicros*3 \
           toInstantNanos*3 toLocal*5 toLocalMicros*5 toLocalNanos*5 truncatedTo*2 \
-          truncatedToMicros*2 truncatedToMicrosNano*2 truncatedToNano*2 truncatedToNanos*2
+          truncatedToMicros*2 truncatedToMicrosNano*2 truncatedToNano*2 truncatedToNanos*2 \
+          weekBasedYear*2 weekBasedYearMicros*2 weekBasedYearNanos*2 weekOfWeekBasedYear*2 \
+          weekOfWeekBasedYearMicros*2 weekOfWeekBasedYearNanos*2
       ZoneData: build bytes changeOffsets changes changesAt check fixed localChanges \
           offsetSecondsAt served size toInstantArgs toLocalArgs
       ZoneData$Check: closestWindowsSeconds compared failure gaps overlaps ruleChanges \
@@ -330,7 +337,9 @@ public final class Consumer {
       ZoneSteps: count greatest least of*2 ofMicros*2 ofNanos*2 unit
       ZoneSteps$Unit:
       ZoneTable: covers has hasMicros hasNanos of ofMicros ofNanos unit
-      ZonedDateTimeVector: getNano*2 getOffset*2 getZone length nanoArray ofLocal*2 \
+      ZonedDateTimeVector: get*2 getDayOfMonth*2 getDayOfYear*2 getHour*2 getMinute*2 \
+          getMonthValue*2 getNano*2 getOffset*2 getSecond*2 getYear*2 getZone length \
+          nanoArray ofLocal*2 \
           offsetArray secondArray toEpochSecond*2 toInstant*2 toLocalDateTime*2 \
           validArray withEarlierOffsetAtOverlap*2 withLaterOffsetAtOverlap*2
       Zones: cached of
