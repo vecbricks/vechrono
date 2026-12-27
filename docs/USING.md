@@ -117,7 +117,7 @@ it where a gap starts before midnight and ends after it, as in America/Toronto o
 - Over more changes, `ofInstant` takes a table for the times from 1900 on and before
   2100-01-01T00:00:00Z, and searches for each time outside those years on its own, a row at a time.
   So a date such as 9999-12-31 among others costs its own search and does not decide how the rest
-  are done.
+  are done. Where most of a long run of rows is outside those years, it searches for the whole run.
 - So call it once for each batch, not for a whole column, if the times of a batch are close
   together.
 - Use the forms with a result as the last argument, and pass the same objects for each batch. A

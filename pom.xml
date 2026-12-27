@@ -835,6 +835,16 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-offsets.fewNearUnwritten</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=offsets.fewNearUnwritten</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-zoned.offsetLost</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>

@@ -178,7 +178,8 @@ There is no `wrap` of a `ZonedDateTimeVector`, since an offset must belong to it
 the first of these that serves it: the steps, for at most 8 changes; the table, where the zone has
 one and it covers the range; where the zone has a table and the range meets its years and goes past
 them, a block of rows at a time, in which the valid rows inside those years take the steps or the
-table of their own range and each of the others a scalar answer; else a scalar answer a row, from
+table of their own range and each of the others a scalar answer, or, where the block is short or
+few of its rows are inside, every row a scalar answer; else a scalar answer a row, from
 the zone's entry. A scalar answer equals `java.time`. **From a local time to an instant**
 there is no table before a later release: the steps, then the scalar answer. A zone that `ZoneData`
 does not serve always takes the scalar answer, from its `ZoneRules`. So no call throws where `java.time` does not.
