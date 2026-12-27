@@ -176,6 +176,29 @@ class CalendarFieldsTest {
     }
   }
 
+  @ParameterizedTest
+  @DisplayName("the three shapes give the same fields for the same second")
+  @EnumSource(VectorWidth.class)
+  void shapesAgree(VectorWidth width) {
+    VectorSpecies<Long> species = width.species();
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    // The seconds that a long of nanoseconds holds.
+    long most = Long.MAX_VALUE / 1_000_000_000 - 1;
+    for (int round = 0; round < 1000; round++) {
+      long[] second = random.longs(species.length(), -most, most).toArray();
+      long[] micro = Arrays.stream(second).map(s -> s * 1_000_000 + 999_999).toArray();
+      long[] nano = Arrays.stream(second).map(s -> s * 1_000_000_000).toArray();
+      for (CalendarField field : CalendarField.values()) {
+        long[] want =
+            field.run(Shape.SECONDS, LongVector.fromArray(species, second, 0), null).toArray();
+        assertArrayEquals(want, field.run(
+            Shape.MICROS, LongVector.fromArray(species, micro, 0), null).toArray());
+        assertArrayEquals(want, field.run(
+            Shape.NANOS, LongVector.fromArray(species, nano, 0), null).toArray());
+      }
+    }
+  }
+
   /** A live lane has its field and another keeps its input, which may be any long. */
   private static void maskedBody(VectorSpecies<Long> species) {
     var random = new SplittableRandom(ZoneFixtures.SEED);
