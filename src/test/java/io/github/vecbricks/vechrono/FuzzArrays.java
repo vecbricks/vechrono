@@ -370,8 +370,14 @@ final class FuzzArrays {
         random.nextBoolean() ? null : filled(new long[length]),
         to -> micros ? to == null ? in.toEpochMicros() : in.toEpochMicros(to)
             : to == null ? in.toEpochMilli() : in.toEpochMilli(to),
-        i -> new long[] {BigInteger.valueOf(s[i]).multiply(BigInteger.valueOf(perSecond))
-            .add(BigInteger.valueOf(n[i] / (SECOND / perSecond))).longValueExact()}, s, n);
+        i -> new long[] {micros ? exactMicros(s[i], n[i])
+            : Instant.ofEpochSecond(s[i], n[i]).toEpochMilli()}, s, n);
+  }
+
+  /** Rounded down, by arithmetic that java.time has no method for at every instant. */
+  private static long exactMicros(long second, long nano) {
+    return BigInteger.valueOf(second).multiply(BigInteger.valueOf(1_000_000))
+        .add(BigInteger.valueOf(nano / 1000)).longValueExact();
   }
 
   private void wraps() {

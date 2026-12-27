@@ -74,8 +74,15 @@ class InstantVectorEpochTest {
           : Instant.EPOCH.plus(count, ChronoUnit.MICROS);
     }
 
-    /** Rounded down; ArithmeticException where it is no long. */
+    /**
+     * Rounded down; ArithmeticException where it is no long. For milliseconds it is {@code
+     * Instant}'s own. For microseconds it is exact arithmetic, held to {@code java.time} by the
+     * tests of the main range and of the ends.
+     */
     long count(long second, long nano) {
+      if (this == MILLI) {
+        return Instant.ofEpochSecond(second, nano).toEpochMilli();
+      }
       return BigInteger.valueOf(second).multiply(BigInteger.valueOf(perSecond))
           .add(BigInteger.valueOf(nano / (SECOND / perSecond))).longValueExact();
     }
@@ -146,6 +153,27 @@ class InstantVectorEpochTest {
           }
         }
       }
+    }
+  }
+
+  /** An instant of whole microseconds is what the issue defines the method by. */
+  @Test
+  @DisplayName("toEpochMicros is what MICROS.between gives of the whole microsecond at or before")
+  void microsAreJavaTimes() {
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    int length = 4099;
+    long most = Long.MAX_VALUE / 1_000_000 - 1;
+    long[] s = random.longs(length, -most, most).map(x -> x >> random.nextInt(40)).toArray();
+    // Every other row is of whole microseconds.
+    long[] n = random.longs(length, 0, SECOND).toArray();
+    for (int i = 0; i < length; i += 2) {
+      n[i] -= n[i] % 1000;
+    }
+    long[] got = InstantVector.wrap(s, n).toEpochMicros();
+    for (int i = 0; i < length; i++) {
+      Instant instant = Instant.ofEpochSecond(s[i], n[i]);
+      Instant whole = i % 2 == 0 ? instant : instant.truncatedTo(ChronoUnit.MICROS);
+      assertEquals(ChronoUnit.MICROS.between(Instant.EPOCH, whole), got[i], "row " + i);
     }
   }
 

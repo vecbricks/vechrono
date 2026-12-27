@@ -142,8 +142,8 @@ public final class InstantVector {
   }
 
   /**
-   * {@code Instant.EPOCH.plus(epochMicro, ChronoUnit.MICROS)} for each row. Any long is in range, so
-   * nothing is thrown.
+   * {@code Instant.EPOCH.plus(epochMicro, ChronoUnit.MICROS)} for each row. Any long is in
+   * range, so nothing is thrown.
    */
   public static InstantVector ofEpochMicros(long[] epochMicro) {
     return ofEpochMicros(epochMicro, (long[]) null);
