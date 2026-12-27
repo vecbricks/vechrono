@@ -261,15 +261,23 @@ class ZonedFieldsTest {
         assertArrayEquals(want, shared, getter.name());
       }
       for (TemporalField field : fields()) {
-        var zoned = in.atZone(zone);
-        if (!field.equals(ChronoField.NANO_OF_DAY) && !field.equals(ChronoField.MICRO_OF_DAY)
-            && !field.equals(ChronoField.EPOCH_DAY) && !field.equals(ChronoField.PROLEPTIC_MONTH)
-            && !field.equals(ChronoField.INSTANT_SECONDS)) {
+        if (supported(Instant.ofEpochSecond(second[0], nano[0]).atZone(zone), field)) {
+          var zoned = in.atZone(zone);
           long[] want = zoned.get(field);
           long[] shared = array.apply(zoned);
           assertArrayEquals(want, zoned.get(field, shared), field.toString());
         }
       }
+    }
+  }
+
+  /** Whether {@code java.time} gives the field of this date-time, rather than refusing it. */
+  private static boolean supported(ZonedDateTime one, TemporalField field) {
+    try {
+      one.get(field);
+      return true;
+    } catch (DateTimeException e) {
+      return false;
     }
   }
 
