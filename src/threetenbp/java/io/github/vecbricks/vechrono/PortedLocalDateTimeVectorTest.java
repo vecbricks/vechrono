@@ -36,15 +36,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.DateTimeException;
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Month;
+import java.time.Year;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoField;
+import java.time.temporal.TemporalField;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.IntFunction;
+import java.util.function.ToIntFunction;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.DisplayName;
@@ -199,6 +206,81 @@ class PortedLocalDateTimeVectorTest {
       assertArrayEquals(field(rows, cases, 1), got.getSecond());
       assertArrayEquals(field(rows, cases, 0), got.getNano());
     });
+  }
+
+  @Test
+  @DisplayName("getYear, getMonthValue and getDayOfMonth give the source's sample dates")
+  void test_get_dates() {
+    PortedRows.everyRow(sampleDates(), rows -> {
+      var got = PortedRows.locals(rows);
+      assertArrayEquals(dates(rows, date -> date[0]), got.getYear());
+      assertArrayEquals(dates(rows, date -> date[1]), got.getMonthValue());
+      assertArrayEquals(dates(rows, date -> date[2]), got.getDayOfMonth());
+    });
+  }
+
+  @Test
+  @DisplayName("getDayOfYear is the days of the months before and the day of the month")
+  void test_getDOY() {
+    PortedRows.everyRow(sampleDates(), rows -> assertArrayEquals(dates(rows, date -> {
+      int total = date[2];
+      for (int month = 1; month < date[1]; month++) {
+        total += Month.of(month).length(Year.isLeap(date[0]));
+      }
+      return total;
+    }), PortedRows.locals(rows).getDayOfYear()));
+  }
+
+  @Test
+  @DisplayName("get gives each int field of the source's sample time")
+  void test_get_DateTimeField() {
+    var sample = LocalDateTime.of(2008, 6, 30, 12, 30, 40, 987654321);
+    var later = sample.plusDays(1);
+    PortedRows.everyRow(List.of(sample, later), rows -> {
+      var got = PortedRows.locals(rows);
+      TemporalField[] fields = {ChronoField.YEAR, ChronoField.MONTH_OF_YEAR,
+          ChronoField.DAY_OF_MONTH, ChronoField.DAY_OF_WEEK, ChronoField.DAY_OF_YEAR,
+          ChronoField.HOUR_OF_DAY, ChronoField.MINUTE_OF_HOUR, ChronoField.SECOND_OF_MINUTE,
+          ChronoField.NANO_OF_SECOND, ChronoField.HOUR_OF_AMPM, ChronoField.AMPM_OF_DAY};
+      long[] expected = {2008, 6, 30, 1, 182, 12, 30, 40, 987654321, 0, 1};
+      for (int f = 0; f < fields.length; f++) {
+        long[] values = got.get(fields[f]);
+        for (int i = 0; i < rows.size(); i++) {
+          if (rows.get(i).equals(sample)) {
+            assertEquals(expected[f], values[i], fields[f].toString());
+          }
+        }
+      }
+    });
+  }
+
+  @Test
+  @DisplayName("get of DAY_OF_WEEK walks from Monday through every day of 2007")
+  void test_getDayOfWeek() {
+    var rows = new ArrayList<LocalDateTime>();
+    for (var day = LocalDate.of(2007, 1, 1); day.getYear() == 2007; day = day.plusDays(1)) {
+      rows.add(day.atTime(12, 30, 40, 987654321));
+    }
+    long[] got = PortedRows.locals(rows).get(ChronoField.DAY_OF_WEEK);
+    DayOfWeek expected = DayOfWeek.MONDAY;
+    for (long value : got) {
+      assertEquals(expected.getValue(), value);
+      expected = expected.plus(1);
+    }
+  }
+
+  private static final int[][] DATES = {
+      {2008, 7, 5}, {2007, 7, 5}, {2006, 7, 5}, {2005, 7, 5}, {2004, 1, 1}, {-1, 1, 2}};
+
+  private static List<LocalDateTime> sampleDates() {
+    return Arrays.stream(DATES)
+        .map(d -> LocalDateTime.of(d[0], d[1], d[2], 12, 30)).toList();
+  }
+
+  /** What the source's date of each row's case gives. */
+  private static long[] dates(List<LocalDateTime> rows, ToIntFunction<int[]> of) {
+    List<LocalDateTime> cases = sampleDates();
+    return rows.stream().mapToLong(row -> of.applyAsInt(DATES[cases.indexOf(row)])).toArray();
   }
 
   /** Bit {@code bit} of the number of each row's case, as the source's table has its fields. */

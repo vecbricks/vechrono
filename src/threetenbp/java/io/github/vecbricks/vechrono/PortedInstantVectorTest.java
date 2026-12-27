@@ -37,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -245,5 +246,22 @@ class PortedInstantVectorTest {
 
   private static void refused(Class<? extends Exception> thrown, Executable call) {
     assertEquals(thrown, assertThrows(thrown, call).getClass());
+  }
+
+  @Test
+  @DisplayName("truncatedTo SECONDS goes down to the whole second, before 1970 too")
+  void test_truncatedTo() {
+    // The nanosecond adjustment of the source, and the second that it expects.
+    long[][] table = {
+        {2, 1000000, 2}, {2, -1000000, 1}, {0, -1000000, -1},
+        {-1, 0, -1}, {-1, -1000000, -2}, {-2, 0, -2},
+    };
+    for (long[] row : table) {
+      assertEquals(Instant.ofEpochSecond(row[2]),
+          Instant.ofEpochSecond(row[0], row[1]).truncatedTo(ChronoUnit.SECONDS), "java.time");
+    }
+    InstantVector got = instants(table).truncatedTo(ChronoUnit.SECONDS);
+    assertArrayEquals(column(table, 2), got.getEpochSecond());
+    assertArrayEquals(new long[table.length], got.getNano());
   }
 }

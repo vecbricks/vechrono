@@ -75,27 +75,44 @@ final class ClockFields {
 
   private ClockFields() {}
 
+  /** The day of a count of seconds since the epoch, {@code floorDiv(second, 86400)}. */
+  static LongVector day(LongVector second) {
+    return quotient(second.lanewise(VectorOperators.ASHR, 7), SECONDS_HALF, 1.0 / 675);
+  }
+
+  /** The day of a count of microseconds since the epoch. */
+  static LongVector dayMicros(LongVector micro) {
+    return quotient(micro.lanewise(VectorOperators.ASHR, 13), MICROS_HALF, 1.0 / 10_546_875);
+  }
+
+  /** The day of a count of nanoseconds since the epoch. */
+  static LongVector dayNanos(LongVector nano) {
+    return quotient(nano.lanewise(VectorOperators.ASHR, 16), NANOS_HALF, 1.0 / 1_318_359_375);
+  }
+
   /** The second of the day of a count of seconds, {@code floorMod(second, 86400)}. */
   static LongVector secondOfDay(LongVector second) {
-    LongVector day =
-        quotient(second.lanewise(VectorOperators.ASHR, 7), SECONDS_HALF, 1.0 / 675);
-    return second.sub(day.mul(SECONDS_PER_DAY));
+    return second.sub(day(second).mul(SECONDS_PER_DAY));
   }
 
   /** The second of the day of a count of microseconds. */
   static LongVector secondOfDayMicros(LongVector micro) {
-    LongVector day =
-        quotient(micro.lanewise(VectorOperators.ASHR, 13), MICROS_HALF, 1.0 / 10_546_875);
-    return quotient(
-        micro.sub(day.mul(MICROS_PER_DAY)), MICROS_OF_SECOND_HALF, 1.0 / 1_000_000);
+    return quotient(microOfDay(micro), MICROS_OF_SECOND_HALF, 1.0 / 1_000_000);
+  }
+
+  /** The microsecond of the day of a count of microseconds, {@code floorMod} by a day of them. */
+  static LongVector microOfDay(LongVector micro) {
+    return micro.sub(dayMicros(micro).mul(MICROS_PER_DAY));
   }
 
   /** The second of the day of a count of nanoseconds. */
   static LongVector secondOfDayNanos(LongVector nano) {
-    LongVector day =
-        quotient(nano.lanewise(VectorOperators.ASHR, 16), NANOS_HALF, 1.0 / 1_318_359_375);
-    return quotient(
-        nano.sub(day.mul(NANOS_PER_DAY)), NANOS_OF_SECOND_HALF, 1.0 / 1_000_000_000);
+    return quotient(nanoOfDay(nano), NANOS_OF_SECOND_HALF, 1.0 / 1_000_000_000);
+  }
+
+  /** The nanosecond of the day of a count of nanoseconds. */
+  static LongVector nanoOfDay(LongVector nano) {
+    return nano.sub(dayNanos(nano).mul(NANOS_PER_DAY));
   }
 
   /** The hour of a second of the day. */
@@ -123,10 +140,10 @@ final class ClockFields {
   }
 
   /**
-   * {@code floorDiv(v, D)} for {@code half} of the class's {@code (D - 1) / 2} and {@code inverse}
-   * of {@code 1 / D}. {@code v} is under 2^51 either way.
+   * {@code floorDiv(v, D)} for {@code half} of {@code (D - 1) / 2} and {@code inverse} of
+   * {@code 1 / D}. {@code v} is under 2^51 either way; the error bound is the caller's to show.
    */
-  private static LongVector quotient(LongVector v, double half, double inverse) {
+  static LongVector quotient(LongVector v, double half, double inverse) {
     DoubleVector d = v.add(SHIFT_BITS).reinterpretAsDoubles().sub(SHIFT);
     return d.sub(half).mul(inverse).add(SHIFT).reinterpretAsLongs().sub(SHIFT_BITS);
   }
