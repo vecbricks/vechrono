@@ -2,7 +2,7 @@ name: Nightly
 
 # Every form against java.time on every second around every change of every zone (Sweep.java), with
 # the time-zone data of the JDK that the runner gets that night. Three jobs a host setting, each a
-# third of the zones, run the five forms one after another.
+# third of the zones, run the forms one after another.
 #
 # Beside it, random zones, ranges and values (Fuzz.java) for a fixed time, in one job a setting. The
 # seed is the run's number, so each night has its own; the log and each mismatch's line hold it.
@@ -25,7 +25,7 @@ on:
     inputs:
       forms:
         description: 'The forms to sweep, separated by spaces'
-        default: 'toLocal table earlier later gapEnd kept'
+        default: 'toLocal table earlier later gapEnd kept clock'
       step:
         description: 'Seconds between two points'
         default: '1'
@@ -87,7 +87,7 @@ jobs:
           mvn -B -q --no-transfer-progress test-compile
       - name: Sweep
         env:
-          FORMS: ${{ inputs.forms || 'toLocal table earlier later gapEnd kept' }}
+          FORMS: ${{ inputs.forms || 'toLocal table earlier later gapEnd kept clock' }}
           STEP: ${{ inputs.step || '1' }}
           FAULT: ${{ inputs.fault }}
           JVM_ARGS: ${{ matrix.setting.jvm-args }}
