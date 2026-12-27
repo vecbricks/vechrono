@@ -705,6 +705,36 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-clock.dayBiasShort</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=clock.dayBiasShort</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-clock.hourMagicShort</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=clock.hourMagicShort</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-clock.maskedLaneTouched</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=clock.maskedLaneTouched</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-rows.invalidInRange</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>

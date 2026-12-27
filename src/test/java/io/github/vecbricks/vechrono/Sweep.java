@@ -33,7 +33,8 @@ import jdk.incubator.vector.VectorSpecies;
  * set of rules in the JDK, in each shape that holds the change. Each vector arm of the form runs,
  * with the fewest steps and with 8, and the form for the lanes set in a mask, and the scalar form.
  * {@code ofInstant} is {@code LocalDateTimeVector.ofInstant}, over arrays that mix each change's
- * seconds with rows from the other side of 1900 to 2100.
+ * seconds with rows from the other side of 1900 to 2100. {@code clock} is {@code getHour},
+ * {@code getMinute} and {@code getSecond}, on the local times around each change.
  * {@code plusNanos} reads no zone and is not here. The nightly workflow runs it; by hand:
  *
  * <pre>
@@ -42,10 +43,9 @@ import jdk.incubator.vector.VectorSpecies;
  *       io.github.vecbricks.vechrono.Sweep --form toLocal --species max
  * </pre>
  *
- * <p>The options are {@code --form} (toLocal, table, earlier, later, gapEnd, kept or
- * ofInstant), where the last is the type over arrays, {@code LocalDateTimeVector.ofInstant}, and
- * takes no {@code --species}.
- * {@code --species} (128, 256, 512 or max), {@code --shard i/n} (the sets whose index is i modulo n), {@code --step}
+ * <p>The options are {@code --form} (toLocal, table, earlier, later, gapEnd, kept, clock or
+ * ofInstant), {@code --species} (128, 256, 512 or max; {@code ofInstant}, a type over arrays, has
+ * the host's own), {@code --shard i/n} (the sets whose index is i modulo n), {@code --step}
  * (seconds between two points, 1 unless given) and {@code --out} (a file for the mismatches, each
  * written as it is found). The last line of both is the number of mismatches: a file without it is
  * of a run cut short. The exit status is 0 only for none, with every zone read.
@@ -68,7 +68,7 @@ final class Sweep {
   private static final boolean[] MASKS = {false};
 
   private static final Set<String> FORMS =
-      Set.of("toLocal", "table", "earlier", "later", "gapEnd", "kept", "ofInstant");
+      Set.of("toLocal", "table", "earlier", "later", "gapEnd", "kept", "clock", "ofInstant");
 
   private final String form;
   private final VectorSpecies<Long> species;
@@ -246,6 +246,7 @@ final class Sweep {
           case "earlier" -> toInstant(zone, data, in, lo, hi, r, Resolve.EARLIER);
           case "later" -> toInstant(zone, data, in, lo, hi, r, Resolve.LATER);
           case "gapEnd" -> toInstant(zone, data, in, lo, hi, r, Resolve.GAP_END);
+          case "clock" -> clock(zone, in);
           default -> kept(zone, data, in, lo, hi, r);
         }
         checked.get(shape).add(covered ? 1 : 0);
@@ -474,6 +475,40 @@ final class Sweep {
         case MICROS -> x -> VChrono.toInstantKeptMicros(x, kept, data);
         case NANOS -> x -> VChrono.toInstantKeptNanos(x, kept, data);
       });
+    }
+  }
+
+  /** The clock fields, for every lane and for some: a lane that is not live keeps any long. */
+  private void clock(ZoneId zone, Lanes in) {
+    Shape shape = in.shape();
+    int n = in.length();
+    for (ClockField field : ClockField.values()) {
+      long[] want = Arrays.stream(in.first()).map(x -> field.of(shape, x)).toArray();
+      for (boolean masked : new boolean[] {false, true}) {
+        boolean[] live = new boolean[n];
+        long[] input = in.first().clone();
+        for (int i = 0; i < n; i++) {
+          live[i] = !masked || i % 5 % 3 != 0;
+          if (!live[i]) {
+            input[i] = i % 5 == 0 ? Long.MAX_VALUE - i : Long.MIN_VALUE + i;
+          }
+        }
+        long[] got = new long[n];
+        for (int i = 0; i < n; i += species.length()) {
+          VectorMask<Long> mask = masked ? VectorMask.fromArray(species, live, i) : null;
+          field.run(shape, LongVector.fromArray(species, input, i), mask).intoArray(got, i);
+        }
+        tamper.accept(got);
+        lanes.add(n);
+        for (int i = 0; i < n; i++) {
+          long expected = live[i] ? want[i] : input[i];
+          if (got[i] != expected) {
+            wrong(field + (masked ? ", a mask" : "") + ", " + shape, zone.getId(),
+                (live[i] ? "" : "not live, ") + "input " + input[i] + " expected " + expected
+                    + " got " + got[i]);
+          }
+        }
+      }
     }
   }
 

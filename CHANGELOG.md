@@ -13,6 +13,11 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 ## [Unreleased]
 
+### Added
+
+- `VChrono.getHour`, `getMinute` and `getSecond`, the clock fields of a local time, in seconds,
+  microseconds (`getHourMicros`) and one long of nanoseconds (`getHourNanos`).
+
 ### Changed
 
 - `LocalDateTimeVector.ofInstant` and `InstantVector.atZone` answer the rows from 1900 to 2100 of an
