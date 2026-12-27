@@ -715,13 +715,13 @@
             </configuration>
           </execution>
           <execution>
-            <id>fault-epochUnits.microsRounded</id>
+            <id>fault-epochUnits.quotientRounded</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>
             <configuration>
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
-              <argLine>${vechrono.test.argLine} -Dvechrono.fault=epochUnits.microsRounded</argLine>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=epochUnits.quotientRounded</argLine>
             </configuration>
           </execution>
           <execution>

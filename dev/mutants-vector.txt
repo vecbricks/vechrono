@@ -56,12 +56,12 @@ TableLookup.gather LSHR>ASHR | LongVector before = offsets.lanewise(VectorOperat
 # The rest is less than 10^9 either way, so its bits 62 and 63 are equal.
 SplitNanos.second , 63)>, 62) | : rounded.add(nano(nanos, rounded).lanewise(VectorOperators.ASHR, 63));
 
-# The rest is from 0 to 999,999,999 and its product with M is positive, so neither shift meets a
+# The rest is from 0 to 999,999,999 and its product with M is below 2^54, so neither shift meets a
 # sign bit. A row that is not valid may have any nanosecond, and its result is unspecified.
-EpochUnits.over1000 ASHR>LSHR | return r.lanewise(VectorOperators.ASHR, 3).mul(BY_125).lanewise(VectorOperators.ASHR, 34);
-EpochUnits.over1000 ASHR>LSHR | return r.lanewise(VectorOperators.ASHR, 3).mul(BY_125).lanewise(VectorOperators.ASHR, 34);
-EpochUnits.over1000000 ASHR>LSHR | return r.lanewise(VectorOperators.ASHR, 6).mul(BY_15625).lanewise(VectorOperators.ASHR, 38);
-EpochUnits.over1000000 ASHR>LSHR | return r.lanewise(VectorOperators.ASHR, 6).mul(BY_15625).lanewise(VectorOperators.ASHR, 38);
+EpochUnits.over1000 LSHR>ASHR | return mul32(r.lanewise(VectorOperators.LSHR, 3), BY_125).lanewise(VectorOperators.LSHR, 34);
+EpochUnits.over1000 LSHR>ASHR | return mul32(r.lanewise(VectorOperators.LSHR, 3), BY_125).lanewise(VectorOperators.LSHR, 34);
+EpochUnits.over1000000 LSHR>ASHR | return mul32(r.lanewise(VectorOperators.LSHR, 6), BY_15625).lanewise(VectorOperators.LSHR, 38);
+EpochUnits.over1000000 LSHR>ASHR | return mul32(r.lanewise(VectorOperators.LSHR, 6), BY_15625).lanewise(VectorOperators.LSHR, 38);
 
-# The rest of the estimate is under 10^6 either way, so its bits 62 and 63 are equal.
-EpochUnits.secondOfMicros , 63)>, 62) | return MICROS_ROUNDED ? rounded : rounded.add(rest.lanewise(VectorOperators.ASHR, 63));
+# v is below 2^61, so its sign bit is clear.
+EpochUnits.floorDivide LSHR>ASHR | LongVector high = v.lanewise(VectorOperators.LSHR, 32);
