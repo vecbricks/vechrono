@@ -168,24 +168,17 @@ final class ZoneOffsets {
     if (least > greatest) {
       return;
     }
+    if (!ZoneTable.meetsSeconds(least, greatest)) {
+      searched(in, live, b.result, rows, from, toSecond);
+      return;
+    }
     int far = 0;
     if (!ZoneTable.coversSeconds(least, greatest)) {
-      least = Long.MAX_VALUE;
-      greatest = Long.MIN_VALUE;
-      for (int i = 0; i < rows; i++) {
-        if (Rows.isValid(live, i)) {
-          long s = in[i];
-          if (ZoneTable.coversSeconds(s, s)) {
-            least = Math.min(least, s);
-            greatest = Math.max(greatest, s);
-          } else {
-            b.far[far++] = i;
-          }
-        }
-      }
+      far = split(in, live, rows, b.far, w);
+      least = w.least;
+      greatest = w.greatest;
       if (least > greatest) {
-        rows(in, live, b.result, rows);
-        System.arraycopy(b.result, 0, toSecond, from, rows);
+        searched(in, live, b.result, rows, from, toSecond);
         return;
       }
     }
@@ -196,6 +189,37 @@ final class ZoneOffsets {
       b.result[i] = in[i] + secondsAt(in[i]);
     }
     System.arraycopy(b.result, 0, toSecond, from, rows);
+  }
+
+  /**
+   * Writes the valid rows outside 1900 to 2100 into {@code far} and returns their number, and
+   * leaves the range of the others in {@code w}, crossed if there is none.
+   */
+  private static int split(long[] in, long[] live, int rows, int[] far, Rows.Workspace w) {
+    long least = Long.MAX_VALUE;
+    long greatest = Long.MIN_VALUE;
+    int count = 0;
+    for (int i = 0; i < rows; i++) {
+      if (Rows.isValid(live, i)) {
+        long s = in[i];
+        if (ZoneTable.coversSeconds(s, s)) {
+          least = Math.min(least, s);
+          greatest = Math.max(greatest, s);
+        } else {
+          far[count++] = i;
+        }
+      }
+    }
+    w.least = least;
+    w.greatest = greatest;
+    return count;
+  }
+
+  /** A block with no valid row of the table's years, all of it searched for. */
+  private void searched(
+      long[] in, long[] live, long[] result, int rows, int from, long[] toSecond) {
+    rows(in, live, result, rows);
+    System.arraycopy(result, 0, toSecond, from, rows);
   }
 
   /** An entry that is served equals the rules, and asking it makes no {@code Instant}. */
