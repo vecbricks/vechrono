@@ -22,8 +22,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * One method that runs the whole chain: {@code atZone} into a result that is there, and then every
- * field of it, by the getters and by {@code get}. What C2 inlines depends on what has run before, so
- * {@code pom.xml} runs this in a JVM of its own.
+ * field of it, by the getters and by {@code get}. What C2 inlines depends on what has run before,
+ * so {@code pom.xml} runs this in a JVM of its own.
  */
 @DisplayName("ZonedFieldsCallerTest: one method that calls atZone and every zoned field")
 class ZonedFieldsCallerTest {

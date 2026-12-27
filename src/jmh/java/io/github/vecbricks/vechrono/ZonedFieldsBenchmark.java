@@ -9,7 +9,6 @@
 package io.github.vecbricks.vechrono;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -32,12 +31,12 @@ import org.openjdk.jmh.annotations.State;
 
 /**
  * The hour and the year of instants in a zone, a value: Spark's {@code hour(ts)} and {@code
- * year(ts)} in the session's time zone. {@code getHour} and {@code getYear} of this class's rows
- * start from the same epoch seconds and nanoseconds and write every value into the same {@code
- * long[]}, one a call of {@code size} values: {@code javaTime*OfSeconds}, the line a user writes,
- * {@code Instant.ofEpochSecond(s, n).atZone(zone).getHour()}; {@code scalarLongs*} and {@code
- * scalarSearch*}, loops over the longs with the offset of {@code ZoneRules} or of this library's
- * search of the zone's changes; and {@code vechrono*}, {@code wrap}, {@code atZone} into a result
+ * year(ts)} in the session's time zone. The rows of a getter start from the same epoch seconds and
+ * nanoseconds and write every value into the same {@code long[]}, one a call of {@code size}
+ * values: {@code javaTime*OfSeconds}, the line a user writes, {@code Instant.ofEpochSecond(s,
+ * n).atZone(zone).getHour()}; {@code scalarLongs*} and {@code scalarSearch*}, loops over the longs
+ * with the offset of {@code ZoneRules} or of this library's search of the zone's changes, and the
+ * year by the calendar by hand; and {@code vechrono*}, {@code wrap}, {@code atZone} into a result
  * that is there, and the getter.
  *
  * <p>The rows {@code *Ready*} start from date-times that are there: {@code javaTimeReady*} from
@@ -114,6 +113,18 @@ public class ZonedFieldsBenchmark {
     return LocalDateTime.of(year, 1, 1, 5, 0).toEpochSecond(ZoneOffset.UTC);
   }
 
+  // The year by hand, as JavaTimeBenchmark computes it: the Julian map that the library's vector
+  // forms use, with divisions by constants, which C2 makes multiplies.
+
+  private static long year(long second) {
+    long march = Math.floorDiv(second, 86_400L) + 719_468;
+    int quad = 4 * (int) Math.floorMod(march, 146_097L) + 3;
+    int julian = quad + 4 * (quad / 146_097);
+    // January and February are from the 306th day of a year that begins with March.
+    return Math.floorDiv(march, 146_097L) * 400 + julian / 1461
+        + (julian % 1461 / 4 >= 306 ? 1 : 0);
+  }
+
   // ---------------------------------------------------------------------------------------------
   // getHour
 
@@ -121,9 +132,13 @@ public class ZonedFieldsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(VALUES)
   public long[][] javaTimeGetHourOfSeconds() {
+    ZoneId zone = this.zone;
     for (int c = 0; c < out.length; c++) {
-      for (int i = 0; i < size; i++) {
-        out[c][i] = Instant.ofEpochSecond(second[c][i], nano[c][i]).atZone(zone).getHour();
+      long[] seconds = second[c];
+      long[] nanos = nano[c];
+      long[] to = out[c];
+      for (int i = 0; i < to.length; i++) {
+        to[i] = Instant.ofEpochSecond(seconds[i], nanos[i]).atZone(zone).getHour();
       }
     }
     return out;
@@ -133,11 +148,14 @@ public class ZonedFieldsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(VALUES)
   public long[][] scalarLongsGetHour() {
+    ZoneRules rules = this.rules;
     for (int c = 0; c < out.length; c++) {
-      for (int i = 0; i < size; i++) {
-        long at = second[c][i];
+      long[] seconds = second[c];
+      long[] to = out[c];
+      for (int i = 0; i < to.length; i++) {
+        long at = seconds[i];
         long local = at + rules.getOffset(Instant.ofEpochSecond(at)).getTotalSeconds();
-        out[c][i] = Math.floorMod(local, 86_400L) / 3600;
+        to[i] = Math.floorMod(local, 86_400L) / 3600;
       }
     }
     return out;
@@ -147,10 +165,13 @@ public class ZonedFieldsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(VALUES)
   public long[][] scalarSearchGetHour() {
+    ZoneData data = this.data;
     for (int c = 0; c < out.length; c++) {
-      for (int i = 0; i < size; i++) {
-        long at = second[c][i];
-        out[c][i] = Math.floorMod(at + data.offsetSecondsAt(at), 86_400L) / 3600;
+      long[] seconds = second[c];
+      long[] to = out[c];
+      for (int i = 0; i < to.length; i++) {
+        long at = seconds[i];
+        to[i] = Math.floorMod(at + data.offsetSecondsAt(at), 86_400L) / 3600;
       }
     }
     return out;
@@ -171,8 +192,10 @@ public class ZonedFieldsBenchmark {
   @OperationsPerInvocation(VALUES)
   public long[][] javaTimeReadyGetHour() {
     for (int c = 0; c < out.length; c++) {
-      for (int i = 0; i < size; i++) {
-        out[c][i] = objects[c][i].getHour();
+      ZonedDateTime[] from = objects[c];
+      long[] to = out[c];
+      for (int i = 0; i < to.length; i++) {
+        to[i] = from[i].getHour();
       }
     }
     return out;
@@ -205,9 +228,13 @@ public class ZonedFieldsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(VALUES)
   public long[][] javaTimeGetYearOfSeconds() {
+    ZoneId zone = this.zone;
     for (int c = 0; c < out.length; c++) {
-      for (int i = 0; i < size; i++) {
-        out[c][i] = Instant.ofEpochSecond(second[c][i], nano[c][i]).atZone(zone).getYear();
+      long[] seconds = second[c];
+      long[] nanos = nano[c];
+      long[] to = out[c];
+      for (int i = 0; i < to.length; i++) {
+        to[i] = Instant.ofEpochSecond(seconds[i], nanos[i]).atZone(zone).getYear();
       }
     }
     return out;
@@ -217,11 +244,14 @@ public class ZonedFieldsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(VALUES)
   public long[][] scalarLongsGetYear() {
+    ZoneRules rules = this.rules;
     for (int c = 0; c < out.length; c++) {
-      for (int i = 0; i < size; i++) {
-        long at = second[c][i];
+      long[] seconds = second[c];
+      long[] to = out[c];
+      for (int i = 0; i < to.length; i++) {
+        long at = seconds[i];
         long local = at + rules.getOffset(Instant.ofEpochSecond(at)).getTotalSeconds();
-        out[c][i] = LocalDate.ofEpochDay(Math.floorDiv(local, 86_400L)).getYear();
+        to[i] = year(local);
       }
     }
     return out;
@@ -231,11 +261,14 @@ public class ZonedFieldsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(VALUES)
   public long[][] scalarSearchGetYear() {
+    ZoneData data = this.data;
     for (int c = 0; c < out.length; c++) {
-      for (int i = 0; i < size; i++) {
-        long at = second[c][i];
+      long[] seconds = second[c];
+      long[] to = out[c];
+      for (int i = 0; i < to.length; i++) {
+        long at = seconds[i];
         long local = at + data.offsetSecondsAt(at);
-        out[c][i] = LocalDate.ofEpochDay(Math.floorDiv(local, 86_400L)).getYear();
+        to[i] = year(local);
       }
     }
     return out;
@@ -256,8 +289,10 @@ public class ZonedFieldsBenchmark {
   @OperationsPerInvocation(VALUES)
   public long[][] javaTimeReadyGetYear() {
     for (int c = 0; c < out.length; c++) {
-      for (int i = 0; i < size; i++) {
-        out[c][i] = objects[c][i].getYear();
+      ZonedDateTime[] from = objects[c];
+      long[] to = out[c];
+      for (int i = 0; i < to.length; i++) {
+        to[i] = from[i].getYear();
       }
     }
     return out;
