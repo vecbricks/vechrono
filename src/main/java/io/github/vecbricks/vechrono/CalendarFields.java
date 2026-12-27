@@ -13,12 +13,12 @@ import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorOperators;
 
 /**
- * The calendar fields of a day, a count of days since 1970-01-01: the year.
- * The algorithm is that of {@code VarkaChrono} in {@code vecbricks/varka}, ported: the Gregorian
- * calendar repeats every 400 years, an <em>era</em> of 146,097 days, and counted from 1 March a
- * leap day is the last day of its year, so the day of an era gives its year, and the day of that
- * year, by two divisions. What differs from {@code VarkaChrono} is the range, which is every day of
- * {@code LocalDateTime}: years -999,999,999 to 999,999,999, not -12800 to 42400.
+ * The calendar fields of a day, a count of days since 1970-01-01: the year. The algorithm is that
+ * of {@code VarkaChrono} in {@code vecbricks/varka}, ported: the Gregorian calendar repeats every
+ * 400 years, an <em>era</em> of 146,097 days, and counted from 1 March a leap day is the last day
+ * of its year, so the day of an era gives its year, and the day of that year, by two divisions.
+ * What differs from {@code VarkaChrono} is the range, which is every day of {@code LocalDateTime}:
+ * years -999,999,999 to 999,999,999, not -12800 to 42400.
  *
  * <p><b>The era.</b> Let {@code z = day + 719,468}, the days since 0000-03-01. Then the era is
  * {@code e = floorDiv(z, D)} with {@code D = 146,097}, and {@link ClockFields#quotient} finds it in
