@@ -269,6 +269,7 @@
                 <exclude>**/OfLocalTest.java</exclude>
                 <exclude>**/SumsCallerTest.java</exclude>
                 <exclude>**/ClockCallerTest.java</exclude>
+                <exclude>**/CalendarCallerTest.java</exclude>
                 <exclude>**/ZonedCallsTest.java</exclude>
               </excludes>
             </configuration>
@@ -345,6 +346,18 @@
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/ClockCallerTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-calendarCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/CalendarCallerTest.java</include>
               </includes>
             </configuration>
           </execution>
@@ -745,6 +758,36 @@
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=clock.maskedLaneTouched</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendar.marchShiftShort</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendar.marchShiftShort</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendar.januaryLate</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendar.januaryLate</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendar.maskedLaneTouched</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendar.maskedLaneTouched</argLine>
             </configuration>
           </execution>
           <execution>

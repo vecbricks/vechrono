@@ -315,13 +315,14 @@ public final class Consumer {
           nanoArray ofEpochSecond*8 ofInstant*2 secondArray toEpochSecond*4 validArray wrap*2
       LocalSteps: count greatest least of*2 ofMicros*2 ofNanos*2 rule unit
       Resolve:
-      VChrono: getHour*2 getHourMicros*2 getHourNanos*2 getMinute*2 getMinuteMicros*2 \
-          getMinuteNanos*2 getSecond*2 getSecondMicros*2 getSecondNanos*2 insideGap plusNanos*2 \
-          plusNanosMicros*2 plusNanosMicrosNano*2 \
-          plusNanosNano*2 plusNanosOneLong*2 splitNanos splitNanosNano toInstant*3 \
-          toInstantGapEnd*2 toInstantGapEndMicros*2 toInstantGapEndNanos*2 \
-          toInstantKept*3 toInstantKeptMicros*3 toInstantKeptNanos*3 toInstantMicros*3 \
-          toInstantNanos*3 toLocal*5 toLocalMicros*5 toLocalNanos*5
+      VChrono: epochDay*2 epochDayMicros*2 epochDayNanos*2 getHour*2 getHourMicros*2 \
+          getHourNanos*2 getMinute*2 getMinuteMicros*2 getMinuteNanos*2 getSecond*2 \
+          getSecondMicros*2 getSecondNanos*2 getYear*2 getYearMicros*2 getYearNanos*2 \
+          insideGap plusNanos*2 plusNanosMicros*2 plusNanosMicrosNano*2 plusNanosNano*2 \
+          plusNanosOneLong*2 splitNanos splitNanosNano toInstant*3 toInstantGapEnd*2 \
+          toInstantGapEndMicros*2 toInstantGapEndNanos*2 toInstantKept*3 toInstantKeptMicros*3 \
+          toInstantKeptNanos*3 toInstantMicros*3 toInstantNanos*3 toLocal*5 toLocalMicros*5 \
+          toLocalNanos*5
       ZoneData: build bytes changeOffsets changes changesAt check fixed localChanges \
           offsetSecondsAt served size toInstantArgs toLocalArgs
       ZoneData$Check: closestWindowsSeconds compared failure gaps overlaps ruleChanges \

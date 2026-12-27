@@ -31,11 +31,17 @@
  */
 package io.github.vecbricks.vechrono;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Arrays;
+import jdk.incubator.vector.LongVector;
+import jdk.incubator.vector.VectorSpecies;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -275,5 +281,38 @@ class PortedLocalDateTimeTest {
       cases.instantOf(EPOCH.minusSeconds(i), Instant.ofEpochSecond(-i));
     }
     cases.check(0, 100_000);
+  }
+
+  // get*
+
+  /** Of the source's three getters the base level has {@code getYear} so far. */
+  @ParameterizedTest
+  @DisplayName("getYear gives the year of each of the source's sample dates")
+  @EnumSource(VectorWidth.class)
+  void test_get_dates(VectorWidth width) {
+    int[][] dates = {
+        {2008, 7, 5}, {2007, 7, 5}, {2006, 7, 5}, {2005, 7, 5}, {2004, 1, 1}, {-1, 1, 2}};
+    VectorSpecies<Long> species = width.species();
+    var values = Arrays.stream(dates)
+        .map(d -> LocalDateTime.of(d[0], d[1], d[2], 12, 30)).toList();
+    for (int i = 0; i < dates.length; i++) {
+      assertEquals(dates[i][0], values.get(i).getYear(), "java.time");
+    }
+    for (Shape shape : Shape.values()) {
+      // One long of nanoseconds does not hold the year -1.
+      int held = shape == Shape.NANOS ? dates.length - 1 : dates.length;
+      for (int first = 0; first < held; first++) {
+        long[] in = new long[species.length()];
+        long[] want = new long[species.length()];
+        for (int lane = 0; lane < in.length; lane++) {
+          int row = (first + lane) % held;
+          in[lane] = shape.first(Pair.of(values.get(row)));
+          want[lane] = dates[row][0];
+        }
+        assertArrayEquals(want,
+            CalendarField.YEAR.run(shape, LongVector.fromArray(species, in, 0), null)
+                .toArray(), shape.name());
+      }
+    }
   }
 }

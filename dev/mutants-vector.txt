@@ -67,3 +67,11 @@ ClockFields.minute LSHR>ASHR | IntVector hour = minuteOfDay.lanewise(VectorOpera
 ClockFields.minute LSHR>ASHR | .lanewise(VectorOperators.LSHR, 14);
 ClockFields.second LSHR>ASHR | IntVector minuteOfDay = of.lanewise(VectorOperators.LSHR, 2).mul(BY_15)
 ClockFields.second LSHR>ASHR | .lanewise(VectorOperators.LSHR, 19);
+
+# The product is under 2^31, and the remainder of a year under 1461, in every lane of a day, so no
+# int that is kept has a sign bit and the two right shifts give the same. The upper int lanes are
+# dropped.
+CalendarFields.marchDate LSHR>ASHR | IntVector century = quad.mul(CENTURY_M).lanewise(VectorOperators.LSHR, CENTURY_K);
+CalendarFields.marchDate LSHR>ASHR | IntVector year = julian.mul(YEAR_M).lanewise(VectorOperators.LSHR, YEAR_K);
+CalendarFields.marchDate LSHR>ASHR | IntVector day = julian.sub(year.mul(CYCLE_DAYS)).lanewise(VectorOperators.LSHR, 2);
+CalendarFields.year LSHR>ASHR | IntVector yearOfEra = date.lanewise(VectorOperators.LSHR, DAY_BITS);
