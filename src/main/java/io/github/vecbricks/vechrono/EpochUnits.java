@@ -16,20 +16,36 @@ import jdk.incubator.vector.VectorOperators;
  * A count of milliseconds or microseconds since the epoch as seconds and the nanosecond of the
  * second, and back.
  *
- * <p><b>Splitting microseconds.</b> The second of a count {@code x}, any long, is {@code floor(x /
- * 10^6)}, under 2^44 either way, so it is estimated in a double as {@link SplitNanos} estimates its
- * own. With {@code v = x >> 6}, the quotient {@code x / 10^6} is {@code v / 15625} and less than
- * 0.0001 more. {@code v} is at most 2^57 either way, so its double is off by at most 8, which is
- * less than 0.001 of 15625, and the two roundings that follow, of {@code 1.0 / 15625} and of the
- * product, leave less than 0.01. The estimate is therefore within 0.02 of {@code x / 10^6}, and
- * its nearest whole number is the floor or one more. It is one more where that many seconds leave
- * a negative rest, which is computed modulo 2^64 and is right, being under 10^6 either way.
+ * <p><b>The products.</b> AVX2 has no instruction for a product of 64-bit lanes, and C2 makes one
+ * of several. Where it sees that the upper half of both inputs is zero, it makes one {@code
+ * vpmuludq}. So every product by a number below 2^32 here is {@code mul32}, which masks both
+ * inputs.
  *
- * <p><b>Splitting milliseconds.</b> The quotient reaches 9.2 * 10^15, past the 2^51 up to which a
- * double holds it here, so the division is made in two. {@code SplitNanos} gives {@code b}, the
- * floor of {@code x / 10^9}, and the rest {@code r = x - b 10^9}, from 0 to 999,999,999. Then
- * {@code floor(x / 1000) = b 10^6 + floor(r / 1000)}, and the second division is of a small number
- * that is never negative.
+ * <p><b>Splitting.</b> The second of a count {@code x}, any long, is {@code floor(x / d)},
+ * {@code d} being 1,000 or 1,000,000, and {@code d = D 2^t} with an odd {@code D}. Let {@code v}
+ * be {@code (x + 2^63) >>> t}, which is {@code floor(x / 2^t) + 2^(63 - t)}, and cut it into
+ * {@code h = v >>> 32} and its low 32 bits {@code l}. With {@code 2^32 = A D + B} and
+ * {@code 2^(63 - t) = C D + E}, the rests {@code B} and {@code E} below {@code D},
+ *
+ * <pre>floor(x / d) = floor((v - 2^(63 - t)) / D) = h A - C + floor((h B + l - E) / D)</pre>
+ *
+ * <p>The last quotient is of {@code s = h B + l - E}, which a double holds, being from {@code -D}
+ * to below 2^40. With {@code f} the fraction of {@code s / D}, a multiple of {@code 1 / D} at most
+ * {@code (D - 1) / D}, the number {@code s / D - (D - 1) / (2 D)} is {@code floor(s / D)} plus
+ * {@code f - (D - 1) / (2 D)}, which is within {@code 1 / 2 - 1 / (2 D)} of zero. The nearest
+ * whole number to it is therefore the floor, and the margin {@code 1 / (2 D)}, at least 0.00003,
+ * is far above the error of the three roundings, below 0.000001. So no correction follows.
+ *
+ * <table>
+ *   <caption>The bounds of the floor</caption>
+ *   <tr><th>{@code d}</th><th>{@code D}, {@code t}</th><th>{@code A}, {@code B}</th>
+ *       <th>{@code h} below</th><th>{@code s} below</th></tr>
+ *   <tr><td>1,000</td><td>125, 3</td><td>34,359,738, 46</td><td>2^29</td><td>2^35</td></tr>
+ *   <tr><td>1,000,000</td><td>15,625, 6</td><td>274,877, 14,171</td><td>2^26</td><td>2^40</td></tr>
+ * </table>
+ *
+ * <p>The rest {@code x - d floor(x / d)} is from 0 to {@code d - 1}, so it is the low 32 bits of
+ * the difference, and those depend only on the low 32 bits of the second.
  *
  * <p><b>The small divisions</b> are of a number {@code r} from 0 to 999,999,999 by {@code d}, 1,000
  * or 1,000,000. {@code d} is {@code 2^t D} with an odd {@code D}, and {@code
@@ -58,10 +74,11 @@ import jdk.incubator.vector.VectorOperators;
 final class EpochUnits {
 
   private static final boolean MAGIC_SHORT = Faults.is("epochUnits.magicShort");
-  private static final boolean MICROS_ROUNDED = Faults.is("epochUnits.microsRounded");
+  private static final boolean QUOTIENT_ROUNDED = Faults.is("epochUnits.quotientRounded");
 
   private static final long MILLIS_PER_SECOND = 1000;
   private static final long MICROS_PER_SECOND = 1_000_000;
+  private static final long LOW32 = 0xFFFF_FFFFL;
 
   /** {@code M} of {@code d} = 1,000 and of {@code d} = 1,000,000. */
   private static final long BY_125 = MAGIC_SHORT ? 137_438_953 : 137_438_954;
@@ -71,29 +88,22 @@ final class EpochUnits {
 
   /** The seconds of a count of milliseconds. */
   static LongVector secondOfMillis(LongVector millis) {
-    LongVector billions = SplitNanos.second(millis);
-    return billions.mul(MICROS_PER_SECOND).add(over1000(SplitNanos.nano(millis, billions)));
+    return floorDivide(millis, 3, 125);
   }
 
   /** The nanosecond of the second of a count of milliseconds, from its seconds. */
   static LongVector nanoOfMillis(LongVector millis, LongVector second) {
-    return millis.sub(second.mul(MILLIS_PER_SECOND)).mul(MICROS_PER_SECOND);
+    return mul32(millis.sub(mul32(second, MILLIS_PER_SECOND)), MICROS_PER_SECOND);
   }
 
   /** The seconds of a count of microseconds. */
   static LongVector secondOfMicros(LongVector micros) {
-    LongVector v = micros.lanewise(VectorOperators.ASHR, 6);
-    DoubleVector high = SplitNanos.toDouble(v.lanewise(VectorOperators.ASHR, 28));
-    DoubleVector low = SplitNanos.toDouble(v.and((1L << 28) - 1));
-    LongVector rounded = high.mul(0x1p28).add(low).mul(1.0 / 15_625).add(SplitNanos.SHIFT)
-        .reinterpretAsLongs().sub(SplitNanos.SHIFT_BITS);
-    LongVector rest = micros.sub(rounded.mul(MICROS_PER_SECOND));
-    return MICROS_ROUNDED ? rounded : rounded.add(rest.lanewise(VectorOperators.ASHR, 63));
+    return floorDivide(micros, 6, 15_625);
   }
 
   /** The nanosecond of the second of a count of microseconds, from its seconds. */
   static LongVector nanoOfMicros(LongVector micros, LongVector second) {
-    return micros.sub(second.mul(MICROS_PER_SECOND)).mul(MILLIS_PER_SECOND);
+    return mul32(micros.sub(mul32(second, MICROS_PER_SECOND)), MILLIS_PER_SECOND);
   }
 
   /** The count of milliseconds, rounded down, modulo 2^64. */
@@ -108,11 +118,30 @@ final class EpochUnits {
 
   /** {@code r / 1000}, rounded down, for {@code r} from 0 to 999,999,999. */
   private static LongVector over1000(LongVector r) {
-    return r.lanewise(VectorOperators.ASHR, 3).mul(BY_125).lanewise(VectorOperators.ASHR, 34);
+    return mul32(r.lanewise(VectorOperators.LSHR, 3), BY_125).lanewise(VectorOperators.LSHR, 34);
   }
 
   /** {@code r / 1000000}, rounded down, for {@code r} from 0 to 999,999,999. */
   private static LongVector over1000000(LongVector r) {
-    return r.lanewise(VectorOperators.ASHR, 6).mul(BY_15625).lanewise(VectorOperators.ASHR, 38);
+    return mul32(r.lanewise(VectorOperators.LSHR, 6), BY_15625).lanewise(VectorOperators.LSHR, 38);
+  }
+
+  /** {@code floor(x / (odd * 2^shift))}, for any long, as the class comment shows. */
+  private static LongVector floorDivide(LongVector x, int shift, long odd) {
+    long bias = 1L << (63 - shift);
+    LongVector v = x.lanewise(VectorOperators.XOR, Long.MIN_VALUE)
+        .lanewise(VectorOperators.LSHR, shift);
+    LongVector high = v.lanewise(VectorOperators.LSHR, 32);
+    LongVector small = mul32(high, (1L << 32) % odd).add(v.and(LOW32)).sub(bias % odd);
+    double offset = (odd - 1) / (2.0 * odd);
+    LongVector floor = SplitNanos.toDouble(small).mul(1.0 / odd)
+        .sub(QUOTIENT_ROUNDED ? 0 : offset)
+        .add(SplitNanos.SHIFT).reinterpretAsLongs().sub(SplitNanos.SHIFT_BITS);
+    return mul32(high, (1L << 32) / odd).add(floor).sub(bias / odd);
+  }
+
+  /** The product of the low 32 bits of each lane and those of {@code c}, both read unsigned. */
+  private static LongVector mul32(LongVector a, long c) {
+    return a.and(LOW32).mul(a.broadcast(c).and(LOW32));
   }
 }
