@@ -79,6 +79,8 @@ class EpochUnitsTest {
     var catchers = new LinkedHashMap<String, Executable>();
     catchers.put("epochUnits.magicShort",
         () -> PlantedFaultTest.assertCaught("epochUnits.magicShort", () -> splitEdges(species)));
+    catchers.put("epochUnits.microsRounded",
+        () -> PlantedFaultTest.assertCaught("epochUnits.microsRounded", () -> splitEdges(species)));
     catchers.put("epochUnits.maskedLaneTouched", () -> PlantedFaultTest.assertCaught(
         "epochUnits.maskedLaneTouched", () -> masks(species)));
     return catchers;
@@ -132,6 +134,10 @@ class EpochUnitsTest {
       long[] beside = Arrays.stream(billions).flatMap(b -> Arrays.stream(rests)
           .flatMap(r -> LongStream.of(b * SECOND + r, b * SECOND - r))).toArray();
       checkSplit(species, unit, beside);
+      // Beside whole and half seconds, where the estimate of the second may round either way.
+      checkSplit(species, unit, random.longs(2000, Long.MIN_VALUE / p, Long.MAX_VALUE / p)
+          .flatMap(s -> LongStream.of(-1, 0, 1, p / 2 - 1, p / 2, p / 2 + 1, p - 1)
+              .map(r -> s * p + r)).toArray());
       checkSplit(species, unit, LongStream.range(0, 1200).flatMap(i -> LongStream.of(
           Long.MIN_VALUE + i, Long.MAX_VALUE - i, i - 600, i * p - 1, i * p)).toArray());
     }

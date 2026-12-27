@@ -715,6 +715,16 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-epochUnits.microsRounded</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=epochUnits.microsRounded</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-epochUnits.maskedLaneTouched</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>
