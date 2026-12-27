@@ -210,7 +210,8 @@ class InstantVectorEpochTest {
   @Test
   @DisplayName("a count at an end of a long is given, and one past it throws and writes nothing")
   void theEndsOfALong() {
-    int length = 21;
+    // Blocks of 64 rows are passed over at once, so the rows stand in several.
+    int length = 200;
     for (Unit unit : Unit.values()) {
       long least = Math.floorDiv(Long.MIN_VALUE, unit.perSecond);
       long greatest = Math.floorDiv(Long.MAX_VALUE, unit.perSecond);
@@ -221,7 +222,7 @@ class InstantVectorEpochTest {
       for (long second : new long[] {least - 1, least, least + 1, greatest - 1, greatest,
           greatest + 1}) {
         for (long nano : nanos) {
-          for (int at : new int[] {0, 7, 20}) {
+          for (int at : new int[] {0, 7, 63, 64, 199}) {
             long[] s = new long[length];
             long[] n = new long[length];
             s[at] = second;
@@ -273,7 +274,8 @@ class InstantVectorEpochTest {
       assertArrayEquals(new long[] {7, 7, 7}, Arrays.copyOfRange(result, 1, 4), what);
       assertThrows(ArithmeticException.class, () -> unit.to(in, null), what);
       // The same words in a row that is not valid make nothing throw.
-      long[] valid = {~(1L << at)};
+      long[] valid = {-1, -1, -1, -1};
+      valid[at / 64] &= ~(1L << at);
       assertEquals(0, unit.to(InstantVector.wrap(s, n, valid), result)[at == 0 ? 1 : 0], what);
       return;
     }

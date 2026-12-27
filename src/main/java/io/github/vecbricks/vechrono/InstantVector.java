@@ -43,6 +43,8 @@ public final class InstantVector {
   private static final boolean END_UNCHECKED = Faults.is("epochUnits.endUnchecked");
 
   private static final long NANOS_PER_SECOND = 1_000_000_000;
+  /** The rows that {@link #requireEndRows} passes over at once. */
+  private static final int BLOCK = 64;
   private static final long MILLIS_PER_SECOND = 1000;
   private static final long MICROS_PER_SECOND = 1_000_000;
   private static final long MIN_SECOND = Instant.MIN.getEpochSecond();
@@ -564,17 +566,37 @@ public final class InstantVector {
     long unit = NANOS_PER_SECOND / perSecond;
     long firstNano = Math.floorMod(Long.MIN_VALUE, perSecond) * unit;
     long lastNano = Math.floorMod(Long.MAX_VALUE, perSecond) * unit + unit - 1;
-    for (int i = 0; i < length(); i++) {
-      long s = second[i];
-      if (s > first && s < last || !Rows.isValid(valid, i)) {
+    for (int from = 0; from < length(); from += BLOCK) {
+      int to = Math.min(from + BLOCK, length());
+      // Most blocks of a batch with a value at an end have none.
+      if (!anyAtAnEnd(second, first + 1, last - 1, from, to)) {
         continue;
       }
-      if (s < first || s == first && nano[i] < firstNano
-          || s > last || s == last && nano[i] > lastNano && !END_UNCHECKED) {
-        throw new ArithmeticException(
-            "row " + i + ", " + s + " s and " + nano[i] + " ns: long overflow");
+      for (int i = from; i < to; i++) {
+        long s = second[i];
+        if (s > first && s < last || !Rows.isValid(valid, i)) {
+          continue;
+        }
+        if (s < first || s == first && nano[i] < firstNano
+            || s > last || s == last && nano[i] > lastNano && !END_UNCHECKED) {
+          throw new ArithmeticException(
+              "row " + i + ", " + s + " s and " + nano[i] + " ns: long overflow");
+        }
       }
     }
+  }
+
+  /**
+   * Whether a second of the rows from {@code from} to {@code to} may be below {@code low} or above
+   * {@code high}: a loop with no branch a row, which C2 can make a vector loop. A row that is not
+   * valid holds any long and may say yes, which costs the look at its block alone.
+   */
+  private static boolean anyAtAnEnd(long[] second, long low, long high, int from, int to) {
+    long signs = 0;
+    for (int i = from; i < to; i++) {
+      signs |= second[i] - low | high - second[i];
+    }
+    return signs < 0;
   }
 
   private void check(long[] deltaValid, IntFunction<String> delta, IntConsumer scalar) {
