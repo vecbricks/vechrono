@@ -20,6 +20,7 @@ lane's value is unspecified, and nothing is checked or thrown.
 - `VChrono.epochDay` and `getYear` on one vector, for every day of `LocalDateTime`,
   with the same two other forms (`getYearMicros`, `getYearNanos`).
 - `VChrono.getMonthValue`, `getDayOfMonth` and `getDayOfYear`, likewise.
+- `LocalDateTimeVector.getYear`, `getMonthValue`, `getDayOfMonth` and `getDayOfYear`.
 
 ## [0.1.0] - 2026-12-27
 

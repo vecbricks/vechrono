@@ -206,6 +206,70 @@ public final class LocalDateTimeVector {
     return second.length;
   }
 
+  /** {@code LocalDateTime.getYear()} of each row, in a new array. */
+  public long[] getYear() {
+    return getYear(new long[length()]);
+  }
+
+  /** As {@link #getYear()}, into {@code result}. */
+  public long[] getYear(long[] result) {
+    Rows.requireLength("result", result.length, length());
+    Rows.Workspace w = Rows.workspace();
+    w.start(second, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.year(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** {@code LocalDateTime.getMonthValue()} of each row, in a new array. */
+  public long[] getMonthValue() {
+    return getMonthValue(new long[length()]);
+  }
+
+  /** As {@link #getMonthValue()}, into {@code result}. */
+  public long[] getMonthValue(long[] result) {
+    Rows.requireLength("result", result.length, length());
+    Rows.Workspace w = Rows.workspace();
+    w.start(second, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.month(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** {@code LocalDateTime.getDayOfMonth()} of each row, in a new array. */
+  public long[] getDayOfMonth() {
+    return getDayOfMonth(new long[length()]);
+  }
+
+  /** As {@link #getDayOfMonth()}, into {@code result}. */
+  public long[] getDayOfMonth(long[] result) {
+    Rows.requireLength("result", result.length, length());
+    Rows.Workspace w = Rows.workspace();
+    w.start(second, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.dayOfMonth(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** {@code LocalDateTime.getDayOfYear()} of each row, in a new array. */
+  public long[] getDayOfYear() {
+    return getDayOfYear(new long[length()]);
+  }
+
+  /** As {@link #getDayOfYear()}, into {@code result}. */
+  public long[] getDayOfYear(long[] result) {
+    Rows.requireLength("result", result.length, length());
+    Rows.Workspace w = Rows.workspace();
+    w.start(second, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.dayOfYear(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
   /** {@code LocalDateTime.getHour()} of each row, in a new array. */
   public long[] getHour() {
     return getHour(new long[length()]);
@@ -463,6 +527,30 @@ public final class LocalDateTimeVector {
     static void second(long[] second, long[] result, int end) {
       for (int i = 0; i < end; i += Rows.LANES) {
         VChrono.getSecond(LongVector.fromArray(Rows.SPECIES, second, i)).intoArray(result, i);
+      }
+    }
+
+    static void year(long[] second, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.getYear(LongVector.fromArray(Rows.SPECIES, second, i)).intoArray(result, i);
+      }
+    }
+
+    static void month(long[] second, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.getMonthValue(LongVector.fromArray(Rows.SPECIES, second, i)).intoArray(result, i);
+      }
+    }
+
+    static void dayOfMonth(long[] second, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.getDayOfMonth(LongVector.fromArray(Rows.SPECIES, second, i)).intoArray(result, i);
+      }
+    }
+
+    static void dayOfYear(long[] second, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.getDayOfYear(LongVector.fromArray(Rows.SPECIES, second, i)).intoArray(result, i);
       }
     }
   }

@@ -229,6 +229,58 @@ class CalendarFieldsTest {
     isNull("live", () -> VChrono.getYear(x, null));
   }
 
+  /**
+   * The getters of the type over arrays, on lengths around a vector's, with rows that are not
+   * valid and hold any long.
+   */
+  @Test
+  @DisplayName("the date getters give java.time's values for the valid rows of any length")
+  void arrayGetters() {
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    for (int length = 0; length <= 3 * Rows.LANES + 1; length++) {
+      long[] second = new long[length];
+      long[] valid = new long[Rows.words(length)];
+      for (int i = 0; i < length; i++) {
+        boolean on = random.nextBoolean();
+        second[i] = on ? random.nextLong(FIRST, LAST + 1) >> random.nextInt(32)
+            : random.nextLong();
+        valid[i >>> 6] |= on ? 1L << i : 0;
+      }
+      var local = LocalDateTimeVector.wrap(second, new long[length], valid);
+      long[][] got = {local.getYear(), local.getMonthValue(), local.getDayOfMonth(),
+          local.getDayOfYear()};
+      CalendarField[] fields = {CalendarField.YEAR, CalendarField.MONTH,
+          CalendarField.DAY_OF_MONTH, CalendarField.DAY_OF_YEAR};
+      for (int f = 0; f < fields.length; f++) {
+        for (int i = 0; i < length; i++) {
+          if (Rows.isValid(valid, i)) {
+            assertEquals(fields[f].of(Shape.SECONDS, second[i]), got[f][i],
+                fields[f] + ", row " + i + " of " + length);
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("the benchmark's rows of each date getter give the same values")
+  void theBenchmarksRowsGiveTheSameValues() {
+    var benchmark = new JavaTimeBenchmark();
+    for (int size : new int[] {64, 1024, 4096}) {
+      var clock = new JavaTimeBenchmark.Clock();
+      clock.size = size;
+      clock.setUp();
+      same(benchmark.javaTimeGetYear(clock), benchmark.vechronoGetYear(clock));
+      same(benchmark.javaTimeGetMonthValue(clock), benchmark.vechronoGetMonthValue(clock));
+      same(benchmark.javaTimeGetDayOfMonth(clock), benchmark.vechronoGetDayOfMonth(clock));
+      same(benchmark.javaTimeGetDayOfYear(clock), benchmark.vechronoGetDayOfYear(clock));
+    }
+  }
+
+  private static void same(long[] javaTime, long[][] vechrono) {
+    assertArrayEquals(javaTime, Arrays.stream(vechrono).flatMapToLong(Arrays::stream).toArray());
+  }
+
   private static void isNull(String name, Executable call) {
     assertEquals(name, assertThrows(NullPointerException.class, call).getMessage());
   }

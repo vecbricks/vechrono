@@ -162,7 +162,7 @@ public class JavaTimeBenchmark {
     }
   }
 
-  /** Local times of 1970 to 2038, for the clock fields. */
+  /** Local times of 1970 to 2038, for the clock and the date fields. */
   @State(Scope.Thread)
   public static class Clock {
 
@@ -414,6 +414,86 @@ public class JavaTimeBenchmark {
   public long[][] vechronoGetSecond(Clock s) {
     for (int c = 0; c < s.in.length; c++) {
       s.in[c].getSecond(s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].getYear();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetYear(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].getYear(s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetMonthValue(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].getMonthValue();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetMonthValue(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].getMonthValue(s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetDayOfMonth(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].getDayOfMonth();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetDayOfMonth(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].getDayOfMonth(s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetDayOfYear(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].getDayOfYear();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetDayOfYear(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].getDayOfYear(s.out[c]);
     }
     return s.out;
   }
