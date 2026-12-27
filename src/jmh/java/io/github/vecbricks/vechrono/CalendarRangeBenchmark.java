@@ -40,7 +40,8 @@ import org.openjdk.jmh.annotations.State;
  *
  * <p>The rows are of 1900 to 2100 ({@code near}), of those with one at the end of the range
  * ({@code oneFar}), or of those with every 16th a long at random ({@code garbage}), a row that is
- * not valid, which the third way is not to be steered by. The second way is wrong past its range, so only its {@code near} row is a
+ * not valid, which the third way is not to be steered by. The second way is wrong past its range,
+ * so only its {@code near} row is a
  * form of the library.
  */
 @State(Scope.Thread)
