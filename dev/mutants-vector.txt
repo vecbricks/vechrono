@@ -62,3 +62,6 @@ EpochUnits.over1000 ASHR>LSHR | return r.lanewise(VectorOperators.ASHR, 3).mul(B
 EpochUnits.over1000 ASHR>LSHR | return r.lanewise(VectorOperators.ASHR, 3).mul(BY_125).lanewise(VectorOperators.ASHR, 34);
 EpochUnits.over1000000 ASHR>LSHR | return r.lanewise(VectorOperators.ASHR, 6).mul(BY_15625).lanewise(VectorOperators.ASHR, 38);
 EpochUnits.over1000000 ASHR>LSHR | return r.lanewise(VectorOperators.ASHR, 6).mul(BY_15625).lanewise(VectorOperators.ASHR, 38);
+
+# The rest of the estimate is under 10^6 either way, so its bits 62 and 63 are equal.
+EpochUnits.secondOfMicros , 63)>, 62) | return MICROS_ROUNDED ? rounded : rounded.add(rest.lanewise(VectorOperators.ASHR, 63));

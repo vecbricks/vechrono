@@ -8,6 +8,7 @@
  */
 package io.github.vecbricks.vechrono;
 
+import jdk.incubator.vector.DoubleVector;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorOperators;
 
@@ -15,16 +16,23 @@ import jdk.incubator.vector.VectorOperators;
  * A count of milliseconds or microseconds since the epoch as seconds and the nanosecond of the
  * second, and back.
  *
- * <p><b>Splitting.</b> A count {@code x}, any long, is a floor division by {@code d}, 1,000 or
- * 1,000,000. The quotient of milliseconds reaches 9.2 * 10^15, past the 2^51 up to which {@link
- * SplitNanos} holds a quotient in a double, so the division is made in two. {@code SplitNanos}
- * gives {@code b}, the floor of {@code x / 10^9}, and the rest {@code r = x - b 10^9}, from 0 to
- * 999,999,999. Then {@code floor(x / d) = b (10^9 / d) + floor(r / d)}, and {@code 10^9 / d} is a
- * whole number. The second division is of a small number that is never negative. The quotient of
- * microseconds is small enough to be made by the estimate of {@code SplitNanos} with another shift
- * and divisor; one way serves both units here, and leaves that class as it is.
+ * <p><b>Splitting microseconds.</b> The second of a count {@code x}, any long, is {@code floor(x /
+ * 10^6)}, under 2^44 either way, so it is estimated in a double as {@link SplitNanos} estimates its
+ * own. With {@code v = x >> 6}, the quotient {@code x / 10^6} is {@code v / 15625} and less than
+ * 0.0001 more. {@code v} is at most 2^57 either way, so its double is off by at most 8, which is
+ * less than 0.001 of 15625, and the two roundings that follow, of {@code 1.0 / 15625} and of the
+ * product, leave less than 0.01. The estimate is therefore within 0.02 of {@code x / 10^6}, and
+ * its nearest whole number is the floor or one more. It is one more where that many seconds leave
+ * a negative rest, which is computed modulo 2^64 and is right, being under 10^6 either way.
  *
- * <p><b>The small divisions.</b> {@code d} is {@code 2^t D} with an odd {@code D}, and {@code
+ * <p><b>Splitting milliseconds.</b> The quotient reaches 9.2 * 10^15, past the 2^51 up to which a
+ * double holds it here, so the division is made in two. {@code SplitNanos} gives {@code b}, the
+ * floor of {@code x / 10^9}, and the rest {@code r = x - b 10^9}, from 0 to 999,999,999. Then
+ * {@code floor(x / 1000) = b 10^6 + floor(r / 1000)}, and the second division is of a small number
+ * that is never negative.
+ *
+ * <p><b>The small divisions</b> are of a number {@code r} from 0 to 999,999,999 by {@code d}, 1,000
+ * or 1,000,000. {@code d} is {@code 2^t D} with an odd {@code D}, and {@code
  * floor(r / d) = floor(n / D)} with {@code n = r >> t}. With {@code M} the least whole number at or
  * above {@code 2^k / D} and {@code e = M D - 2^k}, {@code n M / 2^k} is {@code n / D} and {@code
  * n e / (D 2^k)} more. The fraction of {@code n / D} is at most {@code (D - 1) / D}, so the floor
@@ -50,6 +58,7 @@ import jdk.incubator.vector.VectorOperators;
 final class EpochUnits {
 
   private static final boolean MAGIC_SHORT = Faults.is("epochUnits.magicShort");
+  private static final boolean MICROS_ROUNDED = Faults.is("epochUnits.microsRounded");
 
   private static final long MILLIS_PER_SECOND = 1000;
   private static final long MICROS_PER_SECOND = 1_000_000;
@@ -73,8 +82,13 @@ final class EpochUnits {
 
   /** The seconds of a count of microseconds. */
   static LongVector secondOfMicros(LongVector micros) {
-    LongVector billions = SplitNanos.second(micros);
-    return billions.mul(MILLIS_PER_SECOND).add(over1000000(SplitNanos.nano(micros, billions)));
+    LongVector v = micros.lanewise(VectorOperators.ASHR, 6);
+    DoubleVector high = SplitNanos.toDouble(v.lanewise(VectorOperators.ASHR, 28));
+    DoubleVector low = SplitNanos.toDouble(v.and((1L << 28) - 1));
+    LongVector rounded = high.mul(0x1p28).add(low).mul(1.0 / 15_625).add(SplitNanos.SHIFT)
+        .reinterpretAsLongs().sub(SplitNanos.SHIFT_BITS);
+    LongVector rest = micros.sub(rounded.mul(MICROS_PER_SECOND));
+    return MICROS_ROUNDED ? rounded : rounded.add(rest.lanewise(VectorOperators.ASHR, 63));
   }
 
   /** The nanosecond of the second of a count of microseconds, from its seconds. */
