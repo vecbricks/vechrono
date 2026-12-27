@@ -53,7 +53,7 @@ class CalendarCallerTest {
     // The JIT compiles beside this thread, and may replace code that allocates nothing with code
     // that does. So the calls run until 300 rounds in a row allocate nothing. A run whose time is
     // up before that fails, since it has not seen what it is for.
-    long until = System.nanoTime() + 60_000_000_000L;
+    long until = System.nanoTime() + 20_000_000_000L;
     long allocated = 0;
     int calm = 0;
     while (calm < 300 && System.nanoTime() < until) {
