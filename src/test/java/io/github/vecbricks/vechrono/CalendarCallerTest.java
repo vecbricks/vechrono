@@ -18,9 +18,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * One method that calls each calendar form of the base level, in each shape, in a loop of its own
- * that C2 does not take into it ({@link NotInlined}). What C2 inlines depends on what has run
- * before, so {@code pom.xml} runs this in a JVM of its own.
+ * One method that calls the date getters of the upper level, and each calendar form of the base
+ * level, in each shape, in a loop of its own that C2 does not take into it ({@link NotInlined}).
+ * What C2 inlines depends on what has run before, so {@code pom.xml} runs this in a JVM of its own.
  */
 @DisplayName("CalendarCallerTest: one method that calls every calendar field")
 class CalendarCallerTest {
@@ -32,6 +32,7 @@ class CalendarCallerTest {
   private static final long[] MICROS = new long[ROWS];
   private static final long[] NANOS = new long[ROWS];
   private static final long[] TO = new long[ROWS];
+  private static LocalDateTimeVector in;
 
   @Test
   @Tag("alone")
@@ -46,6 +47,7 @@ class CalendarCallerTest {
       MICROS[i] = random.nextLong();
       NANOS[i] = random.nextLong();
     }
+    in = LocalDateTimeVector.wrap(SECONDS, new long[ROWS]);
     calls();
     // The JIT compiles beside this thread, and may replace code that allocates nothing with code
     // that does. So the calls run until 300 rounds in a row allocate nothing or time is up.
@@ -63,6 +65,10 @@ class CalendarCallerTest {
   }
 
   private static void calls() {
+    in.getYear(TO);
+    in.getMonthValue(TO);
+    in.getDayOfMonth(TO);
+    in.getDayOfYear(TO);
     epochDaySeconds();
     epochDayMicros();
     epochDayNanos();

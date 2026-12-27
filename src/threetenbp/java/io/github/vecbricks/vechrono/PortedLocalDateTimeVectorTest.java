@@ -38,6 +38,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.Month;
+import java.time.Year;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -45,6 +47,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.IntFunction;
+import java.util.function.ToIntFunction;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.DisplayName;
@@ -199,6 +202,43 @@ class PortedLocalDateTimeVectorTest {
       assertArrayEquals(field(rows, cases, 1), got.getSecond());
       assertArrayEquals(field(rows, cases, 0), got.getNano());
     });
+  }
+
+  @Test
+  @DisplayName("getYear, getMonthValue and getDayOfMonth give the source's sample dates")
+  void test_get_dates() {
+    PortedRows.everyRow(sampleDates(), rows -> {
+      var got = PortedRows.locals(rows);
+      assertArrayEquals(dates(rows, date -> date[0]), got.getYear());
+      assertArrayEquals(dates(rows, date -> date[1]), got.getMonthValue());
+      assertArrayEquals(dates(rows, date -> date[2]), got.getDayOfMonth());
+    });
+  }
+
+  @Test
+  @DisplayName("getDayOfYear is the days of the months before and the day of the month")
+  void test_getDOY() {
+    PortedRows.everyRow(sampleDates(), rows -> assertArrayEquals(dates(rows, date -> {
+      int total = date[2];
+      for (int month = 1; month < date[1]; month++) {
+        total += Month.of(month).length(Year.isLeap(date[0]));
+      }
+      return total;
+    }), PortedRows.locals(rows).getDayOfYear()));
+  }
+
+  private static final int[][] DATES = {
+      {2008, 7, 5}, {2007, 7, 5}, {2006, 7, 5}, {2005, 7, 5}, {2004, 1, 1}, {-1, 1, 2}};
+
+  private static List<LocalDateTime> sampleDates() {
+    return Arrays.stream(DATES)
+        .map(d -> LocalDateTime.of(d[0], d[1], d[2], 12, 30)).toList();
+  }
+
+  /** What the source's date of each row's case gives. */
+  private static long[] dates(List<LocalDateTime> rows, ToIntFunction<int[]> of) {
+    List<LocalDateTime> cases = sampleDates();
+    return rows.stream().mapToLong(row -> of.applyAsInt(DATES[cases.indexOf(row)])).toArray();
   }
 
   /** Bit {@code bit} of the number of each row's case, as the source's table has its fields. */

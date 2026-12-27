@@ -352,6 +352,14 @@ final class FuzzArrays {
         i -> words(LocalDateTime.ofEpochSecond(l[i], nanoOfSecond(n[i]), ZoneOffset.UTC)), l, n);
     if (locals != null) {
       getter("LocalDateTimeVector.getNano", n, locals.getNano(), locals.getNano(new long[length]));
+      field("getYear", l, locals.getYear(), locals.getYear(new long[length]),
+          LocalDateTime::getYear);
+      field("getMonthValue", l, locals.getMonthValue(), locals.getMonthValue(new long[length]),
+          LocalDateTime::getMonthValue);
+      field("getDayOfMonth", l, locals.getDayOfMonth(), locals.getDayOfMonth(new long[length]),
+          LocalDateTime::getDayOfMonth);
+      field("getDayOfYear", l, locals.getDayOfYear(), locals.getDayOfYear(new long[length]),
+          LocalDateTime::getDayOfYear);
       field("getHour", l, locals.getHour(), locals.getHour(new long[length]),
           LocalDateTime::getHour);
       field("getMinute", l, locals.getMinute(), locals.getMinute(new long[length]),

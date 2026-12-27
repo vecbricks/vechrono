@@ -280,6 +280,69 @@ class CalendarFieldsTest {
     isNull("live", () -> VChrono.getYear(x, null));
   }
 
+  /**
+   * The getters of the type over arrays, on lengths around a vector's, with rows that are not
+   * valid and hold any long.
+   */
+  @Test
+  @DisplayName("the date getters give java.time's values for the valid rows of any length")
+  void arrayGetters() {
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    for (int length = 0; length <= 3 * Rows.LANES + 1; length++) {
+      long[] second = new long[length];
+      long[] valid = new long[Rows.words(length)];
+      for (int i = 0; i < length; i++) {
+        boolean on = random.nextBoolean();
+        second[i] = on ? random.nextLong(FIRST, LAST + 1) >> random.nextInt(32)
+            : random.nextLong();
+        valid[i >>> 6] |= on ? 1L << i : 0;
+      }
+      var local = LocalDateTimeVector.wrap(second, new long[length], valid);
+      long[][] got = {local.getYear(), local.getMonthValue(), local.getDayOfMonth(),
+          local.getDayOfYear()};
+      CalendarField[] fields = {CalendarField.YEAR, CalendarField.MONTH,
+          CalendarField.DAY_OF_MONTH, CalendarField.DAY_OF_YEAR};
+      for (int f = 0; f < fields.length; f++) {
+        for (int i = 0; i < length; i++) {
+          if (Rows.isValid(valid, i)) {
+            assertEquals(fields[f].of(Shape.SECONDS, second[i]), got[f][i],
+                fields[f] + ", row " + i + " of " + length);
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("the benchmark's rows of each date getter give the same values")
+  void theBenchmarksRowsGiveTheSameValues() {
+    var benchmark = new JavaTimeBenchmark();
+    for (int size : new int[] {64, 1024, 4096}) {
+      var clock = new JavaTimeBenchmark.Clock();
+      clock.size = size;
+      clock.setUp();
+      same(benchmark.vechronoGetYear(clock), benchmark.javaTimeGetYear(clock).clone(),
+          benchmark.javaTimeGetYearOfSeconds(clock).clone(), benchmark.scalarLongsGetYear(clock));
+      same(benchmark.vechronoGetMonthValue(clock), benchmark.javaTimeGetMonthValue(clock).clone(),
+          benchmark.javaTimeGetMonthValueOfSeconds(clock).clone(),
+          benchmark.scalarLongsGetMonthValue(clock));
+      same(benchmark.vechronoGetDayOfMonth(clock), benchmark.javaTimeGetDayOfMonth(clock).clone(),
+          benchmark.javaTimeGetDayOfMonthOfSeconds(clock).clone(),
+          benchmark.scalarLongsGetDayOfMonth(clock));
+      same(benchmark.vechronoGetDayOfYear(clock), benchmark.javaTimeGetDayOfYear(clock).clone(),
+          benchmark.javaTimeGetDayOfYearOfSeconds(clock).clone(),
+          benchmark.scalarLongsGetDayOfYear(clock));
+    }
+  }
+
+  /** The scalar rows write into one array, so the caller copies all but the last. */
+  private static void same(long[][] vechrono, long[]... scalar) {
+    long[] values = Arrays.stream(vechrono).flatMapToLong(Arrays::stream).toArray();
+    for (long[] row : scalar) {
+      assertArrayEquals(row, values);
+    }
+  }
+
   private static void isNull(String name, Executable call) {
     assertEquals(name, assertThrows(NullPointerException.class, call).getMessage());
   }

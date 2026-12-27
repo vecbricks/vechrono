@@ -33,7 +33,8 @@ finer shapes take the cases that a long of theirs holds, and each test names how
 - `ofInstant` and `ofEpochSecond` become `toLocal`; `atZone`, `toInstant` and `toEpochSecond`
   become `toInstant`.
 - `LocalDateTimeVector` has `ofInstant`, `ofEpochSecond`, `toEpochSecond`, `atZone`, `getHour`,
-  `getMinute`, `getSecond` and `getNano` themselves, so their cases, with the ones
+  `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth` and
+  `getDayOfYear` themselves, so their cases, with the ones
   that expect an exception, run through it too, in `PortedLocalDateTimeVectorTest`.
 - `ZonedDateTime.ofInstant` is `InstantVector.atZone`, and `ZonedDateTime.of` is
   `LocalDateTimeVector.atZone`. Both make a `ZonedDateTimeVector`, which has `getNano`,
@@ -109,7 +110,8 @@ From `TestLocalDateTime`:
   ported for `LocalDateTimeVector` alone.
 - `test_get_times` is ported for `LocalDateTimeVector`, whose `getHour`, `getMinute`, `getSecond` and
   `getNano` it checks.
-- `test_get_dates` and `test_getDOY` are ported in `PortedLocalDateTimeTest`, through `VChrono`.
+- `test_get_dates` and `test_getDOY` are ported in
+  `PortedLocalDateTimeTest`, through `VChrono`, and in `PortedLocalDateTimeVectorTest`.
 - The library has no such method: the fields and factories (`factory_of_*`, the other `test_get*`,
   `test_with*`, `test_from_*`, `test_query*`), a period or a larger unit (`test_plus_Period_*`,
   `test_plus_longPeriodUnit_*`, `test_plusYears_*`, `test_plusMonths_*`, `test_plusWeeks_*`,
