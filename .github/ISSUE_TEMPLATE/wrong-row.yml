@@ -1,0 +1,63 @@
+name: A row differs from java.time
+description: A valid row of a vechrono method is not what java.time returns on the same JVM.
+title: "<method> differs from java.time in <zone>"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every valid row must equal `java.time` on the same JVM, to the nanosecond, so each one that
+        differs is a bug. One row is enough.
+  - type: input
+    id: method
+    attributes:
+      label: Method
+      placeholder: LocalDateTimeVector.ofInstant
+    validations:
+      required: true
+  - type: input
+    id: zone
+    attributes:
+      label: Time zone, if there is one
+      description: The zone of the call, or of the ZonedDateTimeVector.
+      placeholder: America/New_York
+  - type: textarea
+    id: row
+    attributes:
+      label: The row
+      description: The input as numbers, what vechrono gives, and what java.time gives.
+      placeholder: |
+        input: second 1700000000, nano 0
+        vechrono:
+        java.time:
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Code that shows it
+      description: >-
+        If it needs a whole array, say how long the array is and what the other rows hold: the
+        library picks its form by the range of all valid rows.
+      render: java
+  - type: input
+    id: version
+    attributes:
+      label: vechrono version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: jvm
+    attributes:
+      label: JVM
+      description: >-
+        The output of `java -version`, any -XX options, and the time-zone data:
+        `java.time.zone.ZoneRulesProvider.getVersions("UTC").lastKey()`.
+    validations:
+      required: true
+  - type: input
+    id: cpu
+    attributes:
+      label: CPU
+      description: The vector width depends on it.
+      placeholder: AMD EPYC 7763
