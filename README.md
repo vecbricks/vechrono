@@ -102,7 +102,7 @@ plain loop is as fast or faster in these cases:
 
 - `LocalDateTimeVector.atZone` over a range with more than 8 changes of the offset,
 - `LocalDateTimeVector.ofInstant` over such a range that also leaves the years 1900 to 2100,
-- `InstantVector.plusNanos` with vectors of less than 512 bits.
+- `InstantVector.plusNanos` on the EPYC 7763, and on 64 values at 128 bits on the EPYC 9V74.
 
 See [all the results](bench/results/README.md) and their files.
 

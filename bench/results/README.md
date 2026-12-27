@@ -90,46 +90,46 @@ that a program would hold. The plain loop is over arrays of longs, the faster of
 
 Each number is the median over the JVM starts of its row, a start being the median of its
 iterations. The speed differs between starts: on the EPYC 9V74 `ofInstant` over a year took at most
-0.46 ns in 14 of the 20 starts of the `-starts-` file, and 0.55 to 1.03 ns in the other 6. The rows
-of a year and vechrono's of ten years have 12 to 22 starts, except the plain loop of `atZone` that
-asks `ZoneRules`; it and all other rows have 2. The files are `array-types-release-*`, `-starts-*`
-and `-rivals-*`; the columns at 128 bits are from `array-types-128bit-*`, 2 starts of older code
-that was a third slower in the one row measured again, except vechrono's `ofInstant` over a year on
-the EPYC 9V74, which is from the 10 starts of `array-types-128bit-starts-epyc9v74-2026-12-26.txt`.
+0.46 ns in 14 of the 20 starts of the `-starts-` file, and 0.55 to 1.03 ns in the other 6. At the
+widest vectors, the rows of a year and vechrono's of ten years have 12 to 22 starts, except the
+plain loop of `atZone` that asks `ZoneRules`. That loop and all other rows have 2, but `ofInstant`
+over a year at 128 bits on the EPYC 9V74 has 12 for vechrono and the plain loop. The files are
+`array-types-release-*`, `-starts-*`, `-rivals-*`, `-128bit-release-*` and `-128bit-starts-*`. The
+other files of the array types are older code.
 
 `LocalDateTimeVector.ofInstant`:
 
 | the values span | form | EPYC 9V74, 512 bits | EPYC 9V74, 128 bits | EPYC 7763, 256 bits | EPYC 7763, 128 bits |
 | :--- | :--- | ---: | ---: | ---: | ---: |
-| a year | `java.time` | 39.7 | 38.3 | 47.0 | 47.2 |
-| a year | plain loop | 10.3 | 10.4 | 15.8 | 16.9 |
-| a year | vechrono | 0.42 | 0.77 | 0.99 | 2.02 |
-| four years | `java.time` | 39.7 | 36.8 | 46.8 | 46.0 |
+| a year | `java.time` | 39.7 | 37.1 | 47.0 | 46.5 |
+| a year | plain loop | 10.3 | 10.3 | 15.8 | 15.7 |
+| a year | vechrono | 0.42 | 0.76 | 0.99 | 1.75 |
+| four years | `java.time` | 39.7 | 39.4 | 46.8 | 46.5 |
 | four years | plain loop | 10.3 | 10.3 | 21.0 | 20.8 |
-| four years | vechrono | 0.59 | 2.45 | 1.52 | 4.32 |
-| ten years | `java.time` | 38.7 | 39.7 | 47.0 | 47.6 |
-| ten years | plain loop | 10.2 | 10.3 | 21.6 | 21.6 |
-| ten years | vechrono | 1.67 | 2.13 | 2.80 | 2.99 |
-| two centuries | `java.time` | 33.0 | 32.8 | 47.6 | 46.2 |
-| two centuries | plain loop | 10.3 | 10.2 | 18.5 | 22.1 |
-| two centuries | vechrono | 12.0 | 12.1 | 29.7 | 30.2 |
+| four years | vechrono | 0.59 | 2.10 | 1.52 | 4.31 |
+| ten years | `java.time` | 38.7 | 37.8 | 47.0 | 46.3 |
+| ten years | plain loop | 10.2 | 11.1 | 21.6 | 21.5 |
+| ten years | vechrono | 1.67 | 2.27 | 2.80 | 3.23 |
+| two centuries | `java.time` | 33.0 | 30.9 | 47.6 | 46.4 |
+| two centuries | plain loop | 10.3 | 10.3 | 18.5 | 22.5 |
+| two centuries | vechrono | 12.0 | 12.1 | 29.7 | 29.3 |
 
 `LocalDateTimeVector.atZone`, then `toInstant`:
 
 | the values span | form | EPYC 9V74, 512 bits | EPYC 9V74, 128 bits | EPYC 7763, 256 bits | EPYC 7763, 128 bits |
 | :--- | :--- | ---: | ---: | ---: | ---: |
-| a year | `java.time` | 48.5 | 49.5 | 61.5 | 61.6 |
-| a year | plain loop | 22.5 | 22.8 | 29.6 | 29.5 |
-| a year | vechrono | 0.90 | 1.84 | 1.54 | 3.32 |
-| four years | `java.time` | 46.4 | 49.2 | 60.3 | 62.9 |
-| four years | plain loop | 23.2 | 22.6 | 40.3 | 37.9 |
-| four years | vechrono | 1.31 | 4.85 | 2.29 | 8.38 |
-| ten years | `java.time` | 48.9 | 49.2 | 63.0 | 63.1 |
-| ten years | plain loop | 23.0 | 22.5 | 42.1 | 42.1 |
-| ten years | vechrono | 27.0 | 24.7 | 49.2 | 41.3 |
-| two centuries | `java.time` | 38.6 | 42.6 | 64.2 | 73.8 |
-| two centuries | plain loop | 21.9 | 23.0 | 48.2 | 47.5 |
-| two centuries | vechrono | 24.8 | 25.0 | 52.7 | 51.5 |
+| a year | `java.time` | 48.5 | 48.6 | 61.5 | 65.8 |
+| a year | plain loop | 22.5 | 22.4 | 29.6 | 29.6 |
+| a year | vechrono | 0.90 | 1.40 | 1.54 | 2.95 |
+| four years | `java.time` | 46.4 | 49.2 | 60.3 | 60.6 |
+| four years | plain loop | 23.2 | 23.2 | 40.3 | 37.5 |
+| four years | vechrono | 1.31 | 4.12 | 2.29 | 8.36 |
+| ten years | `java.time` | 48.9 | 48.6 | 63.0 | 63.1 |
+| ten years | plain loop | 23.0 | 23.0 | 42.1 | 42.3 |
+| ten years | vechrono | 27.0 | 24.8 | 49.2 | 46.0 |
+| two centuries | `java.time` | 38.6 | 40.2 | 64.2 | 67.9 |
+| two centuries | plain loop | 21.9 | 22.9 | 48.2 | 48.1 |
+| two centuries | vechrono | 24.8 | 22.5 | 52.7 | 46.6 |
 
 A range with more than 8 changes of the offset is done a value at a time by
 `LocalDateTimeVector.atZone`, and there a plain loop is about as fast or faster. The same holds for
@@ -140,8 +140,8 @@ centuries do.
 
 | the values span | form | EPYC 9V74, 512 bits | EPYC 9V74, 128 bits | EPYC 7763, 256 bits | EPYC 7763, 128 bits |
 | :--- | :--- | ---: | ---: | ---: | ---: |
-| any | `java.time` | 5.00 | 4.84 | 6.11 | 6.07 |
-| any | plain loop | 2.31 | 2.37 | 2.59 | 2.59 |
-| any | vechrono | 0.74 | 2.30 | 2.57 | 5.38 |
+| any | `java.time` | 5.00 | 4.83 | 6.11 | 6.01 |
+| any | plain loop | 2.31 | 2.39 | 2.59 | 2.81 |
+| any | vechrono | 0.74 | 1.94 | 2.57 | 4.97 |
 
-At 128 bits on the EPYC 7763 the plain loop is twice as fast as the library.
+At 128 bits on the EPYC 7763 the plain loop is 1.8 times as fast as the library.
