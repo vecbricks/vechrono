@@ -80,8 +80,9 @@ import jdk.incubator.vector.VectorOperators;
  * week</b> is that of the Thursday of the day's week, which is always in the week-based year: with
  * {@code t} that Thursday, the year of {@code t} is the week-based year and
  * {@code (dayOfYear(t) - 1) * 293 >>> 11}, plus 1, is the week, the multiply being exact to 684.
- * Both are {@code VarkaChrono}'s. The Thursday of a day of {@code LocalDateTime} is one too:
- * {@code LocalDateTime.MIN} is a Monday and {@code MAX} a Friday.
+ * Both are {@code VarkaChrono}'s. The Thursday's day of the era is the day's plus 3 less its
+ * weekday, so the era is found once: it is from 1 to 146,098, since day 0 is a Wednesday. Past
+ * 146,096 it is the next era's, 146,097 days back.
  *
  * <p>Neither a mask nor a branch is made, since C2 puts a mask of two long lanes on the heap on
  * x86.
@@ -130,7 +131,7 @@ final class CalendarFields {
   private static final int WEEK_M = 293;
   private static final int WEEK_K = 11;
   /** The days from Monday to Thursday. */
-  private static final long THURSDAY = THURSDAY_LATE ? 4 : 3;
+  private static final int THURSDAY = THURSDAY_LATE ? 4 : 3;
 
   private CalendarFields() {}
 
@@ -179,7 +180,8 @@ final class CalendarFields {
 
   /** The day of the week, 1 for Monday to 7 for Sunday, of each day since the epoch. */
   static LongVector dayOfWeek(LongVector epochDay) {
-    return unsigned(weekday(epochDay).add(1));
+    LongVector march = epochDay.add(MARCH_EPOCH_SHIFT);
+    return unsigned(weekday(dayOfEra(march, era(march))).add(1));
   }
 
   /** The quarter of the year, 1 to 4, of each day since the epoch. */
@@ -190,26 +192,46 @@ final class CalendarFields {
 
   /** The week of the ISO week-based year, 1 to 53, of each day since the epoch. */
   static LongVector weekOfWeekBasedYear(LongVector epochDay) {
-    IntVector dayOfYear = dayOfYear(thursday(epochDay)).reinterpretAsInts();
+    LongVector march = epochDay.add(MARCH_EPOCH_SHIFT);
+    IntVector thursday = thursdayOfEra(dayOfEra(march, era(march)));
+    // A year's day does not depend on the era, so a Thursday past the last day starts again.
+    IntVector julian = julian(thursday.sub(pastEra(thursday).and(ERA_DAYS)));
+    IntVector yearOfEra = yearOfEra(julian);
+    IntVector dayOfYear = dayOfYear(yearOfEra, dayOfMarchYear(julian, yearOfEra));
     return unsigned(dayOfYear.sub(1).mul(WEEK_M).lanewise(VectorOperators.LSHR, WEEK_K).add(1));
   }
 
   /** The ISO week-based year of each day since the epoch. */
   static LongVector weekBasedYear(LongVector epochDay) {
-    return year(thursday(epochDay));
+    LongVector march = epochDay.add(MARCH_EPOCH_SHIFT);
+    LongVector era = era(march);
+    IntVector thursday = thursdayOfEra(dayOfEra(march, era));
+    IntVector past = pastEra(thursday);
+    IntVector julian = julian(thursday.sub(past.and(ERA_DAYS)));
+    IntVector yearOfEra = yearOfEra(julian);
+    // past is -1 where the Thursday is in the next era.
+    return signed(year(era.reinterpretAsInts().sub(past), yearOfEra,
+        dayOfMarchYear(julian, yearOfEra)));
   }
 
-  /** The day of the week of each day since the epoch, Monday being 0. */
-  private static IntVector weekday(LongVector epochDay) {
-    LongVector march = epochDay.add(MARCH_EPOCH_SHIFT);
-    IntVector value = dayOfEra(march, era(march)).add(ERA_WEEKDAY);
+  /** The day of the week of each day of an era, Monday being 0. */
+  private static IntVector weekday(IntVector dayOfEra) {
+    IntVector value = dayOfEra.add(ERA_WEEKDAY);
     IntVector folded = value.and(0x7FFF).add(value.lanewise(VectorOperators.LSHR, 15));
     return folded.sub(folded.mul(MOD7_M).lanewise(VectorOperators.LSHR, MOD7_K).mul(7));
   }
 
-  /** The Thursday of the week of each day since the epoch. */
-  private static LongVector thursday(LongVector epochDay) {
-    return epochDay.add(THURSDAY).sub(unsigned(weekday(epochDay)));
+  /**
+   * The Thursday of the week of each day of an era, counted from the same era's start: 1 to
+   * 146,098, so it is never in the era before and is in the next for the last two days.
+   */
+  private static IntVector thursdayOfEra(IntVector dayOfEra) {
+    return dayOfEra.add(THURSDAY).sub(weekday(dayOfEra));
+  }
+
+  /** All ones where a day counted from an era's start is past its last day, else 0. */
+  private static IntVector pastEra(IntVector day) {
+    return day.neg().add(ERA_DAYS - 1).lanewise(VectorOperators.ASHR, 31);
   }
 
   /** The era of each count of days since 0000-03-01. */
