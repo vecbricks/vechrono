@@ -331,52 +331,41 @@ class CalendarFieldsTest {
       var clock = new JavaTimeBenchmark.Clock();
       clock.size = size;
       clock.setUp();
-      same(benchmark.javaTimeGetYear(clock), benchmark.vechronoGetYear(clock));
-      assertArrayEquals(benchmark.javaTimeGetYear(clock).clone(),
-          benchmark.javaTimeGetYearOfSeconds(clock));
-      assertArrayEquals(benchmark.javaTimeGetYear(clock).clone(),
-          benchmark.scalarLongsGetYear(clock));
-      same(benchmark.javaTimeGetMonthValue(clock), benchmark.vechronoGetMonthValue(clock));
-      assertArrayEquals(benchmark.javaTimeGetMonthValue(clock).clone(),
-          benchmark.javaTimeGetMonthValueOfSeconds(clock));
-      assertArrayEquals(benchmark.javaTimeGetMonthValue(clock).clone(),
+      same(benchmark.vechronoGetYear(clock), benchmark.javaTimeGetYear(clock).clone(),
+          benchmark.javaTimeGetYearOfSeconds(clock).clone(), benchmark.scalarLongsGetYear(clock));
+      same(benchmark.vechronoGetMonthValue(clock), benchmark.javaTimeGetMonthValue(clock).clone(),
+          benchmark.javaTimeGetMonthValueOfSeconds(clock).clone(),
           benchmark.scalarLongsGetMonthValue(clock));
-      same(benchmark.javaTimeGetDayOfMonth(clock), benchmark.vechronoGetDayOfMonth(clock));
-      assertArrayEquals(benchmark.javaTimeGetDayOfMonth(clock).clone(),
-          benchmark.javaTimeGetDayOfMonthOfSeconds(clock));
-      assertArrayEquals(benchmark.javaTimeGetDayOfMonth(clock).clone(),
+      same(benchmark.vechronoGetDayOfMonth(clock), benchmark.javaTimeGetDayOfMonth(clock).clone(),
+          benchmark.javaTimeGetDayOfMonthOfSeconds(clock).clone(),
           benchmark.scalarLongsGetDayOfMonth(clock));
-      same(benchmark.javaTimeGetDayOfYear(clock), benchmark.vechronoGetDayOfYear(clock));
-      same(benchmark.javaTimeGetDayOfWeek(clock), benchmark.vechronoGetDayOfWeek(clock));
-      assertArrayEquals(benchmark.javaTimeGetDayOfWeek(clock).clone(),
-          benchmark.javaTimeGetDayOfWeekOfSeconds(clock));
-      assertArrayEquals(benchmark.javaTimeGetDayOfWeek(clock).clone(),
-          benchmark.scalarLongsGetDayOfWeek(clock));
-      same(benchmark.javaTimeGetQuarterOfYear(clock), benchmark.vechronoGetQuarterOfYear(clock));
-      assertArrayEquals(benchmark.javaTimeGetQuarterOfYear(clock).clone(),
-          benchmark.javaTimeGetQuarterOfYearOfSeconds(clock));
-      assertArrayEquals(benchmark.javaTimeGetQuarterOfYear(clock).clone(),
-          benchmark.scalarLongsGetQuarterOfYear(clock));
-      same(benchmark.javaTimeGetWeekOfWeekBasedYear(clock),
-          benchmark.vechronoGetWeekOfWeekBasedYear(clock));
-      assertArrayEquals(benchmark.javaTimeGetWeekOfWeekBasedYear(clock).clone(),
-          benchmark.javaTimeGetWeekOfWeekBasedYearOfSeconds(clock));
-      assertArrayEquals(benchmark.javaTimeGetWeekOfWeekBasedYear(clock).clone(),
-          benchmark.scalarLongsGetWeekOfWeekBasedYear(clock));
-      same(benchmark.javaTimeGetWeekBasedYear(clock), benchmark.vechronoGetWeekBasedYear(clock));
-      assertArrayEquals(benchmark.javaTimeGetWeekBasedYear(clock).clone(),
-          benchmark.javaTimeGetWeekBasedYearOfSeconds(clock));
-      assertArrayEquals(benchmark.javaTimeGetWeekBasedYear(clock).clone(),
-          benchmark.scalarLongsGetWeekBasedYear(clock));
-      assertArrayEquals(benchmark.javaTimeGetDayOfYear(clock).clone(),
-          benchmark.javaTimeGetDayOfYearOfSeconds(clock));
-      assertArrayEquals(benchmark.javaTimeGetDayOfYear(clock).clone(),
+      same(benchmark.vechronoGetDayOfYear(clock), benchmark.javaTimeGetDayOfYear(clock).clone(),
+          benchmark.javaTimeGetDayOfYearOfSeconds(clock).clone(),
           benchmark.scalarLongsGetDayOfYear(clock));
+      same(benchmark.vechronoGetDayOfWeek(clock), benchmark.javaTimeGetDayOfWeek(clock).clone(),
+          benchmark.javaTimeGetDayOfWeekOfSeconds(clock).clone(),
+          benchmark.scalarLongsGetDayOfWeek(clock));
+      same(benchmark.vechronoGetQuarterOfYear(clock),
+          benchmark.javaTimeGetQuarterOfYear(clock).clone(),
+          benchmark.javaTimeGetQuarterOfYearOfSeconds(clock).clone(),
+          benchmark.scalarLongsGetQuarterOfYear(clock));
+      same(benchmark.vechronoGetWeekOfWeekBasedYear(clock),
+          benchmark.javaTimeGetWeekOfWeekBasedYear(clock).clone(),
+          benchmark.javaTimeGetWeekOfWeekBasedYearOfSeconds(clock).clone(),
+          benchmark.scalarLongsGetWeekOfWeekBasedYear(clock));
+      same(benchmark.vechronoGetWeekBasedYear(clock),
+          benchmark.javaTimeGetWeekBasedYear(clock).clone(),
+          benchmark.javaTimeGetWeekBasedYearOfSeconds(clock).clone(),
+          benchmark.scalarLongsGetWeekBasedYear(clock));
     }
   }
 
-  private static void same(long[] javaTime, long[][] vechrono) {
-    assertArrayEquals(javaTime, Arrays.stream(vechrono).flatMapToLong(Arrays::stream).toArray());
+  /** The scalar rows write into one array, so the caller copies all but the last. */
+  private static void same(long[][] vechrono, long[]... scalar) {
+    long[] values = Arrays.stream(vechrono).flatMapToLong(Arrays::stream).toArray();
+    for (long[] row : scalar) {
+      assertArrayEquals(row, values);
+    }
   }
 
   private static void isNull(String name, Executable call) {
