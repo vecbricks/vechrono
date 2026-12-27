@@ -5,10 +5,11 @@
  * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
  * express or implied. See the License for the specific language governing permissions and
  * limitations under the License.
+ */
 package io.github.vecbricks.vechrono;
 
 import static jdk.incubator.vector.VectorOperators.LSHR;
-import static jdk.incubator.vector.VectorOperators.UNSIGNED_GT;
+import static jdk.incubator.vector.VectorOperators.UGT;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -127,7 +128,7 @@ public class CalendarRangeBenchmark {
     for (int i = 0; i < SIZE; i += SPECIES.length()) {
       var day = ClockFields.day(LongVector.fromArray(SPECIES, in, i));
       // Unsigned, so that a day before the range is past its last too.
-      if (day.add(NARROW_BIAS).compare(UNSIGNED_GT, NARROW_LAST).anyTrue()) {
+      if (day.add(NARROW_BIAS).compare(UGT, NARROW_LAST).anyTrue()) {
         CalendarFields.year(day).intoArray(out, i);
       } else {
         narrowYear(day).intoArray(out, i);
