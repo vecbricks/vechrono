@@ -180,33 +180,29 @@ class CalendarFieldsTest {
   }
 
   /**
-   * The two steps between the day of an era and its fields, held alone: the year does not show a
-   * wrong carry of the century, since the day of the March year then makes up for it.
+   * The step between the day of an era and its fields, held alone: the year does not show a wrong
+   * carry of the century, since the day of the March year then makes up for it.
    */
   @ParameterizedTest
-  @DisplayName("julian has java.time's March year and its day for every day of an era")
+  @DisplayName("marchDate has java.time's March year and its day for every day of an era")
   @EnumSource(VectorWidth.class)
-  void julianMap(VectorWidth width) {
+  void marchDates(VectorWidth width) {
     VectorSpecies<Integer> species =
         VectorSpecies.of(int.class, width.species().vectorShape());
     LocalDate start = LocalDate.of(0, 3, 1);
     int[] dayOfEra = new int[Math.ceilDiv(ERA, species.length()) * species.length()];
     Arrays.setAll(dayOfEra, i -> i % ERA);
-    int[] years = new int[dayOfEra.length];
-    int[] days = new int[dayOfEra.length];
+    int[] dates = new int[dayOfEra.length];
     for (int i = 0; i < dayOfEra.length; i += species.length()) {
-      IntVector julian = CalendarFields.julian(IntVector.fromArray(species, dayOfEra, i));
-      IntVector year = CalendarFields.yearOfEra(julian);
-      year.intoArray(years, i);
-      CalendarFields.dayOfMarchYear(julian, year).intoArray(days, i);
+      CalendarFields.marchDate(IntVector.fromArray(species, dayOfEra, i)).intoArray(dates, i);
     }
     for (int i = 0; i < dayOfEra.length; i++) {
       LocalDate date = start.plusDays(dayOfEra[i]);
       // Two months back, January and February are in the year before.
       int year = date.minusMonths(2).getYear();
-      assertEquals(year, years[i], date.toString());
-      assertEquals(date.toEpochDay() - LocalDate.of(year, 3, 1).toEpochDay(), days[i],
-          date.toString());
+      long day = date.toEpochDay() - LocalDate.of(year, 3, 1).toEpochDay();
+      assertEquals(year, dates[i] >>> 9, date.toString());
+      assertEquals(day, dates[i] & 511, date.toString());
     }
   }
 

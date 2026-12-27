@@ -103,14 +103,16 @@ public class CalendarRangeBenchmark {
   private static LongVector narrowYear(LongVector epochDay) {
     IntVector biased = epochDay.add(NARROW_BIAS).reinterpretAsInts();
     IntVector era = biased.mul(NARROW_ERA_M).lanewise(LSHR, NARROW_ERA_K);
-    // One carry where the quotient is one short, as CalendarFields.julian has it.
+    // One carry where the quotient is one short, as CalendarFields.marchDate has it.
     era = era.add(biased.sub(era.mul(CalendarFields.ERA_DAYS)).neg()
         .add(CalendarFields.ERA_DAYS - 1).lanewise(LSHR, 31));
-    IntVector julian =
-        CalendarFields.julian(biased.sub(era.mul(CalendarFields.ERA_DAYS)));
-    IntVector yearOfEra = CalendarFields.yearOfEra(julian);
-    return CalendarFields.signed(CalendarFields.year(
-        era.sub(32), yearOfEra, CalendarFields.dayOfMarchYear(julian, yearOfEra)));
+    IntVector date =
+        CalendarFields.marchDate(biased.sub(era.mul(CalendarFields.ERA_DAYS)));
+    // Written out as CalendarFields.year writes it: see "What C2 inlines" there.
+    IntVector january = date.and(CalendarFields.DAY_MASK).neg().add(CalendarFields.JANUARY - 1)
+        .lanewise(LSHR, 31);
+    return era.sub(32).mul(400).add(date.lanewise(LSHR, CalendarFields.DAY_BITS)).add(january)
+        .reinterpretAsLongs().lanewise(LSHL, 32).lanewise(ASHR, 32);
   }
 
   @Benchmark
