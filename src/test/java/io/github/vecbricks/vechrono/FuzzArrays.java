@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntFunction;
+import java.util.function.ToIntFunction;
 import java.util.function.LongSupplier;
 import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
@@ -355,6 +356,12 @@ final class FuzzArrays {
         i -> words(LocalDateTime.ofEpochSecond(l[i], nanoOfSecond(n[i]), ZoneOffset.UTC)), l, n);
     if (locals != null) {
       getter("LocalDateTimeVector.getNano", n, locals.getNano(), locals.getNano(new long[length]));
+      field("getHour", l, locals.getHour(), locals.getHour(new long[length]),
+          LocalDateTime::getHour);
+      field("getMinute", l, locals.getMinute(), locals.getMinute(new long[length]),
+          LocalDateTime::getMinute);
+      field("getSecond", l, locals.getSecond(), locals.getSecond(new long[length]),
+          LocalDateTime::getSecond);
     }
   }
 
@@ -724,6 +731,21 @@ final class FuzzArrays {
 
   private static long[][] copies(long[]... arrays) {
     return Arrays.stream(arrays).map(a -> a == null ? null : a.clone()).toArray(long[][]::new);
+  }
+
+  /** A field of each valid row, by both forms; a row that is not valid may hold anything. */
+  private void field(String name, long[] second, long[] made, long[] given,
+      ToIntFunction<LocalDateTime> definition) {
+    for (int i = 0; i < second.length; i++) {
+      if (Rows.isValid(valid, i)) {
+        long want = definition.applyAsInt(
+            LocalDateTime.ofEpochSecond(second[i], 0, ZoneOffset.UTC));
+        if (made[i] != want || given[i] != want) {
+          throw new Fuzz.Mismatch("LocalDateTimeVector." + name + ", row " + i + ": " + second[i]
+              + " s expected " + want + " got " + made[i] + " and " + given[i], 0);
+        }
+      }
+    }
   }
 
   private static void getter(String form, long[] word, long[] made, long[] given) {

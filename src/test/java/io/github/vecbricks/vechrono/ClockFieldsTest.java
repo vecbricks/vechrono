@@ -208,6 +208,31 @@ class ClockFieldsTest {
     isNull("live", () -> VChrono.getHour(x, null));
   }
 
+  @Test
+  @DisplayName("the benchmark's rows of each field give the same values")
+  void theBenchmarksRowsGiveTheSameValues() {
+    var benchmark = new JavaTimeBenchmark();
+    for (int size : new int[] {64, 1024, 4096}) {
+      var clock = new JavaTimeBenchmark.Clock();
+      clock.size = size;
+      clock.setUp();
+      same(benchmark.vechronoGetHour(clock), benchmark.javaTimeGetHour(clock).clone(),
+          benchmark.javaTimeGetHourOfSeconds(clock).clone(), benchmark.scalarLongsGetHour(clock));
+      same(benchmark.vechronoGetMinute(clock), benchmark.javaTimeGetMinute(clock).clone(),
+          benchmark.javaTimeGetMinuteOfSeconds(clock).clone(), benchmark.scalarLongsGetMinute(clock));
+      same(benchmark.vechronoGetSecond(clock), benchmark.javaTimeGetSecond(clock).clone(),
+          benchmark.javaTimeGetSecondOfSeconds(clock).clone(), benchmark.scalarLongsGetSecond(clock));
+    }
+  }
+
+  /** The scalar rows write into one array, so the caller copies all but the last. */
+  private static void same(long[][] vechrono, long[]... scalar) {
+    long[] values = Arrays.stream(vechrono).flatMapToLong(Arrays::stream).toArray();
+    for (long[] row : scalar) {
+      assertArrayEquals(row, values);
+    }
+  }
+
   private static void isNull(String name, Executable call) {
     assertEquals(name, assertThrows(NullPointerException.class, call).getMessage());
   }
