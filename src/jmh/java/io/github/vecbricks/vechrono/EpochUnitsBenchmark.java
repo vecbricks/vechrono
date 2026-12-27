@@ -1,0 +1,134 @@
+/*
+ * Licensed to the vecbricks contributors under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy of the
+ * License at http://www.apache.org/licenses/LICENSE-2.0. Software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.vecbricks.vechrono;
+
+import java.util.SplittableRandom;
+import java.util.concurrent.TimeUnit;
+import org.openjdk.jmh.annotations.Benchmark;
+import org.openjdk.jmh.annotations.BenchmarkMode;
+import org.openjdk.jmh.annotations.CompilerControl;
+import org.openjdk.jmh.annotations.Mode;
+import org.openjdk.jmh.annotations.OperationsPerInvocation;
+import org.openjdk.jmh.annotations.OutputTimeUnit;
+import org.openjdk.jmh.annotations.Scope;
+import org.openjdk.jmh.annotations.Setup;
+import org.openjdk.jmh.annotations.State;
+
+/**
+ * The cost of a row of the methods of epoch milliseconds and microseconds, against the loop that a
+ * caller of {@link InstantVector} writes without them: a row ending in {@code ByHand} splits the
+ * longs itself and calls {@code ofEpochSecond}, or joins the two words with exact arithmetic. A
+ * row ending in {@code Preferred} is the method, into a result that is there.
+ */
+@State(Scope.Thread)
+@BenchmarkMode(Mode.AverageTime)
+@OutputTimeUnit(TimeUnit.NANOSECONDS)
+public class EpochUnitsBenchmark {
+
+  /** Three rows past a whole vector, so that the last ones go through the buffers. */
+  static final int SIZE = 1027;
+
+  long[] millis;
+  long[] micros;
+  long[] second;
+  long[] nano;
+  InstantVector in;
+  InstantVector out;
+  long[] counts;
+
+  @Setup
+  public void setUp() {
+    var random = new SplittableRandom(679);
+    // From 1970 to 2038.
+    micros = random.longs(SIZE, 0, (1L << 31) * 1_000_000).toArray();
+    millis = new long[SIZE];
+    for (int i = 0; i < SIZE; i++) {
+      millis[i] = Math.floorDiv(micros[i], 1000);
+    }
+    second = new long[SIZE];
+    nano = new long[SIZE];
+    in = InstantVector.ofEpochMicros(micros);
+    out = InstantVector.wrap(new long[SIZE], new long[SIZE]);
+    counts = new long[SIZE];
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public InstantVector ofEpochMilliByHand() {
+    for (int i = 0; i < SIZE; i++) {
+      second[i] = Math.floorDiv(millis[i], 1000L);
+      nano[i] = Math.floorMod(millis[i], 1000L) * 1_000_000L;
+    }
+    return InstantVector.ofEpochSecond(second, nano, out);
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public InstantVector ofEpochMilliPreferred() {
+    return InstantVector.ofEpochMilli(millis, out);
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public InstantVector ofEpochMicrosByHand() {
+    for (int i = 0; i < SIZE; i++) {
+      second[i] = Math.floorDiv(micros[i], 1_000_000L);
+      nano[i] = Math.floorMod(micros[i], 1_000_000L) * 1_000L;
+    }
+    return InstantVector.ofEpochSecond(second, nano, out);
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public InstantVector ofEpochMicrosPreferred() {
+    return InstantVector.ofEpochMicros(micros, out);
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long[] toEpochMilliByHand() {
+    long[] s = in.secondArray();
+    long[] n = in.nanoArray();
+    for (int i = 0; i < SIZE; i++) {
+      counts[i] = Math.addExact(Math.multiplyExact(s[i], 1000L), n[i] / 1_000_000);
+    }
+    return counts;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long[] toEpochMilliPreferred() {
+    return in.toEpochMilli(counts);
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long[] toEpochMicrosByHand() {
+    long[] s = in.secondArray();
+    long[] n = in.nanoArray();
+    for (int i = 0; i < SIZE; i++) {
+      counts[i] = Math.addExact(Math.multiplyExact(s[i], 1_000_000L), n[i] / 1000);
+    }
+    return counts;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long[] toEpochMicrosPreferred() {
+    return in.toEpochMicros(counts);
+  }
+}

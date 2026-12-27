@@ -8,6 +8,7 @@
  */
 package io.github.vecbricks.vechrono;
 
+import java.math.BigInteger;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -15,6 +16,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoField;
+import java.time.temporal.ChronoUnit;
 import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneRules;
 import java.util.Arrays;
@@ -89,7 +91,7 @@ final class FuzzArrays {
   }
 
   /** The number of values that {@link #run} takes. */
-  static final int METHODS = 9;
+  static final int METHODS = 10;
 
   void run(int method) {
     // The thread keeps its last zone. Another one first, so that what it leaves behind is a part of
@@ -117,6 +119,7 @@ final class FuzzArrays {
       case 5 -> atZone(false);
       case 6 -> atZone(true);
       case 7 -> toEpochSecond();
+      case 9 -> epochCounts();
       default -> ofLocal();
     }
   }
@@ -331,6 +334,44 @@ final class FuzzArrays {
             : to == null ? InstantVector.ofEpochSecond(s, n, valid)
                 : InstantVector.ofEpochSecond(s, n, valid, to),
         i -> words(Instant.ofEpochSecond(s[i], n[i])), s, n);
+  }
+
+  /** A count of milliseconds or microseconds to instants, and instants at the ends back. */
+  private void epochCounts() {
+    boolean micros = random.nextBoolean();
+    long[] counts = longs(valid, this::anyNanos, this::junk);
+    String of = micros ? "InstantVector.ofEpochMicros" : "InstantVector.ofEpochMilli";
+    // A count is another word than a second, so the result shares no array with it.
+    hold(of, valid, null, instantResult(null, counts.clone(), counts.clone()),
+        to -> {
+          if (micros) {
+            return valid == null
+                ? to == null ? InstantVector.ofEpochMicros(counts)
+                    : InstantVector.ofEpochMicros(counts, to)
+                : to == null ? InstantVector.ofEpochMicros(counts, valid)
+                    : InstantVector.ofEpochMicros(counts, valid, to);
+          }
+          return valid == null
+              ? to == null ? InstantVector.ofEpochMilli(counts)
+                  : InstantVector.ofEpochMilli(counts, to)
+              : to == null ? InstantVector.ofEpochMilli(counts, valid)
+                  : InstantVector.ofEpochMilli(counts, valid, to);
+        },
+        i -> words(micros ? Instant.EPOCH.plus(counts[i], ChronoUnit.MICROS)
+            : Instant.ofEpochMilli(counts[i])), counts);
+    long perSecond = micros ? 1_000_000 : 1000;
+    long[] ends = {Math.floorDiv(Long.MIN_VALUE, perSecond),
+        Math.floorDiv(Long.MAX_VALUE, perSecond)};
+    long[] s = longs(valid, () -> signed(ends[1]),
+        () -> ends[random.nextInt(2)] + random.nextInt(-2, 3));
+    long[] n = longs(valid, this::nano, this::nano);
+    var in = InstantVector.wrap(s, n, valid);
+    hold(micros ? "InstantVector.toEpochMicros" : "InstantVector.toEpochMilli", valid, null,
+        random.nextBoolean() ? null : filled(new long[length]),
+        to -> micros ? to == null ? in.toEpochMicros() : in.toEpochMicros(to)
+            : to == null ? in.toEpochMilli() : in.toEpochMilli(to),
+        i -> new long[] {BigInteger.valueOf(s[i]).multiply(BigInteger.valueOf(perSecond))
+            .add(BigInteger.valueOf(n[i] / (SECOND / perSecond))).longValueExact()}, s, n);
   }
 
   private void wraps() {

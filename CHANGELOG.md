@@ -15,6 +15,7 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 ### Added
 
+- `InstantVector.ofEpochMilli`, `ofEpochMicros`, `toEpochMilli` and `toEpochMicros`.
 - `VChrono.splitMillis`, `splitMicros` and their `Nano` forms: a count of milliseconds or
   microseconds since the epoch as seconds and a nanosecond; `joinMillis` and `joinMicros`, the
   way back.
