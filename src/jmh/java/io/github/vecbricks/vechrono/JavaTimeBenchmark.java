@@ -35,6 +35,11 @@ import org.openjdk.jmh.annotations.State;
  * by this library's scalar code; and {@code vechrono*}, the array type, into a result that is
  * there.
  *
+ * <p>The clock fields have no zone, so their {@code scalarLongs*} row takes the second of the day
+ * with {@code Math.floorMod}. They have two rows of {@code java.time}: {@code javaTimeGetHour}
+ * reads the field of objects that are there, and {@code javaTimeGetHourOfSeconds} starts from the
+ * longs that the other rows take, so it makes each object first.
+ *
  * <p>These rows are for a program's own loop, so run them with C2's own choice of what to inline
  * ({@code -f inline=false} of {@code benchmark.yml}).
  *
@@ -156,6 +161,33 @@ public class JavaTimeBenchmark {
       Arrays.setAll(deltas, c -> part(delta, c, size));
       out = new InstantVector[calls];
       Arrays.setAll(out, c -> InstantVector.wrap(new long[size], new long[size]));
+    }
+  }
+
+  /** Local times of 1970 to 2038, for the clock fields. */
+  @State(Scope.Thread)
+  public static class Clock {
+
+    @Param({"64", "1024", "4096"})
+    public int size;
+
+    long[] local;
+    long[] to;
+    LocalDateTime[] locals;
+    LocalDateTimeVector[] in;
+    long[][] out;
+
+    @Setup
+    public void setUp() {
+      local = new SplittableRandom(679).longs(VALUES, 0, 1L << 31).toArray();
+      to = new long[VALUES];
+      locals = new LocalDateTime[VALUES];
+      Arrays.setAll(locals, i -> LocalDateTime.ofEpochSecond(local[i], 0, ZoneOffset.UTC));
+      int calls = VALUES / size;
+      in = new LocalDateTimeVector[calls];
+      Arrays.setAll(in,
+          c -> LocalDateTimeVector.wrap(part(local, c, size), new long[size]));
+      out = new long[calls][size];
     }
   }
 
@@ -288,6 +320,129 @@ public class JavaTimeBenchmark {
   public InstantVector[] vechronoPlusNanos(Sums s) {
     for (int c = 0; c < s.in.length; c++) {
       s.in[c].plusNanos(s.deltas[c], s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetHour(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].getHour();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetHourOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC).getHour();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetHour(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      long second = Math.floorMod(s.local[i], 86_400L);
+      s.to[i] = second / 3600;
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetHour(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].getHour(s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetMinute(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].getMinute();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetMinuteOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC).getMinute();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetMinute(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      long second = Math.floorMod(s.local[i], 86_400L);
+      s.to[i] = second / 60 % 60;
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetMinute(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].getMinute(s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetSecond(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].getSecond();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetSecondOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC).getSecond();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetSecond(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      long second = Math.floorMod(s.local[i], 86_400L);
+      s.to[i] = second % 60;
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetSecond(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].getSecond(s.out[c]);
     }
     return s.out;
   }
