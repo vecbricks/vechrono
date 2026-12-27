@@ -33,9 +33,9 @@ themselves, so the cases of `factory_seconds_*`, of the two sums, of `factory_mi
 
 - `ofInstant` and `ofEpochSecond` become `toLocal`; `atZone`, `toInstant` and `toEpochSecond`
   become `toInstant`.
-- `LocalDateTimeVector` has `ofInstant`, `ofEpochSecond`, `toEpochSecond`, `atZone` and `getNano`
-  themselves, so their cases, with the ones that expect an exception, run through it too, in
-  `PortedLocalDateTimeVectorTest`.
+- `LocalDateTimeVector` has `ofInstant`, `ofEpochSecond`, `toEpochSecond`, `atZone`, `getHour`,
+  `getMinute`, `getSecond` and `getNano` themselves, so their cases, with the ones
+  that expect an exception, run through it too, in `PortedLocalDateTimeVectorTest`.
 - `ZonedDateTime.ofInstant` is `InstantVector.atZone`, and `ZonedDateTime.of` is
   `LocalDateTimeVector.atZone`. Both make a `ZonedDateTimeVector`, which has `getNano`,
   `toEpochSecond`, `toInstant` and `toLocalDateTime` themselves. Their cases, with the ones that
@@ -108,7 +108,8 @@ From `TestLocalDateTime`:
 - They expect an exception, and the forms have a domain instead: `test_plus_adjuster_null`;
   `factory_ofInstant_instantToo*`, `factory_ofInstant_null*` and `test_atZone_nullTimeZone` are
   ported for `LocalDateTimeVector` alone.
-- Of `test_get_times`, only `getNano` is ported, for `LocalDateTimeVector` alone.
+- `test_get_times` is ported for `LocalDateTimeVector`, whose `getHour`, `getMinute`, `getSecond` and
+  `getNano` it checks.
 - The library has no such method: the fields and factories (`factory_of_*`, the other `test_get*`,
   `test_with*`, `test_from_*`, `test_query*`), a period or a larger unit (`test_plus_Period_*`,
   `test_plus_longPeriodUnit_*`, `test_plusYears_*`, `test_plusMonths_*`, `test_plusWeeks_*`,

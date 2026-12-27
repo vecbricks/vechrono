@@ -269,6 +269,7 @@
                 <exclude>**/OfLocalTest.java</exclude>
                 <exclude>**/SumsCallerTest.java</exclude>
                 <exclude>**/EpochCallerTest.java</exclude>
+                <exclude>**/ClockCallerTest.java</exclude>
                 <exclude>**/ZonedCallsTest.java</exclude>
               </excludes>
             </configuration>
@@ -345,6 +346,18 @@
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/EpochCallerTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-clockCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/ClockCallerTest.java</include>
               </includes>
             </configuration>
           </execution>
@@ -755,6 +768,36 @@
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=epochUnits.endUnchecked</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-clock.dayBiasShort</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=clock.dayBiasShort</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-clock.hourMagicShort</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=clock.hourMagicShort</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-clock.maskedLaneTouched</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=clock.maskedLaneTouched</argLine>
             </configuration>
           </execution>
           <execution>
