@@ -239,6 +239,17 @@ class LocalDateTimeVectorTest {
   }
 
   @Test
+  @DisplayName("getHour, getMinute and getSecond fill and return the caller's array")
+  void clockGettersReturnTheCallersArray() {
+    for (int length : new int[] {0, 1, 65}) {
+      long[] result = new long[length];
+      assertSame(result, made(length).getHour(result));
+      assertSame(result, made(length).getMinute(result));
+      assertSame(result, made(length).getSecond(result));
+    }
+  }
+
+  @Test
   @DisplayName("arrays, results and bitmaps of another length are refused")
   void lengthsMustAgree() {
     Class<IllegalArgumentException> e = IllegalArgumentException.class;
@@ -255,6 +266,12 @@ class LocalDateTimeVectorTest {
     refused("result has 1", e, () -> made(2).toEpochSecond(utc, one));
     refused("result has 1", e, () -> made(2).toEpochSecond(two, null, one));
     refused("result has 1", e, () -> made(2).getNano(one));
+    refused("result has 1", e, () -> made(2).getHour(one));
+    refused("result has 1", e, () -> made(2).getMinute(one));
+    refused("result has 1", e, () -> made(2).getSecond(one));
+    refused("result has 65", e, () -> made(64).getHour(many));
+    refused("result has 65", e, () -> made(64).getMinute(many));
+    refused("result has 65", e, () -> made(64).getSecond(many));
     refused("a bitmap of 1", e, () -> LocalDateTimeVector.wrap(many, many, one));
     refused("a bitmap of 1", e, () -> LocalDateTimeVector.ofEpochSecond(many, many, utc, one));
     refused("a bitmap of 1", e, () -> LocalDateTimeVector.ofEpochSecond(many, many, many, one));
