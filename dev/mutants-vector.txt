@@ -70,10 +70,13 @@ ClockFields.second LSHR>ASHR | .lanewise(VectorOperators.LSHR, 19);
 
 # The rest is from 0 to 999,999,999 and its product with M is below 2^54, so neither shift meets a
 # sign bit. A row that is not valid may have any nanosecond, and its result is unspecified.
-EpochUnits.over1000 LSHR>ASHR | return mul32(r.lanewise(VectorOperators.LSHR, 3), BY_125).lanewise(VectorOperators.LSHR, 34);
-EpochUnits.over1000 LSHR>ASHR | return mul32(r.lanewise(VectorOperators.LSHR, 3), BY_125).lanewise(VectorOperators.LSHR, 34);
-EpochUnits.over1000000 LSHR>ASHR | return mul32(r.lanewise(VectorOperators.LSHR, 6), BY_15625).lanewise(VectorOperators.LSHR, 38);
-EpochUnits.over1000000 LSHR>ASHR | return mul32(r.lanewise(VectorOperators.LSHR, 6), BY_15625).lanewise(VectorOperators.LSHR, 38);
+EpochUnits.over1000 LSHR>ASHR | LongVector n = r.lanewise(VectorOperators.LSHR, 3).and(LOW32);
+EpochUnits.over1000 LSHR>ASHR | return mulHalves(n, BY_125).lanewise(VectorOperators.LSHR, 34);
+EpochUnits.over1000000 LSHR>ASHR | LongVector n = r.lanewise(VectorOperators.LSHR, 6).and(LOW32);
+EpochUnits.over1000000 LSHR>ASHR | return mulHalves(n, BY_15625).lanewise(VectorOperators.LSHR, 38);
 
 # v is below 2^61, so its sign bit is clear.
 EpochUnits.floorDivide LSHR>ASHR | LongVector high = v.lanewise(VectorOperators.LSHR, 32);
+
+# The constant is below 2^31, so the shifted number has its sign bit clear.
+EpochUnits.mulHalves LSHR>ASHR | return half.mul(half.broadcast(c << 32).lanewise(VectorOperators.LSHR, 32));
