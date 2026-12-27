@@ -39,6 +39,9 @@ public class EpochUnitsBenchmark {
   long[] millis;
   long[] micros;
   InstantVector in;
+  /** {@code in} with one row of {@code Long.MAX_VALUE} milliseconds, or microseconds. */
+  InstantVector lastMilli;
+  InstantVector lastMicro;
   InstantVector out;
   long[] counts;
 
@@ -54,6 +57,12 @@ public class EpochUnitsBenchmark {
     in = InstantVector.ofEpochMicros(micros);
     out = InstantVector.wrap(new long[SIZE], new long[SIZE]);
     counts = new long[SIZE];
+    long[] one = millis.clone();
+    one[SIZE / 2] = Long.MAX_VALUE;
+    lastMilli = InstantVector.ofEpochMilli(one);
+    one = micros.clone();
+    one[SIZE / 2] = Long.MAX_VALUE;
+    lastMicro = InstantVector.ofEpochMicros(one);
   }
 
   @Benchmark
@@ -115,6 +124,14 @@ public class EpochUnitsBenchmark {
     return in.toEpochMilli(counts);
   }
 
+  /** As the row above, with one value at the end of a long, whose rows are then looked at. */
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long[] toEpochMilliOneLastPreferred() {
+    return lastMilli.toEpochMilli(counts);
+  }
+
   @Benchmark
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(SIZE)
@@ -132,5 +149,13 @@ public class EpochUnitsBenchmark {
   @OperationsPerInvocation(SIZE)
   public long[] toEpochMicrosPreferred() {
     return in.toEpochMicros(counts);
+  }
+
+  /** As the row above, with one value at the end of a long, whose rows are then looked at. */
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long[] toEpochMicrosOneLastPreferred() {
+    return lastMicro.toEpochMicros(counts);
   }
 }

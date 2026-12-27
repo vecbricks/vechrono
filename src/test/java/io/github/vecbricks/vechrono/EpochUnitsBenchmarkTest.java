@@ -28,6 +28,11 @@ class EpochUnitsBenchmarkTest {
     assertArrayEquals(byHand, b.toEpochMilliPreferred());
     byHand = b.toEpochMicrosByHand().clone();
     assertArrayEquals(byHand, b.toEpochMicrosPreferred());
+    byHand[EpochUnitsBenchmark.SIZE / 2] = Long.MAX_VALUE;
+    assertArrayEquals(byHand, b.toEpochMicrosOneLastPreferred());
+    byHand = b.toEpochMilliByHand().clone();
+    byHand[EpochUnitsBenchmark.SIZE / 2] = Long.MAX_VALUE;
+    assertArrayEquals(byHand, b.toEpochMilliOneLastPreferred());
   }
 
   private static void same(InstantVector byHand, EpochUnitsBenchmark b, boolean micros) {

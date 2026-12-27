@@ -233,6 +233,31 @@ class InstantVectorEpochTest {
     }
   }
 
+  /** A batch with many rows at both ends, as one with a value that stands for no end of time. */
+  @Test
+  @DisplayName("rows at both ends of a long are given, and the first one past an end is named")
+  void manyRowsAtTheEnds() {
+    for (Unit unit : Unit.values()) {
+      for (int length : LENGTHS) {
+        long[] counts = new long[length];
+        long[] ends = {Long.MAX_VALUE, Long.MIN_VALUE, 0, Long.MAX_VALUE - 1, Long.MIN_VALUE + 1};
+        Arrays.setAll(counts, i -> ends[i % ends.length]);
+        var in = unit.of(counts, null, null);
+        assertArrayEquals(counts, unit.to(in, null), unit + ", " + length + " rows");
+        // One nanosecond-unit past the greatest count, in the last row that holds it.
+        for (int at = length - 1; at >= 0; at--) {
+          if (counts[at] == Long.MAX_VALUE) {
+            in.nanoArray()[at] += SECOND / unit.perSecond;
+            var thrown = assertThrows(ArithmeticException.class, () -> unit.to(in, null));
+            assertEquals("row " + at + ", " + in.secondArray()[at] + " s and "
+                + in.nanoArray()[at] + " ns: long overflow", thrown.getMessage());
+            break;
+          }
+        }
+      }
+    }
+  }
+
   private static void check(Unit unit, long[] s, long[] n, int at) {
     var in = InstantVector.wrap(s, n);
     String what = unit + ", " + s[at] + " s and " + n[at] + " ns in row " + at;

@@ -8,7 +8,6 @@
  */
 package io.github.vecbricks.vechrono;
 
-import java.math.BigInteger;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.temporal.ChronoField;
@@ -245,9 +244,7 @@ public final class InstantVector {
   /** As {@link #toEpochMilli()}, into {@code result}, which is not written to if it throws. */
   public long[] toEpochMilli(long[] result) {
     Rows.requireLength("result", result.length, length());
-    if (mayLeaveALong(MILLIS_PER_SECOND)) {
-      checkCount(i -> instant(i).toEpochMilli());
-    }
+    requireCounts(MILLIS_PER_SECOND);
     Rows.Workspace w = Rows.workspace();
     w.start(second, nano, null, result, null);
     for (boolean more = true; more; more = w.again()) {
@@ -274,9 +271,7 @@ public final class InstantVector {
   /** As {@link #toEpochMicros()}, into {@code result}, which is not written to if it throws. */
   public long[] toEpochMicros(long[] result) {
     Rows.requireLength("result", result.length, length());
-    if (mayLeaveALong(MICROS_PER_SECOND)) {
-      checkCount(i -> exactMicros(i));
-    }
+    requireCounts(MICROS_PER_SECOND);
     Rows.Workspace w = Rows.workspace();
     w.start(second, nano, null, result, null);
     for (boolean more = true; more; more = w.again()) {
@@ -544,31 +539,42 @@ public final class InstantVector {
   }
 
   /**
-   * Whether the count of a valid row, of {@code perSecond} units a second, may be no long. A second
-   * strictly between the two that the ends of a long are in has all its counts in a long. This is
-   * how the overflow is found before the loop, by the least and the greatest second and with no
-   * branch a row: the loop itself wraps, and is right for every count that is a long.
+   * Throws if the count of a valid row, of {@code perSecond} units a second, is no long. A second
+   * strictly between the two that hold the ends of a long has all its counts in a long, so the
+   * least and the greatest second tell before the loop, with no branch a row, that no row is at an
+   * end. The loop itself wraps, and is right for every count that is a long.
    */
-  private boolean mayLeaveALong(long perSecond) {
+  private void requireCounts(long perSecond) {
     Rows.Workspace w = Rows.workspace();
     Rows.range(second, valid, null, w);
+    long first = Math.floorDiv(Long.MIN_VALUE, perSecond);
     long last = Math.floorDiv(Long.MAX_VALUE, perSecond);
-    return w.least <= Math.floorDiv(Long.MIN_VALUE, perSecond)
-        || (END_UNCHECKED ? w.greatest > last : w.greatest >= last);
-  }
-
-  /** Runs {@code scalar} on each valid row, and throws what it throws first, naming the row. */
-  private void checkCount(IntConsumer scalar) {
-    Rows.check(length(), valid, null, i -> second[i] + " s and " + nano[i] + " ns", scalar);
+    if (w.least <= first || w.greatest >= last) {
+      requireEndRows(first, last, perSecond);
+    }
   }
 
   /**
-   * The microseconds of a row, rounded down, by arithmetic that cannot overflow on the way to a
-   * long: {@code java.time} has no method that rounds so.
+   * The rows of {@link #requireCounts} where one is at an end or past it: in the second {@code
+   * first} the nanoseconds from that of {@code Long.MIN_VALUE} on fit, and in {@code last} those up
+   * to that of {@code Long.MAX_VALUE}. Such a row, as one that stands for no end of time, may be in
+   * every batch, so this makes no object unless it throws.
    */
-  private long exactMicros(int row) {
-    return BigInteger.valueOf(second[row]).multiply(BigInteger.valueOf(MICROS_PER_SECOND))
-        .add(BigInteger.valueOf(nano[row] / 1000)).longValueExact();
+  private void requireEndRows(long first, long last, long perSecond) {
+    long unit = NANOS_PER_SECOND / perSecond;
+    long firstNano = Math.floorMod(Long.MIN_VALUE, perSecond) * unit;
+    long lastNano = Math.floorMod(Long.MAX_VALUE, perSecond) * unit + unit - 1;
+    for (int i = 0; i < length(); i++) {
+      long s = second[i];
+      if (s > first && s < last || !Rows.isValid(valid, i)) {
+        continue;
+      }
+      if (s < first || s == first && nano[i] < firstNano
+          || s > last || s == last && nano[i] > lastNano && !END_UNCHECKED) {
+        throw new ArithmeticException(
+            "row " + i + ", " + s + " s and " + nano[i] + " ns: long overflow");
+      }
+    }
   }
 
   private void check(long[] deltaValid, IntFunction<String> delta, IntConsumer scalar) {

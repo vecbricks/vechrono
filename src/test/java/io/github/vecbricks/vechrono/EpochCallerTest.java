@@ -29,6 +29,12 @@ class EpochCallerTest {
   private static final long[] COUNTS =
       new SplittableRandom(ZoneFixtures.SEED).longs(ROWS, -(1L << 50), 1L << 50).toArray();
   private static final long[] TO = new long[ROWS];
+
+  static {
+    // Rows at the ends of a long, which are checked one at a time.
+    COUNTS[7] = Long.MAX_VALUE;
+    COUNTS[ROWS - 2] = Long.MIN_VALUE;
+  }
   private static InstantVector instants;
 
   @Test
