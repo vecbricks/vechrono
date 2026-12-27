@@ -730,7 +730,9 @@ final class Fuzz {
         in.second()[i] = shape.hasSecondWord() ? second(random, shape) : 0;
       }
       check(random, "truncatedTo " + unit, in,
-          (x, i, live) -> Truncated.second(shape, x, unit, live),
+          // A body is given the first word, so the form of the second word loads its own.
+          (x, i, live) -> Truncated.second(
+              shape, LongVector.fromArray(species, in.second(), i), unit, live),
           i -> Pair.of(in.pair(i).instant().truncatedTo(unit)),
           (x, i, live) -> Truncated.first(shape, x, unit, live));
     }
