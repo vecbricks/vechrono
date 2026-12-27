@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.stream.LongStream;
+import jdk.incubator.vector.IntVector;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorSpecies;
@@ -175,6 +176,37 @@ class CalendarFieldsTest {
     for (Shape shape : new Shape[] {Shape.MICROS, Shape.NANOS}) {
       check(width.species(), shape, random.longs(1 << 16)
           .map(x -> x >> random.nextInt(64)).toArray());
+    }
+  }
+
+  /**
+   * The two steps between the day of an era and its fields, held alone: the year does not show a
+   * wrong carry of the century, since the day of the March year then makes up for it.
+   */
+  @ParameterizedTest
+  @DisplayName("julian has java.time's March year and its day for every day of an era")
+  @EnumSource(VectorWidth.class)
+  void julianMap(VectorWidth width) {
+    VectorSpecies<Integer> species =
+        VectorSpecies.of(int.class, width.species().vectorShape());
+    LocalDate start = LocalDate.of(0, 3, 1);
+    int[] dayOfEra = new int[Math.ceilDiv(ERA, species.length()) * species.length()];
+    Arrays.setAll(dayOfEra, i -> i % ERA);
+    int[] years = new int[dayOfEra.length];
+    int[] days = new int[dayOfEra.length];
+    for (int i = 0; i < dayOfEra.length; i += species.length()) {
+      IntVector julian = CalendarFields.julian(IntVector.fromArray(species, dayOfEra, i));
+      IntVector year = CalendarFields.yearOfEra(julian);
+      year.intoArray(years, i);
+      CalendarFields.dayOfMarchYear(julian, year).intoArray(days, i);
+    }
+    for (int i = 0; i < dayOfEra.length; i++) {
+      LocalDate date = start.plusDays(dayOfEra[i]);
+      // Two months back, January and February are in the year before.
+      int year = date.minusMonths(2).getYear();
+      assertEquals(year, years[i], date.toString());
+      assertEquals(date.toEpochDay() - LocalDate.of(year, 3, 1).toEpochDay(), days[i],
+          date.toString());
     }
   }
 
