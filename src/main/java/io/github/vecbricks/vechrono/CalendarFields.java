@@ -76,15 +76,15 @@ final class CalendarFields {
 
   private static final double ERA_HALF = 73_048;
   /** The bits of marchDate's day of the year, below its year. */
-  private static final int DAY_BITS = 9;
-  private static final int DAY_MASK = (1 << DAY_BITS) - 1;
+  static final int DAY_BITS = 9;
+  static final int DAY_MASK = (1 << DAY_BITS) - 1;
   private static final int CENTURY_M = 1837;
   private static final int CENTURY_K = 28;
   private static final int CYCLE_DAYS = 1461;
   private static final int YEAR_M = 2870;
   private static final int YEAR_K = 22;
   /** The day of the March-based year on which January arrives. */
-  private static final int JANUARY = JANUARY_LATE ? 307 : 306;
+  static final int JANUARY = JANUARY_LATE ? 307 : 306;
 
   private CalendarFields() {}
 
