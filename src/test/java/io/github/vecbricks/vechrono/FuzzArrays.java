@@ -625,11 +625,12 @@ final class FuzzArrays {
     long[] s = in.secondArray();
     long[] n = in.nanoArray();
     long[] o = in.offsetArray();
+    // The rows as they are now, since the calls below may write into the arrays of the receiver.
+    long[][] rows = copies(s, n, o);
     getter("ZonedDateTimeVector.toEpochSecond", s,
         in.toEpochSecond(), in.toEpochSecond(new long[length]));
     getter("ZonedDateTimeVector.getNano", n, in.getNano(), in.getNano(new long[length]));
     getter("ZonedDateTimeVector.getOffset", o, in.getOffset(), in.getOffset(new long[length]));
-    zonedFields(in);
     hold("ZonedDateTimeVector.toInstant, " + name, in.validArray(), null,
         instantResult(null, s, n), to -> to == null ? in.toInstant() : in.toInstant(to),
         i -> words(Instant.ofEpochSecond(s[i], n[i])), s, n);
@@ -643,6 +644,11 @@ final class FuzzArrays {
     hold("ZonedDateTimeVector.toLocalDateTime, " + name, in.validArray(), null,
         localResult(s, n), to -> to == null ? in.toLocalDateTime() : in.toLocalDateTime(to),
         i -> words(LocalDateTime.ofEpochSecond(s[i], (int) n[i], offset(o[i]))), s, n, o);
+    // The fields after toLocalDateTime, which shares their sum, so that a fault there names it.
+    System.arraycopy(rows[0], 0, s, 0, length);
+    System.arraycopy(rows[1], 0, n, 0, length);
+    System.arraycopy(rows[2], 0, o, 0, length);
+    zonedFields(in);
   }
 
   /** Into a new result, one used before, or the receiver, whose rows are right after it too. */
