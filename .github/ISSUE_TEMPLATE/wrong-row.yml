@@ -17,7 +17,8 @@ body:
   - type: input
     id: zone
     attributes:
-      label: Time zone, if the call takes one
+      label: Time zone, if there is one
+      description: The zone of the call, or of the ZonedDateTimeVector.
       placeholder: America/New_York
   - type: textarea
     id: row
