@@ -310,9 +310,10 @@ public final class Consumer {
    */
   private static final String OFFERED = """
       InstantVector: atZone*2 getEpochSecond*2 getNano*2 length nanoArray \
-          ofEpochSecond*4 plusNanos*6 plusSeconds*6 secondArray validArray wrap*2
+          ofEpochSecond*4 plusNanos*6 plusSeconds*6 secondArray truncatedTo*2 validArray wrap*2
       LocalDateTimeVector: atZone*2 getHour*2 getMinute*2 getNano*2 getSecond*2 length \
-          nanoArray ofEpochSecond*8 ofInstant*2 secondArray toEpochSecond*4 validArray wrap*2
+          nanoArray ofEpochSecond*8 ofInstant*2 secondArray toEpochSecond*4 truncatedTo*2 \
+          validArray wrap*2
       LocalSteps: count greatest least of*2 ofMicros*2 ofNanos*2 rule unit
       Resolve:
       VChrono: getHour*2 getHourMicros*2 getHourNanos*2 getMinute*2 getMinuteMicros*2 \

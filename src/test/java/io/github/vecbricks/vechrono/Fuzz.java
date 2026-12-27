@@ -330,6 +330,8 @@ final class Fuzz {
     // Last, so that the parts above draw what they drew before it was here.
     part.run(FORMS, this::clockFields);
     part.run(FORMS, this::truncated);
+    part.run(ARRAYS, own -> new FuzzArrays(own, name, rules, data, tamper, arrays)
+        .run(FuzzArrays.TRUNCATED));
   }
 
   /** Runs what it is given with a split of the case's random. */

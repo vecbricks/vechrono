@@ -8,8 +8,10 @@
  */
 package io.github.vecbricks.vechrono;
 
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.UnsupportedTemporalTypeException;
+import java.util.Arrays;
 import java.util.Objects;
 import jdk.incubator.vector.DoubleVector;
 import jdk.incubator.vector.LongVector;
@@ -29,11 +31,18 @@ import jdk.incubator.vector.LongVector;
  * product, leave an error of less than {@code q 2^-52}, which is under {@code 1/(2 u)} for every
  * {@code r} under 2^51. {@code q u} is at most {@code r}, so it and {@code r - q u} are exact.
  *
- * <p>The unit is a number of an array, so no method chooses between units for a vector.
+ * <p>The unit is a number of an array, so no method chooses between units for a vector. The types
+ * over arrays choose once a call which of their two words need a loop.
  */
 final class TruncatedTo {
 
   private static final boolean HALF_SHORT = Faults.is("truncatedTo.halfShort");
+
+  private static final boolean MINUTES_KEPT = Faults.is("truncatedTo.minutesKept");
+
+  /** The greatest unit that keeps the seconds. */
+  private static final ChronoUnit KEEPS_SECONDS =
+      MINUTES_KEPT ? ChronoUnit.MINUTES : ChronoUnit.SECONDS;
 
   private static final long NANOS_PER_SECOND = 1_000_000_000;
   private static final long NANOS_PER_MICRO = 1000;
@@ -99,6 +108,80 @@ final class TruncatedTo {
     Divisor d = ONE_LONG[index(unit)];
     return nano.sub(rest(ClockFields.nanoOfDay(nano), d));
   }
+
+  // ---------------------------------------------------------------------------------------------
+  // The arrays of a type
+
+  /**
+   * Whether a call over {@code length} rows has words to make.
+   *
+   * @return false for a unit that {@code java.time} refuses and no valid row, which refuses nothing
+   * @throws UnsupportedTemporalTypeException for such a unit and a valid row
+   */
+  static boolean rows(ChronoUnit unit, int length, long[] valid) {
+    Objects.requireNonNull(unit, "unit");
+    if (unit.ordinal() <= LAST) {
+      return true;
+    }
+    for (int i = 0; i < length; i++) {
+      if (Rows.isValid(valid, i)) {
+        // The message is java.time's, which says the same for every value.
+        try {
+          Instant.EPOCH.truncatedTo(unit);
+        } catch (UnsupportedTemporalTypeException e) {
+          throw new UnsupportedTemporalTypeException("row " + i + ": " + e.getMessage(), e);
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Truncates the two words of every row, for a unit that {@link #rows} takes. A result may be the
+   * array of the same word.
+   */
+  static void words(
+      ChronoUnit unit, long[] second, long[] nano, long[] toSecond, long[] toNano) {
+    Rows.Workspace w = Rows.workspace();
+    if (unit.compareTo(KEEPS_SECONDS) <= 0) {
+      System.arraycopy(second, 0, toSecond, 0, second.length);
+    } else {
+      w.start(second, null, null, toSecond, null);
+      for (boolean more = true; more; more = w.again()) {
+        Loops.seconds(w.words[0], unit, w.words[3], w.end);
+      }
+    }
+    // A unit of a second or more leaves no nanoseconds.
+    if (unit.compareTo(ChronoUnit.SECONDS) >= 0) {
+      Arrays.fill(toNano, 0);
+    } else {
+      w.start(nano, null, null, toNano, null);
+      for (boolean more = true; more; more = w.again()) {
+        Loops.nanos(w.words[0], unit, w.words[3], w.end);
+      }
+    }
+  }
+
+  /** The loops over whole vectors, one for each word. */
+  @SuppressWarnings("serial")
+  private static final class Loops extends NotInlined {
+
+    static void seconds(long[] second, ChronoUnit unit, long[] to, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.truncatedTo(LongVector.fromArray(Rows.SPECIES, second, i), unit).intoArray(to, i);
+      }
+    }
+
+    static void nanos(long[] nano, ChronoUnit unit, long[] to, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.truncatedToNano(LongVector.fromArray(Rows.SPECIES, nano, i), unit)
+            .intoArray(to, i);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The forms of one vector
 
   /** The place of a unit that a value can be truncated to. */
   private static int index(ChronoUnit unit) {

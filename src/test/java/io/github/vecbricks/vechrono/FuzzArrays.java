@@ -15,6 +15,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoField;
+import java.time.temporal.ChronoUnit;
 import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneRules;
 import java.util.Arrays;
@@ -92,6 +93,9 @@ final class FuzzArrays {
   /** The number of values that {@link #run} takes. */
   static final int METHODS = 9;
 
+  /** A further value of {@link #run}, which a case takes after its other parts. */
+  static final int TRUNCATED = METHODS;
+
   void run(int method) {
     // The thread keeps its last zone. Another one first, so that what it leaves behind is a part of
     // the case, and the case alone shows it too.
@@ -118,7 +122,8 @@ final class FuzzArrays {
       case 5 -> atZone(false);
       case 6 -> atZone(true);
       case 7 -> toEpochSecond();
-      default -> ofLocal();
+      case 8 -> ofLocal();
+      default -> truncated();
     }
   }
 
@@ -447,6 +452,25 @@ final class FuzzArrays {
                 : in.toEpochSecond(o, b, to == null ? new long[length] : to),
         i -> new long[] {LocalDateTime.ofEpochSecond(s[i], (int) n[i], ZoneOffset.UTC)
             .toEpochSecond(offset(o[i]))}, s, n, o);
+  }
+
+  private void truncated() {
+    ChronoUnit unit = Truncated.UNITS[random.nextInt(Truncated.UNITS.length)];
+    Lanes lanes = values(false);
+    long[] s = lanes.first();
+    long[] n = lanes.second();
+    var in = InstantVector.wrap(s, n, valid);
+    hold("InstantVector.truncatedTo " + unit, valid, null, instantResult(in, s, n),
+        to -> to == null ? in.truncatedTo(unit) : in.truncatedTo(unit, to),
+        i -> words(Instant.ofEpochSecond(s[i], n[i]).truncatedTo(unit)), s, n);
+    Lanes times = values(true);
+    long[] ls = times.first();
+    long[] ln = times.second();
+    var locals = LocalDateTimeVector.wrap(ls, ln, valid);
+    hold("LocalDateTimeVector.truncatedTo " + unit, valid, null, localResult(ls, ln),
+        to -> to == null ? locals.truncatedTo(unit) : locals.truncatedTo(unit, to),
+        i -> words(LocalDateTime.ofEpochSecond(ls[i], (int) ln[i], ZoneOffset.UTC)
+            .truncatedTo(unit)), ls, ln);
   }
 
   private void ofInstant() {
