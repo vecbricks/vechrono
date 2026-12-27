@@ -17,9 +17,9 @@ import jdk.incubator.vector.VectorOperators;
  *
  * <p><b>The products.</b> AVX2 has no instruction for a product of 64-bit lanes, and C2 makes one
  * of several. Where it sees that the upper half of both inputs is zero, it makes one {@code
- * vpmuludq}. So every product here of two numbers below 2^32 is {@code mul32}, which masks both
- * inputs. The joins' product of the second and the units in it is left as a 64-bit product, the
- * second being any long.
+ * vpmuludq}. So every product here of two numbers below 2^32 is {@code mulHalves}, of a lane that
+ * is masked or shifted and a constant made by a shift. The joins' product of the second and the
+ * units in it is left as a 64-bit product, the second being any long.
  *
  * <p><b>Splitting.</b> The second of a count {@code x}, any long, is {@code floor(x / d)},
  * {@code d} being 1,000 or 1,000,000, and {@code d = D 2^t} with an odd {@code D}. Let {@code v}
@@ -93,7 +93,8 @@ final class EpochUnits {
 
   /** The nanosecond of the second of a count of milliseconds, from its seconds. */
   static LongVector nanoOfMillis(LongVector millis, LongVector second) {
-    return mul32(millis.sub(mul32(second, MILLIS_PER_SECOND)), MICROS_PER_SECOND);
+    LongVector rest = millis.sub(mulHalves(second.and(LOW32), MILLIS_PER_SECOND));
+    return mulHalves(rest.and(LOW32), MICROS_PER_SECOND);
   }
 
   /** The seconds of a count of microseconds. */
@@ -103,7 +104,8 @@ final class EpochUnits {
 
   /** The nanosecond of the second of a count of microseconds, from its seconds. */
   static LongVector nanoOfMicros(LongVector micros, LongVector second) {
-    return mul32(micros.sub(mul32(second, MICROS_PER_SECOND)), MILLIS_PER_SECOND);
+    LongVector rest = micros.sub(mulHalves(second.and(LOW32), MICROS_PER_SECOND));
+    return mulHalves(rest.and(LOW32), MILLIS_PER_SECOND);
   }
 
   /** The count of milliseconds, rounded down, modulo 2^64. */
@@ -118,12 +120,14 @@ final class EpochUnits {
 
   /** {@code r / 1000}, rounded down, for {@code r} from 0 to 999,999,999. */
   private static LongVector over1000(LongVector r) {
-    return mul32(r.lanewise(VectorOperators.LSHR, 3), BY_125).lanewise(VectorOperators.LSHR, 34);
+    LongVector n = r.lanewise(VectorOperators.LSHR, 3).and(LOW32);
+    return mulHalves(n, BY_125).lanewise(VectorOperators.LSHR, 34);
   }
 
   /** {@code r / 1000000}, rounded down, for {@code r} from 0 to 999,999,999. */
   private static LongVector over1000000(LongVector r) {
-    return mul32(r.lanewise(VectorOperators.LSHR, 6), BY_15625).lanewise(VectorOperators.LSHR, 38);
+    LongVector n = r.lanewise(VectorOperators.LSHR, 6).and(LOW32);
+    return mulHalves(n, BY_15625).lanewise(VectorOperators.LSHR, 38);
   }
 
   /** {@code floor(x / (odd * 2^shift))}, for any long, as the class comment shows. */
@@ -132,16 +136,21 @@ final class EpochUnits {
     LongVector v = x.lanewise(VectorOperators.XOR, Long.MIN_VALUE)
         .lanewise(VectorOperators.LSHR, shift);
     LongVector high = v.lanewise(VectorOperators.LSHR, 32);
-    LongVector small = mul32(high, (1L << 32) % odd).add(v.and(LOW32)).sub(bias % odd);
+    LongVector small = mulHalves(high, (1L << 32) % odd).add(v.and(LOW32)).sub(bias % odd);
     double offset = (odd - 1) / (2.0 * odd);
     LongVector floor = SplitNanos.toDouble(small).mul(1.0 / odd)
         .sub(QUOTIENT_ROUNDED ? 0 : offset)
         .add(SplitNanos.SHIFT).reinterpretAsLongs().sub(SplitNanos.SHIFT_BITS);
-    return mul32(high, (1L << 32) / odd).add(floor).sub(bias / odd);
+    return mulHalves(high, (1L << 32) / odd).add(floor).sub(bias / odd);
   }
 
-  /** The product of the low 32 bits of each lane and those of {@code c}, both read unsigned. */
-  private static LongVector mul32(LongVector a, long c) {
-    return a.and(LOW32).mul(a.broadcast(c).and(LOW32));
+  /**
+   * The product of each lane by {@code c}, both below 2^32. The caller passes a lane that C2 can
+   * see is such a half, masked or shifted by 32. {@code c} is made one by two calls of the Vector
+   * API and not three: with a mask here and one on every lane, C2 reached its limit on the size of
+   * a graph in a caller's loop of a split and a join, and put vectors on the heap.
+   */
+  private static LongVector mulHalves(LongVector half, long c) {
+    return half.mul(half.broadcast(c << 32).lanewise(VectorOperators.LSHR, 32));
   }
 }
