@@ -8,10 +8,17 @@
  */
 package io.github.vecbricks.vechrono;
 
+import java.time.DateTimeException;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoField;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.IsoFields;
+import java.time.temporal.TemporalField;
 import java.time.zone.ZoneRules;
+import java.util.Objects;
 
 /**
  * An array of {@code ZonedDateTime}s in one zone: for each row the seconds since the epoch, the
@@ -27,6 +34,8 @@ public final class ZonedDateTimeVector {
 
   private static final boolean OFFSET_LOST = Faults.is("zoned.offsetLost");
   private static final boolean ZONE_KEPT = Faults.is("zoned.zoneKept");
+  private static final boolean FIELDS_AT_UTC = Faults.is("zoned.fieldsAtUtc");
+  private static final boolean OFFSET_FORGOTTEN = Faults.is("truncatedTo.offsetForgotten");
 
   private final long[] second;
   private final long[] nano;
@@ -167,6 +176,250 @@ public final class ZonedDateTimeVector {
   }
 
   // ---------------------------------------------------------------------------------------------
+  // The fields of the local time
+
+  // A field is that of the local time, whose seconds are second + offset. A getter writes those
+  // sums into its result and runs the loop of LocalDateTimeVector over it in place, so that each
+  // field has one loop. The result may be any array of this object, which it then overwrites.
+
+  /** {@code ZonedDateTime.getYear()} of each row, in a new array. */
+  public long[] getYear() {
+    return getYear(new long[length()]);
+  }
+
+  /** As {@link #getYear()}, into {@code result}. */
+  public long[] getYear(long[] result) {
+    Rows.Workspace w = localWords(result);
+    for (boolean more = true; more; more = w.again()) {
+      LocalDateTimeVector.Loops.year(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** {@code ZonedDateTime.getMonthValue()} of each row, in a new array. */
+  public long[] getMonthValue() {
+    return getMonthValue(new long[length()]);
+  }
+
+  /** As {@link #getMonthValue()}, into {@code result}. */
+  public long[] getMonthValue(long[] result) {
+    Rows.Workspace w = localWords(result);
+    for (boolean more = true; more; more = w.again()) {
+      LocalDateTimeVector.Loops.month(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** {@code ZonedDateTime.getDayOfMonth()} of each row, in a new array. */
+  public long[] getDayOfMonth() {
+    return getDayOfMonth(new long[length()]);
+  }
+
+  /** As {@link #getDayOfMonth()}, into {@code result}. */
+  public long[] getDayOfMonth(long[] result) {
+    Rows.Workspace w = localWords(result);
+    for (boolean more = true; more; more = w.again()) {
+      LocalDateTimeVector.Loops.dayOfMonth(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** {@code ZonedDateTime.getDayOfYear()} of each row, in a new array. */
+  public long[] getDayOfYear() {
+    return getDayOfYear(new long[length()]);
+  }
+
+  /** As {@link #getDayOfYear()}, into {@code result}. */
+  public long[] getDayOfYear(long[] result) {
+    Rows.Workspace w = localWords(result);
+    for (boolean more = true; more; more = w.again()) {
+      LocalDateTimeVector.Loops.dayOfYear(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** {@code ZonedDateTime.getHour()} of each row, in a new array. */
+  public long[] getHour() {
+    return getHour(new long[length()]);
+  }
+
+  /** As {@link #getHour()}, into {@code result}. */
+  public long[] getHour(long[] result) {
+    Rows.Workspace w = localWords(result);
+    for (boolean more = true; more; more = w.again()) {
+      LocalDateTimeVector.Loops.hour(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** {@code ZonedDateTime.getMinute()} of each row, in a new array. */
+  public long[] getMinute() {
+    return getMinute(new long[length()]);
+  }
+
+  /** As {@link #getMinute()}, into {@code result}. */
+  public long[] getMinute(long[] result) {
+    Rows.Workspace w = localWords(result);
+    for (boolean more = true; more; more = w.again()) {
+      LocalDateTimeVector.Loops.minute(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** {@code ZonedDateTime.getSecond()} of each row, in a new array. */
+  public long[] getSecond() {
+    return getSecond(new long[length()]);
+  }
+
+  /** As {@link #getSecond()}, into {@code result}. */
+  public long[] getSecond(long[] result) {
+    Rows.Workspace w = localWords(result);
+    for (boolean more = true; more; more = w.again()) {
+      LocalDateTimeVector.Loops.second(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /**
+   * {@code ZonedDateTime.get(field)} of each row, in a new array, where a row that is not valid has
+   * an unspecified value.
+   *
+   * <p>The fields that have a getter here, {@code OFFSET_SECONDS}, and {@code DAY_OF_WEEK}, {@code
+   * QUARTER_OF_YEAR}, {@code WEEK_OF_WEEK_BASED_YEAR} and {@code WEEK_BASED_YEAR} are computed
+   * from the arrays, without an exception and without a look at the zone. Any other field is asked
+   * of {@code java.time}, a valid row at a time from the first, which makes a {@code ZonedDateTime}
+   * of the row's local time, offset and zone for each. So a field of the caller's own sees the
+   * offset and the zone, and {@code INSTANT_SECONDS}, which is too large for an int, is refused.
+   *
+   * <p>A null field is refused whatever the rows are. Otherwise, with no valid row nothing is asked
+   * and nothing thrown.
+   *
+   * @throws java.time.temporal.UnsupportedTemporalTypeException if a valid row's {@code get}
+   *     throws it, as for {@code INSTANT_SECONDS}. Its message names the first such row
+   * @throws java.time.DateTimeException likewise. What else a field of the caller's throws is
+   *     thrown as it is
+   */
+  public long[] get(TemporalField field) {
+    return get(field, new long[length()]);
+  }
+
+  /**
+   * As {@link #get(TemporalField)}, into {@code result}. A call that throws may have written the
+   * rows before the one that it names.
+   */
+  public long[] get(TemporalField field, long[] result) {
+    Objects.requireNonNull(field, "field");
+    Rows.requireLength("result", result.length, length());
+    if (field == ChronoField.YEAR) {
+      return getYear(result);
+    }
+    if (field == ChronoField.MONTH_OF_YEAR) {
+      return getMonthValue(result);
+    }
+    if (field == ChronoField.DAY_OF_MONTH) {
+      return getDayOfMonth(result);
+    }
+    if (field == ChronoField.DAY_OF_YEAR) {
+      return getDayOfYear(result);
+    }
+    if (field == ChronoField.HOUR_OF_DAY) {
+      return getHour(result);
+    }
+    if (field == ChronoField.MINUTE_OF_HOUR) {
+      return getMinute(result);
+    }
+    if (field == ChronoField.SECOND_OF_MINUTE) {
+      return getSecond(result);
+    }
+    if (field == ChronoField.NANO_OF_SECOND) {
+      return getNano(result);
+    }
+    if (field == ChronoField.OFFSET_SECONDS) {
+      return getOffset(result);
+    }
+    if (field == ChronoField.DAY_OF_WEEK) {
+      return dayOfWeek(result);
+    }
+    if (field == IsoFields.QUARTER_OF_YEAR) {
+      return quarterOfYear(result);
+    }
+    if (field == IsoFields.WEEK_OF_WEEK_BASED_YEAR) {
+      return weekOfWeekBasedYear(result);
+    }
+    if (field == IsoFields.WEEK_BASED_YEAR) {
+      return weekBasedYear(result);
+    }
+    return getEach(field, result);
+  }
+
+  private long[] dayOfWeek(long[] result) {
+    Rows.Workspace w = localWords(result);
+    for (boolean more = true; more; more = w.again()) {
+      LocalDateTimeVector.Loops.dayOfWeek(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  private long[] quarterOfYear(long[] result) {
+    Rows.Workspace w = localWords(result);
+    for (boolean more = true; more; more = w.again()) {
+      LocalDateTimeVector.Loops.quarterOfYear(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  private long[] weekOfWeekBasedYear(long[] result) {
+    Rows.Workspace w = localWords(result);
+    for (boolean more = true; more; more = w.again()) {
+      LocalDateTimeVector.Loops.weekOfWeekBasedYear(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  private long[] weekBasedYear(long[] result) {
+    Rows.Workspace w = localWords(result);
+    for (boolean more = true; more; more = w.again()) {
+      LocalDateTimeVector.Loops.weekBasedYear(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** The fields that no vector form computes. */
+  private long[] getEach(TemporalField field, long[] result) {
+    for (int i = 0; i < result.length; i++) {
+      if (Rows.isValid(valid, i)) {
+        var local = LocalDateTime.ofEpochSecond(
+            second[i] + offset[i], (int) nano[i], ZoneOffset.UTC);
+        var zoned = ZonedDateTime.ofLocal(
+            local, zone, ZoneOffset.ofTotalSeconds((int) offset[i]));
+        try {
+          result[i] = zoned.get(field);
+        } catch (DateTimeException e) {
+          throw LocalDateTimeVector.named(e, "row " + i + ", " + second[i] + " s and " + nano[i]
+              + " ns, offset " + offset[i] + " s: ");
+        }
+      }
+    }
+    return result;
+  }
+
+  /** The workspace for a loop over the local seconds of the rows, which are then in result. */
+  private Rows.Workspace localWords(long[] result) {
+    Rows.requireLength("result", result.length, length());
+    localSeconds(result, FIELDS_AT_UTC);
+    Rows.Workspace w = Rows.workspace();
+    w.start(result, null, null, result, null);
+    return w;
+  }
+
+  /** The seconds of each local time, into {@code to}, which may be any array of this object. */
+  private void localSeconds(long[] to, boolean atUtc) {
+    for (int i = 0; i < to.length; i++) {
+      to[i] = OFFSET_LOST || atUtc ? second[i] : second[i] + offset[i];
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
   // To the other types
 
   /** {@code ZonedDateTime.toInstant()} of each row. */
@@ -190,10 +443,7 @@ public final class ZonedDateTimeVector {
   /** As {@link #toLocalDateTime()}, into {@code result}. */
   public LocalDateTimeVector toLocalDateTime(LocalDateTimeVector result) {
     Rows.requireLength("result", result.length(), length());
-    long[] local = result.secondArray();
-    for (int i = 0; i < local.length; i++) {
-      local[i] = OFFSET_LOST ? second[i] : second[i] + offset[i];
-    }
+    localSeconds(result.secondArray(), false);
     Rows.copy(nano, result.nanoArray());
     result.setValid(valid);
     return result;
@@ -272,6 +522,51 @@ public final class ZonedDateTimeVector {
       w.instants.chooseAtOverlap(w.offsets.zone(rules), rules, rule, w.least, w.greatest);
       w.instants.atOverlap(
           rule, second, nano, offset, valid, result.second, result.nano, result.offset, w);
+    }
+    return result.finish(valid, zone);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Truncating
+
+  /**
+   * {@code ZonedDateTime.truncatedTo(unit)} of each row, for a unit from {@code NANOS} to {@code
+   * DAYS}. The local time is truncated, and goes back to the zone as {@link
+   * #ofLocal(LocalDateTimeVector, ZoneId, long[])} does with the offset that the row has: in an
+   * overlap the row keeps its offset, and a local time in a gap, such as a midnight that the zone
+   * skips, moves later by the gap's length.
+   *
+   * <p>The offset of each valid row must be one that a method of this library gave it for this
+   * zone, as for {@link #withEarlierOffsetAtOverlap()}.
+   *
+   * @throws java.time.temporal.UnsupportedTemporalTypeException for another unit, if a row is valid
+   * @throws IllegalStateException if the object has no zone, since no call has filled it yet
+   * @throws java.time.DateTimeException if {@code java.time} cannot work out the changes of a valid
+   *     row's year, or a gap moves its local time past {@code LocalDateTime.MAX}
+   */
+  public ZonedDateTimeVector truncatedTo(ChronoUnit unit) {
+    return truncatedTo(unit, new ZonedDateTimeVector(length()));
+  }
+
+  /** As {@link #truncatedTo(ChronoUnit)}, into {@code result}, which may be this object. */
+  public ZonedDateTimeVector truncatedTo(ChronoUnit unit, ZonedDateTimeVector result) {
+    return truncatedTo(unit, rules(), result);
+  }
+
+  /** For the tests too, since no {@code ZoneId} has rules of the caller's making. */
+  ZonedDateTimeVector truncatedTo(
+      ChronoUnit unit, ZoneRules rules, ZonedDateTimeVector result) {
+    Rows.requireLength("result", result.length(), length());
+    if (TruncatedTo.rows(unit, length(), valid)) {
+      // The local seconds, until the last step. The result may be this object, so each row is read
+      // as it is written.
+      long[] local = result.second;
+      for (int i = 0; i < local.length; i++) {
+        local[i] = second[i] + offset[i];
+      }
+      TruncatedTo.words(unit, local, nano, local, result.nano);
+      LocalDateTimeVector.atZone(local, result.nano, valid, rules,
+          OFFSET_FORGOTTEN ? null : offset, local, result.nano, result.offset);
     }
     return result.finish(valid, zone);
   }
