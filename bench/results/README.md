@@ -145,3 +145,36 @@ centuries do.
 | any | vechrono | 0.74 | 1.94 | 2.57 | 4.97 |
 
 At 128 bits on the EPYC 7763 the plain loop is 1.8 times as fast as the library.
+
+## The clock fields (`getHour`, `getMinute`, `getSecond`)
+
+`JavaTimeBenchmark`, on local times of 1970 to 2038, every row into a `long[]` that is there.
+`java.time` has two rows. *Ready objects* reads the field of a `LocalDateTime` that the program
+already holds, in cache: that is a load, since the object keeps its fields, and what it cost to make
+the object is not counted. *From seconds* starts from the `long[]` that vechrono and the plain loop
+take, and makes each object first, with `LocalDateTime.ofEpochSecond`.
+
+4096 values a call:
+
+| CPU, vectors | field | vechrono | `java.time`, ready objects | `java.time`, from seconds | plain loop |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| EPYC 9V74, 512 bits | hour | 0.27 | 0.75 | 11.1 | 1.51 |
+| | minute | 0.40 | 0.75 | 11.1 | 2.46 |
+| | second | 0.32 | 0.75 | 11.3 | 1.76 |
+| EPYC 9V45, 256 bits | hour | 0.28 | 0.50 | 9.35 | 1.10 |
+| | minute | 0.47 | 0.51 | 9.93 | 1.89 |
+| | second | 0.36 | 0.52 | 9.88 | 1.35 |
+| EPYC 7763, 256 bits, AVX2 | hour | 0.85 | 0.85 | | 1.72 |
+| | minute | 1.09 | 0.88 | | 2.76 |
+| | second | 0.92 | 0.91 | | 1.88 |
+| Xeon 6973P-C, 128 bits | hour | 0.84 | 0.63 | 9.78 | 1.18 |
+| | minute | 1.41 | 0.63 | 10.2 | 1.94 |
+| | second | 1.12 | 0.63 | 9.65 | 1.40 |
+
+So a program that holds its times as longs gains at every width. One that holds `LocalDateTime`
+objects should read them: at 128 bits that is 1.3 to 2.2 times as fast as the library, and with AVX2
+about as fast or faster.
+
+With 64 values a call, the ready objects are as fast as the library or faster on every CPU, and at
+128 bits the plain loop is about as fast. The files are `clock-fields-*`; those with a `2` have the
+row from seconds.
