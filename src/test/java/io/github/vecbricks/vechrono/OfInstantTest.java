@@ -94,11 +94,12 @@ class OfInstantTest {
       if (on(valid, i)) {
         any = true;
         Instant instant = Instant.ofEpochSecond(second[i], nano[i]);
+        LocalDateTime want =
+            LocalDateTime.ofEpochSecond(second[i], (int) nano[i], rules.getOffset(instant));
+        // The words themselves, since a wrong one need not be a LocalDateTime's.
         assertEquals(
-            LocalDateTime.ofEpochSecond(second[i], (int) nano[i], rules.getOffset(instant)),
-            LocalDateTime.ofEpochSecond(
-                to.secondArray()[i], (int) to.nanoArray()[i], ZoneOffset.UTC),
-            "row " + i + ", " + instant);
+            want.toEpochSecond(ZoneOffset.UTC), to.secondArray()[i], "row " + i + ", " + instant);
+        assertEquals(want.getNano(), to.nanoArray()[i], "row " + i + ", " + instant);
       }
     }
     assertEquals(form == null, !any);
