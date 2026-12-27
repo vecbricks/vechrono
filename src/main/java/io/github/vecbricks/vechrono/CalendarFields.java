@@ -32,8 +32,8 @@ import jdk.incubator.vector.VectorOperators;
  *
  * <p>{@code VarkaChrono} finds the era by a multiply and a shift on int lanes, which holds only for
  * years -12800 to 42400 and needs a guard outside them. This form has no range to guard, so no call
- * declines, a row that is far costs what a near one does, and what is in a lane that is not valid
- * changes nothing. It is the shift by whole 400-year cycles applied to every lane: the cycles are
+ * declines, every row runs the same instructions, and what is in a lane that is not valid changes
+ * no other lane. It is the shift by whole 400-year cycles applied to every lane: the cycles are
  * the era, and they are added back to the year.
  *
  * <p><b>The day of the era</b>, {@code z - e D}, is from 0 to 146,096. The difference is computed
@@ -44,7 +44,7 @@ import jdk.incubator.vector.VectorOperators;
  * <p><b>Year of the era</b>, through Joffe's Julian map, as {@code VarkaChrono.fromEraJulian} does:
  * <table>
  *   <caption>The two divisions, each by a multiply and a shift, and one carry</caption>
- *   <tr><th>quotient</th><th>dividend</th><th>the largest it is</th>
+ *   <tr><th>quotient</th><th>computed as</th><th>the largest dividend</th>
  *       <th>first wrong dividend</th></tr>
  *   <tr><td>century: {@code q / 146097}, {@code q = 4 doe + 3}</td>
  *       <td>{@code q * 1837 >>> 28}</td><td>584,387</td><td>2,338,035</td></tr>

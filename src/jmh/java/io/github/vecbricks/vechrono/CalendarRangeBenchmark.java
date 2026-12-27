@@ -8,11 +8,13 @@
  */
 package io.github.vecbricks.vechrono;
 
+import static jdk.incubator.vector.VectorOperators.ASHR;
+import static jdk.incubator.vector.VectorOperators.LSHL;
 import static jdk.incubator.vector.VectorOperators.LSHR;
-import static jdk.incubator.vector.VectorOperators.UGT;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.SplittableRandom;
 import java.util.concurrent.TimeUnit;
 import jdk.incubator.vector.IntVector;
@@ -34,11 +36,12 @@ import org.openjdk.jmh.annotations.State;
  * first is {@link VChrono#getYear}, which finds the era of the day in doubles and takes every day.
  * The second finds it as {@code VarkaChrono} does, by a multiply and a shift on int lanes, and is
  * right only from 1 March -12800 to 29 February 42400. The third takes the second for a vector
- * whose days are all in that range, and the first for any other.
+ * whose valid days are all in that range, and the first for any other.
  *
  * <p>The rows are of 1900 to 2100 ({@code near}), of those with one at the end of the range
- * ({@code oneFar}), or of those with every 16th a long at random ({@code garbage}), as a row that
- * is not valid may hold. The second way is wrong past its range, so only its {@code near} row is a
+ * ({@code oneFar}), or of those with every 16th a long at random ({@code garbage}), a row that is
+ * not valid, which the third way is not to be steered by. The second way is wrong past its range,
+ * so only its {@code near} row is a
  * form of the library.
  */
 @State(Scope.Thread)
@@ -65,6 +68,12 @@ public class CalendarRangeBenchmark {
 
   long[] in;
   long[] out;
+  /** The bitmap of the valid rows: all but the garbage. */
+  long[] valid;
+  /** A vector's lanes, to ask whether any has its sign set without a mask of two lanes. */
+  private final long[] signs = new long[SPECIES.length()];
+  /** Shifts the bit of each lane, the lowest for the first, to the sign. */
+  private final long[] toSign = new long[SPECIES.length()];
 
   @Setup
   public void setUp() {
@@ -73,6 +82,9 @@ public class CalendarRangeBenchmark {
     long to = LocalDateTime.of(2100, 1, 1, 0, 0).toEpochSecond(ZoneOffset.UTC);
     in = random.longs(SIZE, from, to).toArray();
     out = new long[SIZE];
+    valid = new long[Rows.words(SIZE)];
+    Arrays.fill(valid, -1);
+    Arrays.setAll(toSign, lane -> 63 - lane);
     switch (rows) {
       case "near" -> {
       }
@@ -80,6 +92,7 @@ public class CalendarRangeBenchmark {
       case "garbage" -> {
         for (int i = 0; i < SIZE; i += GARBAGE_EVERY) {
           in[i] = random.nextLong();
+          valid[i >>> 6] &= ~(1L << i);
         }
       }
       default -> throw new IllegalArgumentException("rows: " + rows);
@@ -125,10 +138,21 @@ public class CalendarRangeBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(SIZE)
   public long[] narrowWhereItCan() {
+    LongVector shifts = LongVector.fromArray(SPECIES, toSign, 0);
     for (int i = 0; i < SIZE; i += SPECIES.length()) {
       var day = ClockFields.day(LongVector.fromArray(SPECIES, in, i));
-      // Unsigned, so that a day before the range is past its last too.
-      if (day.add(NARROW_BIAS).compare(UGT, NARROW_LAST).anyTrue()) {
+      LongVector biased = day.add(NARROW_BIAS);
+      // All ones where the row is valid, else 0.
+      LongVector on = LongVector.broadcast(SPECIES, valid[i >>> 6] >>> i)
+          .lanewise(LSHL, shifts).lanewise(ASHR, 63);
+      // The sign is set where a valid day is before the range or past it.
+      biased.or(LongVector.broadcast(SPECIES, NARROW_LAST).sub(biased)).and(on)
+          .intoArray(signs, 0);
+      long far = 0;
+      for (long lane : signs) {
+        far |= lane;
+      }
+      if (far < 0) {
         CalendarFields.year(day).intoArray(out, i);
       } else {
         narrowYear(day).intoArray(out, i);
