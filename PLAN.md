@@ -110,8 +110,8 @@ several loops of 8 steps has no such promise. `toInstantKept` takes the most of 
 - `VChrono.getHour`, `getMinute` and `getSecond`, and their `*Micros` and `*Nanos` arms, each with
   its `VectorMask` overload: the clock fields of a local time. They take no steps and read the first
   word alone.
-- `VChrono.epochDay` and `getYear`, with the same two arms and masks: the day of a
-  local time and its calendar fields, for every day that `LocalDateTime` holds.
+- `VChrono.epochDay` and `getYear`, with the same two arms and masks: the day of a local time and
+  its calendar fields, for every day that `LocalDateTime` holds.
 - `VChrono.splitNanos` and `splitNanosNano`: a count of nanoseconds as seconds and a nanosecond, by
   `floorDiv` and `floorMod`.
 - `ZoneTable`: the table form, in seconds, micros (`ofMicros`) or nanos (`ofNanos`), a bucket of
