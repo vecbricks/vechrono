@@ -8,8 +8,11 @@
  */
 package io.github.vecbricks.vechrono;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.SplittableRandom;
@@ -26,12 +29,14 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * {@code truncatedTo} hours and days of local times of 1970 to 2038. Every row takes the same
- * values and writes both words of each result into arrays that are there.
+ * {@code truncatedTo} hours and days of local times, and of date-times in New York, of 1970 to
+ * 2038. Every row takes the same values and writes each word of each result, two or with a zone's
+ * offset three, into arrays that are there.
  *
  * <p>{@code javaTime*} reads objects that are there, and {@code javaTime*OfSeconds} starts from the
  * longs that the other rows take; both make the object that {@code truncatedTo} returns, since
- * {@code java.time} has no other way. {@code scalarLongs*} is the same by {@code Math.floorMod}.
+ * {@code java.time} has no other way. {@code scalarLongs*} is the same by {@code Math.floorMod}; a
+ * zone has no such loop, since it needs the zone's rules.
  *
  * <p>These rows are for a program's own loop, so run them with C2's own choice of what to inline
  * ({@code -f inline=false} of {@code benchmark.yml}). A row does {@link #VALUES} values, and the
@@ -75,6 +80,46 @@ public class TruncatedToBenchmark {
         in[c] = LocalDateTimeVector.wrap(Arrays.copyOfRange(second, c * size, (c + 1) * size),
             Arrays.copyOfRange(nano, c * size, (c + 1) * size));
         out[c] = LocalDateTimeVector.wrap(new long[size], new long[size]);
+      }
+    }
+  }
+
+  /** Date-times of one zone, and arrays for their results. */
+  @State(Scope.Thread)
+  public static class Zoned {
+
+    @Param({"64", "1024", "4096"})
+    public int size;
+
+    final ZoneId zone = ZoneId.of("America/New_York");
+
+    long[] second;
+    long[] nano;
+    long[] toSecond;
+    long[] toNano;
+    long[] toOffset;
+    ZonedDateTime[] dateTimes;
+    ZonedDateTimeVector[] in;
+    ZonedDateTimeVector[] out;
+
+    @Setup
+    public void setUp() {
+      var random = new SplittableRandom(679);
+      second = random.longs(VALUES, 0, 1L << 31).toArray();
+      nano = random.longs(VALUES, 0, 1_000_000_000).toArray();
+      toSecond = new long[VALUES];
+      toNano = new long[VALUES];
+      toOffset = new long[VALUES];
+      dateTimes = new ZonedDateTime[VALUES];
+      for (int i = 0; i < VALUES; i++) {
+        dateTimes[i] = Instant.ofEpochSecond(second[i], nano[i]).atZone(zone);
+      }
+      in = new ZonedDateTimeVector[VALUES / size];
+      out = new ZonedDateTimeVector[VALUES / size];
+      for (int c = 0; c < in.length; c++) {
+        in[c] = InstantVector.wrap(Arrays.copyOfRange(second, c * size, (c + 1) * size),
+            Arrays.copyOfRange(nano, c * size, (c + 1) * size)).atZone(zone);
+        out[c] = InstantVector.wrap(new long[size], new long[size]).atZone(zone);
       }
     }
   }
@@ -167,6 +212,82 @@ public class TruncatedToBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(VALUES)
   public LocalDateTimeVector[] vechronoToDay(Times s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].truncatedTo(ChronoUnit.DAYS, s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeZonedToHour(Zoned s) {
+    for (int i = 0; i < VALUES; i++) {
+      ZonedDateTime to = s.dateTimes[i]
+          .truncatedTo(ChronoUnit.HOURS);
+      s.toSecond[i] = to.toEpochSecond();
+      s.toNano[i] = to.getNano();
+      s.toOffset[i] = to.getOffset().getTotalSeconds();
+    }
+    return s.toSecond;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeZonedToHourOfSeconds(Zoned s) {
+    for (int i = 0; i < VALUES; i++) {
+      ZonedDateTime to = Instant.ofEpochSecond(s.second[i], s.nano[i]).atZone(s.zone)
+          .truncatedTo(ChronoUnit.HOURS);
+      s.toSecond[i] = to.toEpochSecond();
+      s.toNano[i] = to.getNano();
+      s.toOffset[i] = to.getOffset().getTotalSeconds();
+    }
+    return s.toSecond;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public ZonedDateTimeVector[] vechronoZonedToHour(Zoned s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].truncatedTo(ChronoUnit.HOURS, s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeZonedToDay(Zoned s) {
+    for (int i = 0; i < VALUES; i++) {
+      ZonedDateTime to = s.dateTimes[i]
+          .truncatedTo(ChronoUnit.DAYS);
+      s.toSecond[i] = to.toEpochSecond();
+      s.toNano[i] = to.getNano();
+      s.toOffset[i] = to.getOffset().getTotalSeconds();
+    }
+    return s.toSecond;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeZonedToDayOfSeconds(Zoned s) {
+    for (int i = 0; i < VALUES; i++) {
+      ZonedDateTime to = Instant.ofEpochSecond(s.second[i], s.nano[i]).atZone(s.zone)
+          .truncatedTo(ChronoUnit.DAYS);
+      s.toSecond[i] = to.toEpochSecond();
+      s.toNano[i] = to.getNano();
+      s.toOffset[i] = to.getOffset().getTotalSeconds();
+    }
+    return s.toSecond;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public ZonedDateTimeVector[] vechronoZonedToDay(Zoned s) {
     for (int c = 0; c < s.in.length; c++) {
       s.in[c].truncatedTo(ChronoUnit.DAYS, s.out[c]);
     }

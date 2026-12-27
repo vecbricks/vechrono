@@ -127,7 +127,7 @@ seconds, the nanoseconds of the second, and a bitmap of the valid rows. All arra
 | :--- | :--- | :--- |
 | `InstantVector` | from the epoch | `ofEpochSecond(epochSecond, nanoAdjustment)`, `plusSeconds`, `plusNanos`, `truncatedTo`, `atZone`, `getEpochSecond`, `getNano` |
 | `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `getHour`, `getMinute`, `getSecond`, `getNano`, `truncatedTo` |
-| `ZonedDateTimeVector` | from the epoch, with an offset a row beside it, and one zone | `ofLocal(local, zone, preferredOffset)`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getNano`, `getOffset`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap` |
+| `ZonedDateTimeVector` | from the epoch, with an offset a row beside it, and one zone | `ofLocal(local, zone, preferredOffset)`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getNano`, `getOffset`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `truncatedTo` |
 
 **Arguments a row.** `plusSeconds` and `plusNanos` take a `long` or a `long[]`. An offset is a
 `ZoneOffset` or a `long[]` of seconds; one outside 18 hours either way throws `DateTimeException`,

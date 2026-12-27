@@ -790,6 +790,16 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-truncatedTo.offsetForgotten</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=truncatedTo.offsetForgotten</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-rows.invalidInRange</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>

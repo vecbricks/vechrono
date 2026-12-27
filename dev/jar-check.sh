@@ -333,7 +333,7 @@ public final class Consumer {
       ZoneTable: covers has hasMicros hasNanos of ofMicros ofNanos unit
       ZonedDateTimeVector: getNano*2 getOffset*2 getZone length nanoArray ofLocal*2 \
           offsetArray secondArray toEpochSecond*2 toInstant*2 toLocalDateTime*2 \
-          validArray withEarlierOffsetAtOverlap*2 withLaterOffsetAtOverlap*2
+          truncatedTo*2 validArray withEarlierOffsetAtOverlap*2 withLaterOffsetAtOverlap*2
       Zones: cached of
       """;
 

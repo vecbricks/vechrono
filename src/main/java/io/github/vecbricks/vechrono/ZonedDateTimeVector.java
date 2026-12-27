@@ -11,6 +11,7 @@ package io.github.vecbricks.vechrono;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.time.zone.ZoneRules;
 
 /**
@@ -27,6 +28,7 @@ public final class ZonedDateTimeVector {
 
   private static final boolean OFFSET_LOST = Faults.is("zoned.offsetLost");
   private static final boolean ZONE_KEPT = Faults.is("zoned.zoneKept");
+  private static final boolean OFFSET_FORGOTTEN = Faults.is("truncatedTo.offsetForgotten");
 
   private final long[] second;
   private final long[] nano;
@@ -272,6 +274,51 @@ public final class ZonedDateTimeVector {
       w.instants.chooseAtOverlap(w.offsets.zone(rules), rules, rule, w.least, w.greatest);
       w.instants.atOverlap(
           rule, second, nano, offset, valid, result.second, result.nano, result.offset, w);
+    }
+    return result.finish(valid, zone);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Truncating
+
+  /**
+   * {@code ZonedDateTime.truncatedTo(unit)} of each row, for a unit from {@code NANOS} to {@code
+   * DAYS}. The local time is truncated, and goes back to the zone as {@link
+   * #ofLocal(LocalDateTimeVector, ZoneId, long[])} does with the offset that the row has: in an
+   * overlap the row keeps its offset, and a local time in a gap, such as a midnight that the zone
+   * skips, moves later by the gap's length.
+   *
+   * <p>The offset of each valid row must be one that a method of this library gave it for this
+   * zone, as for {@link #withEarlierOffsetAtOverlap()}.
+   *
+   * @throws java.time.temporal.UnsupportedTemporalTypeException for another unit, if a row is valid
+   * @throws IllegalStateException if the object has no zone, since no call has filled it yet
+   * @throws java.time.DateTimeException if {@code java.time} cannot work out the changes of a valid
+   *     row's year, or a gap moves its local time past {@code LocalDateTime.MAX}
+   */
+  public ZonedDateTimeVector truncatedTo(ChronoUnit unit) {
+    return truncatedTo(unit, new ZonedDateTimeVector(length()));
+  }
+
+  /** As {@link #truncatedTo(ChronoUnit)}, into {@code result}, which may be this object. */
+  public ZonedDateTimeVector truncatedTo(ChronoUnit unit, ZonedDateTimeVector result) {
+    return truncatedTo(unit, rules(), result);
+  }
+
+  /** For the tests too, since no {@code ZoneId} has rules of the caller's making. */
+  ZonedDateTimeVector truncatedTo(
+      ChronoUnit unit, ZoneRules rules, ZonedDateTimeVector result) {
+    Rows.requireLength("result", result.length(), length());
+    if (TruncatedTo.rows(unit, length(), valid)) {
+      // The local seconds, until the last step. The result may be this object, so each row is read
+      // as it is written.
+      long[] local = result.second;
+      for (int i = 0; i < local.length; i++) {
+        local[i] = second[i] + offset[i];
+      }
+      TruncatedTo.words(unit, local, nano, local, result.nano);
+      LocalDateTimeVector.atZone(local, result.nano, valid, rules,
+          OFFSET_FORGOTTEN ? null : offset, local, result.nano, result.offset);
     }
     return result.finish(valid, zone);
   }

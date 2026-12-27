@@ -471,6 +471,39 @@ final class FuzzArrays {
         to -> to == null ? locals.truncatedTo(unit) : locals.truncatedTo(unit, to),
         i -> words(LocalDateTime.ofEpochSecond(ls[i], (int) ln[i], ZoneOffset.UTC)
             .truncatedTo(unit)), ls, ln);
+    zonedTruncated(unit);
+  }
+
+  private void zonedTruncated(ChronoUnit unit) {
+    Lanes lanes = values(false);
+    var instants = InstantVector.wrap(lanes.first(), lanes.second(), valid);
+    ZonedDateTimeVector in;
+    try {
+      in = zone == null ? new ZonedDateTimeVector(length).set(instants, NO_ID, rules)
+          : instants.atZone(zone);
+    } catch (DateTimeException e) {
+      return; // A local time past an end, which atZone's part holds to java.time's.
+    }
+    long[] s = in.secondArray();
+    long[] n = in.nanoArray();
+    long[] o = in.offsetArray();
+    var got = hold("ZonedDateTimeVector.truncatedTo " + unit + ", " + name, in.validArray(), null,
+        random.nextInt(3) == 0 ? in : zonedResult(),
+        r -> {
+          if (zone == null) {
+            return in.truncatedTo(
+                unit, rules, r == null ? new ZonedDateTimeVector(length) : r);
+          }
+          return r == null ? in.truncatedTo(unit) : in.truncatedTo(unit, r);
+        },
+        i -> {
+          Instant instant = Instant.ofEpochSecond(s[i], n[i]);
+          return zone != null ? words(instant.atZone(zone).truncatedTo(unit))
+              : ofLocal(local(instant).truncatedTo(unit), rules.getOffset(instant));
+        }, s, n, o);
+    if (got != null) {
+      zoneOf(got);
+    }
   }
 
   private void ofInstant() {

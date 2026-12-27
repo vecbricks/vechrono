@@ -376,6 +376,15 @@ public final class LocalDateTimeVector {
    */
   void atZone(ZoneRules rules, long[] preferred, long[] toSecond, long[] toNano,
       long[] toOffset) {
+    atZone(second, nano, valid, rules, preferred, toSecond, toNano, toOffset);
+  }
+
+  /**
+   * As {@link #atZone(ZoneRules, long[], long[], long[], long[])}, for local times that are no
+   * object's, which may be in the arrays of the result.
+   */
+  static void atZone(long[] second, long[] nano, long[] valid, ZoneRules rules, long[] preferred,
+      long[] toSecond, long[] toNano, long[] toOffset) {
     Rows.Workspace w = Rows.workspace();
     Rows.range(second, valid, null, w);
     if (w.least <= w.greatest) {
@@ -383,7 +392,7 @@ public final class LocalDateTimeVector {
       long greatest = w.greatest;
       // ZoneRules works out every change of a row's year, and the last year's may be past the end.
       if (within(w, LAST_YEAR) || preferred != null && offsetOutside(preferred, valid, null)) {
-        Rows.check(length(), valid, null, i -> second[i] + " s and " + nano[i] + " ns"
+        Rows.check(second.length, valid, null, i -> second[i] + " s and " + nano[i] + " ns"
             + (preferred == null ? "" : ", preferred offset " + preferred[i] + " s"), i -> {
           if (preferred != null) {
             offsetOf(preferred[i]);
