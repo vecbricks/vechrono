@@ -21,6 +21,8 @@ lane's value is unspecified, and nothing is checked or thrown.
   with the same two other forms (`getYearMicros`, `getYearNanos`).
 - `VChrono.getMonthValue`, `getDayOfMonth` and `getDayOfYear`, likewise.
 - `LocalDateTimeVector.getYear`, `getMonthValue`, `getDayOfMonth` and `getDayOfYear`.
+- `VChrono.dayOfWeek`, `quarterOfYear`, `weekOfWeekBasedYear` and `weekBasedYear` on one vector, in
+  the same three shapes.
 
 ## [0.1.0] - 2026-12-27
 

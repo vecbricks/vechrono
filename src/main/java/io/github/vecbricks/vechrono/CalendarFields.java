@@ -69,6 +69,20 @@ import jdk.incubator.vector.VectorOperators;
  * The division is {@code * 31345 >>> 26}, exact below 87,780; the dividend is under 2^16, and the
  * largest product under 2^31. {@code VarkaChrono} checks the two formulas on all 366 days.
  *
+ * <p><b>The day of the week</b> is the day of the era's, since 146,097 is a multiple of 7: day 0 of
+ * an era is a Wednesday, so the weekday from Monday as 0 is {@code (doe + 2) % 7}. The remainder is
+ * {@code VarkaChrono}'s mod 7 ({@code VarkaChronoLowering.emitFloorMod7}): a fold of the bits above
+ * the 15th into those below, which keeps the remainder since {@code 2^15} is 1 mod 7, and then
+ * {@code v - 7 * (v * 37450 >>> 18)}. {@code VarkaChrono} folds any int twice; here the dividend is
+ * at most 146,098, one fold leaves at most 32,771, and the multiply is exact to 32,774.
+ *
+ * <p><b>The quarter</b> is {@code (month + 2) * 89478486 >>> 28}, a division by 3. <b>The ISO
+ * week</b> is that of the Thursday of the day's week, which is always in the week-based year: with
+ * {@code t} that Thursday, the year of {@code t} is the week-based year and
+ * {@code (dayOfYear(t) - 1) * 293 >>> 11}, plus 1, is the week, the multiply being exact to 684.
+ * Both are {@code VarkaChrono}'s. The Thursday of a day of {@code LocalDateTime} is one too:
+ * {@code LocalDateTime.MIN} is a Monday and {@code MAX} a Friday.
+ *
  * <p>Neither a mask nor a branch is made, since C2 puts a mask of two long lanes on the heap on
  * x86.
  */
@@ -77,6 +91,8 @@ final class CalendarFields {
   private static final boolean SHIFT_SHORT = Faults.is("calendar.marchShiftShort");
   private static final boolean JANUARY_LATE = Faults.is("calendar.januaryLate");
   private static final boolean MONTH_TURN_LATE = Faults.is("calendar.monthTurnLate");
+  private static final boolean WEEKDAY_SHORT = Faults.is("calendar.weekdayShort");
+  private static final boolean THURSDAY_LATE = Faults.is("calendar.thursdayLate");
 
   /** Days in 400 years: 400 * 365 and 97 leap days. */
   static final int ERA_DAYS = 146_097;
@@ -104,6 +120,17 @@ final class CalendarFields {
   private static final int DOM_K = 26;
   /** The last month of the March-based year that is in the same calendar year, December. */
   private static final int DECEMBER = MONTH_TURN_LATE ? 13 : 12;
+
+  /** Day 0 of an era is a Wednesday, two days after a Monday. */
+  private static final int ERA_WEEKDAY = WEEKDAY_SHORT ? 1 : 2;
+  private static final int MOD7_M = 37_450;
+  private static final int MOD7_K = 18;
+  private static final int QUARTER_M = 89_478_486;
+  private static final int QUARTER_K = 28;
+  private static final int WEEK_M = 293;
+  private static final int WEEK_K = 11;
+  /** The days from Monday to Thursday. */
+  private static final long THURSDAY = THURSDAY_LATE ? 4 : 3;
 
   private CalendarFields() {}
 
@@ -148,6 +175,41 @@ final class CalendarFields {
 
   private static IntVector monthNumerator(IntVector dayOfMarchYear) {
     return dayOfMarchYear.mul(MONTH_NUM_M).add(MONTH_NUM_ADD);
+  }
+
+  /** The day of the week, 1 for Monday to 7 for Sunday, of each day since the epoch. */
+  static LongVector dayOfWeek(LongVector epochDay) {
+    return unsigned(weekday(epochDay).add(1));
+  }
+
+  /** The quarter of the year, 1 to 4, of each day since the epoch. */
+  static LongVector quarterOfYear(LongVector epochDay) {
+    return unsigned(month(epochDay).reinterpretAsInts().add(2).mul(QUARTER_M)
+        .lanewise(VectorOperators.LSHR, QUARTER_K));
+  }
+
+  /** The week of the ISO week-based year, 1 to 53, of each day since the epoch. */
+  static LongVector weekOfWeekBasedYear(LongVector epochDay) {
+    IntVector dayOfYear = dayOfYear(thursday(epochDay)).reinterpretAsInts();
+    return unsigned(dayOfYear.sub(1).mul(WEEK_M).lanewise(VectorOperators.LSHR, WEEK_K).add(1));
+  }
+
+  /** The ISO week-based year of each day since the epoch. */
+  static LongVector weekBasedYear(LongVector epochDay) {
+    return year(thursday(epochDay));
+  }
+
+  /** The day of the week of each day since the epoch, Monday being 0. */
+  private static IntVector weekday(LongVector epochDay) {
+    LongVector march = epochDay.add(MARCH_EPOCH_SHIFT);
+    IntVector value = dayOfEra(march, era(march)).add(ERA_WEEKDAY);
+    IntVector folded = value.and(0x7FFF).add(value.lanewise(VectorOperators.LSHR, 15));
+    return folded.sub(folded.mul(MOD7_M).lanewise(VectorOperators.LSHR, MOD7_K).mul(7));
+  }
+
+  /** The Thursday of the week of each day since the epoch. */
+  private static LongVector thursday(LongVector epochDay) {
+    return epochDay.add(THURSDAY).sub(unsigned(weekday(epochDay)));
   }
 
   /** The era of each count of days since 0000-03-01. */

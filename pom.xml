@@ -791,6 +791,26 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-calendar.weekdayShort</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendar.weekdayShort</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendar.thursdayLate</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendar.thursdayLate</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-calendar.maskedLaneTouched</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>

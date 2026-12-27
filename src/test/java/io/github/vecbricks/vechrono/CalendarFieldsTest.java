@@ -51,6 +51,10 @@ class CalendarFieldsTest {
         "calendar.januaryLate", () -> eraBody(species)));
     catchers.put("calendar.monthTurnLate", () -> PlantedFaultTest.assertCaught(
         "calendar.monthTurnLate", () -> eraBody(species)));
+    catchers.put("calendar.weekdayShort", () -> PlantedFaultTest.assertCaught(
+        "calendar.weekdayShort", () -> eraBody(species)));
+    catchers.put("calendar.thursdayLate", () -> PlantedFaultTest.assertCaught(
+        "calendar.thursdayLate", () -> eraBody(species)));
     catchers.put("calendar.maskedLaneTouched", () -> PlantedFaultTest.assertCaught(
         "calendar.maskedLaneTouched", () -> maskedBody(species)));
     return catchers;
@@ -159,8 +163,10 @@ class CalendarFieldsTest {
           .flatMap(y -> {
             long march = LocalDate.of((int) y, 3, 1).toEpochDay();
             long newYear = LocalDate.of((int) y, 1, 1).toEpochDay();
-            return LongStream.of(march - 2, march - 1, march, newYear, newYear + 1,
-                Math.max(newYear - 1, LocalDate.MIN.toEpochDay()));
+            // The week of the new year turns up to three days from 1 January.
+            return LongStream.concat(LongStream.of(march - 2, march - 1, march),
+                LongStream.rangeClosed(
+                    Math.max(newYear - 4, LocalDate.MIN.toEpochDay()), newYear + 4));
           })));
     }
   }

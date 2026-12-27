@@ -9,6 +9,7 @@
 package io.github.vecbricks.vechrono;
 
 import java.time.LocalDateTime;
+import java.time.temporal.IsoFields;
 import java.util.function.ToLongFunction;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
@@ -19,7 +20,11 @@ enum CalendarField implements LocalField {
   YEAR(LocalDateTime::getYear),
   MONTH(LocalDateTime::getMonthValue),
   DAY_OF_MONTH(LocalDateTime::getDayOfMonth),
-  DAY_OF_YEAR(LocalDateTime::getDayOfYear);
+  DAY_OF_YEAR(LocalDateTime::getDayOfYear),
+  DAY_OF_WEEK(local -> local.getDayOfWeek().getValue()),
+  QUARTER_OF_YEAR(local -> local.get(IsoFields.QUARTER_OF_YEAR)),
+  WEEK_OF_WEEK_BASED_YEAR(local -> local.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)),
+  WEEK_BASED_YEAR(local -> local.get(IsoFields.WEEK_BASED_YEAR));
 
   private final ToLongFunction<LocalDateTime> definition;
 
@@ -65,6 +70,35 @@ enum CalendarField implements LocalField {
             ? VChrono.getDayOfYearMicros(x) : VChrono.getDayOfYearMicros(x, live);
         case NANOS -> live == null
             ? VChrono.getDayOfYearNanos(x) : VChrono.getDayOfYearNanos(x, live);
+      };
+      case DAY_OF_WEEK -> switch (shape) {
+        case SECONDS -> live == null ? VChrono.dayOfWeek(x) : VChrono.dayOfWeek(x, live);
+        case MICROS -> live == null
+            ? VChrono.dayOfWeekMicros(x) : VChrono.dayOfWeekMicros(x, live);
+        case NANOS -> live == null
+            ? VChrono.dayOfWeekNanos(x) : VChrono.dayOfWeekNanos(x, live);
+      };
+      case QUARTER_OF_YEAR -> switch (shape) {
+        case SECONDS -> live == null ? VChrono.quarterOfYear(x) : VChrono.quarterOfYear(x, live);
+        case MICROS -> live == null
+            ? VChrono.quarterOfYearMicros(x) : VChrono.quarterOfYearMicros(x, live);
+        case NANOS -> live == null
+            ? VChrono.quarterOfYearNanos(x) : VChrono.quarterOfYearNanos(x, live);
+      };
+      case WEEK_OF_WEEK_BASED_YEAR -> switch (shape) {
+        case SECONDS -> live == null
+            ? VChrono.weekOfWeekBasedYear(x) : VChrono.weekOfWeekBasedYear(x, live);
+        case MICROS -> live == null
+            ? VChrono.weekOfWeekBasedYearMicros(x) : VChrono.weekOfWeekBasedYearMicros(x, live);
+        case NANOS -> live == null
+            ? VChrono.weekOfWeekBasedYearNanos(x) : VChrono.weekOfWeekBasedYearNanos(x, live);
+      };
+      case WEEK_BASED_YEAR -> switch (shape) {
+        case SECONDS -> live == null ? VChrono.weekBasedYear(x) : VChrono.weekBasedYear(x, live);
+        case MICROS -> live == null
+            ? VChrono.weekBasedYearMicros(x) : VChrono.weekBasedYearMicros(x, live);
+        case NANOS -> live == null
+            ? VChrono.weekBasedYearNanos(x) : VChrono.weekBasedYearNanos(x, live);
       };
     };
   }

@@ -78,3 +78,11 @@ CalendarFields.dayOfMarchYear LSHR>ASHR | return julian.sub(yearOfEra.mul(CYCLE_
 # The numerator is under 2^20 and the product for the day of the month under 2^31.
 CalendarFields.month LSHR>ASHR | IntVector month = numerator.lanewise(VectorOperators.LSHR, MONTH_NUM_K);
 CalendarFields.dayOfMonth LSHR>ASHR | return unsigned(numerator.and(0xFFFF).mul(DOM_M).lanewise(VectorOperators.LSHR, DOM_K).add(1));
+
+# The day of an era plus 2 is from 2 to 146,098, the folded value at most 32,771 and its product
+# under 2^31; a month plus 2 is at most 14, and its product under 2^31; a day of the year less 1 is
+# not negative. So no int that is kept has a sign bit, and the two right shifts give the same.
+CalendarFields.weekday LSHR>ASHR | IntVector folded = value.and(0x7FFF).add(value.lanewise(VectorOperators.LSHR, 15));
+CalendarFields.weekday LSHR>ASHR | return folded.sub(folded.mul(MOD7_M).lanewise(VectorOperators.LSHR, MOD7_K).mul(7));
+CalendarFields.quarterOfYear LSHR>ASHR | .lanewise(VectorOperators.LSHR, QUARTER_K));
+CalendarFields.weekOfWeekBasedYear LSHR>ASHR | return unsigned(dayOfYear.sub(1).mul(WEEK_M).lanewise(VectorOperators.LSHR, WEEK_K).add(1));

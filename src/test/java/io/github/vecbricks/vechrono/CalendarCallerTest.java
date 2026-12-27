@@ -75,6 +75,18 @@ class CalendarCallerTest {
     getYearSeconds();
     getYearMicros();
     getYearNanos();
+    dayOfWeekSeconds();
+    dayOfWeekMicros();
+    dayOfWeekNanos();
+    quarterOfYearSeconds();
+    quarterOfYearMicros();
+    quarterOfYearNanos();
+    weekOfWeekBasedYearSeconds();
+    weekOfWeekBasedYearMicros();
+    weekOfWeekBasedYearNanos();
+    weekBasedYearSeconds();
+    weekBasedYearMicros();
+    weekBasedYearNanos();
     getMonthValueSeconds();
     getMonthValueMicros();
     getMonthValueNanos();
@@ -147,6 +159,54 @@ class CalendarCallerTest {
 
   private static void getDayOfYearNanos() {
     Loops.getDayOfYearNanos(NANOS, TO);
+  }
+
+  private static void dayOfWeekSeconds() {
+    Loops.dayOfWeekSeconds(SECONDS, TO);
+  }
+
+  private static void dayOfWeekMicros() {
+    Loops.dayOfWeekMicros(MICROS, TO);
+  }
+
+  private static void dayOfWeekNanos() {
+    Loops.dayOfWeekNanos(NANOS, TO);
+  }
+
+  private static void quarterOfYearSeconds() {
+    Loops.quarterOfYearSeconds(SECONDS, TO);
+  }
+
+  private static void quarterOfYearMicros() {
+    Loops.quarterOfYearMicros(MICROS, TO);
+  }
+
+  private static void quarterOfYearNanos() {
+    Loops.quarterOfYearNanos(NANOS, TO);
+  }
+
+  private static void weekOfWeekBasedYearSeconds() {
+    Loops.weekOfWeekBasedYearSeconds(SECONDS, TO);
+  }
+
+  private static void weekOfWeekBasedYearMicros() {
+    Loops.weekOfWeekBasedYearMicros(MICROS, TO);
+  }
+
+  private static void weekOfWeekBasedYearNanos() {
+    Loops.weekOfWeekBasedYearNanos(NANOS, TO);
+  }
+
+  private static void weekBasedYearSeconds() {
+    Loops.weekBasedYearSeconds(SECONDS, TO);
+  }
+
+  private static void weekBasedYearMicros() {
+    Loops.weekBasedYearMicros(MICROS, TO);
+  }
+
+  private static void weekBasedYearNanos() {
+    Loops.weekBasedYearNanos(NANOS, TO);
   }
 
   @SuppressWarnings("serial")
@@ -239,6 +299,80 @@ class CalendarCallerTest {
     static void getDayOfYearNanos(long[] in, long[] to) {
       for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
         VChrono.getDayOfYearNanos(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void dayOfWeekSeconds(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.dayOfWeek(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void dayOfWeekMicros(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.dayOfWeekMicros(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void dayOfWeekNanos(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.dayOfWeekNanos(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void quarterOfYearSeconds(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.quarterOfYear(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void quarterOfYearMicros(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.quarterOfYearMicros(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void quarterOfYearNanos(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.quarterOfYearNanos(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void weekOfWeekBasedYearSeconds(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.weekOfWeekBasedYear(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void weekOfWeekBasedYearMicros(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.weekOfWeekBasedYearMicros(LongVector.fromArray(Rows.SPECIES, in, i))
+            .intoArray(to, i);
+      }
+    }
+
+    static void weekOfWeekBasedYearNanos(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.weekOfWeekBasedYearNanos(LongVector.fromArray(Rows.SPECIES, in, i))
+            .intoArray(to, i);
+      }
+    }
+
+    static void weekBasedYearSeconds(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.weekBasedYear(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void weekBasedYearMicros(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.weekBasedYearMicros(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void weekBasedYearNanos(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.weekBasedYearNanos(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
       }
     }
   }
