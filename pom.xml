@@ -934,6 +934,16 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-zoned.fieldsAtUtc</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=zoned.fieldsAtUtc</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-toInstant.gapOffsetBefore</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>

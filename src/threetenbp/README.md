@@ -131,8 +131,10 @@ From `TestZonedDateTime`, besides the same kinds of test as from `TestLocalDateT
 - Ported in the test of the same data: `test_withLaterOffsetAtOverlap_atOverlap_noChange`, and for
   the forms `test_toEpochSecond_UTC`, `test_toEpochSecond_P0100` and `test_toEpochSecond_M0100`,
   which `PortedZonedDateTimeVectorTest` has under their names.
-- Of `test_get`, only `getNano`, `toLocalDateTime` and the offset are ported, for
-  `ZonedDateTimeVector` alone.
+- `test_get`, `test_get_DateTimeField` and `test_get_DateTimeField_long` are ported for
+  `ZonedDateTimeVector`, in `PortedZonedDateTimeVectorTest`. Of `test_get`, `getMonth`,
+  `getDayOfWeek`, `toLocalDate`, `toLocalTime` and `toString` are not: the first two are read
+  through `get`, and the types over arrays have no date, time or text.
 - Their case is among the others here, at a fixed offset or away from a change:
   `test_withZoneLocked`, `test_with_WithAdjuster_Year`,
   `test_plusMinutes_minutes`, `test_plusSeconds_seconds`, `test_plusNanos_nanos`.

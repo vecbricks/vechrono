@@ -336,7 +336,9 @@ public final class Consumer {
       ZoneSteps: count greatest least of*2 ofMicros*2 ofNanos*2 unit
       ZoneSteps$Unit:
       ZoneTable: covers has hasMicros hasNanos of ofMicros ofNanos unit
-      ZonedDateTimeVector: getNano*2 getOffset*2 getZone length nanoArray ofLocal*2 \
+      ZonedDateTimeVector: get*2 getDayOfMonth*2 getDayOfYear*2 getHour*2 getMinute*2 \
+          getMonthValue*2 getNano*2 getOffset*2 getSecond*2 getYear*2 getZone length \
+          nanoArray ofLocal*2 \
           offsetArray secondArray toEpochSecond*2 toInstant*2 toLocalDateTime*2 \
           validArray withEarlierOffsetAtOverlap*2 withLaterOffsetAtOverlap*2
       Zones: cached of
