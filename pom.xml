@@ -272,6 +272,7 @@
                 <exclude>**/CalendarCallerTest.java</exclude>
                 <exclude>**/CalendarWeekCallerTest.java</exclude>
                 <exclude>**/ZonedCallsTest.java</exclude>
+                <exclude>**/ZonedFieldsCallerTest.java</exclude>
               </excludes>
             </configuration>
           </execution>
@@ -383,6 +384,18 @@
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/CalendarWeekCallerTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-zonedFieldsCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/ZonedFieldsCallerTest.java</include>
               </includes>
             </configuration>
           </execution>
