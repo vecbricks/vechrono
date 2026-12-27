@@ -19,6 +19,8 @@ lane's value is unspecified, and nothing is checked or thrown.
 - `VChrono.splitMillis`, `splitMicros` and their `Nano` forms: a count of milliseconds or
   microseconds since the epoch as seconds and a nanosecond; `joinMillis` and `joinMicros`, the
   way back.
+- `LocalDateTimeVector.getHour`, `getMinute` and `getSecond`, and `VChrono`'s forms of them on one
+  vector in seconds, microseconds (`getHourMicros`) and one long of nanoseconds (`getHourNanos`).
 
 ## [0.1.0] - 2026-12-27
 
