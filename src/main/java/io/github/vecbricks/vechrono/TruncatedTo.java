@@ -143,23 +143,37 @@ final class TruncatedTo {
    */
   static void words(
       ChronoUnit unit, long[] second, long[] nano, long[] toSecond, long[] toNano) {
-    Rows.Workspace w = Rows.workspace();
     if (unit.compareTo(KEEPS_SECONDS) <= 0) {
       System.arraycopy(second, 0, toSecond, 0, second.length);
     } else {
-      w.start(second, null, null, toSecond, null);
-      for (boolean more = true; more; more = w.again()) {
-        Loops.seconds(w.words[0], unit, w.words[3], w.end);
-      }
+      seconds(unit, second, toSecond);
     }
     // A unit of a second or more leaves no nanoseconds.
     if (unit.compareTo(ChronoUnit.SECONDS) >= 0) {
       Arrays.fill(toNano, 0);
     } else {
-      w.start(nano, null, null, toNano, null);
-      for (boolean more = true; more; more = w.again()) {
-        Loops.nanos(w.words[0], unit, w.words[3], w.end);
-      }
+      nanos(unit, nano, toNano);
+    }
+  }
+
+  // A method for each loop: C2 takes a NotInlined loop into the graph of a method that calls it
+  // itself, and two loops in one graph can pass its limit, which leaves vectors on the heap.
+
+  /** The one place that runs the loop of the seconds. */
+  private static void seconds(ChronoUnit unit, long[] second, long[] to) {
+    Rows.Workspace w = Rows.workspace();
+    w.start(second, null, null, to, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.seconds(w.words[0], unit, w.words[3], w.end);
+    }
+  }
+
+  /** The one place that runs the loop of the nanoseconds. */
+  private static void nanos(ChronoUnit unit, long[] nano, long[] to) {
+    Rows.Workspace w = Rows.workspace();
+    w.start(nano, null, null, to, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.nanos(w.words[0], unit, w.words[3], w.end);
     }
   }
 
