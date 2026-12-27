@@ -48,8 +48,8 @@ import jdk.incubator.vector.VectorSpecies;
  * {@link Sweep} takes every second around the changes that the JDK's zones have; this takes what
  * they do not have. Half of the zones are made up: changes at random times between random offsets,
  * with or without rules for every later year. Each is put to all the forms over a few ranges, and
- * to the types over arrays ({@link FuzzArrays}); {@code plusNanos} and {@code splitNanos} get
- * random values. By hand:
+ * to the types over arrays ({@link FuzzArrays}); {@code plusNanos}, {@code splitNanos} and the
+ * clock fields get random values. By hand:
  *
  * <pre>
  *   mvn -q test-compile
@@ -326,6 +326,8 @@ final class Fuzz {
       part.run(ARRAYS, own ->
           new FuzzArrays(own, name, rules, data, tamper, arrays).run(method));
     }
+    // Last, so that the parts above draw what they drew before it was here.
+    part.run(FORMS, this::clockFields);
   }
 
   /** Runs what it is given with a split of the case's random. */
@@ -675,6 +677,41 @@ final class Fuzz {
     vectors("splitNanos", in, (x, i, live) -> VChrono.splitNanosNano(x, VChrono.splitNanos(x)),
         i -> Pair.of(Instant.ofEpochSecond(0, in.first()[i])),
         (x, i, live) -> VChrono.splitNanos(x), null);
+  }
+
+  /** Each clock field in each shape, on values of every size, for every lane and for some. */
+  private void clockFields(SplittableRandom random) {
+    for (Shape shape : Shape.values()) {
+      long[] in = new long[LANES];
+      boolean[] live = new boolean[LANES];
+      for (int i = 0; i < LANES; i++) {
+        long any = random.nextLong() >> random.nextInt(64);
+        // A count of seconds past LocalDateTime's range has no field.
+        in[i] = shape == Shape.SECONDS
+            ? any % LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC) : any;
+        live[i] = random.nextBoolean();
+      }
+      for (ClockField field : ClockField.values()) {
+        for (boolean masked : new boolean[] {false, true}) {
+          long[] got = new long[LANES];
+          for (int i = 0; i < LANES; i += species.length()) {
+            VectorMask<Long> mask = masked ? VectorMask.fromArray(species, live, i) : null;
+            field.run(shape, LongVector.fromArray(species, in, i), mask).intoArray(got, i);
+          }
+          tamper.accept(got);
+          for (int i = 0; i < LANES; i++) {
+            boolean isLive = !masked || live[i];
+            long want = isLive ? field.of(shape, in[i]) : in[i];
+            if (got[i] != want) {
+              throw new Mismatch(field + (masked ? ", a mask" : "") + ", " + shape + ", lane "
+                  + i % species.length() + ": input " + in[i] + " expected " + want + " got "
+                  + got[i], i);
+            }
+          }
+          lanes.add(LANES);
+        }
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------------------------

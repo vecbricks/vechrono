@@ -55,3 +55,15 @@ TableLookup.gather LSHR>ASHR | LongVector before = offsets.lanewise(VectorOperat
 
 # The rest is less than 10^9 either way, so its bits 62 and 63 are equal.
 SplitNanos.second , 63)>, 62) | : rounded.add(nano(nanos, rounded).lanewise(VectorOperators.ASHR, 63));
+
+# A second of the day is under 86,400, so every int here is from 0 to 21,599 * 34,953, which is under
+# 2^31: no lane of a valid row has a sign bit, and the two right shifts give the same. A row that is
+# not valid may have one, and its result is unspecified.
+ClockFields.hour LSHR>ASHR | return secondOfDay.lanewise(VectorOperators.LSHR, 4).reinterpretAsInts().mul(BY_225)
+ClockFields.hour LSHR>ASHR | .lanewise(VectorOperators.LSHR, 21).reinterpretAsLongs();
+ClockFields.minute LSHR>ASHR | IntVector minuteOfDay = secondOfDay.lanewise(VectorOperators.LSHR, 2).reinterpretAsInts()
+ClockFields.minute LSHR>ASHR | .mul(BY_15).lanewise(VectorOperators.LSHR, 19);
+ClockFields.minute LSHR>ASHR | IntVector hour = minuteOfDay.lanewise(VectorOperators.LSHR, 2).mul(BY_15_SHORT)
+ClockFields.minute LSHR>ASHR | .lanewise(VectorOperators.LSHR, 14);
+ClockFields.second LSHR>ASHR | IntVector minuteOfDay = of.lanewise(VectorOperators.LSHR, 2).mul(BY_15)
+ClockFields.second LSHR>ASHR | .lanewise(VectorOperators.LSHR, 19);
