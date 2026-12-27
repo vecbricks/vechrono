@@ -26,7 +26,7 @@ finer shapes take the cases that a long of theirs holds, and each test names how
 
 `InstantVector` has `ofEpochSecond`, `plusSeconds` and `plusNanos` themselves, so the cases of
 `factory_seconds_*` and of the two sums, with the ones that expect an exception, run through it, in
-`PortedInstantVectorTest`.
+`PortedInstantVectorTest`, as does `test_truncatedTo`.
 
 ## What the tests of `LocalDateTime` and `ZonedDateTime` become
 
@@ -96,7 +96,7 @@ From `TestInstant`:
 - Ported in `plusMillis_long_max`: `plusMillis_long_min`.
 - They expect an exception, and `InstantVector` has no such method: `plus_Duration_overflow*`,
   `plus_longTemporalUnit_overflow*`, `plusMillis_long_overflow*`.
-- The library has no such method: `minus*`, `test_truncatedTo`, `test_toEpochMilli*`, `now*`,
+- The library has no such method: `minus*`, `test_toEpochMilli*`, `now*`,
   `factory_millis_*`, `factory_parse*`, `test_get_*`, `test_getLong_*`, `test_query*`,
   `test_parse*`, and the comparisons (`test_comparisons`,
   `test_compareTo_*`, `test_isBefore_*`, `test_isAfter_*`, `compareToNonInstant`).

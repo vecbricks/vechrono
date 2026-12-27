@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoField;
+import java.time.temporal.ChronoUnit;
 import java.time.temporal.IsoFields;
 import java.time.temporal.TemporalField;
 import java.time.temporal.UnsupportedTemporalTypeException;
@@ -484,6 +485,29 @@ public final class LocalDateTimeVector {
   /** The bitmap itself, not a copy, or null when the object has none and every row is valid. */
   public long[] validArray() {
     return valid;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Truncating
+
+  /**
+   * {@code LocalDateTime.truncatedTo(unit)} of each row, for a unit from {@code NANOS} to
+   * {@code DAYS}.
+   *
+   * @throws java.time.temporal.UnsupportedTemporalTypeException for another unit, if a row is valid
+   */
+  public LocalDateTimeVector truncatedTo(ChronoUnit unit) {
+    return truncatedTo(unit, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #truncatedTo(ChronoUnit)}, into {@code result}. */
+  public LocalDateTimeVector truncatedTo(ChronoUnit unit, LocalDateTimeVector result) {
+    Rows.requireLength("result", result.length(), length());
+    if (TruncatedTo.rows(unit, length(), valid)) {
+      TruncatedTo.words(unit, second, nano, result.second, result.nano);
+    }
+    result.setValid(valid);
+    return result;
   }
 
   // ---------------------------------------------------------------------------------------------

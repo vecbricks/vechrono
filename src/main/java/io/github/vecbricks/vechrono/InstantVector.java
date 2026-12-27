@@ -11,6 +11,7 @@ package io.github.vecbricks.vechrono;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.temporal.ChronoField;
+import java.time.temporal.ChronoUnit;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import jdk.incubator.vector.LongVector;
@@ -295,6 +296,28 @@ public final class InstantVector {
       Loops.add(w.words[0], w.words[1], deltaSecond, deltaNano, w.words[3], w.words[4], w.end);
     }
     result.valid = Rows.and(valid, null, result.valid, length());
+    return result;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Truncating
+
+  /**
+   * {@code Instant.truncatedTo(unit)} of each row, for a unit from {@code NANOS} to {@code DAYS}.
+   *
+   * @throws java.time.temporal.UnsupportedTemporalTypeException for another unit, if a row is valid
+   */
+  public InstantVector truncatedTo(ChronoUnit unit) {
+    return truncatedTo(unit, sameLength());
+  }
+
+  /** As {@link #truncatedTo(ChronoUnit)}, into {@code result}. */
+  public InstantVector truncatedTo(ChronoUnit unit, InstantVector result) {
+    Rows.requireLength("result", result.length(), length());
+    if (TruncatedTo.rows(unit, length(), valid)) {
+      TruncatedTo.words(unit, second, nano, result.second, result.nano);
+    }
+    result.setValid(valid);
     return result;
   }
 

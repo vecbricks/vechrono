@@ -331,6 +331,8 @@ final class Fuzz {
     part.run(FORMS, own -> localFields(own, ClockField.values()));
     part.run(FORMS, own -> localFields(own, CalendarField.values()));
     part.run(FORMS, this::truncated);
+    part.run(ARRAYS, own -> new FuzzArrays(own, name, rules, data, tamper, arrays)
+        .run(FuzzArrays.TRUNCATED));
   }
 
   /** Runs what it is given with a split of the case's random. */
