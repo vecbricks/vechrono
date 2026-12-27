@@ -113,6 +113,8 @@ several loops of 8 steps has no such promise. `toInstantKept` takes the most of 
 - `VChrono.epochDay`, `getYear`, `getMonthValue`, `getDayOfMonth` and `getDayOfYear`, with the same
   two arms and masks: the day of a local time and its calendar fields, for every day that
   `LocalDateTime` holds.
+- `VChrono.dayOfWeek`, `quarterOfYear`, `weekOfWeekBasedYear` and `weekBasedYear`, with the same
+  arms and masks, named for the fields that `get(TemporalField)` takes.
 - `VChrono.splitNanos` and `splitNanosNano`: a count of nanoseconds as seconds and a nanosecond, by
   `floorDiv` and `floorMod`.
 - `ZoneTable`: the table form, in seconds, micros (`ofMicros`) or nanos (`ofNanos`), a bucket of
