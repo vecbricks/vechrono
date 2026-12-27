@@ -38,6 +38,9 @@ public final class VChrono {
 
   private static final boolean SUM_IN_EVERY_LANE = Faults.is("plusNanos.maskedLaneTouched");
 
+  private static final boolean EPOCH_LANE_TOUCHED =
+      Faults.is("epochUnits.maskedLaneTouched");
+
   private static final long NANOS_PER_SECOND = 1_000_000_000;
   private static final long NANOS_PER_MICRO = 1000;
 
@@ -521,6 +524,93 @@ public final class VChrono {
     return SplitNanos.nano(nanos, second);
   }
 
+  // ---------------------------------------------------------------------------------------------
+  // Milliseconds and microseconds since the epoch
+
+  /**
+   * The seconds of each count of milliseconds, any long: {@code
+   * Instant.ofEpochMilli(millis).getEpochSecond()}.
+   */
+  public static LongVector splitMillis(LongVector millis) {
+    Objects.requireNonNull(millis, "millis");
+    return EpochUnits.secondOfMillis(millis);
+  }
+
+  /** As {@link #splitMillis(LongVector)}, for the lanes set in {@code live}. */
+  public static LongVector splitMillis(LongVector millis, VectorMask<Long> live) {
+    return epochWhere(millis, splitMillis(millis), live);
+  }
+
+  /**
+   * The nanosecond of the second of each count of milliseconds, {@code second} being what {@link
+   * #splitMillis} gives of it.
+   */
+  public static LongVector splitMillisNano(LongVector millis, LongVector second) {
+    Objects.requireNonNull(millis, "millis");
+    Objects.requireNonNull(second, "second");
+    return EpochUnits.nanoOfMillis(millis, second);
+  }
+
+  /** As {@link #splitMillisNano(LongVector, LongVector)}, for the lanes set in {@code live}. */
+  public static LongVector splitMillisNano(
+      LongVector millis, LongVector second, VectorMask<Long> live) {
+    return epochWhere(millis, splitMillisNano(millis, second), live);
+  }
+
+  /** As {@link #splitMillis(LongVector)}, for a count of microseconds. */
+  public static LongVector splitMicros(LongVector micros) {
+    Objects.requireNonNull(micros, "micros");
+    return EpochUnits.secondOfMicros(micros);
+  }
+
+  /** As {@link #splitMicros(LongVector)}, for the lanes set in {@code live}. */
+  public static LongVector splitMicros(LongVector micros, VectorMask<Long> live) {
+    return epochWhere(micros, splitMicros(micros), live);
+  }
+
+  /** As {@link #splitMillisNano(LongVector, LongVector)}, for a count of microseconds. */
+  public static LongVector splitMicrosNano(LongVector micros, LongVector second) {
+    Objects.requireNonNull(micros, "micros");
+    Objects.requireNonNull(second, "second");
+    return EpochUnits.nanoOfMicros(micros, second);
+  }
+
+  /** As {@link #splitMicrosNano(LongVector, LongVector)}, for the lanes set in {@code live}. */
+  public static LongVector splitMicrosNano(
+      LongVector micros, LongVector second, VectorMask<Long> live) {
+    return epochWhere(micros, splitMicrosNano(micros, second), live);
+  }
+
+  /**
+   * The milliseconds since the epoch of each instant, rounded down, as {@code
+   * Instant.toEpochMilli} gives them, with {@code nano} from 0 to 999,999,999. A lane is the count
+   * modulo 2^64, so it is the count wherever that is a long. Nothing is thrown where it is not.
+   */
+  public static LongVector joinMillis(LongVector epochSecond, LongVector nano) {
+    Objects.requireNonNull(epochSecond, "epochSecond");
+    Objects.requireNonNull(nano, "nano");
+    return EpochUnits.millis(epochSecond, nano);
+  }
+
+  /** As {@link #joinMillis(LongVector, LongVector)}, for the lanes set in {@code live}. */
+  public static LongVector joinMillis(
+      LongVector epochSecond, LongVector nano, VectorMask<Long> live) {
+    return epochWhere(epochSecond, joinMillis(epochSecond, nano), live);
+  }
+
+  /** As {@link #joinMillis(LongVector, LongVector)}, in microseconds. */
+  public static LongVector joinMicros(LongVector epochSecond, LongVector nano) {
+    Objects.requireNonNull(epochSecond, "epochSecond");
+    Objects.requireNonNull(nano, "nano");
+    return EpochUnits.micros(epochSecond, nano);
+  }
+
+  /** As {@link #joinMicros(LongVector, LongVector)}, for the lanes set in {@code live}. */
+  public static LongVector joinMicros(
+      LongVector epochSecond, LongVector nano, VectorMask<Long> live) {
+    return epochWhere(epochSecond, joinMicros(epochSecond, nano), live);
+  }
+
   private static LongVector firstOfSum(LongVector first, LongVector nano, LongVector delta,
       LongVector deltaNano, long unit) {
     Objects.requireNonNull(nano, "nano");
@@ -562,6 +652,12 @@ public final class VChrono {
   private static LongVector addWhere(LongVector input, LongVector offset, VectorMask<Long> live) {
     Objects.requireNonNull(live, "live");
     return MASKED_LANE_TOUCHED ? input.add(offset) : input.add(offset, live);
+  }
+
+  private static LongVector epochWhere(
+      LongVector input, LongVector result, VectorMask<Long> live) {
+    Objects.requireNonNull(live, "live");
+    return EPOCH_LANE_TOUCHED ? result : keepOthers(input, result, live);
   }
 
   private static LongVector keepOthers(
