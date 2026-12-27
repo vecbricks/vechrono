@@ -33,8 +33,8 @@ import jdk.incubator.vector.VectorSpecies;
  * set of rules in the JDK, in each shape that holds the change. Each vector arm of the form runs,
  * with the fewest steps and with 8, and the form for the lanes set in a mask, and the scalar form.
  * {@code plusNanos} reads no zone and is not here. The form {@code clock} is {@code getHour},
- * {@code getMinute} and {@code getSecond}, and the form {@code calendar} {@code epochDay} and
- * {@code getYear}, on the local times around each change. The nightly workflow
+ * {@code getMinute} and {@code getSecond}, and the form {@code calendar} {@code epochDay} and the
+ * calendar getters, on the local times around each change. The nightly workflow
  * runs it; by hand:
  *
  * <pre>

@@ -16,7 +16,10 @@ import jdk.incubator.vector.VectorMask;
 /** The calendar fields, each with its {@code java.time} definition and its forms in the shapes. */
 enum CalendarField implements LocalField {
   EPOCH_DAY(local -> local.toLocalDate().toEpochDay()),
-  YEAR(LocalDateTime::getYear);
+  YEAR(LocalDateTime::getYear),
+  MONTH(LocalDateTime::getMonthValue),
+  DAY_OF_MONTH(LocalDateTime::getDayOfMonth),
+  DAY_OF_YEAR(LocalDateTime::getDayOfYear);
 
   private final ToLongFunction<LocalDateTime> definition;
 
@@ -41,6 +44,27 @@ enum CalendarField implements LocalField {
         case SECONDS -> live == null ? VChrono.getYear(x) : VChrono.getYear(x, live);
         case MICROS -> live == null ? VChrono.getYearMicros(x) : VChrono.getYearMicros(x, live);
         case NANOS -> live == null ? VChrono.getYearNanos(x) : VChrono.getYearNanos(x, live);
+      };
+      case MONTH -> switch (shape) {
+        case SECONDS -> live == null ? VChrono.getMonthValue(x) : VChrono.getMonthValue(x, live);
+        case MICROS -> live == null
+            ? VChrono.getMonthValueMicros(x) : VChrono.getMonthValueMicros(x, live);
+        case NANOS -> live == null
+            ? VChrono.getMonthValueNanos(x) : VChrono.getMonthValueNanos(x, live);
+      };
+      case DAY_OF_MONTH -> switch (shape) {
+        case SECONDS -> live == null ? VChrono.getDayOfMonth(x) : VChrono.getDayOfMonth(x, live);
+        case MICROS -> live == null
+            ? VChrono.getDayOfMonthMicros(x) : VChrono.getDayOfMonthMicros(x, live);
+        case NANOS -> live == null
+            ? VChrono.getDayOfMonthNanos(x) : VChrono.getDayOfMonthNanos(x, live);
+      };
+      case DAY_OF_YEAR -> switch (shape) {
+        case SECONDS -> live == null ? VChrono.getDayOfYear(x) : VChrono.getDayOfYear(x, live);
+        case MICROS -> live == null
+            ? VChrono.getDayOfYearMicros(x) : VChrono.getDayOfYearMicros(x, live);
+        case NANOS -> live == null
+            ? VChrono.getDayOfYearNanos(x) : VChrono.getDayOfYearNanos(x, live);
       };
     };
   }
