@@ -97,14 +97,22 @@ final class ClockFields {
 
   /** The second of the day of a count of microseconds. */
   static LongVector secondOfDayMicros(LongVector micro) {
-    return quotient(micro.sub(dayMicros(micro).mul(MICROS_PER_DAY)),
-        MICROS_OF_SECOND_HALF, 1.0 / 1_000_000);
+    return quotient(microOfDay(micro), MICROS_OF_SECOND_HALF, 1.0 / 1_000_000);
+  }
+
+  /** The microsecond of the day of a count of microseconds, {@code floorMod} by a day of them. */
+  static LongVector microOfDay(LongVector micro) {
+    return micro.sub(dayMicros(micro).mul(MICROS_PER_DAY));
   }
 
   /** The second of the day of a count of nanoseconds. */
   static LongVector secondOfDayNanos(LongVector nano) {
-    return quotient(nano.sub(dayNanos(nano).mul(NANOS_PER_DAY)),
-        NANOS_OF_SECOND_HALF, 1.0 / 1_000_000_000);
+    return quotient(nanoOfDay(nano), NANOS_OF_SECOND_HALF, 1.0 / 1_000_000_000);
+  }
+
+  /** The nanosecond of the day of a count of nanoseconds. */
+  static LongVector nanoOfDay(LongVector nano) {
+    return nano.sub(dayNanos(nano).mul(NANOS_PER_DAY));
   }
 
   /** The hour of a second of the day. */

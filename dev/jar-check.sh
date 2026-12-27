@@ -326,8 +326,9 @@ public final class Consumer {
           quarterOfYear*2 quarterOfYearMicros*2 quarterOfYearNanos*2 splitNanos splitNanosNano \
           toInstant*3 toInstantGapEnd*2 toInstantGapEndMicros*2 toInstantGapEndNanos*2 \
           toInstantKept*3 toInstantKeptMicros*3 toInstantKeptNanos*3 toInstantMicros*3 \
-          toInstantNanos*3 toLocal*5 toLocalMicros*5 toLocalNanos*5 weekBasedYear*2 \
-          weekBasedYearMicros*2 weekBasedYearNanos*2 weekOfWeekBasedYear*2 \
+          toInstantNanos*3 toLocal*5 toLocalMicros*5 toLocalNanos*5 truncatedTo*2 \
+          truncatedToMicros*2 truncatedToMicrosNano*2 truncatedToNano*2 truncatedToNanos*2 \
+          weekBasedYear*2 weekBasedYearMicros*2 weekBasedYearNanos*2 weekOfWeekBasedYear*2 \
           weekOfWeekBasedYearMicros*2 weekOfWeekBasedYearNanos*2
       ZoneData: build bytes changeOffsets changes changesAt check fixed localChanges \
           offsetSecondsAt served size toInstantArgs toLocalArgs

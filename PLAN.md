@@ -115,6 +115,9 @@ several loops of 8 steps has no such promise. `toInstantKept` takes the most of 
   `LocalDateTime` holds.
 - `VChrono.dayOfWeek`, `quarterOfYear`, `weekOfWeekBasedYear` and `weekBasedYear`, with the same
   arms and masks, named for the fields that `get(TemporalField)` takes.
+- `VChrono.truncatedTo` and `truncatedToNano`, the arms `truncatedToMicros`,
+  `truncatedToMicrosNano` and `truncatedToNanos`, each with its `VectorMask` overload: a value
+  truncated to a unit from nanoseconds to days. An instant and a local time take the same forms.
 - `VChrono.splitNanos` and `splitNanosNano`: a count of nanoseconds as seconds and a nanosecond, by
   `floorDiv` and `floorMod`.
 - `ZoneTable`: the table form, in seconds, micros (`ofMicros`) or nanos (`ofNanos`), a bucket of

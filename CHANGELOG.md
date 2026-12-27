@@ -26,6 +26,9 @@ lane's value is unspecified, and nothing is checked or thrown.
 - `LocalDateTimeVector.get(TemporalField)`.
 - The same getters and `get(TemporalField)` on `ZonedDateTimeVector`, so that
   `instants.atZone(zone).getHour()` gives the hours of a zone.
+- `VChrono.truncatedTo`, for a unit from nanoseconds to days, with `truncatedToNano` for the
+  nanosecond of the second, and the arms of microseconds (`truncatedToMicros`,
+  `truncatedToMicrosNano`) and of one long of nanoseconds (`truncatedToNanos`).
 
 ## [0.1.0] - 2026-12-27
 

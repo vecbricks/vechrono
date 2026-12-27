@@ -787,6 +787,26 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-truncatedTo.halfShort</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=truncatedTo.halfShort</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-truncatedTo.maskedLaneTouched</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=truncatedTo.maskedLaneTouched</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-calendar.marchShiftShort</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>

@@ -8,6 +8,7 @@
  */
 package io.github.vecbricks.vechrono;
 
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorMask;
@@ -25,6 +26,12 @@ import jdk.incubator.vector.VectorMask;
  * <p>A clock field, such as {@code getHour}, and a calendar field, such as {@code getYear}, are of
  * a local time, and read the first word alone. So they take no steps: an instant goes through
  * {@code toLocal} first.
+ *
+ * <p>{@code truncatedTo} changes both words, and has a method for each. It takes no steps either:
+ * {@code Instant.truncatedTo} is of the seconds since the epoch and {@code
+ * LocalDateTime.truncatedTo} of the local ones, by the same forms. {@code
+ * ZonedDateTime.truncatedTo} is {@code toLocal}, then these, then {@code toInstantKept} with the
+ * offset the value had.
  *
  * <p>A method whose name ends in {@code Nanos}, {@code plusNanos} and {@code splitNanos} aside, is
  * for values of one long of nanoseconds, which holds the years 1677 to 2262 and has no second word.
@@ -45,6 +52,9 @@ public final class VChrono {
   private static final boolean FIELD_IN_EVERY_LANE = Faults.is("clock.maskedLaneTouched");
 
   private static final boolean DATE_IN_EVERY_LANE = Faults.is("calendar.maskedLaneTouched");
+
+  private static final boolean TRUNCATED_IN_EVERY_LANE =
+      Faults.is("truncatedTo.maskedLaneTouched");
 
   private static final long NANOS_PER_SECOND = 1_000_000_000;
   private static final long NANOS_PER_MICRO = 1000;
@@ -1015,6 +1025,98 @@ public final class VChrono {
       LongVector input, LongVector result, VectorMask<Long> live) {
     Objects.requireNonNull(live, "live");
     return DATE_IN_EVERY_LANE ? result : keepOthers(input, result, live);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Truncating
+
+  /**
+   * The seconds of {@code instant.truncatedTo(unit)}, or of a local time's, for a unit from {@code
+   * NANOS} to {@code DAYS}. {@link #truncatedToNano} gives the other word of the result. Every
+   * second that {@code Instant} and {@code LocalDateTime} hold is taken; a lane past them has an
+   * unspecified value.
+   *
+   * @throws java.time.temporal.UnsupportedTemporalTypeException for a unit above {@code DAYS}
+   */
+  public static LongVector truncatedTo(LongVector epochSecond, ChronoUnit unit) {
+    Objects.requireNonNull(epochSecond, "epochSecond");
+    return TruncatedTo.second(epochSecond, unit);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector truncatedTo(
+      LongVector epochSecond, ChronoUnit unit, VectorMask<Long> live) {
+    return whereLiveTruncated(epochSecond, truncatedTo(epochSecond, unit), live);
+  }
+
+  /**
+   * The nanosecond of the second of what {@link #truncatedTo} gives the seconds of. The input is
+   * the value's nanosecond word, from 0 to 999,999,999, and not its seconds: both are a {@code
+   * LongVector}, so neither the compiler nor this method tells one from the other, and seconds
+   * give a wrong lane without an error. A unit of a second or more gives 0.
+   */
+  public static LongVector truncatedToNano(LongVector nano, ChronoUnit unit) {
+    Objects.requireNonNull(nano, "nano");
+    return TruncatedTo.nanoOfSecond(nano, unit);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector truncatedToNano(
+      LongVector nano, ChronoUnit unit, VectorMask<Long> live) {
+    return whereLiveTruncated(nano, truncatedToNano(nano, unit), live);
+  }
+
+  /**
+   * As {@link #truncatedTo}, for words of microseconds; {@link #truncatedToMicrosNano} gives the
+   * other word. Every long is taken, but that a lane whose result is below {@code Long.MIN_VALUE},
+   * which only one in the first day of the longs has, is unspecified.
+   */
+  public static LongVector truncatedToMicros(LongVector epochMicro, ChronoUnit unit) {
+    Objects.requireNonNull(epochMicro, "epochMicro");
+    return TruncatedTo.micro(epochMicro, unit);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector truncatedToMicros(
+      LongVector epochMicro, ChronoUnit unit, VectorMask<Long> live) {
+    return whereLiveTruncated(epochMicro, truncatedToMicros(epochMicro, unit), live);
+  }
+
+  /**
+   * The nanoseconds within the microsecond, 0 to 999, of what {@link #truncatedToMicros} gives the
+   * microseconds of. The input is that word of the value, and not its microseconds, as in {@link
+   * #truncatedToNano}. A unit of a microsecond or more gives 0.
+   */
+  public static LongVector truncatedToMicrosNano(LongVector nano, ChronoUnit unit) {
+    Objects.requireNonNull(nano, "nano");
+    return TruncatedTo.nanoOfMicro(nano, unit);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector truncatedToMicrosNano(
+      LongVector nano, ChronoUnit unit, VectorMask<Long> live) {
+    return whereLiveTruncated(nano, truncatedToMicrosNano(nano, unit), live);
+  }
+
+  /**
+   * As {@link #truncatedTo}, for one long of nanoseconds, which has no second word. A lane whose
+   * result is below {@code Long.MIN_VALUE} is unspecified, as in {@link #truncatedToMicros}.
+   */
+  public static LongVector truncatedToNanos(LongVector epochNano, ChronoUnit unit) {
+    Objects.requireNonNull(epochNano, "epochNano");
+    return TruncatedTo.oneLong(epochNano, unit);
+  }
+
+  /** As the form for every lane, for the lanes set in {@code live}. */
+  public static LongVector truncatedToNanos(
+      LongVector epochNano, ChronoUnit unit, VectorMask<Long> live) {
+    return whereLiveTruncated(epochNano, truncatedToNanos(epochNano, unit), live);
+  }
+
+  private static LongVector whereLiveTruncated(
+      LongVector input, LongVector result, VectorMask<Long> live) {
+    Objects.requireNonNull(live, "live");
+    return TRUNCATED_IN_EVERY_LANE ? result : keepOthers(input, result, live);
   }
 
   // ---------------------------------------------------------------------------------------------
