@@ -37,7 +37,7 @@ class CalendarCallerTest {
 
   @Test
   @Tag("alone")
-  @DisplayName("a method that calls every year, month and day field allocates nothing after warm-up")
+  @DisplayName("a method that calls every year, month and day field allocates nothing once warm")
   void noCallAllocates() {
     var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
     assumeTrue(bean.isThreadAllocatedMemorySupported());
