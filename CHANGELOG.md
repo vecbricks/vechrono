@@ -13,7 +13,7 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 ## [Unreleased]
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-27
 
 ### Added
 
