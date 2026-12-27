@@ -110,6 +110,11 @@ several loops of 8 steps has no such promise. `toInstantKept` takes the most of 
 - `VChrono.getHour`, `getMinute` and `getSecond`, and their `*Micros` and `*Nanos` arms, each with
   its `VectorMask` overload: the clock fields of a local time. They take no steps and read the first
   word alone.
+- `VChrono.epochDay`, `getYear`, `getMonthValue`, `getDayOfMonth` and `getDayOfYear`, with the same
+  two arms and masks: the day of a local time and its calendar fields, for every day that
+  `LocalDateTime` holds.
+- `VChrono.dayOfWeek`, `quarterOfYear`, `weekOfWeekBasedYear` and `weekBasedYear`, with the same
+  arms and masks, named for the fields that `get(TemporalField)` takes.
 - `VChrono.truncatedTo` and `truncatedToNano`, the arms `truncatedToMicros`,
   `truncatedToMicrosNano` and `truncatedToNanos`, each with its `VectorMask` overload: a value
   truncated to a unit from nanoseconds to days. An instant and a local time take the same forms.
@@ -126,8 +131,8 @@ seconds, the nanoseconds of the second, and a bitmap of the valid rows. All arra
 | type | its seconds count | methods |
 | :--- | :--- | :--- |
 | `InstantVector` | from the epoch | `ofEpochSecond(epochSecond, nanoAdjustment)`, `plusSeconds`, `plusNanos`, `truncatedTo`, `atZone`, `getEpochSecond`, `getNano` |
-| `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `getHour`, `getMinute`, `getSecond`, `getNano`, `truncatedTo` |
-| `ZonedDateTimeVector` | from the epoch, with an offset a row beside it, and one zone | `ofLocal(local, zone, preferredOffset)`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getNano`, `getOffset`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `truncatedTo` |
+| `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `truncatedTo` |
+| `ZonedDateTimeVector` | from the epoch, with an offset a row beside it, and one zone | `ofLocal(local, zone, preferredOffset)`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `getOffset`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `truncatedTo` |
 
 **Arguments a row.** `plusSeconds` and `plusNanos` take a `long` or a `long[]`. An offset is a
 `ZoneOffset` or a `long[]` of seconds; one outside 18 hours either way throws `DateTimeException`,
@@ -221,6 +226,7 @@ For a lane `(s, n)`, `instantOf(s, n)` is `Instant.ofEpochSecond(s, n)` and `loc
 | `toInstantKept` | `ZonedDateTime.ofLocal(localOf(s, n), zone, kept).toInstant()` |
 | `plusNanos` | `instantOf(s, n).plusSeconds(ds).plusNanos(dn)`, for a delta of two words `(ds, dn)` |
 | `getHour`, `getMinute`, `getSecond` | `localOf(s, n).getHour()`, `.getMinute()`, `.getSecond()`; `n` is not read |
+| `epochDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear` | `localOf(s, n).toLocalDate().toEpochDay()`, and the method of `localOf(s, n)` of the same name; `n` is not read |
 
 The later offset is that of `withLaterOffsetAtOverlap`, but for one case that no zone of the JDK
 has: a gap that moves the local time to or past the next change. The gap's end is a rule of Spark's,

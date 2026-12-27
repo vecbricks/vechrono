@@ -56,6 +56,7 @@ class PlantedFaultTest {
     CATCHERS.putAll(PlusNanosTest.faultCatchers());
     CATCHERS.putAll(SplitNanosTest.faultCatchers());
     CATCHERS.putAll(ClockFieldsTest.faultCatchers());
+    CATCHERS.putAll(CalendarFieldsTest.faultCatchers());
     CATCHERS.putAll(TruncatedToTest.faultCatchers());
     CATCHERS.putAll(TruncatedToVectorTest.faultCatchers());
     CATCHERS.putAll(TruncatedToZonedTest.faultCatchers());
@@ -66,6 +67,7 @@ class PlantedFaultTest {
     CATCHERS.putAll(LocalAtZoneTest.faultCatchers());
     CATCHERS.putAll(OfLocalTest.faultCatchers());
     CATCHERS.putAll(OffsetAtOverlapTest.faultCatchers());
+    CATCHERS.putAll(ZonedFieldsTest.faultCatchers());
   }
 
   /**

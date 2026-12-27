@@ -31,11 +31,19 @@
  */
 package io.github.vecbricks.vechrono;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.Month;
+import java.time.Year;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.function.IntToLongFunction;
+import jdk.incubator.vector.LongVector;
+import jdk.incubator.vector.VectorSpecies;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -275,5 +283,71 @@ class PortedLocalDateTimeTest {
       cases.instantOf(EPOCH.minusSeconds(i), Instant.ofEpochSecond(-i));
     }
     cases.check(0, 100_000);
+  }
+
+  // get*
+
+  @ParameterizedTest
+  @DisplayName("getYear, getMonthValue and getDayOfMonth give the source's sample dates")
+  @EnumSource(VectorWidth.class)
+  void test_get_dates(VectorWidth width) {
+    for (int i = 0; i < DATES.length; i++) {
+      LocalDateTime a = sample(i);
+      assertEquals(DATES[i][0], a.getYear(), "java.time");
+      assertEquals(DATES[i][1], a.getMonthValue(), "java.time");
+      assertEquals(DATES[i][2], a.getDayOfMonth(), "java.time");
+    }
+    CalendarField[] fields =
+        {CalendarField.YEAR, CalendarField.MONTH, CalendarField.DAY_OF_MONTH};
+    for (int f = 0; f < fields.length; f++) {
+      int part = f;
+      samples(width, fields[f], row -> DATES[row][part]);
+    }
+  }
+
+  @ParameterizedTest
+  @DisplayName("getDayOfYear is the days of the months before and the day of the month")
+  @EnumSource(VectorWidth.class)
+  void test_getDOY(VectorWidth width) {
+    IntToLongFunction dayOfYear = row -> {
+      int[] date = DATES[row];
+      int total = date[2];
+      for (int month = 1; month < date[1]; month++) {
+        total += Month.of(month).length(Year.isLeap(date[0]));
+      }
+      return total;
+    };
+    for (int i = 0; i < DATES.length; i++) {
+      assertEquals(dayOfYear.applyAsLong(i), sample(i).getDayOfYear(), "java.time");
+    }
+    samples(width, CalendarField.DAY_OF_YEAR, dayOfYear);
+  }
+
+  private static final int[][] DATES = {
+      {2008, 7, 5}, {2007, 7, 5}, {2006, 7, 5}, {2005, 7, 5}, {2004, 1, 1}, {-1, 1, 2}};
+
+  private static LocalDateTime sample(int row) {
+    return LocalDateTime.of(DATES[row][0], DATES[row][1], DATES[row][2], 12, 30);
+  }
+
+  /** The field of the sample dates in each lane, in each shape. */
+  private static void samples(VectorWidth width, CalendarField field, IntToLongFunction want) {
+    VectorSpecies<Long> species = width.species();
+    for (Shape shape : Shape.values()) {
+      // One long of nanoseconds does not hold the year -1.
+      int held = shape == Shape.NANOS ? DATES.length - 1 : DATES.length;
+      for (int first = 0; first < held; first++) {
+        long[] in = new long[species.length()];
+        long[] expected = new long[species.length()];
+        for (int lane = 0; lane < in.length; lane++) {
+          int row = (first + lane) % held;
+          in[lane] = shape.first(Pair.of(sample(row)));
+          expected[lane] = want.applyAsLong(row);
+        }
+        assertArrayEquals(expected,
+            field.run(shape, LongVector.fromArray(species, in, 0), null).toArray(),
+            field + " of " + shape);
+      }
+    }
   }
 }

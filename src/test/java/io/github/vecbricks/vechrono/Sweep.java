@@ -35,10 +35,10 @@ import jdk.incubator.vector.VectorSpecies;
  * set of rules in the JDK, in each shape that holds the change. Each vector arm of the form runs,
  * with the fewest steps and with 8, and the form for the lanes set in a mask, and the scalar form.
  * {@code plusNanos} reads no zone and is not here. The form {@code clock} is {@code getHour},
- * {@code getMinute} and {@code getSecond}, on the local times around each change, and the form
- * {@code truncated} is {@code truncatedTo} every unit on the same. The form {@code zoned} is {@code
- * ZonedDateTimeVector.truncatedTo} on the instants around each change. The nightly workflow runs
- * it; by hand:
+ * {@code getMinute} and {@code getSecond}, the form {@code calendar} {@code epochDay} and the
+ * calendar getters, and the form {@code truncated} {@code truncatedTo} every unit, on the local
+ * times around each change. The form {@code zoned} is {@code ZonedDateTimeVector.truncatedTo} on
+ * the instants around each change. The nightly workflow runs it; by hand:
  *
  * <pre>
  *   mvn -q test-compile
@@ -46,9 +46,9 @@ import jdk.incubator.vector.VectorSpecies;
  *       io.github.vecbricks.vechrono.Sweep --form toLocal --species max
  * </pre>
  *
- * <p>The options are {@code --form} (toLocal, table, earlier, later, gapEnd, kept, clock, truncated
- * or zoned), {@code --species} (128, 256, 512 or max), {@code --shard i/n} (the sets whose index is
- * i modulo n), {@code --step}
+ * <p>The options are {@code --form} (toLocal, table, earlier, later, gapEnd, kept, clock, calendar,
+ * truncated or zoned), {@code --species} (128, 256, 512 or max), {@code --shard i/n} (the sets whose
+ * index is i modulo n), {@code --step}
  * (seconds between two points, 1 unless given) and {@code --out} (a file for the mismatches, each
  * written as it is found). The last line of both is the number of mismatches: a file without it is
  * of a run cut short. The exit status is 0 only for none, with every zone read.
@@ -71,9 +71,8 @@ final class Sweep {
   private static final boolean[] MASKS = {false};
 
   private static final Set<String> FORMS =
-      Set.of(
-      "toLocal", "table", "earlier", "later", "gapEnd", "kept", "clock", "truncated",
-      "zoned");
+      Set.of("toLocal", "table", "earlier", "later", "gapEnd", "kept", "clock", "calendar",
+      "truncated", "zoned");
 
   private final String form;
   private final VectorSpecies<Long> species;
@@ -247,7 +246,8 @@ final class Sweep {
           case "earlier" -> toInstant(zone, data, in, lo, hi, r, Resolve.EARLIER);
           case "later" -> toInstant(zone, data, in, lo, hi, r, Resolve.LATER);
           case "gapEnd" -> toInstant(zone, data, in, lo, hi, r, Resolve.GAP_END);
-          case "clock" -> clock(zone, in);
+          case "clock" -> fields(zone, in, ClockField.values());
+          case "calendar" -> fields(zone, in, CalendarField.values());
           case "truncated" -> truncated(zone, in);
           case "zoned" -> zoned(zone, in);
           default -> kept(zone, data, in, lo, hi, r);
@@ -441,11 +441,11 @@ final class Sweep {
     }
   }
 
-  /** The clock fields, for every lane and for some: a lane that is not live keeps any long. */
-  private void clock(ZoneId zone, Lanes in) {
+  /** The fields, for every lane and for some: a lane that is not live keeps any long. */
+  private void fields(ZoneId zone, Lanes in, LocalField[] fields) {
     Shape shape = in.shape();
     int n = in.length();
-    for (ClockField field : ClockField.values()) {
+    for (LocalField field : fields) {
       long[] want = Arrays.stream(in.first()).map(x -> field.of(shape, x)).toArray();
       for (boolean masked : new boolean[] {false, true}) {
         boolean[] live = new boolean[n];

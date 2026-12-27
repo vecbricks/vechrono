@@ -1,0 +1,249 @@
+/*
+ * Licensed to the vecbricks contributors under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy of the
+ * License at http://www.apache.org/licenses/LICENSE-2.0. Software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.vecbricks.vechrono;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import java.lang.management.ManagementFactory;
+import java.util.SplittableRandom;
+import jdk.incubator.vector.LongVector;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+/**
+ * One method that calls the date getters of the upper level, and each calendar form of the base
+ * level but the week fields ({@link CalendarWeekCallerTest}), in each shape, in a loop of its own
+ * that C2 does not take into it ({@link NotInlined}).
+ * What C2 inlines depends on what has run before, so {@code pom.xml} runs this in a JVM of its own.
+ */
+@DisplayName("CalendarCallerTest: one method that calls every year, month and day field")
+class CalendarCallerTest {
+
+  private static final int ROWS = 67;
+  private static final int LANES = Rows.LANES;
+
+  private static final long[] SECONDS = new long[ROWS];
+  private static final long[] MICROS = new long[ROWS];
+  private static final long[] NANOS = new long[ROWS];
+  private static final long[] TO = new long[ROWS];
+  private static LocalDateTimeVector in;
+
+  @Test
+  @Tag("alone")
+  @DisplayName("a method that calls every year, month and day field allocates nothing once warm")
+  void noCallAllocates() {
+    var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+    assumeTrue(bean.isThreadAllocatedMemorySupported());
+    long id = Thread.currentThread().threadId();
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    for (int i = 0; i < ROWS; i++) {
+      SECONDS[i] = random.nextLong(-100_000_000, 100_000_000);
+      MICROS[i] = random.nextLong();
+      NANOS[i] = random.nextLong();
+    }
+    in = LocalDateTimeVector.wrap(SECONDS, new long[ROWS]);
+    calls();
+    // The JIT compiles beside this thread, and may replace code that allocates nothing with code
+    // that does. So the calls run until 300 rounds in a row allocate nothing. A run whose time is
+    // up before that fails, since it has not seen what it is for.
+    long until = System.nanoTime() + 20_000_000_000L;
+    long allocated = 0;
+    int calm = 0;
+    while (calm < 300 && System.nanoTime() < until) {
+      long before = bean.getThreadAllocatedBytes(id);
+      for (int i = 0; i < 1000; i++) {
+        calls();
+      }
+      allocated = bean.getThreadAllocatedBytes(id) - before;
+      calm = allocated > 8192 ? 0 : calm + 1;
+    }
+    assertTrue(calm == 300,
+        allocated + " bytes in 1000 calls, " + calm + " rounds of 300 with none");
+  }
+
+  private static void calls() {
+    in.getYear(TO);
+    in.getMonthValue(TO);
+    in.getDayOfMonth(TO);
+    in.getDayOfYear(TO);
+    epochDaySeconds();
+    epochDayMicros();
+    epochDayNanos();
+    getYearSeconds();
+    getYearMicros();
+    getYearNanos();
+    getMonthValueSeconds();
+    getMonthValueMicros();
+    getMonthValueNanos();
+    getDayOfMonthSeconds();
+    getDayOfMonthMicros();
+    getDayOfMonthNanos();
+    getDayOfYearSeconds();
+    getDayOfYearMicros();
+    getDayOfYearNanos();
+  }
+
+  // A loop is reached through a method: C2 inlines a method of a Throwable that the compiled method
+  // calls itself, and refuses one that an inlined method calls (NotInlined).
+
+  private static void epochDaySeconds() {
+    Loops.epochDaySeconds(SECONDS, TO);
+  }
+
+  private static void epochDayMicros() {
+    Loops.epochDayMicros(MICROS, TO);
+  }
+
+  private static void epochDayNanos() {
+    Loops.epochDayNanos(NANOS, TO);
+  }
+
+  private static void getYearSeconds() {
+    Loops.getYearSeconds(SECONDS, TO);
+  }
+
+  private static void getYearMicros() {
+    Loops.getYearMicros(MICROS, TO);
+  }
+
+  private static void getYearNanos() {
+    Loops.getYearNanos(NANOS, TO);
+  }
+
+  private static void getMonthValueSeconds() {
+    Loops.getMonthValueSeconds(SECONDS, TO);
+  }
+
+  private static void getMonthValueMicros() {
+    Loops.getMonthValueMicros(MICROS, TO);
+  }
+
+  private static void getMonthValueNanos() {
+    Loops.getMonthValueNanos(NANOS, TO);
+  }
+
+  private static void getDayOfMonthSeconds() {
+    Loops.getDayOfMonthSeconds(SECONDS, TO);
+  }
+
+  private static void getDayOfMonthMicros() {
+    Loops.getDayOfMonthMicros(MICROS, TO);
+  }
+
+  private static void getDayOfMonthNanos() {
+    Loops.getDayOfMonthNanos(NANOS, TO);
+  }
+
+  private static void getDayOfYearSeconds() {
+    Loops.getDayOfYearSeconds(SECONDS, TO);
+  }
+
+  private static void getDayOfYearMicros() {
+    Loops.getDayOfYearMicros(MICROS, TO);
+  }
+
+  private static void getDayOfYearNanos() {
+    Loops.getDayOfYearNanos(NANOS, TO);
+  }
+
+  @SuppressWarnings("serial")
+  private static final class Loops extends NotInlined {
+
+    static void epochDaySeconds(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.epochDay(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void epochDayMicros(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.epochDayMicros(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void epochDayNanos(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.epochDayNanos(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void getYearSeconds(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.getYear(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void getYearMicros(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.getYearMicros(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void getYearNanos(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.getYearNanos(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void getMonthValueSeconds(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.getMonthValue(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void getMonthValueMicros(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.getMonthValueMicros(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void getMonthValueNanos(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.getMonthValueNanos(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void getDayOfMonthSeconds(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.getDayOfMonth(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void getDayOfMonthMicros(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.getDayOfMonthMicros(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void getDayOfMonthNanos(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.getDayOfMonthNanos(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void getDayOfYearSeconds(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.getDayOfYear(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void getDayOfYearMicros(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.getDayOfYearMicros(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+
+    static void getDayOfYearNanos(long[] in, long[] to) {
+      for (int i = 0; i < Rows.SPECIES.loopBound(in.length); i += LANES) {
+        VChrono.getDayOfYearNanos(LongVector.fromArray(Rows.SPECIES, in, i)).intoArray(to, i);
+      }
+    }
+  }
+}
