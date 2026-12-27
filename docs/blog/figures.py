@@ -10,10 +10,13 @@
 
     python3 docs/blog/figures.py                            the diagram, which holds no number
     python3 docs/blog/figures.py speed <512 bits>           the figure of speed
-    python3 docs/blog/figures.py numbers <512 bits> <128 bits>      N1 to N7 of the post
+    python3 docs/blog/figures.py numbers <512 bits> <128 bits>      N1 to N9 of the post
 
-The arguments are results files of JavaTimeBenchmark, as bench/record.py saves them. A row that is
-not there, another width or another CPU ends the script: a number is right or it is not printed.
+The arguments are results files of JavaTimeBenchmark, as bench/record.py saves them, or several of
+one CPU and one width with commas between. A time is the median over all JVM starts in the files,
+each start by the median of its iterations: C2 compiles some rows well in most starts and not in
+all, so the mean of two starts can be the time of neither. A row that is not there, another width
+or another CPU ends the script: a number is right or it is not printed.
 --out <directory> writes the figures elsewhere, for a trial. The class Fig is vfdlibm's
 (docs/blog/figures.py there).
 """
@@ -23,6 +26,7 @@ import datetime
 import html
 import pathlib
 import re
+import statistics
 import sys
 import zoneinfo
 
@@ -169,28 +173,57 @@ def one_or_eight(out):
 
 
 class Results:
-    """The rows of JMH's table in one results file, and the header lines they are read by."""
+    """The rows of JMH in results files of one CPU and one width, and the header lines they are
+    read by."""
 
-    def __init__(self, path):
-        self.path = path
-        try:
-            text = pathlib.Path(path).read_text(encoding="utf-8")
-        except OSError as e:
-            sys.exit(f"figures.py: {e}")
-        self.fields = dict(re.findall(r"^# ([^:\n]+): (.+)$", text, re.MULTILINE))
-        for field in ("Host", "CPU", "Vectors"):
-            if field not in self.fields:
-                sys.exit(f"figures.py: {path} has no line '# {field}: ...'")
+    def __init__(self, paths):
+        self.path = paths
+        self.fields = None
+        self.starts = {}  # the median of each JVM start, in ns/op
+        self.scores = {}  # the scores of the rows with another unit, one for each file
+        for path in paths.split(","):
+            try:
+                text = pathlib.Path(path).read_text(encoding="utf-8")
+            except OSError as e:
+                sys.exit(f"figures.py: {e}")
+            fields = dict(re.findall(r"^# ([^:\n]+): (.+)$", text, re.MULTILINE))
+            for field in ("Host", "CPU", "Vectors"):
+                if field not in fields:
+                    sys.exit(f"figures.py: {path} has no line '# {field}: ...'")
+                if self.fields and self.fields[field] != fields[field]:
+                    sys.exit(f"figures.py: {path} is of another {field}: {fields[field]}")
+            self.fields = self.fields or fields
+            self.read_starts(path, text)
+            self.read_scores(path, text)
         self.cpu = (self.fields["Host"], self.fields["CPU"])
-        self.rows = {}
+
+    def read_starts(self, path, text):
+        key, start = None, None
+        for line in text.splitlines():
+            if m := re.match(r"# Benchmark: \S*JavaTimeBenchmark\.(\w+)$", line):
+                key = (m[1], frozenset())
+            elif m := re.match(r"# Parameters: \((.*)\)$", line):
+                params = (pair.split(" = ") for pair in m[1].split(", "))
+                key = (key[0], frozenset((k, v) for k, v in params))
+            elif re.match(r"# Fork: \d+ of \d+$", line):
+                start = []
+                self.starts.setdefault(key, []).append(start)
+            elif m := re.match(r"Iteration +\d+: ([\d.]+) (\S+)$", line):
+                if m[2] != "ns/op":
+                    sys.exit(f"figures.py: {path}: {key[0]} is in {m[2]}")
+                start.append(float(m[1]))
+        if any(not start for starts in self.starts.values() for start in starts):
+            sys.exit(f"figures.py: {path}: a JVM start with no iteration")
+
+    def read_scores(self, path, text):
         params = None
         for line in text.splitlines():
             if re.match(r"Benchmark .*\bMode +Cnt +Score\b", line):
                 params = re.findall(r"\((\w+)\)", line)
-            elif params is not None and " avgt " in line:
-                self.read_row(line.split(), params)
+            elif params is not None and " avgt " in line and not line.endswith(" ns/op"):
+                self.read_score(path, line.split(), params)
 
-    def read_row(self, cells, params):
+    def read_score(self, path, cells, params):
         # The name, a cell a parameter, "avgt", the count, the score, perhaps an error, the unit.
         # A score that rounds to zero is two cells: an almost-equal sign and a power of ten.
         name, mode = cells[0].removeprefix("JavaTimeBenchmark."), 1 + len(params)
@@ -199,11 +232,10 @@ class Results:
         try:
             value = 0.0 if score == "\u2248" else float(score)
         except ValueError:
-            sys.exit(f"figures.py: {self.path}: no score in the row: {' '.join(cells)}")
-        key = (name, frozenset(given.items()))
-        if cells[mode] != "avgt" or key in self.rows:
-            sys.exit(f"figures.py: {self.path}: a row of another form, or twice: {' '.join(cells)}")
-        self.rows[key] = (value, cells[-1])
+            sys.exit(f"figures.py: {path}: no score in the row: {' '.join(cells)}")
+        if cells[mode] != "avgt":
+            sys.exit(f"figures.py: {path}: a row of another form: {' '.join(cells)}")
+        self.scores.setdefault((name, frozenset(given.items())), []).append((value, cells[-1]))
 
     def need_bits(self, bits):
         if f"MaxVectorSize={bits // 8}" not in self.fields["Vectors"].split():
@@ -211,14 +243,16 @@ class Results:
                      f"{self.fields['Vectors']}")
 
     def get(self, name, unit="ns/op", **params):
-        """The score of a row, which must be there and in this unit."""
+        """The median of a row, which must be there and in this unit."""
         key = (name, frozenset((k, str(v)) for k, v in params.items()))
-        if key not in self.rows:
-            sys.exit(f"figures.py: {self.path} has no row JavaTimeBenchmark.{name} with {params}")
-        value, found = self.rows[key]
-        if found != unit or not value >= 0:
-            sys.exit(f"figures.py: {self.path}: {name} with {params} is {value} {found}")
-        return value
+        if unit == "ns/op":
+            values = [statistics.median(start) for start in self.starts.get(key, [])]
+        else:
+            values = [value for value, found in self.scores.get(key, []) if found == unit]
+        if not values:
+            sys.exit(f"figures.py: {self.path} has no row JavaTimeBenchmark.{name} with {params} "
+                     f"in {unit}")
+        return statistics.median(values)
 
 
 def same_cpu(a, b):
@@ -311,10 +345,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=pathlib.Path, default=OUT)
     commands = parser.add_subparsers(dest="command")
-    commands.add_parser("speed").add_argument("wide", metavar="512-bits.txt")
+    commands.add_parser("speed").add_argument("wide", metavar="512-bits.txt[,...]")
     both = commands.add_parser("numbers")
-    both.add_argument("wide", metavar="512-bits.txt")
-    both.add_argument("narrow", metavar="128-bits.txt")
+    both.add_argument("wide", metavar="512-bits.txt[,...]")
+    both.add_argument("narrow", metavar="128-bits.txt[,...]")
     args = parser.parse_args()
     if args.command == "numbers":
         numbers(Results(args.wide), Results(args.narrow))
