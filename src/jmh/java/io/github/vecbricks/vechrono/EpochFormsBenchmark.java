@@ -23,7 +23,8 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * The cost of {@link VChrono}'s split of epoch microseconds and of the way back, in a caller's loop.
+ * The cost of {@link VChrono}'s split of epoch microseconds and of the way back, in a loop of a
+ * caller.
  * The milliseconds take the same steps with other numbers, and have rows too.
  */
 @State(Scope.Thread)
