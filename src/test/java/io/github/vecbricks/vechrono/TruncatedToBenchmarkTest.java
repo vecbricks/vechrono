@@ -40,16 +40,19 @@ class TruncatedToBenchmarkTest {
   @DisplayName("the benchmark's rows of each unit in a zone give the same values")
   void theZonedRowsGiveTheSameValues() {
     var benchmark = new TruncatedToBenchmark();
-    for (int size : new int[] {64, 1024, 4096}) {
-      var zoned = new TruncatedToBenchmark.Zoned();
-      zoned.size = size;
-      zoned.setUp();
-      long[] hour = benchmark.javaTimeZonedToHour(zoned).clone();
-      assertArrayEquals(hour, benchmark.javaTimeZonedToHourOfSeconds(zoned));
-      assertArrayEquals(hour, instants(benchmark.vechronoZonedToHour(zoned)));
-      long[] day = benchmark.javaTimeZonedToDay(zoned).clone();
-      assertArrayEquals(day, benchmark.javaTimeZonedToDayOfSeconds(zoned));
-      assertArrayEquals(day, instants(benchmark.vechronoZonedToDay(zoned)));
+    for (String range : new String[] {"year", "fouryears", "century"}) {
+      for (int size : new int[] {64, 1024, 4096}) {
+        var zoned = new TruncatedToBenchmark.Zoned();
+        zoned.size = size;
+        zoned.range = range;
+        zoned.setUp();
+        long[] hour = benchmark.javaTimeZonedToHour(zoned).clone();
+        assertArrayEquals(hour, benchmark.javaTimeZonedToHourOfSeconds(zoned));
+        assertArrayEquals(hour, instants(benchmark.vechronoZonedToHour(zoned)));
+        long[] day = benchmark.javaTimeZonedToDay(zoned).clone();
+        assertArrayEquals(day, benchmark.javaTimeZonedToDayOfSeconds(zoned));
+        assertArrayEquals(day, instants(benchmark.vechronoZonedToDay(zoned)));
+      }
     }
   }
 

@@ -29,9 +29,9 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * {@code truncatedTo} hours and days of local times, and of date-times in New York, of 1970 to
- * 2038. Every row takes the same values and writes each word of each result, two or with a zone's
- * offset three, into arrays that are there.
+ * {@code truncatedTo} hours and days of local times of 1970 to 2038, and of date-times in New York
+ * from 2020 on. Every row takes the same values and writes each word of each result, two or with a
+ * zone's offset three, into arrays that are there.
  *
  * <p>{@code javaTime*} reads objects that are there, and {@code javaTime*OfSeconds} starts from the
  * longs that the other rows take; both make the object that {@code truncatedTo} returns, since
@@ -84,12 +84,21 @@ public class TruncatedToBenchmark {
     }
   }
 
-  /** Date-times of one zone, and arrays for their results. */
+  /**
+   * Date-times of one zone, and arrays for their results. The range chooses the form, as in {@link
+   * OfInstantBenchmark}: a year is 2 steps, four years 8, and a century a row at a time.
+   */
   @State(Scope.Thread)
   public static class Zoned {
 
+    private static final long YEAR = 31_556_952;
+    private static final long Y2020 = 1_577_836_800;
+
     @Param({"64", "1024", "4096"})
     public int size;
+
+    @Param({"year", "fouryears", "century"})
+    public String range;
 
     final ZoneId zone = ZoneId.of("America/New_York");
 
@@ -104,8 +113,14 @@ public class TruncatedToBenchmark {
 
     @Setup
     public void setUp() {
+      long years = switch (range) {
+        case "year" -> 1;
+        case "fouryears" -> 4;
+        case "century" -> 75;
+        default -> throw new IllegalArgumentException("no such range: " + range);
+      };
       var random = new SplittableRandom(679);
-      second = random.longs(VALUES, 0, 1L << 31).toArray();
+      second = random.longs(VALUES, Y2020, Y2020 + years * YEAR).toArray();
       nano = random.longs(VALUES, 0, 1_000_000_000).toArray();
       toSecond = new long[VALUES];
       toNano = new long[VALUES];
