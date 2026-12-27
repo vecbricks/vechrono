@@ -49,6 +49,8 @@ class CalendarFieldsTest {
         "calendar.marchShiftShort", () -> eraBody(species)));
     catchers.put("calendar.januaryLate", () -> PlantedFaultTest.assertCaught(
         "calendar.januaryLate", () -> eraBody(species)));
+    catchers.put("calendar.monthTurnLate", () -> PlantedFaultTest.assertCaught(
+        "calendar.monthTurnLate", () -> eraBody(species)));
     catchers.put("calendar.maskedLaneTouched", () -> PlantedFaultTest.assertCaught(
         "calendar.maskedLaneTouched", () -> maskedBody(species)));
     return catchers;
@@ -104,7 +106,7 @@ class CalendarFieldsTest {
   }
 
   @ParameterizedTest
-  @DisplayName("every day of an era has java.time's day and year in each shape")
+  @DisplayName("every day of an era has java.time's day and calendar fields in each shape")
   @EnumSource(VectorWidth.class)
   void everyDayOfAnEra(VectorWidth width) {
     eraBody(width.species());

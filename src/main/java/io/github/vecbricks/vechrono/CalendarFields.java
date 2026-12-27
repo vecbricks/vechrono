@@ -13,7 +13,8 @@ import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorOperators;
 
 /**
- * The calendar fields of a day, a count of days since 1970-01-01: the year.
+ * The calendar fields of a day, a count of days since 1970-01-01: the year, the month, the day of the month and
+ * the day of the year.
  * The algorithm is that of {@code VarkaChrono} in {@code vecbricks/varka}, ported: the Gregorian
  * calendar repeats every 400 years, an <em>era</em> of 146,097 days, and counted from 1 March a
  * leap day is the last day of its year, so the day of an era gives its year, and the day of that
@@ -55,6 +56,19 @@ import jdk.incubator.vector.VectorOperators;
  * March-based year is what is left of the year, divided by 4; it is from 0 to 365, and January
  * arrives at 306.
  *
+ * <p><b>The leap flag</b> is Huffner's hash, as {@code VarkaChrono.isLeapYear}: a year is leap when
+ * {@code (y * 1,073,750,999 & 0xC001F00F) <= 126,976}, unsigned, which is exact for y from 0 to
+ * 102,499. It is asked of the year of the era, 0 to 399, whose leap years are those of the year,
+ * since an era is a multiple of 400. It is needed only from March to December, where the year of
+ * the era is the year's. The unsigned compare has no mask: with {@code x} the hash,
+ * {@code (x - 126,977) & ~x} has its sign set exactly for {@code x} from 0 to 126,976.
+ *
+ * <p><b>The month and the day of the month</b> are Neri and Schneider's, as {@code VarkaChrono} has
+ * them: {@code n = 2141 doy + 197,913} holds in {@code n >>> 16} the month, March being 3, so that
+ * January is 13 and February 14, and in {@code (n & 0xFFFF) / 2141} the day of the month less 1.
+ * The division is {@code * 31345 >>> 26}, exact below 87,780; the dividend is under 2^16, and the
+ * largest product under 2^31. {@code VarkaChrono} checks the two formulas on all 366 days.
+ *
  * <p>Neither a mask nor a branch is made, since C2 puts a mask of two long lanes on the heap on
  * x86.
  */
@@ -62,6 +76,7 @@ final class CalendarFields {
 
   private static final boolean SHIFT_SHORT = Faults.is("calendar.marchShiftShort");
   private static final boolean JANUARY_LATE = Faults.is("calendar.januaryLate");
+  private static final boolean MONTH_TURN_LATE = Faults.is("calendar.monthTurnLate");
 
   /** Days in 400 years: 400 * 365 and 97 leap days. */
   static final int ERA_DAYS = 146_097;
@@ -77,6 +92,19 @@ final class CalendarFields {
   /** The day of the March-based year on which January arrives. */
   private static final int JANUARY = JANUARY_LATE ? 307 : 306;
 
+  /** The day of the year of 1 March in a common year. */
+  private static final int MARCH_FIRST = 60;
+  private static final int LEAP_M = 1_073_750_999;
+  private static final int LEAP_MASK = 0xC001F00F;
+  private static final int LEAP_MAX = 126_976;
+  private static final int MONTH_NUM_M = 2141;
+  private static final int MONTH_NUM_ADD = 197_913;
+  private static final int MONTH_NUM_K = 16;
+  private static final int DOM_M = 31_345;
+  private static final int DOM_K = 26;
+  /** The last month of the March-based year that is in the same calendar year, December. */
+  private static final int DECEMBER = MONTH_TURN_LATE ? 13 : 12;
+
   private CalendarFields() {}
 
   /** The year of each day since the epoch. */
@@ -86,6 +114,40 @@ final class CalendarFields {
     IntVector julian = julian(dayOfEra(march, era));
     IntVector yearOfEra = yearOfEra(julian);
     return signed(year(era.reinterpretAsInts(), yearOfEra, dayOfMarchYear(julian, yearOfEra)));
+  }
+
+  /** The day of the year, 1 to 366, of each day since the epoch. */
+  static LongVector dayOfYear(LongVector epochDay) {
+    LongVector march = epochDay.add(MARCH_EPOCH_SHIFT);
+    IntVector julian = julian(dayOfEra(march, era(march)));
+    IntVector yearOfEra = yearOfEra(julian);
+    return unsigned(dayOfYear(yearOfEra, dayOfMarchYear(julian, yearOfEra)));
+  }
+
+  /** The month, 1 to 12, of each day since the epoch. */
+  static LongVector month(LongVector epochDay) {
+    IntVector numerator = monthNumerator(dayOfMarchYear(epochDay));
+    IntVector month = numerator.lanewise(VectorOperators.LSHR, MONTH_NUM_K);
+    // Twelve off January and February, 13 and 14: all ones under the sign where past December.
+    return unsigned(month.sub(
+        month.neg().add(DECEMBER).lanewise(VectorOperators.ASHR, 31).and(12)));
+  }
+
+  /** The day of the month, 1 to 31, of each day since the epoch. */
+  static LongVector dayOfMonth(LongVector epochDay) {
+    IntVector numerator = monthNumerator(dayOfMarchYear(epochDay));
+    return unsigned(numerator.and(0xFFFF).mul(DOM_M).lanewise(VectorOperators.LSHR, DOM_K).add(1));
+  }
+
+  /** The day of the March-based year of each day since the epoch. */
+  private static IntVector dayOfMarchYear(LongVector epochDay) {
+    LongVector march = epochDay.add(MARCH_EPOCH_SHIFT);
+    IntVector julian = julian(dayOfEra(march, era(march)));
+    return dayOfMarchYear(julian, yearOfEra(julian));
+  }
+
+  private static IntVector monthNumerator(IntVector dayOfMarchYear) {
+    return dayOfMarchYear.mul(MONTH_NUM_M).add(MONTH_NUM_ADD);
   }
 
   /** The era of each count of days since 0000-03-01. */
@@ -129,9 +191,25 @@ final class CalendarFields {
     return era.mul(400).add(yearOfEra).add(january);
   }
 
+  /** The day of the year, 1 January being 1. */
+  static IntVector dayOfYear(IntVector yearOfEra, IntVector dayOfMarchYear) {
+    IntVector hash = yearOfEra.mul(LEAP_M).and(LEAP_MASK);
+    IntVector leap =
+        hash.sub(LEAP_MAX + 1).and(hash.not()).lanewise(VectorOperators.LSHR, 31);
+    // All ones from January on, else 0.
+    IntVector january = dayOfMarchYear.neg().add(JANUARY - 1).lanewise(VectorOperators.ASHR, 31);
+    return dayOfMarchYear.add(MARCH_FIRST).add(january.and(-365))
+        .add(leap.lanewise(VectorOperators.AND_NOT, january));
+  }
+
   /** The lower int lane of each long, with its sign. */
   static LongVector signed(IntVector low) {
     return low.reinterpretAsLongs().lanewise(VectorOperators.LSHL, 32)
         .lanewise(VectorOperators.ASHR, 32);
+  }
+
+  /** The lower int lane of each long, which is not negative. */
+  static LongVector unsigned(IntVector low) {
+    return low.reinterpretAsLongs().and(0xFFFF_FFFFL);
   }
 }

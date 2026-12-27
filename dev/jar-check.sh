@@ -315,8 +315,9 @@ public final class Consumer {
           nanoArray ofEpochSecond*8 ofInstant*2 secondArray toEpochSecond*4 validArray wrap*2
       LocalSteps: count greatest least of*2 ofMicros*2 ofNanos*2 rule unit
       Resolve:
-      VChrono: epochDay*2 epochDayMicros*2 epochDayNanos*2 getHour*2 getHourMicros*2 getHourNanos*2 getMinute*2 getMinuteMicros*2 \
-          getMinuteNanos*2 getSecond*2 getSecondMicros*2 getSecondNanos*2 getYear*2 getYearMicros*2 \
+      VChrono: epochDay*2 epochDayMicros*2 epochDayNanos*2 getDayOfMonth*2 getDayOfMonthMicros*2 \
+          getDayOfMonthNanos*2 getDayOfYear*2 getDayOfYearMicros*2 getDayOfYearNanos*2 getHour*2 getHourMicros*2 getHourNanos*2 getMinute*2 getMinuteMicros*2 \
+          getMinuteNanos*2 getMonthValue*2 getMonthValueMicros*2 getMonthValueNanos*2 getSecond*2 getSecondMicros*2 getSecondNanos*2 getYear*2 getYearMicros*2 \
           getYearNanos*2 insideGap plusNanos*2 \
           plusNanosMicros*2 plusNanosMicrosNano*2 \
           plusNanosNano*2 plusNanosOneLong*2 splitNanos splitNanosNano toInstant*3 \

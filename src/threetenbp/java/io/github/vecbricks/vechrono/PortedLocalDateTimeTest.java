@@ -37,9 +37,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.Month;
+import java.time.Year;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.util.Arrays;
+import java.util.function.IntToLongFunction;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.VectorSpecies;
 import org.junit.jupiter.api.DisplayName;
@@ -285,33 +287,66 @@ class PortedLocalDateTimeTest {
 
   // get*
 
-  /** Of the source's three getters the base level has {@code getYear} so far. */
   @ParameterizedTest
-  @DisplayName("getYear gives the year of each of the source's sample dates")
+  @DisplayName("getYear, getMonthValue and getDayOfMonth give the source's sample dates")
   @EnumSource(VectorWidth.class)
   void test_get_dates(VectorWidth width) {
-    int[][] dates = {
-        {2008, 7, 5}, {2007, 7, 5}, {2006, 7, 5}, {2005, 7, 5}, {2004, 1, 1}, {-1, 1, 2}};
-    VectorSpecies<Long> species = width.species();
-    var values = Arrays.stream(dates)
-        .map(d -> LocalDateTime.of(d[0], d[1], d[2], 12, 30)).toList();
-    for (int i = 0; i < dates.length; i++) {
-      assertEquals(dates[i][0], values.get(i).getYear(), "java.time");
+    for (int i = 0; i < DATES.length; i++) {
+      LocalDateTime a = sample(i);
+      assertEquals(DATES[i][0], a.getYear(), "java.time");
+      assertEquals(DATES[i][1], a.getMonthValue(), "java.time");
+      assertEquals(DATES[i][2], a.getDayOfMonth(), "java.time");
     }
+    CalendarField[] fields =
+        {CalendarField.YEAR, CalendarField.MONTH, CalendarField.DAY_OF_MONTH};
+    for (int f = 0; f < fields.length; f++) {
+      int part = f;
+      samples(width, fields[f], row -> DATES[row][part]);
+    }
+  }
+
+  @ParameterizedTest
+  @DisplayName("getDayOfYear is the days of the months before and the day of the month")
+  @EnumSource(VectorWidth.class)
+  void test_getDOY(VectorWidth width) {
+    IntToLongFunction dayOfYear = row -> {
+      int[] date = DATES[row];
+      int total = date[2];
+      for (int month = 1; month < date[1]; month++) {
+        total += Month.of(month).length(Year.isLeap(date[0]));
+      }
+      return total;
+    };
+    for (int i = 0; i < DATES.length; i++) {
+      assertEquals(dayOfYear.applyAsLong(i), sample(i).getDayOfYear(), "java.time");
+    }
+    samples(width, CalendarField.DAY_OF_YEAR, dayOfYear);
+  }
+
+  private static final int[][] DATES = {
+      {2008, 7, 5}, {2007, 7, 5}, {2006, 7, 5}, {2005, 7, 5}, {2004, 1, 1}, {-1, 1, 2}};
+
+  private static LocalDateTime sample(int row) {
+    return LocalDateTime.of(DATES[row][0], DATES[row][1], DATES[row][2], 12, 30);
+  }
+
+  /** The field of the sample dates in each lane, in each shape. */
+  private static void samples(VectorWidth width, CalendarField field, IntToLongFunction want) {
+    VectorSpecies<Long> species = width.species();
     for (Shape shape : Shape.values()) {
       // One long of nanoseconds does not hold the year -1.
-      int held = shape == Shape.NANOS ? dates.length - 1 : dates.length;
+      int held = shape == Shape.NANOS ? DATES.length - 1 : DATES.length;
       for (int first = 0; first < held; first++) {
         long[] in = new long[species.length()];
-        long[] want = new long[species.length()];
+        long[] expected = new long[species.length()];
         for (int lane = 0; lane < in.length; lane++) {
           int row = (first + lane) % held;
-          in[lane] = shape.first(Pair.of(values.get(row)));
-          want[lane] = dates[row][0];
+          in[lane] = shape.first(Pair.of(sample(row)));
+          expected[lane] = want.applyAsLong(row);
         }
-        assertArrayEquals(want,
-            CalendarField.YEAR.run(shape, LongVector.fromArray(species, in, 0), null)
-                .toArray(), shape.name());
+        assertArrayEquals(expected,
+            field.run(shape, LongVector.fromArray(species, in, 0), null).toArray(),
+            field + " of " + shape);
       }
     }
   }
