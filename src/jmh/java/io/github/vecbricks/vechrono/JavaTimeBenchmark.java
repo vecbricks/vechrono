@@ -36,7 +36,9 @@ import org.openjdk.jmh.annotations.State;
  * there.
  *
  * <p>The clock fields have no zone, so their {@code scalarLongs*} row takes the second of the day
- * with {@code Math.floorMod}.
+ * with {@code Math.floorMod}. They have two rows of {@code java.time}: {@code javaTimeGetHour}
+ * reads the field of objects that are there, and {@code javaTimeGetHourOfSeconds} starts from the
+ * longs that the other rows take, so it makes each object first.
  *
  * <p>These rows are for a program's own loop, so run them with C2's own choice of what to inline
  * ({@code -f inline=false} of {@code benchmark.yml}).
@@ -335,6 +337,16 @@ public class JavaTimeBenchmark {
   @Benchmark
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetHourOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC).getHour();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
   public long[] scalarLongsGetHour(Clock s) {
     for (int i = 0; i < VALUES; i++) {
       long second = Math.floorMod(s.local[i], 86_400L);
@@ -366,6 +378,16 @@ public class JavaTimeBenchmark {
   @Benchmark
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetMinuteOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC).getMinute();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
   public long[] scalarLongsGetMinute(Clock s) {
     for (int i = 0; i < VALUES; i++) {
       long second = Math.floorMod(s.local[i], 86_400L);
@@ -390,6 +412,16 @@ public class JavaTimeBenchmark {
   public long[] javaTimeGetSecond(Clock s) {
     for (int i = 0; i < VALUES; i++) {
       s.to[i] = s.locals[i].getSecond();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetSecondOfSeconds(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC).getSecond();
     }
     return s.to;
   }
