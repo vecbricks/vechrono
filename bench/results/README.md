@@ -209,26 +209,40 @@ gains 1.7 to 2.6 times at 256 bits, and little or nothing at 128. The files are 
 `truncatedTo` of issue #84, with local and with zoned times in New York. Nanoseconds a value, 4096
 values a call. The plain loop has no zoned form.
 
+Since #119, hours, half days and days take one division of the seconds. The new rows of the EPYC
+7763 are of commit 3b313dc, which has the code of #119 but for a comment. The other rows are of
+the code before #119, commit 8c85be5: the EPYC 9V45 was not measured again.
+
 | CPU, vectors | call | vechrono | `java.time`, ready objects | `java.time`, from seconds | plain loop |
 | :--- | :--- | ---: | ---: | ---: | ---: |
-| EPYC 9V45, 256 bits | to the day | 0.58 | 11.9 | 20.4 | 0.75 |
+| EPYC 7763, 256 bits, AVX2 | to the day | 0.77 | 20.2 | 36.7 | 1.15 |
+| | to the hour | 0.74 | 20.6 | 36.6 | 1.15 |
+| | zoned to the day, one year | 4.28 | 70.5 | 119 | |
+| | zoned to the day, a century | 53.4 | 74.8 | 115 | |
+| EPYC 7763, 128 bits | to the day | 1.36 | 20.6 | 36.5 | 1.14 |
+| | to the hour | 1.33 | 20.6 | 36.5 | 1.14 |
+| | zoned to the day, one year | 7.33 | 70.2 | 116 | |
+| | zoned to the day, a century | 56.2 | 73.4 | 111 | |
+| EPYC 9V45, 256 bits, before #119 | to the day | 0.58 | 11.9 | 20.4 | 0.75 |
 | | to the hour | 0.55 | 12.0 | 20.7 | 0.74 |
 | | zoned to the day, one year | 2.05 | 43.4 | 74.4 | |
 | | zoned to the day, a century | 16.8 | 44.9 | 71.7 | |
-| EPYC 7763, 256 bits, AVX2 | to the day | 1.40 | 20.7 | 36.6 | 1.14 |
+| EPYC 7763, 256 bits, AVX2, before #119 | to the day | 1.40 | 20.7 | 36.6 | 1.14 |
 | | to the hour | 1.41 | 20.7 | 36.7 | 1.14 |
 | | zoned to the day, one year | 4.77 | 69.9 | 114 | |
 | | zoned to the day, a century | 54.7 | 75.1 | 123 | |
-| EPYC 7763, 128 bits | to the day | 2.75 | 20.6 | 36.5 | 1.14 |
+| EPYC 7763, 128 bits, before #119 | to the day | 2.75 | 20.6 | 36.5 | 1.14 |
 | | to the hour | 2.75 | 20.7 | 36.4 | 1.14 |
 | | zoned to the day, one year | 8.70 | 71.7 | 114 | |
 | | zoned to the day, a century | 56.7 | 71.8 | 113 | |
 
-The library beats `java.time` in every row, by 1.3 to 38 times. For local times **a plain loop over
-longs is faster on the EPYC 7763**: 1.2 times at 256 bits and 2.4 times at 128. Zoned times gain most
-when the values of an array lie close together. Values spread over a century meet a change of offset
-in almost every batch, and the gain falls to 1.3 to 2.7 times over ready objects. The files are
-`truncated-to-*`.
+The library beats `java.time` in every row, by 1.3 to 50 times. For local times on the EPYC 7763,
+**a plain loop over longs is still faster at 128 bits**, about 1.2 times (issue #120). At 256 bits
+the library is now 1.5 times as fast as the plain loop with 4096 values, but with 64 values the
+plain loop is still faster: 1.15 against 1.34. With 64 values at 128 bits it is 1.14 against 1.87.
+Zoned times gain most when the values of an array lie close together. Values spread over a century
+meet a change of offset in almost every batch, and the gain falls to 1.3 to 2.7 times over ready
+objects. The files are `truncated-to-*`.
 
 ## One date far from the others (`ofInstant`)
 
