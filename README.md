@@ -104,7 +104,7 @@ Each number is a median over many starts of the JVM, since the speed differs fro
 plain loop is as fast or faster in these cases:
 
 - `LocalDateTimeVector.atZone` over a range with more than 8 changes of the offset,
-- `LocalDateTimeVector.ofInstant` over such a range that also leaves the years 1900 to 2099,
+- `LocalDateTimeVector.ofInstant` over such a range, for its times outside the years 1900 to 2099,
 - `InstantVector.plusNanos` on the EPYC 7763, and on 64 values at 128 bits on the EPYC 9V74.
 
 In the first two cases it works a row at a time, and is 1.2 to 2.8 times as fast as `java.time`.

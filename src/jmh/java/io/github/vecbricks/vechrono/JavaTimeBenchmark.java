@@ -64,10 +64,13 @@ public class JavaTimeBenchmark {
 
     /**
      * The years, by what the array type does with them: no change of the offset in a week of
-     * January; 2 changes; 8, the most that steps take; the table; and a row at a time, since the
-     * table starts in 1900. {@code atZone} has no table yet, and does a decade a row at a time.
+     * January; 2 changes; 8, the most that steps take; the table; and, for two centuries, which
+     * start before the table's years, a block of rows at a time. {@code oneforever} is {@code
+     * fouryears} but for one 9999-12-31 in each array, which many data sets hold for "no date".
+     * {@code atZone} has no table yet, and does a decade, two centuries and {@code oneforever} a
+     * row at a time.
      */
-    @Param({"week", "year", "fouryears", "decade", "twocenturies"})
+    @Param({"week", "year", "fouryears", "oneforever", "decade", "twocenturies"})
     public String inputs;
 
     @Param({"64", "1024", "4096"})
@@ -98,11 +101,18 @@ public class JavaTimeBenchmark {
       second = switch (inputs) {
         case "week" -> random.longs(VALUES, start(2025), start(2025) + 7 * 86_400).toArray();
         case "year" -> random.longs(VALUES, start(2025), start(2026)).toArray();
-        case "fouryears" -> random.longs(VALUES, start(2022), start(2026)).toArray();
+        case "fouryears", "oneforever" ->
+            random.longs(VALUES, start(2022), start(2026)).toArray();
         case "decade" -> random.longs(VALUES, start(2016), start(2026)).toArray();
         case "twocenturies" -> random.longs(VALUES, start(1850), start(2051)).toArray();
         default -> throw new IllegalArgumentException("no such inputs: " + inputs);
       };
+      if (inputs.equals("oneforever")) {
+        long forever = LocalDateTime.of(9999, 12, 31, 0, 0).toEpochSecond(ZoneOffset.UTC);
+        for (int i = size / 2; i < VALUES; i += size) {
+          second[i] = forever;
+        }
+      }
       nano = random.longs(VALUES, 0, NANOS).toArray();
       toSecond = new long[VALUES];
       toNano = new long[VALUES];

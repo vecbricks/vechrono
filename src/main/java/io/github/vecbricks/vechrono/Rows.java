@@ -178,7 +178,12 @@ final class Rows {
 
   /** Leaves the range of {@code word} over the rows that both bitmaps have in {@code to}. */
   static void range(long[] word, long[] a, long[] b, Workspace to) {
-    int whole = SPECIES.loopBound(word.length);
+    range(word, a, b, word.length, to);
+  }
+
+  /** As the other, over the first {@code rows} rows of arrays that may be longer. */
+  static void range(long[] word, long[] a, long[] b, int rows, Workspace to) {
+    int whole = SPECIES.loopBound(rows);
     // Through arrays, since C2 puts both vectors on the heap for a reduction of longs on AVX2.
     long[] leasts = to.buffers[0];
     long[] greatests = to.buffers[1];
@@ -193,7 +198,7 @@ final class Rows {
       min = Math.min(min, leasts[lane]);
       max = Math.max(max, greatests[lane]);
     }
-    for (int i = whole; i < word.length; i++) {
+    for (int i = whole; i < rows; i++) {
       if (isValid(a, i) && isValid(b, i) || INVALID_IN_RANGE) {
         min = Math.min(min, word[i]);
         max = Math.max(max, word[i]);

@@ -35,6 +35,12 @@ lane's value is unspecified, and nothing is checked or thrown.
   `truncatedToMicrosNano`) and of one long of nanoseconds (`truncatedToNanos`).
 - `truncatedTo` of `InstantVector`, `LocalDateTimeVector` and `ZonedDateTimeVector`.
 
+### Changed
+
+- `LocalDateTimeVector.ofInstant` and `InstantVector.atZone` answer the rows from 1900 to 2100 of an
+  array that also holds dates outside those years by the steps or the table, and search for the
+  others alone. The results are the same.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

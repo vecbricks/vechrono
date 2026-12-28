@@ -167,6 +167,11 @@ public final class ZoneTable {
     return least >= ORIGIN_SECOND && greatest < LIMIT_SECOND;
   }
 
+  /** Whether a table in seconds answers any instant from {@code least} to {@code greatest}. */
+  static boolean meetsSeconds(long least, long greatest) {
+    return greatest >= ORIGIN_SECOND && least < LIMIT_SECOND;
+  }
+
   /** The bucket of an instant; one out of the range has any bucket of the table. */
   private int bucketOf(long instant) {
     long bucket = (instant - origin) >>> bucketShift;

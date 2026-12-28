@@ -114,8 +114,10 @@ it where a gap starts before midnight and ends after it, as in America/Toronto o
   `java.time` in [the results](../bench/results/README.md). A loop that calls `ZoneRules` for each
   row is slower than that. Only a loop of your own that searches the zone's changes in an array is
   about as fast or faster.
-- Over more changes, `ofInstant` stays fast if every time is from 1900 on and before
-  2100-01-01T00:00:00Z. One valid row outside makes the whole call work a row at a time.
+- Over more changes, `ofInstant` takes a table for the times from 1900 on and before
+  2100-01-01T00:00:00Z, and searches for each time outside those years on its own, a row at a time.
+  So a date such as 9999-12-31 among others costs its own search and does not decide how the rest
+  are done.
 - So call it once for each batch, not for a whole column, if the times of a batch are close
   together.
 - Use the forms with a result as the last argument, and pass the same objects for each batch. A

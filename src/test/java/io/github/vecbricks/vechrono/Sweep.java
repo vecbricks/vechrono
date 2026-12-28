@@ -34,7 +34,9 @@ import jdk.incubator.vector.VectorSpecies;
  * Compares one form with {@code java.time} on every second around every change of every distinct
  * set of rules in the JDK, in each shape that holds the change. Each vector arm of the form runs,
  * with the fewest steps and with 8, and the form for the lanes set in a mask, and the scalar form.
- * {@code plusNanos} reads no zone and is not here. The form {@code clock} is {@code getHour},
+ * {@code plusNanos} reads no zone and is not here. The form {@code ofInstant} is
+ * {@code LocalDateTimeVector.ofInstant}, over arrays that mix each change's seconds with rows from
+ * the other side of 1900 to 2100. The form {@code clock} is {@code getHour},
  * {@code getMinute} and {@code getSecond}, the form {@code calendar} {@code epochDay} and the
  * calendar getters, and the form {@code truncated} {@code truncatedTo} every unit, on the local
  * times around each change. The form {@code zoned} is {@code ZonedDateTimeVector.truncatedTo} on
@@ -47,8 +49,9 @@ import jdk.incubator.vector.VectorSpecies;
  * </pre>
  *
  * <p>The options are {@code --form} (toLocal, table, earlier, later, gapEnd, kept, clock, calendar,
- * truncated or zoned), {@code --species} (128, 256, 512 or max), {@code --shard i/n} (the sets whose
- * index is i modulo n), {@code --step}
+ * truncated, zoned or ofInstant), {@code --species} (128, 256, 512 or max; {@code ofInstant}, a
+ * type over arrays, has the host's own), {@code --shard i/n} (the sets whose index is i modulo n),
+ * {@code --step}
  * (seconds between two points, 1 unless given) and {@code --out} (a file for the mismatches, each
  * written as it is found). The last line of both is the number of mismatches: a file without it is
  * of a run cut short. The exit status is 0 only for none, with every zone read.
@@ -72,7 +75,7 @@ final class Sweep {
 
   private static final Set<String> FORMS =
       Set.of("toLocal", "table", "earlier", "later", "gapEnd", "kept", "clock", "calendar",
-      "truncated", "zoned");
+          "truncated", "zoned", "ofInstant");
 
   private final String form;
   private final VectorSpecies<Long> species;
@@ -85,6 +88,8 @@ final class Sweep {
   private final LongAdder changes = new LongAdder();
   private final Map<Shape, LongAdder> checked = adders();
   private final LongAdder lanes = new LongAdder();
+  /** The arrays of {@code ofInstant} that were answered a block at a time. */
+  private final LongAdder blocks = new LongAdder();
   private final LongAdder mismatches = new LongAdder();
   private final Map<String, Integer> linesOf = new HashMap<>();
   private int lines;
@@ -154,7 +159,8 @@ final class Sweep {
 
     // A shape is checked at fewer changes than there are where a long, or the table, ends first.
     log.println(form + ": " + mine.length + " sets, " + sweep.changes + " changes, checked in "
-        + sweep.checked + ", " + sweep.lanes + " lanes");
+        + sweep.checked + ", " + sweep.lanes + " lanes"
+        + (form.equals("ofInstant") ? ", " + sweep.blocks + " arrays by blocks" : ""));
     if (sweep.lanes.sum() == 0) {
       log.println("nothing was checked");
       return 1;
@@ -232,7 +238,8 @@ final class Sweep {
     }
     ZoneId zone = ZoneId.of(set.id());
     boolean instants =
-        form.equals("toLocal") || form.equals("table") || form.equals("zoned");
+        form.equals("toLocal") || form.equals("table") || form.equals("zoned")
+            || form.equals("ofInstant");
     for (int r = 0; r < data.size(); r++) {
       long lo = instants ? data.atOf(r) : data.loOf(r);
       long hi = instants ? lo : data.hiOf(r);
@@ -243,6 +250,7 @@ final class Sweep {
         switch (form) {
           case "toLocal" -> toLocal(zone, data, in, lo, hi, r);
           case "table" -> covered = table(zone, data, in, lo, hi);
+          case "ofInstant" -> covered = ofInstant(zone, in, lo);
           case "earlier" -> toInstant(zone, data, in, lo, hi, r, Resolve.EARLIER);
           case "later" -> toInstant(zone, data, in, lo, hi, r, Resolve.LATER);
           case "gapEnd" -> toInstant(zone, data, in, lo, hi, r, Resolve.GAP_END);
@@ -364,6 +372,46 @@ final class Sweep {
     check("table, a mask", zone, in, null, expected, true, form);
     check("table, loads", zone, in, null, expected, false,
         (x, i, live) -> x.add(TableLookup.scalarLoads(x, table, longs)));
+    return true;
+  }
+
+  /** Instants outside the table's years, and instants inside them that are far apart. */
+  private static final long[] FAR = {253_386_532_800L, 5_689_612_800L, -5_364_662_400L,
+      -2_208_988_801L, 4_102_444_800L};
+  private static final long[] NEAR = {946_684_800L, 962_409_600L};
+  private static final long[] APART = {-2_177_452_800L, 4_086_547_200L};
+
+  /**
+   * The type over arrays, over the points with every eighth row from the other side of the table's
+   * years, so that a change in them is among far rows and a change outside them among near ones.
+   * {@code wide} adds rows that are far apart inside those years, which takes the table where the
+   * points alone take the steps. False in a shape other than seconds, which the type does not have.
+   */
+  private boolean ofInstant(ZoneId zone, Lanes in, long lo) {
+    if (in.shape() != Shape.SECONDS) {
+      return false;
+    }
+    boolean inside = ZoneTable.coversSeconds(lo - HOURS, lo + HOURS);
+    for (boolean wide : BOTH) {
+      long[] first = in.first().clone();
+      for (int i = 3; i < first.length; i += 8) {
+        first[i] = inside ? FAR[i / 8 % FAR.length] : NEAR[i / 8 % NEAR.length];
+      }
+      for (int i = 5; wide && i < first.length; i += 8) {
+        first[i] = APART[i / 8 % APART.length];
+      }
+      var rows = new Lanes(in.shape(), first, in.second());
+      Pair[] expected = new Pair[rows.length()];
+      for (int i = 0; i < expected.length; i++) {
+        expected[i] = Oracle.toLocal(zone, rows.pair(i));
+      }
+      var got = LocalDateTimeVector.ofInstant(InstantVector.wrap(first, rows.second()), zone);
+      blocks.add(Rows.workspace().offsets.form() == ZoneOffsets.Form.BLOCKS ? 1 : 0);
+      boolean[] live = new boolean[rows.length()];
+      Arrays.fill(live, true);
+      hold(wide ? "arrays, far apart" : "arrays", zone, rows, got.secondArray(), got.nanoArray(),
+          expected, live);
+    }
     return true;
   }
 

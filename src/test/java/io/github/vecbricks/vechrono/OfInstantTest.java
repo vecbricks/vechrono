@@ -35,6 +35,7 @@ import java.time.ZoneOffset;
 import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneRules;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +66,10 @@ class OfInstantTest {
         "offsets.nineChanges",
         () -> assertDoesNotThrow(() -> new OfInstantTest().stepsUpToEightChanges()),
         "offsets.tableUncovered", () -> new OfInstantTest().tableFrom1900To2100(),
+        "offsets.farUnsearched", () -> new OfInstantTest().farRowsAmongNearOnes(),
+        "offsets.firstBitmap", () -> new OfInstantTest().farRowsUnderAnotherBitmapInEachBlock(),
+        "offsets.wholeBlockUnwritten",
+        () -> new OfInstantTest().blocksOnBothSidesOfTheShortLimit(),
         "offsets.zoneKept", () -> new OfInstantTest().zonesInTurn())
         .forEach((fault, check) ->
             catchers.put(fault, () -> PlantedFaultTest.assertCaught(fault, check)));
@@ -90,11 +95,12 @@ class OfInstantTest {
       if (on(valid, i)) {
         any = true;
         Instant instant = Instant.ofEpochSecond(second[i], nano[i]);
+        LocalDateTime want =
+            LocalDateTime.ofEpochSecond(second[i], (int) nano[i], rules.getOffset(instant));
+        // The words themselves, since a wrong one need not be a LocalDateTime's.
         assertEquals(
-            LocalDateTime.ofEpochSecond(second[i], (int) nano[i], rules.getOffset(instant)),
-            LocalDateTime.ofEpochSecond(
-                to.secondArray()[i], (int) to.nanoArray()[i], ZoneOffset.UTC),
-            "row " + i + ", " + instant);
+            want.toEpochSecond(ZoneOffset.UTC), to.secondArray()[i], "row " + i + ", " + instant);
+        assertEquals(want.getNano(), to.nanoArray()[i], "row " + i + ", " + instant);
       }
     }
     assertEquals(form == null, !any);
@@ -128,8 +134,16 @@ class OfInstantTest {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     ZoneRules rules = LOS_ANGELES.getRules();
     for (Form form : Form.values()) {
-      long least = form == Form.ROWS ? Y1900 - 400_000_000L : 0;
-      long greatest = form == Form.STEPS ? 100_000_000L : 1L << 31;
+      long least = switch (form) {
+        case STEPS, TABLE -> 0;
+        case BLOCKS -> Y1900 - 400_000_000L;
+        case ROWS -> Y2100;
+      };
+      long greatest = switch (form) {
+        case STEPS -> 100_000_000L;
+        case TABLE, BLOCKS -> 1L << 31;
+        case ROWS -> Y2100 + (1L << 31);
+      };
       for (int length : LENGTHS) {
         for (long[] valid : bitmaps(random, length)) {
           long[] second = draw(random, rules, least, greatest, length);
@@ -166,17 +180,247 @@ class OfInstantTest {
   }
 
   @Test
-  @DisplayName("the table serves 1900 to 2099, and other ranges go by steps or by rows")
+  @DisplayName("the table serves 1900 to 2099, and other ranges go by blocks, steps or rows")
   void tableFrom1900To2100() {
     ZoneRules rules = LOS_ANGELES.getRules();
     ends(rules, Y1900, Y2100 - 1, Form.TABLE);
-    ends(rules, Y1900 - 1, Y2100 - 1, Form.ROWS);
-    ends(rules, Y1900, Y2100, Form.ROWS);
-    ends(rules, 0, Y2100 + 1_000_000_000L, Form.ROWS);
-    ends(rules, -4_000_000_000L, 0, Form.ROWS);
+    ends(rules, Y1900 - 1, Y2100 - 1, Form.BLOCKS);
+    ends(rules, Y1900, Y2100, Form.BLOCKS);
+    ends(rules, 0, Y2100 + 1_000_000_000L, Form.BLOCKS);
+    ends(rules, -4_000_000_000L, 0, Form.BLOCKS);
+    // A range with none of the table's years.
+    ends(rules, Y2100, Y2100 + 1_000_000_000L, Form.ROWS);
     // A few changes take steps, wherever they are.
     ends(rules, Y2100 + 1_000_000_000L, Y2100 + 1_050_000_000L, Form.STEPS);
     ends(ZoneOffset.ofHours(-7).getRules(), MIN / 2, MAX / 2, Form.STEPS);
+  }
+
+  /** A local time of year {@code year}, in July, where Los Angeles is 7 hours behind UTC. */
+  private static long july(int year) {
+    return LocalDateTime.of(year, 7, 1, 12, 0).toEpochSecond(ZoneOffset.UTC);
+  }
+
+  /**
+   * Instants outside the table's years: each but the last differs in its offset from the end of the
+   * table, which the loop over vectors reads for it, so a row that is not searched for is wrong.
+   */
+  private static final long[] FAR = {july(9999), july(2150), july(1800), july(-5000),
+      july(2100), Y2100, Y1900 - 1, MIN / 2, MAX / 2};
+
+  private static final int BLOCK = ZoneOffsets.BLOCK;
+
+  /** Where the far rows of an array of {@code length} rows are. */
+  private enum Far {
+    ONE, ENDS, ONE_A_VECTOR, HALF, MOST, ALL_BUT_ONE, A_BLOCK;
+
+    boolean at(int i, int length) {
+      return switch (this) {
+        case ONE -> i == length / 2;
+        case ENDS -> i == 0 || i >= length - 2 || i % BLOCK == 0 || i % BLOCK == BLOCK - 1;
+        case ONE_A_VECTOR -> i % 8 == 3;
+        case HALF -> i % 2 == 0;
+        case MOST -> i % 8 != 0;
+        case ALL_BUT_ONE -> i != length / 3;
+        case A_BLOCK -> i < BLOCK;
+      };
+    }
+  }
+
+  /** The rows inside the table's years lie in {@code least} to {@code greatest}. */
+  private static long[] among(SplittableRandom random, ZoneRules rules, long least,
+      long greatest, int length, Far far) {
+    long[] second = draw(random, rules, least, greatest, length);
+    for (int i = 0; i < length; i++) {
+      if (far.at(i, length)) {
+        second[i] = FAR[random.nextInt(FAR.length)];
+      }
+    }
+    return second;
+  }
+
+  /** No zone of the JDK has 9 changes before 1900, so no call shows the lower end. */
+  @Test
+  @DisplayName("a range meets the table's years from their first second to their last")
+  void aRangeMeetsTheTablesYears() {
+    assertTrue(ZoneTable.meetsSeconds(Y1900 - 9, Y1900));
+    assertFalse(ZoneTable.meetsSeconds(Y1900 - 9, Y1900 - 1));
+    assertTrue(ZoneTable.meetsSeconds(Y2100 - 1, Y2100 + 9));
+    assertFalse(ZoneTable.meetsSeconds(Y2100, Y2100 + 9));
+  }
+
+  @Test
+  @DisplayName("the end of the table gives a far July the wrong offset")
+  void theTablesEndIsNotAFarRowsOffset() {
+    ZoneData zone = Zones.of(LOS_ANGELES.getRules());
+    for (long far : new long[] {FAR[0], FAR[1], FAR[2]}) {
+      assertNotEquals(zone.offsetSecondsAt(far), ZoneTable.of(zone).offsetAt(far), "" + far);
+    }
+  }
+
+  /**
+   * The rows inside take the steps over a few years and the table over a century. The results are
+   * also written over the input's own arrays, which a far row's search must not read after that.
+   */
+  @Test
+  @DisplayName("far rows among rows of the table's years match java.time, wherever they are")
+  void farRowsAmongNearOnes() {
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    for (String id : List.of("America/Los_Angeles", "Europe/Berlin", "Australia/Lord_Howe")) {
+      ZoneRules rules = ZoneId.of(id).getRules();
+      for (long[] near : new long[][] {
+          {1_600_000_000L, 1_700_000_000L}, {0, 1L << 31}, {Y1900, Y2100 - 1}}) {
+        for (int length : new int[] {2, 7, 67, BLOCK - 1, BLOCK, BLOCK + 1, 2 * BLOCK + 67}) {
+          for (Far far : Far.values()) {
+            long[] second = length == 2 ? new long[] {1_650_000_000L, FAR[random.nextInt(FAR.length)]}
+                : among(random, rules, near[0], near[1], length, far);
+            // One block of far rows alone needs a second one for the range to meet the table.
+            if (far == Far.A_BLOCK && length <= BLOCK) {
+              continue;
+            }
+            long[] nano = random.longs(length, 0, 1_000_000_000).toArray();
+            boolean meets = IntStream.range(0, length)
+                .anyMatch(i -> ZoneTable.coversSeconds(second[i], second[i]));
+            // Such an array takes blocks, or rows alone where it has no row of the table's years.
+            var form = meets ? Form.BLOCKS : Form.ROWS;
+            if (IntStream.range(0, length)
+                .allMatch(i -> ZoneTable.coversSeconds(second[i], second[i]))) {
+              continue;
+            }
+            var in = InstantVector.wrap(second.clone(), nano.clone());
+            check(rules, in, made(length), form);
+            var own = InstantVector.wrap(second.clone(), nano.clone());
+            check(rules, own,
+                LocalDateTimeVector.wrap(own.secondArray(), own.nanoArray()), form);
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Arrays and last blocks on both sides of {@link ZoneOffsets#SHORTEST_LOOP}, and blocks with no
+   * row, one row or half their rows inside the table's years: the short ones and those with none
+   * are searched for whole. The far rows lie on both sides of the years, so the range of a block
+   * with none inside meets them all the same.
+   */
+  @Test
+  @DisplayName("short arrays and blocks of far rows match java.time, on both sides of the limit")
+  void blocksOnBothSidesOfTheShortLimit() {
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    ZoneRules rules = LOS_ANGELES.getRules();
+    int shortest = ZoneOffsets.SHORTEST_LOOP;
+    for (int length : new int[] {shortest - 1, shortest, shortest + 1, BLOCK, BLOCK + 1,
+        BLOCK + shortest - 1, BLOCK + shortest, 2 * BLOCK}) {
+      for (int share : new int[] {0, 1, 2}) {
+        for (boolean atEnd : new boolean[] {false, true}) {
+          long[] second = new long[length];
+          for (int from = 0; from < length; from += BLOCK) {
+            int rows = Math.min(BLOCK, length - from);
+            int near = share == 2 ? rows / 2 : share;
+            for (int i = 0; i < rows; i++) {
+              boolean inside = atEnd ? i >= rows - near : i < near;
+              // The far rows take turns, so a block has them on both sides of the years.
+              second[from + i] = inside ? random.nextLong(1_600_000_000L, 1_700_000_000L)
+                  : FAR[i % FAR.length];
+            }
+          }
+          long[] nano = random.longs(length, 0, 1_000_000_000).toArray();
+          check(rules, InstantVector.wrap(second.clone(), nano), made(length), Form.BLOCKS);
+          var own = InstantVector.wrap(second.clone(), nano.clone());
+          check(rules, own, LocalDateTimeVector.wrap(own.secondArray(), own.nanoArray()),
+              Form.BLOCKS);
+        }
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("rows that are not valid choose no loop, though they hold times of the table's years")
+  void rowsThatAreNotValidChooseNoLoop() {
+    ZoneRules rules = LOS_ANGELES.getRules();
+    for (int length : new int[] {BLOCK, 2 * BLOCK + 67}) {
+      long[] second = new long[length];
+      long[] valid = new long[Rows.words(length)];
+      for (int i = 0; i < length; i++) {
+        // Summer in the valid rows and winter in the others, whose offset is not theirs.
+        if (i % 2 == 0) {
+          valid[i / 64] |= 1L << i;
+          second[i] = i % 4 == 0 ? july(9999) : july(2021);
+        } else {
+          second[i] = 1_578_000_000L + i;
+        }
+      }
+      check(rules, InstantVector.wrap(second, new long[length], valid), made(length),
+          Form.BLOCKS);
+    }
+  }
+
+  @Test
+  @DisplayName("rows that are not valid hold anything and change no valid row of any block")
+  void farRowsUnderAnotherBitmapInEachBlock() {
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    ZoneRules rules = LOS_ANGELES.getRules();
+    for (int length : new int[] {67, 2 * BLOCK + 67, 3 * BLOCK}) {
+      for (int round = 0; round < 8; round++) {
+        long[] second = among(random, rules, 1_600_000_000L, 1_700_000_000L, length,
+            Far.ONE_A_VECTOR);
+        long[] valid = random.longs(Rows.words(length), Long.MIN_VALUE, Long.MAX_VALUE).toArray();
+        // The first block has no far row that is valid, and the later ones have.
+        for (int i = 3; i < Math.min(length, BLOCK); i += 8) {
+          valid[i / 64] &= ~(1L << i);
+        }
+        for (int i = BLOCK + 3; i < length; i += 8) {
+          valid[i / 64] |= 1L << i;
+        }
+        // A whole block without a valid row, in turn.
+        if (round % 4 == 1 && length > BLOCK) {
+          Arrays.fill(valid, BLOCK / 64, Math.min(valid.length, 2 * BLOCK / 64), 0);
+        }
+        for (int i = 0; i < length; i++) {
+          if (!on(valid, i)) {
+            second[i] = random.nextBoolean() ? random.nextLong()
+                : random.nextBoolean() ? Long.MIN_VALUE : Long.MAX_VALUE;
+          }
+        }
+        second[1] = 1_650_000_000L;
+        second[2] = FAR[0];
+        valid[0] |= 6;
+        long[] nano = random.longs(length, 0, 1_000_000_000).toArray();
+        check(rules, over(second, nano, valid), made(length), Form.BLOCKS);
+        check(rules, over(second, nano, valid),
+            LocalDateTimeVector.wrap(second, nano, new long[Rows.words(length)]), Form.BLOCKS);
+      }
+    }
+  }
+
+  /** A far value in a row that is not valid is in no range, so it chooses no form. */
+  @Test
+  @DisplayName("a far value in a row that is not valid leaves the steps and the table their rows")
+  void aFarValueThatIsNotValidChoosesNoForm() {
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    ZoneRules rules = LOS_ANGELES.getRules();
+    for (var form : Map.of(Form.STEPS, 1_700_000_000L, Form.TABLE, 2_147_000_000L).entrySet()) {
+      long[] second = draw(random, rules, 1_600_000_000L, form.getValue(), 67);
+      long[] valid = {~(1L << 40), ~0L};
+      second[40] = Long.MAX_VALUE;
+      check(rules, over(second, new long[67], valid), made(67), form.getKey());
+    }
+  }
+
+  @Test
+  @DisplayName("InstantVector.atZone gives far rows among near ones the offsets of java.time")
+  void atZoneOfFarRows() {
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    ZoneRules rules = LOS_ANGELES.getRules();
+    int length = BLOCK + 67;
+    long[] second = among(random, rules, 0, 1L << 31, length, Far.ONE_A_VECTOR);
+    var got = InstantVector.wrap(second, new long[length]).atZone(LOS_ANGELES);
+    assertEquals(Form.BLOCKS, Rows.workspace().offsets.form());
+    long[] offset = got.getOffset();
+    for (int i = 0; i < length; i++) {
+      assertEquals(rules.getOffset(Instant.ofEpochSecond(second[i])).getTotalSeconds(),
+          offset[i], "row " + i);
+    }
   }
 
   /** Rules that no table and no steps can hold, and ones that ZoneData does not serve. */
@@ -237,7 +481,7 @@ class OfInstantTest {
           var to = LocalDateTimeVector.wrap(before.clone(), before.clone(), new long[] {2});
           try {
             LocalDateTime.ofInstant(Instant.ofEpochSecond(second[1], nano[1]), zone);
-            check(zone.getRules(), in, to, id.contains("/") ? Form.ROWS : Form.STEPS);
+            check(zone.getRules(), in, to, id.contains("/") ? Form.BLOCKS : Form.STEPS);
           } catch (DateTimeException e) {
             var thrown = assertThrows(
                 DateTimeException.class, () -> LocalDateTimeVector.ofInstant(in, zone, to));
@@ -259,7 +503,7 @@ class OfInstantTest {
   @DisplayName("the benchmark's rows match java.time, each by the form it is meant to time")
   void theBenchmarksRowsAnswerAsJavaTime() {
     for (var taken : Map.of("fixed", Form.STEPS, "year", Form.STEPS, "fouryears", Form.STEPS,
-        "century", Form.TABLE, "millennium", Form.ROWS).entrySet()) {
+        "century", Form.TABLE, "millennium", Form.BLOCKS).entrySet()) {
       var benchmark = new OfInstantBenchmark();
       benchmark.inputs = taken.getKey();
       benchmark.setUp();
@@ -269,6 +513,27 @@ class OfInstantTest {
         for (int i = 0; i < want.length; i++) {
           assertEquals(want[i], LocalDateTime.ofEpochSecond(
               got.secondArray()[i], (int) got.nanoArray()[i], ZoneOffset.UTC));
+        }
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("the far date of the benchmark's arrays takes blocks and matches java.time")
+  void theBenchmarksFarDateTakesBlocks() {
+    for (int size : new int[] {64, 1024, 4096}) {
+      for (var taken : Map.of("fouryears", Form.STEPS, "oneforever", Form.BLOCKS).entrySet()) {
+        var benchmark = new JavaTimeBenchmark();
+        var s = new JavaTimeBenchmark.Zoned();
+        s.inputs = taken.getKey();
+        s.size = size;
+        s.setUp();
+        LocalDateTime[] want = benchmark.javaTimeOfInstant(s);
+        LocalDateTimeVector[] got = benchmark.vechronoOfInstant(s);
+        assertEquals(taken.getValue(), Rows.workspace().offsets.form(), taken.getKey());
+        for (int i = 0; i < want.length; i++) {
+          assertEquals(want[i], LocalDateTime.ofEpochSecond(got[i / size].secondArray()[i % size],
+              (int) got[i / size].nanoArray()[i % size], ZoneOffset.UTC), "row " + i);
         }
       }
     }
@@ -304,11 +569,28 @@ class OfInstantTest {
     assumeTrue(bean.isThreadAllocatedMemorySupported());
     long id = Thread.currentThread().threadId();
     var random = new SplittableRandom(ZoneFixtures.SEED);
+    var calls = new ArrayList<InstantVector>();
+    for (long greatest : new long[] {1000, 40_000_000, 100_000_000, 1L << 31, Y2100 + 1}) {
+      long[] second = draw(random, LOS_ANGELES.getRules(), 0, greatest, 67);
+      calls.add(InstantVector.wrap(second, new long[67]));
+    }
+    // Blocks, whose near rows take the steps and the table, then rows alone.
+    int length = 2 * BLOCK + 67;
+    for (long greatest : new long[] {100_000_000, 1L << 31}) {
+      for (Far far : new Far[] {Far.ONE, Far.ONE_A_VECTOR, Far.ALL_BUT_ONE}) {
+        long[] second = among(random, LOS_ANGELES.getRules(), 0, greatest, length, far);
+        calls.add(InstantVector.wrap(second, new long[length]));
+      }
+    }
+    long[] valid = random.longs(Rows.words(length)).toArray();
+    calls.add(over(
+        among(random, LOS_ANGELES.getRules(), 0, 1L << 31, length, Far.ONE_A_VECTOR),
+        new long[length], valid));
+    long[] later = draw(random, LOS_ANGELES.getRules(), Y2100, Y2100 + (1L << 31), 67);
+    calls.add(InstantVector.wrap(later, new long[67]));
     for (ZoneId zone : List.of(LOS_ANGELES, ZoneOffset.ofHours(-7))) {
-      for (long greatest : new long[] {1000, 40_000_000, 100_000_000, 1L << 31, Y2100 + 1}) {
-        long[] second = draw(random, zone.getRules(), 0, greatest, 67);
-        var in = InstantVector.wrap(second, new long[67]);
-        LocalDateTimeVector to = made(67);
+      for (InstantVector in : calls) {
+        LocalDateTimeVector to = made(in.length());
         // The JIT compiles beside this thread, so the calls run until it is done or time is up.
         long until = System.nanoTime() + 5_000_000_000L;
         long allocated;
@@ -320,7 +602,7 @@ class OfInstantTest {
           allocated = bean.getThreadAllocatedBytes(id) - before;
         } while (allocated > 8192 && System.nanoTime() < until);
         // The reading itself may allocate a little; a call that allocates adds 16 bytes or more.
-        assertTrue(allocated <= 8192, zone + " to " + greatest + ", "
+        assertTrue(allocated <= 8192, zone + " call " + calls.indexOf(in) + ", "
             + Rows.workspace().offsets.form() + ": 1000 calls allocated " + allocated);
       }
     }

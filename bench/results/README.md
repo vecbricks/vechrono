@@ -132,9 +132,9 @@ other files of the array types are older code.
 | two centuries | vechrono | 24.8 | 22.5 | 52.7 | 46.6 |
 
 A range with more than 8 changes of the offset is done a value at a time by
-`LocalDateTimeVector.atZone`, and there a plain loop is about as fast or faster. The same holds for
-`ofInstant` if such a range also goes outside 1900 to 2100, the years of its table, as the two
-centuries do.
+`LocalDateTimeVector.atZone`, and there a plain loop is about as fast or faster. The same held in
+0.1.0 for `ofInstant` if such a range also goes outside 1900 to 2100, the years of its table, as the
+two centuries do; "One date far from the others" below has what it does since.
 
 `InstantVector.plusNanos` with a delta for each value:
 
@@ -229,3 +229,25 @@ longs is faster on the EPYC 7763**: 1.2 times at 256 bits and 2.4 times at 128. 
 when the values of an array lie close together. Values spread over a century meet a change of offset
 in almost every batch, and the gain falls to 1.3 to 2.7 times over ready objects. The files are
 `truncated-to-*`.
+
+## One date far from the others (`ofInstant`)
+
+`JavaTimeBenchmark`, nanoseconds a value for `ofInstant` in America/New_York. *One far* is the
+input of four years with one 9999-12-31 in each array, which lies outside the table's years, 1900
+to 2100.
+
+| CPU, vectors | values a call | four years | one far | two centuries | `java.time`, one far | plain loop, one far |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| EPYC 9V74, 512 bits | 4096 | 0.66 | 1.40 | 6.18 | 41.0 | 19.0 |
+| | 64 | 2.82 | 5.22 | 8.66 | 41.8 | 19.9 |
+| Xeon 8573C, 512 bits | 4096 | 0.95 | 1.33 | 5.06 | 33.3 | 13.3 |
+| | 64 | 3.02 | 4.55 | 6.61 | 33.6 | 13.7 |
+| EPYC 9V45, 128 bits | 4096 | 1.46 | 2.17 | 5.14 | 29.4 | 11.9 |
+| | 64 | 2.82 | 4.47 | 6.46 | 29.6 | 12.6 |
+
+So a call with one far date takes 1.4 to 2.1 times what it takes without it: it is not free, but it
+no longer costs every row a search. Before, `ofInstant` searched for each row of such an array;
+the input of two centuries, whose arrays took that way too, went from 12.0 to 6.18 on the EPYC 9V74
+at 4096 values. The other inputs are within the spread of JVM starts of what they were on that CPU:
+0.41, 0.58, 0.59 and 1.76 for a week, a year, four years and a decade in 0.1.0, and 0.44, 0.60, 0.66
+and 1.75 now. The files are `ofinstant-far-*`.

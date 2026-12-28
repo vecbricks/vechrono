@@ -21,9 +21,21 @@ final class ZoneOffsets {
 
   private static final boolean NINE_CHANGES = Faults.is("offsets.nineChanges");
   private static final boolean TABLE_UNCOVERED = Faults.is("offsets.tableUncovered");
+  private static final boolean FAR_UNSEARCHED = Faults.is("offsets.farUnsearched");
+  private static final boolean FIRST_BITMAP = Faults.is("offsets.firstBitmap");
+  private static final boolean WHOLE_UNWRITTEN = Faults.is("offsets.wholeBlockUnwritten");
   private static final boolean ZONE_KEPT = Faults.is("offsets.zoneKept");
 
   private static final int MOST_CHANGES = NINE_CHANGES ? ZoneSteps.MOST + 1 : ZoneSteps.MOST;
+
+  /** The rows that {@link Form#BLOCKS} does at a time, a whole number of vectors and of 64. */
+  static final int BLOCK = 1024;
+
+  /**
+   * A shorter array that goes past the table's years, or a shorter block of one, is searched for a
+   * row at a time: it takes no loop over vectors and none of the passes around it.
+   */
+  static final int SHORTEST_LOOP = 32;
 
   /** The ways to find an offset, the fastest first. */
   enum Form {
@@ -31,6 +43,11 @@ final class ZoneOffsets {
     STEPS,
     /** {@link ZoneTable}, for a range inside 1900 to 2100, if the zone has one. */
     TABLE,
+    /**
+     * A block of rows at a time, for a range that goes past 1900 to 2100 and meets it, if the zone
+     * has a table: the rows inside the years by the steps or the table, the others a row at a time.
+     */
+    BLOCKS,
     /** A row at a time, for the rest. */
     ROWS
   }
@@ -42,6 +59,18 @@ final class ZoneOffsets {
   private final ZoneSteps steps = new ZoneSteps();
   private final long[] args = new long[ZoneSteps.NUMBERS];
   private final int[] scratch = new int[2 * Rows.LANES];
+  /** What {@link Form#BLOCKS} works in, made by the first call that takes it. */
+  private Blocks blocks;
+
+  /** A copy of one block of a call, whose arrays may be those of its result, and its results. */
+  private static final class Blocks {
+    final long[] second = new long[BLOCK];
+    final long[] result = new long[BLOCK];
+    final long[] nano = new long[BLOCK];
+    final long[] valid = new long[BLOCK / Long.SIZE];
+    /** The valid rows of the block that are outside the table's years. */
+    final int[] far = new int[BLOCK];
+  }
 
   /** The entry of {@code of}, which the thread keeps until it asks for another. */
   ZoneData zone(ZoneRules of) {
@@ -63,6 +92,8 @@ final class ZoneOffsets {
         && ZoneTable.has(zone)) {
       table = ZoneTable.of(zone);
       form = Form.TABLE;
+    } else if (zone.served() && ZoneTable.meetsSeconds(least, greatest) && ZoneTable.has(zone)) {
+      form = Form.BLOCKS;
     } else {
       form = Form.ROWS;
     }
@@ -76,16 +107,22 @@ final class ZoneOffsets {
   /** Writes the local time of each valid row of {@code second}, and every nanosecond as it is. */
   void toLocal(long[] second, long[] nano, long[] valid, long[] toSecond, long[] toNano,
       Rows.Workspace w) {
-    if (form == Form.ROWS) {
-      for (int i = 0; i < second.length; i++) {
-        if (Rows.isValid(valid, i)) {
-          toSecond[i] = second[i] + secondsAt(second[i]);
-        }
-      }
-      Rows.copy(nano, toNano);
+    if (form == Form.STEPS || form == Form.TABLE) {
+      vectors(second, nano, toSecond, toNano, second.length, w);
       return;
     }
-    w.start(second, nano, null, toSecond, toNano);
+    if (form == Form.BLOCKS && second.length >= SHORTEST_LOOP) {
+      blocks(second, valid, toSecond, w);
+    } else {
+      rows(second, valid, toSecond, second.length);
+    }
+    Rows.copy(nano, toNano);
+  }
+
+  /** The loop over vectors of the steps or the table, whichever the form is. */
+  private void vectors(long[] second, long[] nano, long[] toSecond, long[] toNano, int rows,
+      Rows.Workspace w) {
+    w.start(second, nano, null, toSecond, toNano, rows);
     for (boolean more = true; more; more = w.again()) {
       if (form == Form.STEPS) {
         Loops.bySteps(w.words[0], w.words[1], steps, w.words[3], w.words[4], w.end);
@@ -93,6 +130,108 @@ final class ZoneOffsets {
         Loops.byTable(w.words[0], w.words[1], table, scratch, w.words[3], w.words[4], w.end);
       }
     }
+  }
+
+  /** A search for each valid row of the first {@code rows}, each read before it is written. */
+  private void rows(long[] second, long[] valid, long[] toSecond, int rows) {
+    for (int i = 0; i < rows; i++) {
+      if (Rows.isValid(valid, i)) {
+        toSecond[i] = second[i] + secondsAt(second[i]);
+      }
+    }
+  }
+
+  private void blocks(long[] second, long[] valid, long[] toSecond, Rows.Workspace w) {
+    if (blocks == null) {
+      blocks = new Blocks();
+    }
+    int rows;
+    // Not by BLOCK, which would take from past the greatest int near the end of a longest array.
+    for (int from = 0; from < second.length; from += rows) {
+      rows = Math.min(BLOCK, second.length - from);
+      block(from, rows, second, valid, toSecond, blocks, w);
+    }
+    form = Form.BLOCKS;
+  }
+
+  /**
+   * The rows of one block. Its valid rows inside 1900 to 2100 take the steps or the table, as their
+   * own range says. The loop runs over every row, so the valid rows outside those years are then
+   * searched for, from the copy of the block, which the loop does not write even where the result
+   * shares the input's array. A block that goes past those years is searched for whole, from the
+   * copy too, where it is shorter than {@link #SHORTEST_LOOP} or no valid row of it is inside them.
+   */
+  private void block(int from, int rows, long[] second, long[] valid, long[] toSecond, Blocks b,
+      Rows.Workspace w) {
+    long[] in = b.second;
+    System.arraycopy(second, from, in, 0, rows);
+    long[] live = null;
+    if (valid != null) {
+      live = b.valid;
+      System.arraycopy(valid, FIRST_BITMAP ? 0 : from / Long.SIZE, live, 0, Rows.words(rows));
+    }
+    Rows.range(in, live, null, rows, w);
+    long least = w.least;
+    long greatest = w.greatest;
+    if (least > greatest) {
+      return;
+    }
+    if (!ZoneTable.meetsSeconds(least, greatest)) {
+      searched(in, live, b.result, rows, from, toSecond);
+      return;
+    }
+    int far = 0;
+    if (!ZoneTable.coversSeconds(least, greatest)) {
+      if (rows >= SHORTEST_LOOP) {
+        far = split(in, live, rows, b, w);
+        least = w.least;
+        greatest = w.greatest;
+      }
+      if (rows < SHORTEST_LOOP || least > greatest) {
+        if (!WHOLE_UNWRITTEN) {
+          searched(in, live, b.result, rows, from, toSecond);
+        }
+        return;
+      }
+    }
+    choose(rules, least, greatest);
+    vectors(in, b.nano, b.result, b.nano, rows, w);
+    for (int k = 0; k < far && !FAR_UNSEARCHED; k++) {
+      int i = b.far[k];
+      b.result[i] = in[i] + secondsAt(in[i]);
+    }
+    System.arraycopy(b.result, 0, toSecond, from, rows);
+  }
+
+  /**
+   * Writes the valid rows outside 1900 to 2100 into {@code b.far} and returns their number, and
+   * leaves the range of the other valid rows in {@code w}, crossed if there is none.
+   */
+  private static int split(long[] in, long[] live, int rows, Blocks b, Rows.Workspace w) {
+    long least = Long.MAX_VALUE;
+    long greatest = Long.MIN_VALUE;
+    int far = 0;
+    for (int i = 0; i < rows; i++) {
+      if (Rows.isValid(live, i)) {
+        long s = in[i];
+        if (ZoneTable.coversSeconds(s, s)) {
+          least = Math.min(least, s);
+          greatest = Math.max(greatest, s);
+        } else {
+          b.far[far++] = i;
+        }
+      }
+    }
+    w.least = least;
+    w.greatest = greatest;
+    return far;
+  }
+
+  /** All of a block searched for, read from its copy. */
+  private void searched(
+      long[] in, long[] live, long[] result, int rows, int from, long[] toSecond) {
+    rows(in, live, result, rows);
+    System.arraycopy(result, 0, toSecond, from, rows);
   }
 
   /** An entry that is served equals the rules, and asking it makes no {@code Instant}. */
