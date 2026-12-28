@@ -186,6 +186,10 @@ the ISO year, from longs that hold local seconds. Nanoseconds a value, 4096 valu
 
 | CPU, vectors | field | vechrono | `java.time`, ready objects | `java.time`, from seconds | plain loop |
 | :--- | :--- | ---: | ---: | ---: | ---: |
+| EPYC 9V74, 512 bits | year | 1.63 | 0.74 | 11.1 | 5.52 |
+| | day of month | 1.56 | 0.75 | 11.8 | 5.50 |
+| | day of year | 1.90 | 9.94 | 20.7 | 5.77 |
+| | week | 2.45 | 33.0 | 46.6 | 10.0 |
 | EPYC 9V74, 256 bits | year | 2.42 | 0.74 | 11.1 | 5.52 |
 | | day of month | 2.37 | 0.75 | 11.8 | 5.52 |
 | | day of year | 2.91 | 9.86 | 20.6 | 5.70 |
@@ -200,9 +204,10 @@ the ISO year, from longs that hold local seconds. Nanoseconds a value, 4096 valu
 | | week | 8.69 | 32.8 | 43.8 | 10.3 |
 
 A `LocalDateTime` holds its year, month and day, so reading them from ready objects is the fastest
-way. It computes the day of the year and the week, and there the library is 1.8 to 8.8 times as fast.
-A program that holds longs gains 2 to 12 times over `java.time`. Against the plain loop the library
-gains 1.7 to 2.6 times at 256 bits, and little or nothing at 128. The files are `calendar-get-*`.
+way. It computes the day of the year and the week, and there the library is 1.8 to 13 times as fast.
+A program that holds longs gains 2 to 19 times over `java.time`. Against the plain loop the library
+gains 3.0 to 4.1 times at 512 bits, 1.7 to 2.6 times at 256, and little or nothing at 128. The files
+are `calendar-get-*`.
 
 ## Truncation
 
