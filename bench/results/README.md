@@ -255,35 +255,39 @@ and 1.75 now. The files are `ofinstant-far-*`.
 ## The fields of a zone's local time
 
 Issue #82: from epoch seconds and nanoseconds to the hour or the year in America/New_York, the whole
-chain `atZone(zone).getHour()`. Nanoseconds a value, 4096 values a call. The plain loop adds the
-offset of `ZoneRules` to a long:
+chain `atZone(zone).getHour()`. Nanoseconds a value, 4096 values a call. The plain loop is the
+faster of two over the longs: one takes the offset from `ZoneRules`, the other searches the changes
+of the offset by hand. Two centuries are the years 1850 to 2050:
 
 | CPU, vectors | field | the values span | vechrono | `java.time` | plain loop |
 | :--- | :--- | :--- | ---: | ---: | ---: |
-| EPYC 9V74, 512 bits | hour | a year | 1.40 | 39.2 | 18.3 |
-| | | a decade | 2.72 | 39.0 | 18.3 |
-| | | two centuries | 12.1 | 32.7 | 13.1 |
-| | year | a year | 2.81 | 39.3 | 23.6 |
-| | | a decade | 3.91 | 39.4 | 24.1 |
-| | | two centuries | 13.4 | 32.6 | 17.9 |
-| EPYC 7763, 256 bits, AVX2 | hour | a year | 2.93 | 49.3 | 22.8 |
-| | | a decade | 4.68 | 41.1 | 23.2 |
-| | | two centuries | 31.8 | 41.5 | 23.5 |
-| | year | a year | 5.53 | 44.7 | 29.0 |
-| | | a decade | 7.25 | 41.0 | 29.1 |
-| | | two centuries | 35.2 | 40.7 | 29.0 |
-| Xeon 6973P-C, 128 bits | hour | a year | 3.54 | 31.7 | 17.3 |
-| | | a decade | 4.92 | 31.6 | 17.0 |
-| | | two centuries | 36.7 | 37.9 | 26.8 |
-| | year | a year | 9.00 | 31.6 | 20.5 |
-| | | a decade | 10.2 | 31.5 | 20.6 |
-| | | two centuries | 43.9 | 39.4 | 31.4 |
+| EPYC 9V74, 512 bits | hour | a year | 1.56 | 39.2 | 12.9 |
+| |  | a decade | 2.48 | 39.2 | 12.3 |
+| |  | two centuries | 7.08 | 32.5 | 12.5 |
+| | year | a year | 2.74 | 39.2 | 17.3 |
+| |  | a decade | 3.79 | 39.1 | 17.0 |
+| |  | two centuries | 8.88 | 32.3 | 16.8 |
+| Xeon 8573C, 256 bits | hour | a year | 3.01 | 40.7 | 17.3 |
+| |  | a decade | 5.96 | 40.6 | 19.0 |
+| |  | two centuries | 9.39 | 49.9 | 30.2 |
+| | year | a year | 6.47 | 41.1 | 21.5 |
+| |  | a decade | 7.10 | 40.6 | 23.4 |
+| |  | two centuries | 12.4 | 53.4 | 35.6 |
+| Xeon 6975P-C, 128 bits | hour | a year | 3.34 | 29.7 | 13.6 |
+| |  | a decade | 4.80 | 28.9 | 13.3 |
+| |  | two centuries | 9.62 | 36.1 | 23.0 |
+| | year | a year | 8.31 | 28.5 | 16.2 |
+| |  | a decade | 9.85 | 28.8 | 17.6 |
+| |  | two centuries | 14.6 | 35.5 | 27.4 |
 
-For values within a decade the library is 3 to 28 times as fast as `java.time`. **Over two centuries
-the gain is lost** below 512 bits: there a plain loop is faster than the library, and at 128 bits
-`java.time` is about as fast. These values lie between 1850 and 2050. A program that already holds
-`ZonedDateTime` objects reads the year faster from them on each of these CPUs; the hour is faster
-from the arrays of a `ZonedDateTimeVector` at 256 and 512 bits. The files are `zoned-fields-*`.
+The library is 2.4 to 25 times as fast as `java.time` and 1.8 to 8.3 times as fast as the plain
+loop. The hour of a decade on the Xeon 8573C is uncertain, 5.96 with an error of 4.16; with 64
+values a call it is 4.95. No machine without AVX-512 was drawn.
+
+A program that already holds `ZonedDateTime` objects reads the year faster from them on each of
+these CPUs, about 1.4 against 1.8 to 2.0 on the EPYC 9V74; the hour is faster from the arrays of a
+`ZonedDateTimeVector` at 256 and 512 bits, and from the objects at 128. The files are
+`zoned-fields-*`.
 
 ## Epoch milliseconds and microseconds
 
