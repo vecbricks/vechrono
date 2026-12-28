@@ -27,11 +27,56 @@ import jdk.incubator.vector.LongVector;
 /**
  * An array of {@code LocalDateTime}s: for each row the seconds since the epoch of the local time as
  * if it were at UTC, {@code LocalDateTime.toEpochSecond(ZoneOffset.UTC)}, and the nanosecond of the
- * second, and a bitmap of the rows that are valid. A method does to each valid row what the {@code
- * LocalDateTime} method of its name does.
+ * second, and a bitmap of the rows that are valid. A method does to each valid row what the
+ * {@code LocalDateTime} method of its name does. An offset is a {@code ZoneOffset}, or an array of
+ * seconds, each from 18 hours before UTC to 18 after. See the package page for
+ * {@linkplain io.github.vecbricks.vechrono##values nulls},
+ * {@linkplain io.github.vecbricks.vechrono##results results} and
+ * {@linkplain io.github.vecbricks.vechrono##errors errors}.
  *
- * <p>Results, bitmaps and exceptions are as in {@link InstantVector}. An offset is a {@code
- * ZoneOffset}, or an array of seconds, each from 18 hours before UTC to 18 after.
+ * <p><b>Use it</b> for many local times, or instants to be shown in a zone, that you hold as longs:
+ * for their fields, to truncate them, or to convert them.
+ *
+ * <p>For local times held as microseconds or milliseconds since 1970-01-01T00:00, {@link
+ * InstantVector#ofEpochMicros(long[])} or {@code ofEpochMilli} splits them, and {@link #wrap} takes
+ * its {@code secondArray()}, {@code nanoArray()} and {@code validArray()}.
+ *
+ * <p><b>Do not use it</b> to read fields of {@code LocalDateTime} objects that the program holds
+ * already. Such an object keeps its year, month and day, and reading them from it is faster than
+ * any getter here. The hour, minute and second are also faster from the objects with 128-bit
+ * vectors, and about as fast or faster with AVX2 or in short arrays. The day of the year and the
+ * week are computed by the object too, and there this class is faster. For {@link #truncatedTo} a
+ * plain loop over your own longs can be faster on a CPU with AVX2 only.
+ *
+ * <p><b>Speed of {@code ofInstant}</b> and of {@link InstantVector#atZone}, by the offset changes
+ * between the least and the greatest instant of the array:
+ * <ul>
+ * <li>up to 8: the fastest way.
+ * <li>more, all from 1900 and before 2100 (UTC): a table of the zone, which is slower.
+ * <li>more, and some instants in those years and some outside: each one outside costs a search of
+ * its
+ *     own and the others take the steps or the table. An array of under 32 rows is searched whole.
+ * <li>more, and all outside those years: a search for each row. So does a zone with no table,
+ *     which two changes within six days of each other can cause.
+ * </ul>
+ *
+ * <p><b>Speed of {@code atZone} and of {@link ZonedDateTimeVector#ofLocal}</b>: there is no table
+ * for local times. With up to 8 offset changes between the least and the greatest local time of the
+ * array they are fast. With more, <b>every row is searched for on its own</b>, so one date far from
+ * the others makes the whole call slow. It is then about as fast as, or slower than, a loop of your
+ * own that searches the zone's changes in an array.
+ *
+ * <p>The measurements are on the <a
+ * href="https://github.com/vecbricks/vechrono/blob/main/bench/results/README.md">results page</a>.
+ *
+ * {@snippet :
+ * ZoneId zone = ZoneId.of("Europe/Paris");
+ * long[] second = {0L, 1_700_000_000L};  // local times, as if at UTC
+ * long[] nano = {0L, 500L};
+ * LocalDateTimeVector local = LocalDateTimeVector.wrap(second, nano);
+ * long[] year = local.getYear();
+ * long[] epochSecond = local.atZone(zone).toEpochSecond();
+ * }
  */
 public final class LocalDateTimeVector {
 
@@ -184,7 +229,9 @@ public final class LocalDateTimeVector {
 
   /**
    * An object over the arrays themselves, with no copy: what is written to one is seen in the
-   * other. The seconds are those of the local time as if it were at UTC.
+   * other. The seconds are those of the local time as if it were at UTC. {@code java.time} has no
+   * such method: row {@code i} stands for {@code LocalDateTime.ofEpochSecond(second[i], (int)
+   * nano[i], ZoneOffset.UTC)}.
    *
    * @throws java.time.DateTimeException if a nanosecond is not from 0 to 999,999,999, or the
    *     seconds are past {@code LocalDateTime.MIN} or {@code LocalDateTime.MAX}. Whoever writes to
@@ -207,7 +254,7 @@ public final class LocalDateTimeVector {
   // ---------------------------------------------------------------------------------------------
   // The rows
 
-  /** The number of rows. */
+  /** The number of rows, the length of the arrays. */
   public int length() {
     return second.length;
   }
@@ -472,12 +519,14 @@ public final class LocalDateTimeVector {
     valid = Rows.and(from, null, valid, length());
   }
 
-  /** The array of the seconds itself, not a copy. */
+  /**
+   * The array of the {@code toEpochSecond(ZoneOffset.UTC)} of each row itself, not a copy.
+   */
   public long[] secondArray() {
     return second;
   }
 
-  /** The array of the nanoseconds itself, not a copy. */
+  /** The array of the {@code getNano()} of each row itself, not a copy. */
   public long[] nanoArray() {
     return nano;
   }

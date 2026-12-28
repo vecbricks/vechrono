@@ -18,7 +18,9 @@
   <packaging>jar</packaging>
 
   <name>vechrono</name>
-  <description>Batch forms of java.time on the Java Vector API</description>
+  <description>Converts arrays of timestamps between instants and local times in time zones with
+    SIMD, through the Java Vector API, with the same results as java.time. Needs Java 25 and
+    the JVM option --add-modules jdk.incubator.vector.</description>
   <url>https://github.com/vecbricks/vechrono</url>
   <inceptionYear>2026</inceptionYear>
 

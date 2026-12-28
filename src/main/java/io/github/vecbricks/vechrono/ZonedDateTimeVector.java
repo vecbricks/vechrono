@@ -24,11 +24,38 @@ import java.util.Objects;
  * An array of {@code ZonedDateTime}s in one zone: for each row the seconds since the epoch, the
  * nanosecond of the second and the offset from UTC in seconds, and a bitmap of the rows that are
  * valid. A method does to each valid row what the {@code ZonedDateTime} method of its name does.
+ * {@link InstantVector#atZone(ZoneId)} and {@link LocalDateTimeVector#atZone(ZoneId)} make one, and
+ * so does {@link #ofLocal(LocalDateTimeVector, ZoneId, long[])}. There is no {@code wrap}, since a
+ * caller's offsets might not be the zone's. A result takes the zone of the call, whatever zone it
+ * had. See the package page for {@linkplain io.github.vecbricks.vechrono##values nulls},
+ * {@linkplain io.github.vecbricks.vechrono##results results} and
+ * {@linkplain io.github.vecbricks.vechrono##errors errors}.
  *
- * <p>Results, bitmaps and exceptions are as in {@link InstantVector}. A result takes the zone of
- * the call, whatever zone it had. {@link InstantVector#atZone(ZoneId)} and {@link
- * LocalDateTimeVector#atZone(ZoneId)} make one, and so does {@link #ofLocal(LocalDateTimeVector,
- * ZoneId, long[])}. There is no {@code wrap}, since a caller's offsets might not be the zone's.
+ * <p><b>Use it</b> when you need the instant and the offset of each row together, or to pick the
+ * offset of an overlap, or to truncate in a zone.
+ *
+ * <p><b>Do not use it</b> when all rows are not in one zone, or for only the local time of
+ * instants, which is {@link LocalDateTimeVector#ofInstant}. A getter here first adds the offsets to
+ * the seconds. For what {@code ZonedDateTime} objects that the program holds already give faster,
+ * see the notes on {@code LocalDateTime} objects in {@link LocalDateTimeVector}; the results do not
+ * measure zoned getters.
+ *
+ * <p><b>Speed.</b> {@code atZone} and {@code ofLocal} are described in {@link LocalDateTimeVector}.
+ * {@link #truncatedTo}, {@link #withEarlierOffsetAtOverlap} and {@link #withLaterOffsetAtOverlap}
+ * are alike: fast for up to 8 offset changes between the earliest and the latest local time of the
+ * array, and a search for each row otherwise. The two overlap methods also search for each row in a
+ * zone whose changes come very close together. The measurements are on the <a
+ * href="https://github.com/vecbricks/vechrono/blob/main/bench/results/README.md">results page</a>.
+ *
+ * {@snippet :
+ * ZoneId zone = ZoneId.of("America/New_York");
+ * // 01:30 on 2023-11-05 comes twice here. The preferred offset 0 is neither, so the earlier.
+ * long[] local = {1_699_147_800L};
+ * LocalDateTimeVector times = LocalDateTimeVector.wrap(local, new long[1]);
+ * ZonedDateTimeVector zoned = ZonedDateTimeVector.ofLocal(times, zone, new long[] {0});
+ * ZonedDateTimeVector later = zoned.withLaterOffsetAtOverlap();
+ * long[] offsetSeconds = later.getOffset();
+ * }
  */
 public final class ZonedDateTimeVector {
 
@@ -115,7 +142,7 @@ public final class ZonedDateTimeVector {
   // ---------------------------------------------------------------------------------------------
   // The rows
 
-  /** The number of rows. */
+  /** The number of rows, the length of the arrays. */
   public int length() {
     return second.length;
   }
@@ -155,17 +182,19 @@ public final class ZonedDateTimeVector {
     return Rows.copy(second, result);
   }
 
-  /** The array of the seconds since the epoch itself, not a copy. */
+  /** The array of the {@code toEpochSecond()} of each row itself, not a copy. */
   public long[] secondArray() {
     return second;
   }
 
-  /** The array of the nanoseconds itself, not a copy. */
+  /** The array of the {@code getNano()} of each row itself, not a copy. */
   public long[] nanoArray() {
     return nano;
   }
 
-  /** The array of the offsets in seconds itself, not a copy. */
+  /**
+   * The array of the {@code getOffset().getTotalSeconds()} of each row itself, not a copy.
+   */
   public long[] offsetArray() {
     return offset;
   }

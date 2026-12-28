@@ -20,6 +20,18 @@ import java.util.Objects;
  * VChrono#toInstant(jdk.incubator.vector.LongVector, LocalSteps)} takes it.
  *
  * <p>As {@link ZoneSteps}, it holds 0, 2 or 8 steps, and a range with more than 8 changes has none.
+ *
+ * <p><b>Use it</b> for a range of local times with at most 8 changes, made once for a batch.
+ * <b>Do not use it</b> for more, which it refuses: there is no table for local times, so take
+ * {@link VChrono#toInstant(long, ZoneData, Resolve)} a value at a time. The array types choose by
+ * themselves.
+ *
+ * {@snippet :
+ * ZoneData zone = Zones.of(ZoneId.of("Europe/Paris").getRules());
+ * LocalSteps steps = LocalSteps.of(zone, Resolve.EARLIER, 1_700_000_000L, 1_720_000_000L);
+ * VectorSpecies<Long> species = LongVector.SPECIES_PREFERRED;
+ * LongVector instant = VChrono.toInstant(LongVector.broadcast(species, 1_710_000_000L), steps);
+ * }
  */
 public final class LocalSteps {
 

@@ -19,25 +19,28 @@ import jdk.incubator.vector.LongVector;
 /**
  * An array of {@code Instant}s: the seconds since the epoch and the nanosecond of the second of
  * each row, and a bitmap of the rows that are valid. A method does to each valid row what the
- * {@code Instant} method of its name does; {@code ofEpochMicros} and {@code toEpochMicros}, which
- * {@code Instant} has not, say what they do.
+ * {@code Instant} method of its name does. See the package page for
+ * {@linkplain io.github.vecbricks.vechrono##values nulls},
+ * {@linkplain io.github.vecbricks.vechrono##results results} and
+ * {@linkplain io.github.vecbricks.vechrono##errors errors}.
  *
- * <p>Each method has a form that makes its result and one that writes it into its last argument,
- * which must have as many rows and may be the receiver: another length throws {@code
- * IllegalArgumentException}. Where one array holds two different words of a call, the result is
- * unspecified. After warm-up this form allocates nothing, but for the bitmap that a result without
- * one needs once, what a call in another zone than the last looks up, and what {@code ZoneRules}
- * makes for a zone that {@link ZoneData#served} says is not served.
+ * <p><b>Use it</b> for many instants: to read epoch counts, add to them, truncate them or put them
+ * in a zone.
  *
- * <p>A bitmap has a bit a row, the lowest bit of the first {@code long} first; null means that
- * every row is valid. A row of a result is valid where it is in each input. The words of a row that
- * is not valid are unspecified, and such a row never makes a call throw.
+ * <p><b>Do not use it</b> for a few values. For {@code plusNanos}, a plain loop over your own
+ * arrays of longs is as fast or faster on some CPUs. For {@code truncatedTo}, which is measured for
+ * local times only, see {@link LocalDateTimeVector}.
  *
- * <p>A call throws what the {@code Instant} method throws for the first valid row it throws for:
- * {@code DateTimeException} past {@code Instant.MIN} or {@code Instant.MAX}, and {@code
- * ArithmeticException} where a long overflows. The arrays of the result are then unspecified.
+ * <p><b>Speed.</b> {@link #atZone} depends on the values as {@link LocalDateTimeVector#ofInstant}
+ * does, which says how. The measurements are on the <a
+ * href="https://github.com/vecbricks/vechrono/blob/main/bench/results/README.md">results page</a>.
  *
- * <p>An object is as safe to share between threads as its arrays are.
+ * {@snippet :
+ * long[] epochMilli = {0L, 1_700_000_000_123L};
+ * InstantVector instants = InstantVector.ofEpochMilli(epochMilli);
+ * InstantVector later = instants.plusSeconds(3_600);
+ * long[] laterMilli = later.toEpochMilli();
+ * }
  */
 public final class InstantVector {
 
@@ -177,7 +180,8 @@ public final class InstantVector {
 
   /**
    * An object over the arrays themselves, with no copy: what is written to one is seen in the
-   * other.
+   * other. {@code java.time} has no such method: row {@code i} stands for {@code
+   * Instant.ofEpochSecond(epochSecond[i], nano[i])}, with a nanosecond that is in range already.
    *
    * @throws java.time.DateTimeException if a nanosecond is not from 0 to 999,999,999, or the
    *     seconds are past {@code Instant.MIN} or {@code Instant.MAX}. Whoever writes to the arrays
@@ -208,7 +212,7 @@ public final class InstantVector {
   // ---------------------------------------------------------------------------------------------
   // The rows
 
-  /** The number of rows. */
+  /** The number of rows, the length of the arrays. */
   public int length() {
     return second.length;
   }
@@ -262,7 +266,8 @@ public final class InstantVector {
    * long is given, and {@code ofEpochMicros(v).toEpochMicros()} is {@code v} for every long.
    * {@code java.time} has no method of this name: {@code ChronoUnit.MICROS.between(Instant.EPOCH,
    * instant)} differs in that it rounds a negative part of a microsecond toward zero and throws for
-   * some counts beside {@code Long.MIN_VALUE} that are longs. The rows that are valid are those of
+   * some counts beside {@code Long.MIN_VALUE} that are longs. For an instant at or after the epoch
+   * it is that call. The rows that are valid are those of
    * {@link #validArray}, and the longs of the others are unspecified.
    *
    * @throws ArithmeticException if the count of a valid row is no long
@@ -288,12 +293,12 @@ public final class InstantVector {
     valid = Rows.and(from, null, valid, length());
   }
 
-  /** The array of the seconds itself, not a copy. */
+  /** The array of the {@code getEpochSecond()} of each row itself, not a copy. */
   public long[] secondArray() {
     return second;
   }
 
-  /** The array of the nanoseconds itself, not a copy. */
+  /** The array of the {@code getNano()} of each row itself, not a copy. */
   public long[] nanoArray() {
     return nano;
   }

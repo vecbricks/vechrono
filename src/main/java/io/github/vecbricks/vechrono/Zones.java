@@ -17,12 +17,20 @@ import java.util.concurrent.ConcurrentHashMap;
  * for. Zones with equal rules, such as {@code Asia/Kolkata} and {@code Asia/Calcutta}, share an
  * entry.
  *
+ * <p><b>Use it</b> to get the entry that {@link VChrono}, {@link ZoneSteps}, {@link LocalSteps} and
+ * {@link ZoneTable} take. <b>Do not use it</b> with the array types, which take a {@code ZoneId},
+ * or for rules that the caller makes: each distinct set would stay. Those go to
+ * {@link ZoneData#build}.
+ *
  * <p>Entries are kept until the JVM ends. For the rules of the JVM's own zones their number is
  * bounded by its zone data, since a fixed offset, of which there are many, is built at each call
- * and not kept. A caller that makes its own rules calls {@link ZoneData#build} instead: here each
- * distinct set would stay. An entry that is not {@link ZoneData#served()} is kept too, so its rules
- * are compared with {@code java.time} once.
- * Any number of threads may call.
+ * and not kept. An entry that is not {@link ZoneData#served()} is kept too, so its rules are
+ * compared with {@code java.time} once. Any number of threads may call.
+ *
+ * {@snippet :
+ * ZoneData zone = Zones.of(ZoneId.of("Asia/Kolkata").getRules());
+ * int offsetSeconds = zone.offsetSecondsAt(1_700_000_000L);
+ * }
  */
 public final class Zones {
 
