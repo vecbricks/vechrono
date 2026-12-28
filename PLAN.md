@@ -65,8 +65,9 @@ An arm equals the contract through its conversion, on every lane of its domain.
 
 **Release 0.2.0** adds, on top of 0.1.0:
 
-1. The clock fields and the calendar fields, with `get(TemporalField)`, in `VChrono`,
-   `LocalDateTimeVector` and `ZonedDateTimeVector`. `VChrono.epochDay` is the cast to a day.
+1. The clock fields and the calendar fields, in `VChrono`, `LocalDateTimeVector` and
+   `ZonedDateTimeVector`, and `get(TemporalField)` in the two array types. `VChrono.epochDay` is
+   the cast to a day.
 2. `truncatedTo` in all three array types and in `VChrono`.
 3. Epoch milliseconds and microseconds, in `InstantVector` and `VChrono`.
 4. `ofInstant` and `InstantVector.atZone` that keep the table when some dates are outside its years.

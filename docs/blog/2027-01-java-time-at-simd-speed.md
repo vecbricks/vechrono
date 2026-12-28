@@ -71,15 +71,14 @@ second:
 InstantVector instants = InstantVector.ofEpochSecond(second, nano);
 ```
 
-If you have Spark's microseconds, split them first, in a loop over the rows:
+If you have Spark's microseconds, vechrono reads them as they are:
 
 ```java
-second[i] = Math.floorDiv(micros[i], 1_000_000L);
-nano[i] = Math.floorMod(micros[i], 1_000_000L) * 1_000L;
+InstantVector instants = InstantVector.ofEpochMicros(micros);
 ```
 
-The times below start from an `InstantVector` that is already made. They include neither this step
-nor `ofEpochSecond`.
+The times below start from an `InstantVector` that is already made. They include neither
+`ofEpochSecond` nor `ofEpochMicros`.
 
 ## What you get
 

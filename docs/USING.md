@@ -17,9 +17,12 @@ Do not use it, and keep `java.time`, when:
   [What it has](../README.md#what-it-has) does not list;
 - you already hold `LocalDateTime` or `ZonedDateTime` objects and only read fields from them: that
   is often as fast or faster;
-- the arrays are short: little is gained;
 - the times of one call span many years **and** you call `atZone` on local times: little is gained,
   see "Speed".
+
+Short arrays gain less than long ones. With 64 values, the hour and the year in a zone are still
+faster than a `java.time` loop from epoch seconds. Fields read from `java.time` objects that you
+already have may be faster from the objects.
 
 ## Setup
 
@@ -76,8 +79,8 @@ javaOptions += "--add-modules=jdk.incubator.vector"
 | `getDayOfWeek().getValue()`, and other fields | `get(ChronoField.DAY_OF_WEEK)`, `get(field)` |
 | `truncatedTo(unit)` | the same name, on instants, local and zoned date-times |
 
-**Not in 0.2.0:** `plusDays`, `plusMonths`, `until`, the `with...` methods, `getDayOfWeek` and
-`getMonth` (they return enums: use `get(field)` or `getMonthValue`), `LocalDate`, `LocalTime`,
+**Not in 0.2.0:** `plusDays`, `plusMonths`, `until`, methods that set a field, such as `withHour`, `getDayOfWeek`
+and `getMonth` (they return enums: use `get(field)` or `getMonthValue`), `LocalDate`, `LocalTime`,
 `Duration`, parsing and formatting. Do not guess a name: the README's "What it has" lists every
 public method.
 

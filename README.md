@@ -73,7 +73,8 @@ nano[i] = Math.floorMod(micros[i], 1_000_000L) * 1_000L;
 ```
 
 It needs **JDK 25**, and no other version for now, since the Vector API is still incubating. The JVM
-loads an incubating module only when it is told to, so pass this option to `javac` and to `java`:
+loads an incubating module only when it is told to, so pass this option to `java`. `javac` needs it
+only for code that names a type of the module, such as `LongVector`:
 
     --add-modules jdk.incubator.vector
 
@@ -135,6 +136,10 @@ are fast too, only less so.
 - **`InstantVector.plusNanos`** on the EPYC 7763, and on 64 values at 128 bits on the EPYC 9V74.
 - **`truncatedTo` of local times** on the EPYC 7763: a plain loop over longs is 1.2 times as fast at
   256 bits, and 2.4 times at 128 bits.
+- **`getDayOfYear` at 128 bits** (EPYC 9V45): a plain loop over longs takes 5.71 ns a value, and
+  vechrono 6.23.
+- **`toEpochMicros` and `toEpochMilli` at 128 bits** (EPYC 9V45), when one value lies at the end of
+  a long's range: a plain loop is faster.
 - **Objects that you hold already.** A `LocalDateTime` keeps its year, month and day, so reading
   them from it is faster than computing them. For the hour, minute and second of local times, the
   objects are about as fast or faster with AVX2, and faster at 128 bits. A program that holds
@@ -179,8 +184,8 @@ for one long of nanoseconds.
 
 ## What it does not do yet
 
-- **Fields and calendar arithmetic:** no `plusDays`, `plusMonths`, `until` or `with...` methods.
-  Only `InstantVector` has sums, `plusSeconds` and `plusNanos`. There is no `getDayOfWeek` or
+- **Fields and calendar arithmetic:** no `plusDays`, `plusMonths`, `until` methods, and no
+  methods that set a field, such as `withHour`. Only `InstantVector` has sums, `plusSeconds` and `plusNanos`. There is no `getDayOfWeek` or
   `getMonth`, since they return enums: use `get(field)` or `getMonthValue`. `PLAN.md`, "Scope, in
   order", has what comes later.
 - **Other types:** no arrays of `LocalDate`, `LocalTime`, `OffsetDateTime` or `Duration`.
