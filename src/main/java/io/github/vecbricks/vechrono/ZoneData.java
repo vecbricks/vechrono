@@ -30,6 +30,20 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
  * which are a whole number of weeks, so every later change is one of those moved by whole cycles.
  * A caller asks how many changes a range holds and takes the few numbers a loop over lanes needs.
  *
+ * <p><b>Use it</b> to ask many offsets of one zone, or to make the steps and tables of {@link
+ * VChrono}. {@link Zones#of} gives the kept entry of a zone of the JVM. <b>Do not use it</b> for a
+ * few offsets, where {@code ZoneRules} needs no build, or with the array types, which take a {@code
+ * ZoneId}.
+ *
+ * {@snippet :
+ * ZoneRules rules = ZoneRules.of(ZoneOffset.ofHours(2));  // or rules that you made
+ * ZoneData data = ZoneData.build(rules);
+ * if (!data.served()) {
+ *   throw new IllegalStateException(data.check().failure());
+ * }
+ * int offsetSeconds = data.offsetSecondsAt(1_700_000_000L);
+ * }
+ *
  * <p>An entry holds the running JVM's rules and is compared with them when it is built. One that
  * differs is not {@link #served()}, and only {@code served}, {@link #check()} and {@link #fixed()}
  * may be asked of it. An entry never changes, so threads share it freely.
@@ -68,6 +82,14 @@ public final class ZoneData {
 
   /**
    * What the comparison with {@code java.time} at build time counted.
+   *
+   * <p><b>Use it</b> to see why an entry is not served, or what a zone holds. <b>Do not use it</b>
+   * to convert anything.
+   *
+   * {@snippet :
+   * ZoneData.Check check = Zones.of(ZoneId.of("Europe/Paris").getRules()).check();
+   * String reason = check.failure();  // null: the entry is served
+   * }
    *
    * @param stored the changes the rules store
    * @param ruleChanges the changes written out from the yearly rules
@@ -236,6 +258,8 @@ public final class ZoneData {
   /**
    * How many changes a step form needs for the instants from {@code least} to {@code greatest}:
    * those after {@code least} and at or before {@code greatest}, at most {@link #MANY}.
+   * {@code java.time} has no call that counts them; {@code ZoneRules.nextTransition} gives them one
+   * by one.
    */
   public int changes(long least, long greatest) {
     return (int) Math.min(changesBetween(least, greatest), MANY);
@@ -460,7 +484,11 @@ public final class ZoneData {
     return Math.toIntExact(Math.max(0, rankBefore(until) - rankBefore(from)));
   }
 
-  /** The changes from {@code from} to before {@code until}, ascending, in a new array. */
+  /**
+   * The changes from {@code from} to before {@code until}, ascending, in a new array: the epoch
+   * seconds of what {@code ZoneRules.nextTransition} gives. Past {@code
+   * LocalDateTime.MAX} the two can differ, as for {@link #offsetSecondsAt}.
+   */
   public long[] changesAt(long from, long until) {
     long first = rankBefore(from);
     var changes = new long[countIn(from, until)];
@@ -468,7 +496,10 @@ public final class ZoneData {
     return changes;
   }
 
-  /** The offset before the first change of {@link #changesAt}, then the one after each. */
+  /**
+   * The offset before the first change of {@link #changesAt}, then the one after each, in seconds,
+   * as {@code ZoneRules.getOffset} gives them at those instants.
+   */
   public int[] changeOffsets(long from, long until) {
     long first = rankBefore(from);
     var offsets = new int[countIn(from, until) + 1];

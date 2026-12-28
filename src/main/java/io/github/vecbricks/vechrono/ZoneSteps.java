@@ -16,13 +16,35 @@ import java.util.Objects;
  * the range, and for each change of the offset in it the change's instant and the difference it
  * makes. {@link VChrono#toLocal(jdk.incubator.vector.LongVector, ZoneSteps)} takes it.
  *
+ * <p><b>Use it</b> for a range of instants with at most 8 changes of the offset, made once for a
+ * batch. <b>Do not use it</b> for more, which it refuses: take {@link ZoneTable}. The array types
+ * make their own.
+ *
+ * {@snippet :
+ * ZoneData zone = Zones.of(ZoneId.of("Europe/Paris").getRules());
+ * ZoneSteps steps = ZoneSteps.of(zone, 1_700_000_000L, 1_720_000_000L);
+ * VectorSpecies<Long> species = LongVector.SPECIES_PREFERRED;
+ * LongVector local = VChrono.toLocal(LongVector.broadcast(species, 1_710_000_000L), steps);
+ * }
+ *
  * <p>It holds 0, 2 or 8 steps, for each of which the vector code is written out. The steps past the
  * changes of the range make no difference. A range with more than 8 changes has no steps. The
  * numbers are in the unit of the range that was given.
  */
 public final class ZoneSteps {
 
-  /** What the first word of a value counts since the epoch. */
+  /**
+   * What the first word of a value counts since the epoch.
+   *
+   * <p><b>Use it</b> to see what steps or a table were made for. <b>Do not use it</b> with the
+   * array types, which take seconds and nanoseconds.
+   *
+   * {@snippet :
+   * ZoneData zone = Zones.of(ZoneId.of("Europe/Paris").getRules());
+   * ZoneSteps steps = ZoneSteps.ofMicros(zone, 0L, 1_000_000L);
+   * boolean micros = steps.unit() == ZoneSteps.Unit.MICROS;
+   * }
+   */
   public enum Unit {
     /** Seconds, as {@code java.time} counts. */
     SECONDS(1),
