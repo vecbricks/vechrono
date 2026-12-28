@@ -36,8 +36,10 @@ import java.util.Objects;
  *
  * <p><b>Do not use it</b> when all rows are not in one zone, or for only the local time of
  * instants, which is {@link LocalDateTimeVector#ofInstant}. A getter here first adds the offsets to
- * the seconds. The results do not measure these getters against {@code ZonedDateTime} objects; for
- * {@code LocalDateTime} objects, see {@link LocalDateTimeVector}.
+ * the seconds. If the program already holds {@code ZonedDateTime} objects, the year is faster to
+ * read from them, on each measured CPU. The hour is faster from the arrays here with 256-bit and
+ * 512-bit vectors, and from the objects with 128-bit ones. All these CPUs have AVX-512. For {@code
+ * LocalDateTime} objects, see {@link LocalDateTimeVector}.
  *
  * <p><b>Speed.</b> {@code atZone} and {@code ofLocal} are described in {@link LocalDateTimeVector}.
  * {@link #truncatedTo}, {@link #withEarlierOffsetAtOverlap} and {@link #withLaterOffsetAtOverlap}

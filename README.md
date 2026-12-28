@@ -110,19 +110,24 @@ start to start.
 From epoch seconds and nanoseconds to the hour in America/New_York, as
 `instants.atZone(zone).getHour()`. Nanoseconds a value, 4096 values. `java.time` runs
 `Instant.ofEpochSecond(s, n).atZone(zone).getHour()` in a loop. The plain loop is the faster of the
-two over arrays of longs, as above. These rows are from one run on each CPU.
+two over arrays of longs, as above. These rows are from one run on each CPU. All three CPUs have
+AVX-512, also where the vectors are narrower: no CPU without it was measured.
 
 | CPU, vectors | the values span | `java.time` | plain loop | vechrono |
 | :--- | :--- | ---: | ---: | ---: |
-| EPYC 9V74, 512 bits | a year | 39.2 | 12.4 | 1.40 |
-| EPYC 7763, 256 bits | a year | 49.3 | 19.2 | 2.93 |
-| Xeon 6973P-C, 128 bits | a year | 31.7 | 16.5 | 3.54 |
+| EPYC 9V74, 512 bits | a year | 39.2 | 12.9 | 1.56 |
+| Xeon 8573C, 256 bits | a year | 40.7 | 17.3 | 3.01 |
+| Xeon 6975P-C, 128 bits | a year | 29.7 | 13.6 | 3.34 |
+| EPYC 9V74, 512 bits | 1850 to 2050 | 32.5 | 12.5 | 7.08 |
+| Xeon 8573C, 256 bits | 1850 to 2050 | 49.9 | 30.2 | 9.39 |
+| Xeon 6975P-C, 128 bits | 1850 to 2050 | 36.1 | 23.0 | 9.62 |
+
+The same runs have the year, and values of ten years. In all of them vechrono is 2.4 to 25 times
+as fast as `java.time`, and 1.8 to 8.3 times as fast as the plain loop. Values over two centuries
+are fast too, only less so.
 
 ### Where vechrono does not win
 
-- **The hour of values spread over two centuries**, 1850 to 2050. The committed runs of this are
-  older than 0.2.0's change for dates outside 1900 to 2100. In them a plain loop was faster at 128
-  and 256 bits. This has not been measured again.
 - **`LocalDateTimeVector.atZone` over more than 8 changes of the offset**, about four years where
   summer time is kept. It works a row at a time. A plain loop is about as fast or faster, and
   vechrono is 1.2 to 2 times as fast as `java.time`. `ofLocal`, and `truncatedTo` of zoned
@@ -133,7 +138,8 @@ two over arrays of longs, as above. These rows are from one run on each CPU.
 - **Objects that you hold already.** A `LocalDateTime` keeps its year, month and day, so reading
   them from it is faster than computing them. For the hour, minute and second of local times, the
   objects are about as fast or faster with AVX2, and faster at 128 bits. A program that holds
-  `ZonedDateTime` objects reads the year faster from them on each measured CPU.
+  `ZonedDateTime` objects reads the year faster from them on each measured CPU, and the hour with
+  128-bit vectors.
 - **Short arrays.** With 64 values, reading the hour, minute or second from `LocalDateTime` objects
   that you hold is as fast or faster on every measured CPU.
 

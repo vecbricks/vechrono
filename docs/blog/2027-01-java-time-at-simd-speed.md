@@ -122,10 +122,10 @@ and reading the data may cost more. Beyond that:
   took 0.55 to 1.03 ns instead of about 0.42. The comparisons in this list rest on fewer starts.
 - **Not all of `java.time` is there.** 0.2.0 has instants, local and zoned date-times, the
   conversions between them, adding seconds and nanoseconds, the fields such as `getHour`, and
-  `truncatedTo`. So it does all of `hour(ts)`: `instants.atZone(zone).getHour()`. For timestamps
-  spread over two centuries, an older build did this slower than a plain loop on CPUs with 128-bit
-  or 256-bit vectors, and I have not measured it again. Adding months or days, and formatting, are
-  not there.
+  `truncatedTo`. So it does all of `hour(ts)`: `instants.atZone(zone).getHour()`. For the hour
+  and the year, on three CPUs, that is 2.4 to 25 times as fast as `java.time`, and 1.8 to 8.3 times as fast as the
+  best plain loop. Over two centuries the gain is smaller. No CPU without AVX-512 was measured for
+  this. Adding months or days, and formatting, are not there.
 
 It needs JDK 25 with `--add-modules jdk.incubator.vector`, as the Vector API is still incubating.
 

@@ -12,9 +12,9 @@ vector, for your own loop).
 Use it for many values in one time zone, held as longs.
 
 Do not use it for a few values or short arrays, for rows that each have their own zone, for parsing
-or formatting, for plusDays, plusMonths or until, or to read fields from LocalDateTime or
-ZonedDateTime objects that you hold already. It gains little when the values of one call are spread
-over many years: atZone on local times then works a row at a time.
+or formatting, or for plusDays, plusMonths or until. Reading fields from LocalDateTime or
+ZonedDateTime objects that you hold already is often as fast or faster. atZone on local times gains
+little when the values of one call are spread over many years: it then works a row at a time.
 
 ## Docs
 
