@@ -20,7 +20,7 @@
   <name>vechrono</name>
   <description>Converts arrays of timestamps between instants and local times in time zones with
     SIMD, through the Java Vector API, with the same results as java.time. Needs Java 25 and
-    the JVM option --add-modules jdk.incubator.vector.</description>
+    the module jdk.incubator.vector.</description>
   <url>https://github.com/vecbricks/vechrono</url>
   <inceptionYear>2026</inceptionYear>
 

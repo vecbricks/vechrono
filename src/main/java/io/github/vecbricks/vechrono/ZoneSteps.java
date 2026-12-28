@@ -33,7 +33,18 @@ import java.util.Objects;
  */
 public final class ZoneSteps {
 
-  /** What the first word of a value counts since the epoch. */
+  /**
+   * What the first word of a value counts since the epoch.
+   *
+   * <p><b>Use it</b> to see what steps or a table were made for. <b>Do not use it</b> with the
+   * array types, which take seconds and nanoseconds.
+   *
+   * {@snippet :
+   * ZoneData zone = Zones.of(ZoneId.of("Europe/Paris").getRules());
+   * ZoneSteps steps = ZoneSteps.ofMicros(zone, 0L, 1_000_000L);
+   * boolean micros = steps.unit() == ZoneSteps.Unit.MICROS;
+   * }
+   */
   public enum Unit {
     /** Seconds, as {@code java.time} counts. */
     SECONDS(1),

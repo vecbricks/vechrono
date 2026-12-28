@@ -49,12 +49,14 @@
  *
  * <h2 id="jvm">What the JVM needs</h2>
  *
- * <p>The Maven coordinates are {@code io.github.vecbricks:vechrono}; the module name is {@code
- * io.github.vecbricks.vechrono}. It needs JDK 25 and, at every run, tests included, the option
- * {@code --add-modules jdk.incubator.vector}; without it the first call throws {@code
- * NoClassDefFoundError}. {@code javac} needs the option only for code that itself names a type of
- * {@code jdk.incubator.vector}, such as {@code LongVector}. The JVM warns that it uses an incubator
- * module, which is expected.
+ * <p>The Maven coordinates are {@code io.github.vecbricks:vechrono}; the module name is
+ * {@code io.github.vecbricks.vechrono}. It needs JDK 25 and the module
+ * {@code jdk.incubator.vector}. On the class path, pass {@code --add-modules jdk.incubator.vector}
+ * to {@code java}, tests included; without it the first call throws {@code NoClassDefFoundError}.
+ * {@code javac} needs the option only for code that itself names a type of that module, such as
+ * {@code LongVector}. A program with a {@code module-info.java} says {@code requires
+ * jdk.incubator.vector;} there instead. The JVM warns that it uses an incubator module, which is
+ * expected.
  *
  * <h2 id="values">Values and nulls</h2>
  *
@@ -63,10 +65,11 @@
  *
  * <p>Nulls are a bitmap, a bit a row, the lowest bit of the first {@code long} first: row {@code i}
  * is bit {@code i % 64} of {@code bitmap[i / 64]}. A set bit is a valid row, and a null bitmap
- * means that every row is valid. A row of a result is valid where it is in each input. The words of
- * a row that is not valid are unspecified, and such a row never makes a call throw. A method that
- * returns a {@code long[]}, such as a getter, returns no bitmap: take the object's
- * {@code validArray()}.
+ * means that every row is valid. A bitmap needs at least {@code (rows + 63) / 64} longs: a shorter
+ * one throws {@code IllegalArgumentException}. A row of a result is valid where it is in each
+ * input. The words of a row that is not valid are unspecified, and such a row never makes a call
+ * throw. A method that returns a {@code long[]}, such as a getter, returns no bitmap: take the
+ * object's {@code validArray()}.
  *
  * <h2 id="results">Results you can reuse</h2>
  *
@@ -97,7 +100,8 @@
  *
  * <p>A call that converts in a zone looks at the least and the greatest value of the valid rows and
  * counts the changes of the zone's offset between them. Up to 8 changes, about four years where
- * summer time is kept, a conversion is at its fastest. Over more, it depends on the method. {@code
+ * summer time is kept, each value is compared with those changes, which is fast. Over more, it
+ * depends on the method. {@code
  * ofInstant} and {@code InstantVector.atZone} use a table of the years 1900 to 2100, and search for
  * each value outside them. {@code LocalDateTimeVector.atZone}, {@code ofLocal}, and the truncation
  * and overlap methods of {@code ZonedDateTimeVector}, search for one row at a time. So pass one

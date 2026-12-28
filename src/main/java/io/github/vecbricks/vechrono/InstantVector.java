@@ -266,8 +266,7 @@ public final class InstantVector {
    * long is given, and {@code ofEpochMicros(v).toEpochMicros()} is {@code v} for every long.
    * {@code java.time} has no method of this name: {@code ChronoUnit.MICROS.between(Instant.EPOCH,
    * instant)} differs in that it rounds a negative part of a microsecond toward zero and throws for
-   * some counts beside {@code Long.MIN_VALUE} that are longs. For an instant at or after the epoch
-   * it is that call. The rows that are valid are those of
+   * some counts beside {@code Long.MIN_VALUE} that are longs. The rows that are valid are those of
    * {@link #validArray}, and the longs of the others are unspecified.
    *
    * @throws ArithmeticException if the count of a valid row is no long
@@ -450,7 +449,11 @@ public final class InstantVector {
   // ---------------------------------------------------------------------------------------------
   // In a zone
 
-  /** {@code Instant.atZone(zone)} of each row. */
+  /**
+   * {@code Instant.atZone(zone)} of each row. A call is slower where the instants of the array span
+   * more than 8 changes of the offset, as for {@code ofInstant}: see {@linkplain
+   * LocalDateTimeVector##speed-instants speed}.
+   */
   public ZonedDateTimeVector atZone(ZoneId zone) {
     return atZone(zone, new ZonedDateTimeVector(length()));
   }

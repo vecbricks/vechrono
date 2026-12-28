@@ -17,7 +17,8 @@ import java.time.Instant;
  * VChrono#toLocal(jdk.incubator.vector.LongVector, ZoneTable, int[])} takes it.
  *
  * <p><b>Use it</b> for instants from 1900 up to 2100 over more than 8 changes. <b>Do not use it</b>
- * for up to 8, where {@link ZoneSteps} are faster, or for instants that {@link #covers} refuses:
+ * for a few changes, where {@link ZoneSteps} are faster (with 128-bit vectors, measure both for 8),
+ * or for instants that {@link #covers} refuses:
  * take {@link VChrono#toLocal(long, ZoneData)} for those. The array types choose by themselves.
  *
  * {@snippet :

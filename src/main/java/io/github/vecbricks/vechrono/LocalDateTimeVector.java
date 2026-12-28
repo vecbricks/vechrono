@@ -48,11 +48,14 @@ import jdk.incubator.vector.LongVector;
  * week are computed by the object too, and there this class is faster. For {@link #truncatedTo} a
  * plain loop over your own longs can be faster on a CPU with AVX2 only.
  *
- * <p><b>Speed of {@code ofInstant}</b> and of {@link InstantVector#atZone}, by the offset changes
- * between the least and the greatest instant of the array:
+ * <p id="speed-instants"><b>Speed of {@code ofInstant}</b> and of {@link InstantVector#atZone}, by
+ * the offset changes between the least and the greatest instant of the array:
  * <ul>
- * <li>up to 8: the fastest way.
- * <li>more, all from 1900 and before 2100 (UTC): a table of the zone, which is slower.
+ * <li>up to 8: each instant is compared with the changes in the range. This is fast, and fastest
+ *     over a few changes.
+ * <li>more, all from 1900 and before 2100 (UTC): a table of the zone, whose cost does not depend
+ *     on the number of changes. It is slower than the comparisons over a year or less. With 128-bit
+ *     vectors it can be faster than 8 comparisons.
  * <li>more, and some instants in those years and some outside: each one outside costs a search of
  *     its own and the others take the steps or the table. An array of under 32 rows is searched
  *     whole.
@@ -60,11 +63,11 @@ import jdk.incubator.vector.LongVector;
  *     which two changes within six days of each other can cause.
  * </ul>
  *
- * <p><b>Speed of {@code atZone} and of {@link ZonedDateTimeVector#ofLocal}</b>: there is no table
- * for local times. With up to 8 offset changes between the least and the greatest local time of the
- * array they are fast. With more, <b>every row is searched for on its own</b>, so one date far from
- * the others makes the whole call slow. It is then about as fast as, or slower than, a loop of your
- * own that searches the zone's changes in an array.
+ * <p id="speed-local"><b>Speed of {@code atZone} and of {@link ZonedDateTimeVector#ofLocal}</b>:
+ * there is no table for local times. With up to 8 offset changes between the least and the greatest
+ * local time of the array they are fast. With more, <b>every row is searched for on its own</b>, so
+ * one date far from the others makes the whole call slow. It is then about as fast as, or slower
+ * than, a loop of your own that searches the zone's changes in an array.
  *
  * <p>The measurements are on the <a
  * href="https://github.com/vecbricks/vechrono/blob/main/bench/results/README.md">results page</a>.
@@ -184,7 +187,11 @@ public final class LocalDateTimeVector {
     return result.finish(nanoOfSecond, valid);
   }
 
-  /** {@code LocalDateTime.ofInstant(instant, zone)} for each row. */
+  /**
+   * {@code LocalDateTime.ofInstant(instant, zone)} for each row. A call is slower where the
+   * instants of the array span more than 8 changes of the offset: see {@linkplain
+   * LocalDateTimeVector##speed-instants speed}.
+   */
   public static LocalDateTimeVector ofInstant(InstantVector instant, ZoneId zone) {
     return ofInstant(instant, zone, new LocalDateTimeVector(instant.length()));
   }
@@ -607,6 +614,10 @@ public final class LocalDateTimeVector {
   /**
    * {@code LocalDateTime.atZone(zone)} of each row. In an overlap it takes the earlier offset, and
    * a local time in a gap moves later by the gap's length.
+   *
+   * <p>A call is slow where the local times of the array span more than 8 changes of the offset,
+   * since every row is then searched for on its own: see
+   * {@linkplain LocalDateTimeVector##speed-local speed}.
    */
   public ZonedDateTimeVector atZone(ZoneId zone) {
     return atZone(zone, new ZonedDateTimeVector(length()));

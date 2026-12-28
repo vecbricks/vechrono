@@ -114,6 +114,10 @@ public final class ZonedDateTimeVector {
    * earlier one. Elsewhere the zone alone decides, as {@link LocalDateTimeVector#atZone(ZoneId)}
    * does.
    *
+   * <p>A call is slow where the local times of the array span more than 8 changes of the offset,
+   * since every row is then searched for on its own: see
+   * {@linkplain LocalDateTimeVector##speed-local speed}.
+   *
    * @param preferredOffset an offset a row, or null for none, which is {@code atZone}. A row
    *     without a preference may give any offset that is not one of the two
    * @throws java.time.DateTimeException if a valid row prefers an offset that no {@code ZoneOffset}
@@ -486,6 +490,10 @@ public final class ZonedDateTimeVector {
    * the two offsets, with the same local time, so the instant may move. Every other row is as it
    * was.
    *
+   * <p>A call is slow where the local times of the array span more than 8 changes of the offset,
+   * since every row is then searched for on its own: see
+   * {@linkplain LocalDateTimeVector##speed-local speed}.
+   *
    * <p>The offset of each valid row must be one that a method of this library gave it for this
    * zone. If the arrays were written to since, a row whose offset the zone does not have at its
    * local time has an unspecified result.
@@ -505,6 +513,10 @@ public final class ZonedDateTimeVector {
    * {@code ZonedDateTime.withLaterOffsetAtOverlap()} of each row: as {@link
    * #withEarlierOffsetAtOverlap()}, with the later of the two offsets. As in {@code java.time}, a
    * local time that one gap moved into another, which only made-up rules do, takes the later too.
+   *
+   * <p>A call is slow where the local times of the array span more than 8 changes of the offset,
+   * since every row is then searched for on its own: see
+   * {@linkplain LocalDateTimeVector##speed-local speed}.
    *
    * @throws IllegalStateException if the object has no zone, since no call has filled it yet
    */
@@ -564,6 +576,10 @@ public final class ZonedDateTimeVector {
    * #ofLocal(LocalDateTimeVector, ZoneId, long[])} does with the offset that the row has: in an
    * overlap the row keeps its offset, and a local time in a gap, such as a midnight that the zone
    * skips, moves later by the gap's length.
+   *
+   * <p>A call is slow where the local times of the array span more than 8 changes of the offset,
+   * since every row is then searched for on its own: see
+   * {@linkplain LocalDateTimeVector##speed-local speed}.
    *
    * <p>The offset of each valid row must be one that a method of this library gave it for this
    * zone, as for {@link #withEarlierOffsetAtOverlap()}.

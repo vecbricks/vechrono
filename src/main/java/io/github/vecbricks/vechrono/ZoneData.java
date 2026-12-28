@@ -83,6 +83,14 @@ public final class ZoneData {
   /**
    * What the comparison with {@code java.time} at build time counted.
    *
+   * <p><b>Use it</b> to see why an entry is not served, or what a zone holds. <b>Do not use it</b>
+   * to convert anything.
+   *
+   * {@snippet :
+   * ZoneData.Check check = Zones.of(ZoneId.of("Europe/Paris").getRules()).check();
+   * String reason = check.failure();  // null: the entry is served
+   * }
+   *
    * @param stored the changes the rules store
    * @param ruleChanges the changes written out from the yearly rules
    * @param gaps the changes held that move the local time forward
@@ -249,8 +257,9 @@ public final class ZoneData {
 
   /**
    * How many changes a step form needs for the instants from {@code least} to {@code greatest}:
-   * those after {@code least} and at or before {@code greatest}, at most {@link #MANY}. They are
-   * the changes that {@code ZoneRules.nextTransition} walks through.
+   * those after {@code least} and at or before {@code greatest}, at most {@link #MANY}.
+   * {@code java.time} has no call that counts them; {@code ZoneRules.nextTransition} gives them one
+   * by one.
    */
   public int changes(long least, long greatest) {
     return (int) Math.min(changesBetween(least, greatest), MANY);
@@ -477,7 +486,8 @@ public final class ZoneData {
 
   /**
    * The changes from {@code from} to before {@code until}, ascending, in a new array: the epoch
-   * seconds of what {@code ZoneRules.nextTransition} gives.
+   * seconds of what {@code ZoneRules.nextTransition} gives, where the local time is a {@code
+   * LocalDateTime}.
    */
   public long[] changesAt(long from, long until) {
     long first = rankBefore(from);
@@ -487,8 +497,8 @@ public final class ZoneData {
   }
 
   /**
-   * The offset before the first change of {@link #changesAt}, then the one after each, in seconds:
-   * {@code ZoneOffsetTransition.getOffsetBefore()} of the first, then {@code getOffsetAfter()}.
+   * The offset before the first change of {@link #changesAt}, then the one after each, in seconds,
+   * as {@code ZoneRules.getOffset} gives them at those instants.
    */
   public int[] changeOffsets(long from, long until) {
     long first = rankBefore(from);

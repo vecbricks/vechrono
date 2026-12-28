@@ -11,6 +11,7 @@ package io.github.vecbricks.vechrono;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -23,6 +24,7 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.zone.ZoneRules;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -38,8 +40,9 @@ class JavadocExamplesTest {
   private static final Path THIS =
       Path.of("src/test/java/io/github/vecbricks/vechrono/JavadocExamplesTest.java");
 
-  /** A top-level public type, which has a page of its own. */
-  private static final Pattern PUBLIC = Pattern.compile("(?m)^public (final class|enum|record) ");
+  /** A public type, top-level or nested, which has a page of its own. */
+  private static final Pattern PUBLIC =
+      Pattern.compile("(?m)^( {2})?public (final class|enum|record) ");
 
   static List<String> packagePage() {
     var out = new ArrayList<String>();
@@ -152,6 +155,19 @@ class JavadocExamplesTest {
     return instant.lane(0);
   }
 
+  static String check() {
+    ZoneData.Check check = Zones.of(ZoneId.of("Europe/Paris").getRules()).check();
+    String reason = check.failure();  // null: the entry is served
+    return reason;
+  }
+
+  static boolean unit() {
+    ZoneData zone = Zones.of(ZoneId.of("Europe/Paris").getRules());
+    ZoneSteps steps = ZoneSteps.ofMicros(zone, 0L, 1_000_000L);
+    boolean micros = steps.unit() == ZoneSteps.Unit.MICROS;
+    return micros;
+  }
+
   static long[] resolve() {
     ZoneData zone = Zones.of(ZoneId.of("America/New_York").getRules());
     long local = 1_699_147_800L;  // 01:30 on 2023-11-05, which the zone has twice
@@ -202,9 +218,9 @@ class JavadocExamplesTest {
     int pages = 0;
     for (Path file : files) {
       List<String> found = snippets(file);
-      boolean page = file.endsWith("package-info.java")
-          || PUBLIC.matcher(Files.readString(file)).find();
-      assertEquals(page ? 1 : 0, found.size(), "examples in " + file);
+      long types = file.endsWith("package-info.java")
+          ? 1 : PUBLIC.matcher(Files.readString(file)).results().count();
+      assertEquals(types, found.size(), "examples in " + file);
       for (String example : found) {
         String indented = example.lines()
             .map(line -> line.isEmpty() ? line : "    " + line)
@@ -213,7 +229,7 @@ class JavadocExamplesTest {
         pages++;
       }
     }
-    assertEquals(11, pages);
+    assertEquals(13, pages);
   }
 
   @Test
@@ -251,6 +267,8 @@ class JavadocExamplesTest {
     LocalDateTime inParis =
         LocalDateTime.ofEpochSecond(1_710_000_000L, 0, ZoneOffset.UTC);
     assertAll(
+        () -> assertNull(check()),
+        () -> assertTrue(unit()),
         () -> assertEquals(19_800, zones()),
         () -> assertEquals(7_200, zoneData()),
         () -> assertEquals(1_710_000_000L + offset(paris, 1_710_000_000L), zoneSteps()),
@@ -259,6 +277,39 @@ class JavadocExamplesTest {
             inParis.atZone(ZoneId.of("Europe/Paris")).toEpochSecond(), localSteps()),
         () -> assertArrayEquals(new long[] {earlier.toEpochSecond(),
             earlier.withLaterOffsetAtOverlap().toEpochSecond()}, resolve()));
+  }
+
+  @Test
+  @DisplayName("the calls that the pages of the base level name give the same answers")
+  void standsFor() {
+    ZoneId zone = ZoneId.of("America/Sao_Paulo");
+    ZoneRules rules = zone.getRules();
+    ZoneData data = Zones.of(rules);
+    // Midnight of 2018-11-04 is in a gap there.
+    LocalDateTime midnight = LocalDateTime.of(2018, 11, 4, 0, 0);
+    long local = midnight.toEpochSecond(ZoneOffset.UTC);
+    long end = rules.getTransition(midnight).getInstant().getEpochSecond();
+    assertEquals(midnight.toLocalDate().atStartOfDay(zone).toEpochSecond(), end);
+    assertEquals(end, VChrono.toInstant(local, data, Resolve.GAP_END));
+    LocalSteps steps = LocalSteps.of(data, Resolve.GAP_END, local, local);
+    LongVector lanes = LongVector.broadcast(LongVector.SPECIES_PREFERRED, local);
+    assertEquals(rules.getTransition(midnight).isGap(), VChrono.insideGap(lanes, steps).allTrue());
+    assertEquals(end, VChrono.toInstantGapEnd(lanes, steps).lane(0));
+
+    long from = 1_400_000_000L;
+    long until = 1_500_000_000L;  // the zone has changes up to 2019
+    var changes = new ArrayList<Long>();
+    var offsets = new ArrayList<Integer>();
+    offsets.add(offset(rules, from));
+    for (var next = rules.nextTransition(Instant.ofEpochSecond(from));
+        next.getInstant().getEpochSecond() < until;
+        next = rules.nextTransition(next.getInstant())) {
+      changes.add(next.getInstant().getEpochSecond());
+      offsets.add(offset(rules, next.getInstant().getEpochSecond()));
+    }
+    assertEquals(changes, Arrays.stream(data.changesAt(from, until)).boxed().toList());
+    assertEquals(offsets, Arrays.stream(data.changeOffsets(from, until)).boxed().toList());
+    assertEquals(changes.size(), data.changes(from, until - 1));
   }
 
   private static int offset(ZoneRules rules, long second) {

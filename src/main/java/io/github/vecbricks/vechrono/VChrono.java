@@ -51,9 +51,10 @@ import jdk.incubator.vector.VectorMask;
  * choose between {@link ZoneSteps}, {@link ZoneTable} and a row at a time, check the values and
  * throw as {@code java.time} does. Nothing here checks the value of a lane.
  *
- * <p><b>Speed.</b> Steps are faster than a table. At 128 bits some forms from local time to instant
- * allocate, the masked ones among them. What a loop needs, such as steps, is made before it, and
- * the measurements of this class on the <a
+ * <p><b>Speed.</b> Over a few changes steps are faster than a table; with 128-bit vectors a table
+ * can be faster than 8 steps. At 128 bits some forms from local time to instant allocate, the
+ * masked ones among them. What a loop needs, such as steps, is made before it, and the measurements
+ * of this class on the <a
  * href="https://github.com/vecbricks/vechrono/blob/main/bench/results/README.md">results page</a>
  * leave that out.
  *
