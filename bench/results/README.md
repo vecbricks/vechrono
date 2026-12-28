@@ -178,3 +178,54 @@ about as fast or faster.
 With 64 values a call, the ready objects are as fast as the library or faster on every CPU, and at
 128 bits the plain loop is about as fast. The files are `clock-fields-*`; those with a `2` have the
 row from seconds.
+
+## The fields of the calendar
+
+The getters of issue #81: the year, the month, the day of the month and of the year, and the week of
+the ISO year, from longs that hold local seconds. Nanoseconds a value, 4096 values a call:
+
+| CPU, vectors | field | vechrono | `java.time`, ready objects | `java.time`, from seconds | plain loop |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| EPYC 9V74, 256 bits | year | 2.42 | 0.74 | 11.1 | 5.52 |
+| | day of month | 2.37 | 0.75 | 11.8 | 5.52 |
+| | day of year | 2.91 | 9.86 | 20.6 | 5.70 |
+| | week | 3.80 | 33.3 | 46.0 | 10.0 |
+| EPYC 7763, 256 bits, AVX2 | year | 3.43 | 0.90 | 13.0 | 6.35 |
+| | day of month | 3.17 | 0.88 | 14.0 | 6.36 |
+| | day of year | 3.74 | 13.7 | 27.0 | 6.50 |
+| | week | 4.81 | 41.0 | 56.2 | 11.3 |
+| EPYC 9V45, 128 bits | year | 5.50 | 0.57 | 11.1 | 5.51 |
+| | day of month | 5.25 | 0.62 | 11.9 | 5.67 |
+| | day of year | 6.23 | 11.5 | 22.5 | 5.71 |
+| | week | 8.69 | 32.8 | 43.8 | 10.3 |
+
+A `LocalDateTime` holds its year, month and day, so reading them from ready objects is the fastest
+way. It computes the day of the year and the week, and there the library is 1.8 to 8.8 times as fast.
+A program that holds longs gains 2 to 12 times over `java.time`. Against the plain loop the library
+gains 1.7 to 2.6 times at 256 bits, and little or nothing at 128. The files are `calendar-get-*`.
+
+## Truncation
+
+`truncatedTo` of issue #84, with local and with zoned times in New York. Nanoseconds a value, 4096
+values a call. The plain loop has no zoned form.
+
+| CPU, vectors | call | vechrono | `java.time`, ready objects | `java.time`, from seconds | plain loop |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| EPYC 9V45, 256 bits | to the day | 0.58 | 11.9 | 20.4 | 0.75 |
+| | to the hour | 0.55 | 12.0 | 20.7 | 0.74 |
+| | zoned to the day, one year | 2.05 | 43.4 | 74.4 | |
+| | zoned to the day, a century | 16.8 | 44.9 | 71.7 | |
+| EPYC 7763, 256 bits, AVX2 | to the day | 1.40 | 20.7 | 36.6 | 1.14 |
+| | to the hour | 1.41 | 20.7 | 36.7 | 1.14 |
+| | zoned to the day, one year | 4.77 | 69.9 | 114 | |
+| | zoned to the day, a century | 54.7 | 75.1 | 123 | |
+| EPYC 7763, 128 bits | to the day | 2.75 | 20.6 | 36.5 | 1.14 |
+| | to the hour | 2.75 | 20.7 | 36.4 | 1.14 |
+| | zoned to the day, one year | 8.70 | 71.7 | 114 | |
+| | zoned to the day, a century | 56.7 | 71.8 | 113 | |
+
+The library beats `java.time` in every row, by 1.3 to 38 times. For local times **a plain loop over
+longs is faster on the EPYC 7763**: 1.2 times at 256 bits and 2.4 times at 128. Zoned times gain most
+when the values of an array lie close together. Values spread over a century meet a change of offset
+in almost every batch, and the gain falls to 1.3 to 2.7 times over ready objects. The files are
+`truncated-to-*`.
