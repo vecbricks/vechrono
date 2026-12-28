@@ -117,19 +117,16 @@ two over arrays of longs, as above. These rows are from one run on each CPU.
 | EPYC 9V74, 512 bits | a year | 39.2 | 12.4 | 1.40 |
 | EPYC 7763, 256 bits | a year | 49.3 | 19.2 | 2.93 |
 | Xeon 6973P-C, 128 bits | a year | 31.7 | 16.5 | 3.54 |
-| EPYC 9V74, 512 bits | 1850 to 2050 | 32.7 | 12.6 | 12.1 |
-| EPYC 7763, 256 bits | 1850 to 2050 | 41.5 | 23.5 | 31.8 |
-| Xeon 6973P-C, 128 bits | 1850 to 2050 | 37.9 | 26.8 | 36.7 |
 
 ### Where vechrono does not win
 
-- **Values spread over two centuries**, for the hour in a zone: at 128 and 256 bits a plain loop is
-  faster, and at 128 bits `java.time` is about as fast. At 512 bits the plain loop and vechrono are
-  about equal.
+- **The hour of values spread over two centuries**, 1850 to 2050. The committed runs of this are
+  older than 0.2.0's change for dates outside 1900 to 2100. In them a plain loop was faster at 128
+  and 256 bits. This has not been measured again.
 - **`LocalDateTimeVector.atZone` over more than 8 changes of the offset**, about four years where
   summer time is kept. It works a row at a time. A plain loop is about as fast or faster, and
-  `java.time` is 1.2 to 2 times slower. `ofLocal`, and `truncatedTo` of zoned date-times, also work
-  a row at a time there.
+  vechrono is 1.2 to 2 times as fast as `java.time`. `ofLocal`, and `truncatedTo` of zoned
+  date-times, also work a row at a time there.
 - **`InstantVector.plusNanos`** on the EPYC 7763, and on 64 values at 128 bits on the EPYC 9V74.
 - **`truncatedTo` of local times** on the EPYC 7763: a plain loop over longs is 1.2 times as fast at
   256 bits, and 2.4 times at 128 bits.
@@ -176,9 +173,10 @@ for one long of nanoseconds.
 
 ## What it does not do yet
 
-- **Calendar arithmetic:** no `plusDays`, `plusMonths`, `until` or `with...` methods. Only
-  `InstantVector` has sums, `plusSeconds` and `plusNanos`. They come in later releases; `PLAN.md`,
-  "Scope, in order", has the order.
+- **Fields and calendar arithmetic:** no `plusDays`, `plusMonths`, `until` or `with...` methods.
+  Only `InstantVector` has sums, `plusSeconds` and `plusNanos`. There is no `getDayOfWeek` or
+  `getMonth`, since they return enums: use `get(field)` or `getMonthValue`. `PLAN.md`, "Scope, in
+  order", has what comes later.
 - **Other types:** no arrays of `LocalDate`, `LocalTime`, `OffsetDateTime` or `Duration`.
 - **Parsing and formatting** are not planned.
 

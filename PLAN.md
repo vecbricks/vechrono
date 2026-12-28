@@ -63,21 +63,18 @@ An arm equals the contract through its conversion, on every lane of its domain.
 4. The checks of section 6: the night's sweep and fuzz, the mutation run, and the ported tests of
    every method the release has.
 
-**After 0.1.0**, the forms come as their Varka rows do: the clock fields and the cast to a day, the
-calendar fields, the casts, truncation and the constructors, the sums and the difference, under
-`java.time`'s names (`getYear`, `truncatedTo`, `until`, ...), the table of the local line, and the
-forms that read the second word. Each comes in the contract's shape and both arms.
-
 **Release 0.2.0** adds, on top of 0.1.0:
 
 1. The clock fields and the calendar fields, with `get(TemporalField)`, in `VChrono`,
-   `LocalDateTimeVector` and `ZonedDateTimeVector`.
+   `LocalDateTimeVector` and `ZonedDateTimeVector`. `VChrono.epochDay` is the cast to a day.
 2. `truncatedTo` in all three array types and in `VChrono`.
 3. Epoch milliseconds and microseconds, in `InstantVector` and `VChrono`.
 4. `ofInstant` and `InstantVector.atZone` that keep the table when some dates are outside its years.
 
-It does not hold the table of the local line (issue 93), a faster `plusNanos` at 128 bits (issue 85),
-arrays of dates, or calendar arithmetic. These come later.
+**After 0.2.0**, the forms come as their Varka rows do: the other casts, the constructors, the
+calendar sums and the difference, under `java.time`'s names (`plusMonths`, `until`, ...), arrays of
+dates, the table of the local line (issue 93), and the forms that read the second word. Each comes
+in the contract's shape and both arms. A faster `plusNanos` at 128 bits (issue 85) is open too.
 
 **Never here:** no parsing, no formatting, no `java.time` object in a lane, no time-zone data of
 the library's own, no run-time dependency.

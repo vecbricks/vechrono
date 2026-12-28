@@ -71,14 +71,15 @@ second:
 InstantVector instants = InstantVector.ofEpochSecond(second, nano);
 ```
 
-If you have Spark's microseconds, vechrono reads them as they are:
+If you have Spark's microseconds, split them first, in a loop over the rows:
 
 ```java
-InstantVector instants = InstantVector.ofEpochMicros(micros);
+second[i] = Math.floorDiv(micros[i], 1_000_000L);
+nano[i] = Math.floorMod(micros[i], 1_000_000L) * 1_000L;
 ```
 
-The times below start from an `InstantVector` that is already made. They do not include the step
-that makes it.
+The times below start from an `InstantVector` that is already made. They include neither this step
+nor `ofEpochSecond`.
 
 ## What you get
 
@@ -113,9 +114,8 @@ and reading the data may cost more. Beyond that:
   way back is about 1.8 times faster than `java.time` there, and a good plain loop is a
   little faster than vechrono.
 - **A date far away**, such as 9999-12-31 for "no date", costs some time. On the way to local
-  time, a call with one such date takes 1.4 to 2.1 times what it takes without it, in arrays of 64
-  and 4096 values, and is still far faster than the plain loop. On the way back, vechrono then
-  searches for each row.
+  time, 4096 values with one such date take 1.4 ns a value in place of 0.66, which is still 13 times
+  faster than the plain loop. On the way back, vechrono then searches for each row.
 - **Older or smaller CPUs** have narrower vectors. With two longs in a vector it is 13 times. I
   measured that on the same CPU, limited to 128-bit vectors, so a real smaller CPU may differ.
 - **JVM starts differ.** The three times in the figure are medians over 12 to 22 starts. In 7 of 22, vechrono
@@ -123,8 +123,9 @@ and reading the data may cost more. Beyond that:
 - **Not all of `java.time` is there.** 0.2.0 has instants, local and zoned date-times, the
   conversions between them, adding seconds and nanoseconds, the fields such as `getHour`, and
   `truncatedTo`. So it does all of `hour(ts)`: `instants.atZone(zone).getHour()`. For timestamps
-  spread over two centuries, on CPUs with 128-bit or 256-bit vectors, a plain loop does it faster.
-  Adding months or days, and formatting, are not there.
+  spread over two centuries, an older build did this slower than a plain loop on CPUs with 128-bit
+  or 256-bit vectors, and I have not measured it again. Adding months or days, and formatting, are
+  not there.
 
 It needs JDK 25 with `--add-modules jdk.incubator.vector`, as the Vector API is still incubating.
 

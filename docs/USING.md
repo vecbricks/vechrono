@@ -121,8 +121,6 @@ it where a gap starts before midnight and ends after it, as in America/Toronto o
   methods of zoned date-times work a row at a time. `atZone` is then 1.2 to 2 times as fast as
   `java.time` in [the results](../bench/results/README.md), and a loop of your own that searches the
   zone's changes in an array is about as fast or faster.
-- For the hour in a zone, values spread over two centuries lose the gain at 128 and 256 bits: there
-  a plain loop is faster.
 - For `truncatedTo` of local times, a plain loop over longs is faster on a CPU with AVX2 only (EPYC
   7763).
 - So call it once for each batch, not for a whole column, if the times of a batch are close
