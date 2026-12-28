@@ -107,6 +107,13 @@ final class TruncatedTo {
     return second.sub(rest(ClockFields.secondOfDay(second), d));
   }
 
+  /** As {@link #second} for a unit over {@code MINUTES}, by one division. */
+  private static LongVector wholeUnits(LongVector second, int unit) {
+    Divisor odd = ODD[unit];
+    LongVector high = second.lanewise(VectorOperators.ASHR, TWOS[unit]);
+    return ClockFields.quotient(high, odd.half, odd.inverse).mul((long) SECONDS[unit].unit);
+  }
+
   static LongVector nanoOfSecond(LongVector nano, ChronoUnit unit) {
     return nano.sub(rest(nano, NANO_OF_SECOND[index(unit)]));
   }
@@ -215,13 +222,8 @@ final class TruncatedTo {
     }
 
     static void hours(long[] second, int unit, long[] to, int end) {
-      Divisor odd = ODD[unit];
-      int twos = TWOS[unit];
-      long seconds = (long) SECONDS[unit].unit;
       for (int i = 0; i < end; i += Rows.LANES) {
-        LongVector high = LongVector.fromArray(Rows.SPECIES, second, i)
-            .lanewise(VectorOperators.ASHR, twos);
-        ClockFields.quotient(high, odd.half, odd.inverse).mul(seconds).intoArray(to, i);
+        wholeUnits(LongVector.fromArray(Rows.SPECIES, second, i), unit).intoArray(to, i);
       }
     }
 
