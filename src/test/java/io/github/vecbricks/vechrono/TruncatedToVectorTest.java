@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.function.IntFunction;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -108,6 +109,28 @@ class TruncatedToVectorTest {
   @DisplayName("each row of instants and local times is truncated as java.time truncates it")
   void everyRow() {
     rowsBody();
+  }
+
+  /** Hours, half days and days have a loop of their own, which shifts before it divides. */
+  @Test
+  @DisplayName("rows beside multiples of an hour and of more, to the ends, are truncated")
+  void besideLongUnits() {
+    for (ChronoUnit unit : new ChronoUnit[] {
+        ChronoUnit.HOURS, ChronoUnit.HALF_DAYS, ChronoUnit.DAYS}) {
+      long step = unit.getDuration().toSeconds();
+      // The least second is a multiple of each of these units, the greatest is one less than one.
+      long low = Instant.MIN.getEpochSecond();
+      long high = Instant.MAX.getEpochSecond();
+      long[] second = LongStream.of(low + step, -step, 0, step, high + 1 - step)
+          .flatMap(multiple -> LongStream.of(multiple - 1, multiple, multiple + 1))
+          .flatMap(s -> LongStream.of(s, Math.clamp(s - step, low, high)))
+          .flatMap(s -> LongStream.of(s, low, high))
+          .toArray();
+      var got = InstantVector.wrap(second, new long[second.length]).truncatedTo(unit);
+      same(null, got.secondArray(), got.nanoArray(), i -> new long[] {
+          Instant.ofEpochSecond(second[i]).truncatedTo(unit).getEpochSecond(), 0
+      }, second.length, "Instant to " + unit);
+    }
   }
 
   @Test

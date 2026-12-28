@@ -86,6 +86,8 @@ class TruncatedToCallerTest {
     instants.truncatedTo(ChronoUnit.MILLIS, instantResult);
     instants.truncatedTo(ChronoUnit.HOURS, instantResult);
     locals.truncatedTo(ChronoUnit.MICROS, localResult);
+    // Minutes take the two divisions, and hours and days one, each in a loop of its own.
+    locals.truncatedTo(ChronoUnit.MINUTES, localResult);
     locals.truncatedTo(ChronoUnit.DAYS, localResult);
     zoned.truncatedTo(ChronoUnit.HOURS, zonedResult);
     zoned.truncatedTo(ChronoUnit.DAYS, zonedResult);
