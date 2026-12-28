@@ -54,8 +54,8 @@ import jdk.incubator.vector.LongVector;
  * <li>up to 8: the fastest way.
  * <li>more, all from 1900 and before 2100 (UTC): a table of the zone, which is slower.
  * <li>more, and some instants in those years and some outside: each one outside costs a search of
- * its
- *     own and the others take the steps or the table. An array of under 32 rows is searched whole.
+ *     its own and the others take the steps or the table. An array of under 32 rows is searched
+ *     whole.
  * <li>more, and all outside those years: a search for each row. So does a zone with no table,
  *     which two changes within six days of each other can cause.
  * </ul>
