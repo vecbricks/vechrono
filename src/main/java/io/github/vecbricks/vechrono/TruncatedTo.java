@@ -15,6 +15,7 @@ import java.util.Arrays;
 import java.util.Objects;
 import jdk.incubator.vector.DoubleVector;
 import jdk.incubator.vector.LongVector;
+import jdk.incubator.vector.VectorOperators;
 
 /**
  * {@code truncatedTo} a unit of a day or less: a value less its rest, where the rest is the
@@ -24,6 +25,14 @@ import jdk.incubator.vector.LongVector;
  * <p>That number is the second, the microsecond or the nanosecond of the day ({@link ClockFields}),
  * or a second word of a value. Every unit up to a day goes into a day a whole number of times, so
  * the rest of the value of the day is the rest of the value.
+ *
+ * <p><b>Hours, half days and days, over arrays of seconds</b>, take one division and not two. Such
+ * a unit is {@code m 2^k} seconds with {@code m} odd and {@code k} 4 or more, so the result is
+ * {@code floorDiv(s >> k, m)} times the unit: an arithmetic shift rounds down, as the division
+ * does. {@code s >> k} is under 2^51 either way for every second of an {@code Instant}, so {@link
+ * ClockFields#quotient} is exact: its error is under {@code |s >> k| 2^-52 / m}, which is under
+ * {@code 1/(2 m)}. Minutes, with a {@code k} of 2, are past that bound. The forms of one vector do
+ * not choose between the two ways: a loop that met both arms left its vectors on the heap.
  *
  * <p><b>The rest.</b> With {@code r = u q + m} and {@code m} from 0 to {@code u - 1}, {@code (r -
  * (u - 1) / 2) / u} is {@code q} and at most {@code 1/2 - 1/(2 u)} either way, so its nearest whole
@@ -66,6 +75,10 @@ final class TruncatedTo {
   private static final Divisor[] MICROS = new Divisor[LAST + 1];
   private static final Divisor[] NANO_OF_MICRO = new Divisor[LAST + 1];
   private static final Divisor[] ONE_LONG = new Divisor[LAST + 1];
+  // The seconds of each unit as an odd number times a power of two, for the units over MINUTES.
+  private static final int MINUTES = ChronoUnit.MINUTES.ordinal();
+  private static final Divisor[] ODD = new Divisor[LAST + 1];
+  private static final int[] TWOS = new int[LAST + 1];
 
   static {
     for (int i = 0; i <= LAST; i++) {
@@ -77,6 +90,9 @@ final class TruncatedTo {
       MICROS[i] = Divisor.of(Math.max(1, nanos / NANOS_PER_MICRO));
       NANO_OF_MICRO[i] = Divisor.of(Math.min(NANOS_PER_MICRO, nanos));
       ONE_LONG[i] = Divisor.of(nanos);
+      long seconds = (long) SECONDS[i].unit;
+      TWOS[i] = Long.numberOfTrailingZeros(seconds);
+      ODD[i] = Divisor.of(seconds >> TWOS[i]);
     }
   }
 
@@ -145,6 +161,8 @@ final class TruncatedTo {
       ChronoUnit unit, long[] second, long[] nano, long[] toSecond, long[] toNano) {
     if (unit.compareTo(KEEPS_SECONDS) <= 0) {
       System.arraycopy(second, 0, toSecond, 0, second.length);
+    } else if (unit.ordinal() > MINUTES) {
+      hours(unit.ordinal(), second, toSecond);
     } else {
       seconds(unit, second, toSecond);
     }
@@ -168,6 +186,15 @@ final class TruncatedTo {
     }
   }
 
+  /** The one place that runs the loop of the seconds for an hour or more. */
+  private static void hours(int unit, long[] second, long[] to) {
+    Rows.Workspace w = Rows.workspace();
+    w.start(second, null, null, to, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.hours(w.words[0], unit, w.words[3], w.end);
+    }
+  }
+
   /** The one place that runs the loop of the nanoseconds. */
   private static void nanos(ChronoUnit unit, long[] nano, long[] to) {
     Rows.Workspace w = Rows.workspace();
@@ -184,6 +211,17 @@ final class TruncatedTo {
     static void seconds(long[] second, ChronoUnit unit, long[] to, int end) {
       for (int i = 0; i < end; i += Rows.LANES) {
         VChrono.truncatedTo(LongVector.fromArray(Rows.SPECIES, second, i), unit).intoArray(to, i);
+      }
+    }
+
+    static void hours(long[] second, int unit, long[] to, int end) {
+      Divisor odd = ODD[unit];
+      int twos = TWOS[unit];
+      long seconds = (long) SECONDS[unit].unit;
+      for (int i = 0; i < end; i += Rows.LANES) {
+        LongVector high = LongVector.fromArray(Rows.SPECIES, second, i)
+            .lanewise(VectorOperators.ASHR, twos);
+        ClockFields.quotient(high, odd.half, odd.inverse).mul(seconds).intoArray(to, i);
       }
     }
 
