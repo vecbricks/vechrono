@@ -140,3 +140,12 @@ TruncatedTo.words ConditionalsBoundary | if (unit.compareTo(KEEPS_SECONDS) <= 0)
 # and the nanoseconds of a valid row are from 0 to under 1e9, so each is its own rest and the loop
 # writes 0, as the fill does. A row that is not valid may get another word, which is unspecified.
 TruncatedTo.words ConditionalsBoundary | if (unit.compareTo(ChronoUnit.SECONDS) >= 0) {
+
+# This decides only whether a block of rows is looked at one by one. Changed so, more are looked at
+# and the same rows are refused.
+InstantVector.anyAtAnEnd ConditionalsBoundary | return signs < 0;
+InstantVector.anyAtAnEnd BooleanTrueReturnVals | return signs < 0;
+
+# With the sum in place of this difference, a second below the other end says yes: more blocks are
+# looked at, also where a sum wraps, and the same rows are refused.
+InstantVector.anyAtAnEnd Math | signs |= second[i] - low | high - second[i];

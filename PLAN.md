@@ -134,7 +134,7 @@ seconds, the nanoseconds of the second, and a bitmap of the valid rows. All arra
 
 | type | its seconds count | methods |
 | :--- | :--- | :--- |
-| `InstantVector` | from the epoch | `ofEpochSecond(epochSecond, nanoAdjustment)`, `plusSeconds`, `plusNanos`, `truncatedTo`, `atZone`, `getEpochSecond`, `getNano` |
+| `InstantVector` | from the epoch | `ofEpochSecond(epochSecond, nanoAdjustment)`, `ofEpochMilli`, `ofEpochMicros`, `toEpochMilli`, `toEpochMicros`, `plusSeconds`, `plusNanos`, `truncatedTo`, `atZone`, `getEpochSecond`, `getNano` |
 | `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `truncatedTo` |
 | `ZonedDateTimeVector` | from the epoch, with an offset a row beside it, and one zone | `ofLocal(local, zone, preferredOffset)`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `getOffset`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `truncatedTo` |
 
@@ -184,6 +184,9 @@ and `validArray()`, which give out the arrays themselves; and `wrap`, on the fir
 makes an object over the caller's arrays with no copy. `wrap` throws `DateTimeException` for a valid
 row whose nanosecond is not from 0 to 999,999,999 or whose seconds the `java.time` type cannot
 hold. A caller who writes to the arrays keeps to that range; past it, results are unspecified.
+`ofEpochMicros` and `toEpochMicros`,
+of `InstantVector`, are two more: `java.time` names the pair of milliseconds, and the owner approved
+these names on 27 December 2026. `toEpochMicros` rounds down, as `toEpochMilli` does.
 There is no `wrap` of a `ZonedDateTimeVector`, since an offset must belong to its zone.
 
 **From an instant to a local time,** a method takes the least and the greatest valid value and then

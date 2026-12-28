@@ -309,8 +309,9 @@ public final class Consumer {
    * is not here must be added, on purpose, and a new overload counted.
    */
   private static final String OFFERED = """
-      InstantVector: atZone*2 getEpochSecond*2 getNano*2 length nanoArray \
-          ofEpochSecond*4 plusNanos*6 plusSeconds*6 secondArray truncatedTo*2 validArray wrap*2
+      InstantVector: atZone*2 getEpochSecond*2 getNano*2 length nanoArray ofEpochMicros*4 \
+          ofEpochMilli*4 ofEpochSecond*4 plusNanos*6 plusSeconds*6 secondArray toEpochMicros*2 \
+          toEpochMilli*2 truncatedTo*2 validArray wrap*2
       LocalDateTimeVector: atZone*2 get*2 getDayOfMonth*2 getDayOfYear*2 getHour*2 getMinute*2 \
           getMonthValue*2 getNano*2 getSecond*2 getYear*2 length nanoArray ofEpochSecond*8 \
           ofInstant*2 secondArray toEpochSecond*4 truncatedTo*2 validArray wrap*2

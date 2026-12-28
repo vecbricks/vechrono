@@ -24,8 +24,9 @@ steps, by table and scalar, in the three shapes, at each width, in each lane, li
 sums with a delta of two words, so their cases run through `plusNanos` and `plusNanosNano`. The
 finer shapes take the cases that a long of theirs holds, and each test names how many.
 
-`InstantVector` has `ofEpochSecond`, `plusSeconds` and `plusNanos` themselves, so the cases of
-`factory_seconds_*` and of the two sums, with the ones that expect an exception, run through it, in
+`InstantVector` has `ofEpochSecond`, `plusSeconds`, `plusNanos`, `ofEpochMilli` and `toEpochMilli`
+themselves, so the cases of `factory_seconds_*`, of the two sums, of `factory_millis_long` and of
+`test_toEpochMilli*`, with the ones that expect an exception, run through it, in
 `PortedInstantVectorTest`, as does `test_truncatedTo`.
 
 ## What the tests of `LocalDateTime` and `ZonedDateTime` become
@@ -96,9 +97,8 @@ From `TestInstant`:
 - Ported in `plusMillis_long_max`: `plusMillis_long_min`.
 - They expect an exception, and `InstantVector` has no such method: `plus_Duration_overflow*`,
   `plus_longTemporalUnit_overflow*`, `plusMillis_long_overflow*`.
-- The library has no such method: `minus*`, `test_toEpochMilli*`, `now*`,
-  `factory_millis_*`, `factory_parse*`, `test_get_*`, `test_getLong_*`, `test_query*`,
-  `test_parse*`, and the comparisons (`test_comparisons`,
+- The library has no such method: `minus*`, `now*`, `factory_parse*`, `test_get_*`,
+  `test_getLong_*`, `test_query*`, `test_parse*`, and the comparisons (`test_comparisons`,
   `test_compareTo_*`, `test_isBefore_*`, `test_isAfter_*`, `compareToNonInstant`).
 - They test the object: `constant_*`, `test_equals*`, `test_hashCode`, `test_toString`,
   `test_serialization*`.
