@@ -50,10 +50,10 @@ class JavadocExamplesTest {
     long[] epochMicro = {0L, 0L, 1_700_000_000_000_000L};  // the middle row is null
     long[] valid = {0b101L};                               // one bit a row, the first row lowest
     InstantVector instants = InstantVector.ofEpochMicros(epochMicro, valid);
-    ZonedDateTimeVector zoned = instants.atZone(zone);
-    long[] hour = zoned.getHour();
-    long[] bits = zoned.validArray();                      // null if every row is valid
-    for (int i = 0; i < zoned.length(); i++) {
+    LocalDateTimeVector local = LocalDateTimeVector.ofInstant(instants, zone);
+    long[] hour = local.getHour();
+    long[] bits = local.validArray();                      // null: every row is valid
+    for (int i = 0; i < local.length(); i++) {
       boolean isNull = bits != null && (bits[i >>> 6] >>> i & 1) == 0;
       out.add(String.valueOf(isNull ? "null" : hour[i]));  // printed by the page
     }
@@ -205,8 +205,8 @@ class JavadocExamplesTest {
   @Test
   @DisplayName("every public page has an example, and this file holds each one line for line")
   void sameText() throws IOException {
-    // A statement of the package page or of a test method may differ only where it returns or
-    // keeps what the page prints.
+    // In two places a page prints or drops a value that this file has to keep, to check it. Those
+    // lines are changed back to the page's text before the comparison.
     String test = Files.readString(THIS)
         .replace("out.add(String.valueOf(isNull ? \"null\" : hour[i]));  // printed by the page",
             "System.out.println(isNull ? \"null\" : hour[i]);")

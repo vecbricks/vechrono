@@ -486,8 +486,8 @@ public final class ZoneData {
 
   /**
    * The changes from {@code from} to before {@code until}, ascending, in a new array: the epoch
-   * seconds of what {@code ZoneRules.nextTransition} gives, where the local time is a {@code
-   * LocalDateTime}.
+   * seconds of what {@code ZoneRules.nextTransition} gives. Past {@code
+   * LocalDateTime.MAX} the two can differ, as for {@link #offsetSecondsAt}.
    */
   public long[] changesAt(long from, long until) {
     long first = rankBefore(from);

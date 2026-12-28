@@ -39,14 +39,19 @@ import jdk.incubator.vector.LongVector;
  *
  * <p>For local times held as microseconds or milliseconds since 1970-01-01T00:00, {@link
  * InstantVector#ofEpochMicros(long[])} or {@code ofEpochMilli} splits them, and {@link #wrap} takes
- * its {@code secondArray()}, {@code nanoArray()} and {@code validArray()}.
+ * its {@code secondArray()}, {@code nanoArray()} and {@code validArray()}. On the way back, {@code
+ * atZone(zone).toInstant().toEpochMicros()} gives the instants, such as the start of each day after
+ * {@code truncatedTo(ChronoUnit.DAYS)}. The local times themselves as microseconds are {@code
+ * InstantVector.wrap(secondArray(), nanoArray(), validArray()).toEpochMicros()}.
  *
  * <p><b>Do not use it</b> to read fields of {@code LocalDateTime} objects that the program holds
- * already. Such an object keeps its year, month and day, and reading them from it is faster than
- * any getter here. The hour, minute and second are also faster from the objects with 128-bit
- * vectors, and about as fast or faster with AVX2 or in short arrays. The day of the year and the
- * week are computed by the object too, and there this class is faster. For {@link #truncatedTo} a
- * plain loop over your own longs can be faster on a CPU with AVX2 only.
+ * already. Such an object keeps its year, month and day, and reading these three from it is faster
+ * than {@code getYear}, {@code getMonthValue} and {@code getDayOfMonth} here. For the hour, minute
+ * and second it depends on the CPU: with 512-bit vectors, and on the measured AVX-512 CPU at 256
+ * bits, these getters are as fast or faster; with AVX2 the two are about equal, or the objects are
+ * faster; with 128-bit vectors, and in short arrays, the objects are as fast or faster. The day of
+ * the year and the week are computed by the object too, and there this class is faster. For {@link
+ * #truncatedTo} a plain loop over your own longs can be faster on a CPU with AVX2 only.
  *
  * <p id="speed-instants"><b>Speed of {@code ofInstant}</b> and of {@link InstantVector#atZone}, by
  * the offset changes between the least and the greatest instant of the array:

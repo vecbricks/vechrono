@@ -21,7 +21,9 @@
  *     {@code ofInstant} and {@code atZone} convert, and it has the fields, such as {@code getYear}.
  * <li>{@link io.github.vecbricks.vechrono.ZonedDateTimeVector}: an array of {@code ZonedDateTime}s
  * of one zone, made by {@code atZone} and {@code ofLocal}. For the instants of local times, call
- *     {@code atZone(zone).toInstant()}, or {@code toEpochSecond()} on the zoned array.
+ *     {@code atZone(zone).toInstant()}, or {@code toEpochSecond()} on the zoned array. As in
+ *     {@code java.time}, a local time in a gap moves later by the gap's length, and one in an
+ *     overlap takes the earlier offset.
  * <li>{@link io.github.vecbricks.vechrono.VChrono}: only for code that writes its own vector loop.
  * </ul>
  *
@@ -38,10 +40,10 @@
  * long[] epochMicro = {0L, 0L, 1_700_000_000_000_000L};  // the middle row is null
  * long[] valid = {0b101L};                               // one bit a row, the first row lowest
  * InstantVector instants = InstantVector.ofEpochMicros(epochMicro, valid);
- * ZonedDateTimeVector zoned = instants.atZone(zone);
- * long[] hour = zoned.getHour();
- * long[] bits = zoned.validArray();                      // null if every row is valid
- * for (int i = 0; i < zoned.length(); i++) {
+ * LocalDateTimeVector local = LocalDateTimeVector.ofInstant(instants, zone);
+ * long[] hour = local.getHour();
+ * long[] bits = local.validArray();                      // null: every row is valid
+ * for (int i = 0; i < local.length(); i++) {
  *   boolean isNull = bits != null && (bits[i >>> 6] >>> i & 1) == 0;
  *   System.out.println(isNull ? "null" : hour[i]);
  * }
@@ -67,17 +69,24 @@
  * is bit {@code i % 64} of {@code bitmap[i / 64]}. A set bit is a valid row, and a null bitmap
  * means that every row is valid. A bitmap needs at least {@code (rows + 63) / 64} longs: a shorter
  * one throws {@code IllegalArgumentException}. A row of a result is valid where it is in each
- * input. The words of a row that is not valid are unspecified, and such a row never makes a call
+ * input. The values of a row that is not valid are unspecified, and such a row never makes a call
  * throw. A method that returns a {@code long[]}, such as a getter, returns no bitmap: take the
- * object's {@code validArray()}.
+ * object's {@code validArray()}. For {@code toEpochSecond(offset, valid, result)} with an array of
+ * offsets, the valid rows are those of both {@code validArray()} and the {@code valid} you passed.
  *
  * <h2 id="results">Results you can reuse</h2>
  *
  * <p>A method that returns values has a form that makes its result and one that writes into its
  * last argument, which must have as many rows and may be the receiver: another length throws
- * {@code IllegalArgumentException}. The three array types have no public constructor, so keep the
- * object that a call returned and pass it to the next one. Where one array holds two different
- * words of a call, the result is unspecified. After warm-up the form with a result usually
+ * {@code IllegalArgumentException}. So do arrays of one call whose lengths differ, such as seconds
+ * and nanoseconds. The three array types have no public constructor, so keep the object that a call
+ * returned and pass it to the next one. Do not give one {@code long[]} to a call for two different
+ * things, such as the seconds and the nanoseconds: the result is then unspecified.
+ *
+ * <p>A method that makes an object copies your arrays and your bitmap into it. Only {@code wrap}
+ * shares them: a later change of either is seen in the other.
+ *
+ * <p>After warm-up the form with a result usually
  * allocates nothing. It does allocate for a bitmap that a result needs for the first time, for what
  * a zone or a thread needs at its first call, for a call in another zone than the last one, for
  * {@code get} of a field that {@code java.time} computes, and for a zone that
@@ -94,9 +103,14 @@
  * result are then unspecified. The library holds no time-zone data: it reads the rules of the JVM
  * it runs in.
  *
- * <p>An object is as safe to share between threads as its arrays are.
+ * <p>An object is as safe to share between threads as its arrays are: do not read a result in one
+ * thread while a call in another writes it.
  *
  * <h2 id="speed">When it is fast</h2>
+ *
+ * <p>The first calls in a JVM can be much slower than the same work in {@code java.time}: until the
+ * JIT's optimizing compiler has compiled a loop, its vectors can be objects on the heap. What
+ * follows, and the measurements, are about code that has warmed up.
  *
  * <p>A call that converts in a zone looks at the least and the greatest value of the valid rows and
  * counts the changes of the zone's offset between them. Up to 8 changes, about four years where
@@ -110,9 +124,10 @@
  * href="https://github.com/vecbricks/vechrono/blob/main/bench/results/README.md">results
  * page</a>.
  *
- * <p>The base level, {@link io.github.vecbricks.vechrono.VChrono}, works on one vector, each word a
- * lane of a {@code LongVector}. It holds the contract inside the domain it was given; its micros
- * and one-long arms equal it through their conversions. A lane that is not live holds the first
- * argument's bits.
+ * <p>The base level, {@link io.github.vecbricks.vechrono.VChrono}, works on one vector. Each lane,
+ * a position of a {@code LongVector}, holds one value: its seconds in one vector and its
+ * nanoseconds in another. It keeps the contract for the range that its steps or table were made
+ * for. Its forms for microseconds, and for one long of nanoseconds, give the same results in those
+ * units. A lane that a mask leaves out keeps what the first argument had there.
  */
 package io.github.vecbricks.vechrono;

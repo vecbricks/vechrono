@@ -28,11 +28,11 @@ import jdk.incubator.vector.LongVector;
  * in a zone.
  *
  * <p><b>Do not use it</b> for a few values. For {@code plusNanos}, a plain loop over your own
- * arrays of longs is as fast or faster on some CPUs. For {@code truncatedTo}, which is measured for
- * local times only, see {@link LocalDateTimeVector}.
+ * arrays of longs is as fast or faster on some CPUs. {@code truncatedTo} is not measured for
+ * instants; for local and zoned times, see {@link LocalDateTimeVector}.
  *
- * <p><b>Speed.</b> {@link #atZone} depends on the values as {@link LocalDateTimeVector#ofInstant}
- * does, which says how. The measurements are on the <a
+ * <p><b>Speed.</b> {@link #atZone} is fast or slow on the same arrays as {@link
+ * LocalDateTimeVector#ofInstant}; see there. The measurements are on the <a
  * href="https://github.com/vecbricks/vechrono/blob/main/bench/results/README.md">results page</a>.
  *
  * {@snippet :

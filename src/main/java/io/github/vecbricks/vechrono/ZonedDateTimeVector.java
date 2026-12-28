@@ -36,9 +36,8 @@ import java.util.Objects;
  *
  * <p><b>Do not use it</b> when all rows are not in one zone, or for only the local time of
  * instants, which is {@link LocalDateTimeVector#ofInstant}. A getter here first adds the offsets to
- * the seconds. For what {@code ZonedDateTime} objects that the program holds already give faster,
- * see the notes on {@code LocalDateTime} objects in {@link LocalDateTimeVector}; the results do not
- * measure zoned getters.
+ * the seconds. The results do not measure these getters against {@code ZonedDateTime} objects; for
+ * {@code LocalDateTime} objects, see {@link LocalDateTimeVector}.
  *
  * <p><b>Speed.</b> {@code atZone} and {@code ofLocal} are described in {@link LocalDateTimeVector}.
  * {@link #truncatedTo}, {@link #withEarlierOffsetAtOverlap} and {@link #withLaterOffsetAtOverlap}
@@ -114,9 +113,7 @@ public final class ZonedDateTimeVector {
    * earlier one. Elsewhere the zone alone decides, as {@link LocalDateTimeVector#atZone(ZoneId)}
    * does.
    *
-   * <p>A call is slow where the local times of the array span more than 8 changes of the offset,
-   * since every row is then searched for on its own: see
-   * {@linkplain LocalDateTimeVector##speed-local speed}.
+   * <p>For when a call is slow, see {@linkplain LocalDateTimeVector##speed-local speed}.
    *
    * @param preferredOffset an offset a row, or null for none, which is {@code atZone}. A row
    *     without a preference may give any offset that is not one of the two
@@ -490,9 +487,7 @@ public final class ZonedDateTimeVector {
    * the two offsets, with the same local time, so the instant may move. Every other row is as it
    * was.
    *
-   * <p>A call is slow where the local times of the array span more than 8 changes of the offset,
-   * since every row is then searched for on its own: see
-   * {@linkplain LocalDateTimeVector##speed-local speed}.
+   * <p>For when a call is slow, see {@linkplain LocalDateTimeVector##speed-local speed}.
    *
    * <p>The offset of each valid row must be one that a method of this library gave it for this
    * zone. If the arrays were written to since, a row whose offset the zone does not have at its
@@ -514,9 +509,7 @@ public final class ZonedDateTimeVector {
    * #withEarlierOffsetAtOverlap()}, with the later of the two offsets. As in {@code java.time}, a
    * local time that one gap moved into another, which only made-up rules do, takes the later too.
    *
-   * <p>A call is slow where the local times of the array span more than 8 changes of the offset,
-   * since every row is then searched for on its own: see
-   * {@linkplain LocalDateTimeVector##speed-local speed}.
+   * <p>For when a call is slow, see {@linkplain LocalDateTimeVector##speed-local speed}.
    *
    * @throws IllegalStateException if the object has no zone, since no call has filled it yet
    */
@@ -577,9 +570,7 @@ public final class ZonedDateTimeVector {
    * overlap the row keeps its offset, and a local time in a gap, such as a midnight that the zone
    * skips, moves later by the gap's length.
    *
-   * <p>A call is slow where the local times of the array span more than 8 changes of the offset,
-   * since every row is then searched for on its own: see
-   * {@linkplain LocalDateTimeVector##speed-local speed}.
+   * <p>For when a call is slow, see {@linkplain LocalDateTimeVector##speed-local speed}.
    *
    * <p>The offset of each valid row must be one that a method of this library gave it for this
    * zone, as for {@link #withEarlierOffsetAtOverlap()}.
