@@ -134,8 +134,8 @@ are fast too, only less so.
   vechrono is 1.2 to 2 times as fast as `java.time`. `ofLocal`, and `truncatedTo` of zoned
   date-times, also work a row at a time there.
 - **`InstantVector.plusNanos`** on the EPYC 7763, and on 64 values at 128 bits on the EPYC 9V74.
-- **`truncatedTo` of local times** on the EPYC 7763: a plain loop over longs is 1.2 times as fast at
-  256 bits, and 2.4 times at 128 bits.
+- **`truncatedTo` of local times** on the EPYC 7763: at 128 bits a plain loop over longs is about
+  1.2 times as fast. With 64 values it is faster at 256 bits too.
 - **`getDayOfYear` at 128 bits** (EPYC 9V45): a plain loop over longs takes 5.71 ns a value, and
   vechrono 6.23.
 - **`toEpochMicros` and `toEpochMilli` at 128 bits** (EPYC 9V45), when one value lies at the end of
