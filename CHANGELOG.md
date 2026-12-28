@@ -13,6 +13,8 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 ## [Unreleased]
 
+## [0.2.0] - unreleased
+
 ### Added
 
 - `InstantVector.ofEpochMilli`, `ofEpochMicros`, `toEpochMilli` and `toEpochMicros`.
@@ -39,7 +41,7 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 - `LocalDateTimeVector.ofInstant` and `InstantVector.atZone` answer the rows from 1900 to 2100 of an
   array that also holds dates outside those years by the steps or the table, and search for the
-  others alone. The results are the same.
+  others alone, so such an array of 32 rows or more is faster. The results are the same.
 
 ## [0.1.0] - 2026-12-27
 
@@ -97,4 +99,5 @@ lane's value is unspecified, and nothing is checked or thrown.
 - `ZoneTable.ofNanos` and `ZoneTable.hasNanos`, and `VChrono.toLocalNanos` over such a table, for
   values of one long of nanoseconds.
 
+[0.2.0]: https://github.com/vecbricks/vechrono/releases/tag/v0.2.0
 [0.1.0]: https://github.com/vecbricks/vechrono/releases/tag/v0.1.0

@@ -1,8 +1,20 @@
 # vechrono
 
-> A Java library that converts whole arrays of timestamps between instants and local times in a time
-> zone, with SIMD through the Java Vector API. It has the names and the exact results of java.time.
-> It needs JDK 25. Maven Central: io.github.vecbricks:vechrono:0.1.0. Apache License 2.0.
+> A Java library that is java.time over whole arrays, with SIMD through the Java Vector API. It
+> converts timestamps between instants and local times in a time zone, reads their fields (year to
+> second), truncates them, and reads and writes epoch milliseconds and microseconds. It has the names
+> and the exact results of java.time. It needs JDK 25.
+> Maven Central: io.github.vecbricks:vechrono:0.2.0. Apache License 2.0.
+
+Main types: InstantVector, LocalDateTimeVector, ZonedDateTimeVector (arrays), and VChrono (one
+vector, for your own loop).
+
+Use it for many values in one time zone, held as longs.
+
+Do not use it for a few values or short arrays, for rows that each have their own zone, for parsing
+or formatting, for plusDays, plusMonths or until, or to read fields from LocalDateTime or
+ZonedDateTime objects that you hold already. It gains little when the values of one call are spread
+over many years: atZone on local times then works a row at a time.
 
 ## Docs
 

@@ -68,6 +68,17 @@ calendar fields, the casts, truncation and the constructors, the sums and the di
 `java.time`'s names (`getYear`, `truncatedTo`, `until`, ...), the table of the local line, and the
 forms that read the second word. Each comes in the contract's shape and both arms.
 
+**Release 0.2.0** adds, on top of 0.1.0:
+
+1. The clock fields and the calendar fields, with `get(TemporalField)`, in `VChrono`,
+   `LocalDateTimeVector` and `ZonedDateTimeVector`.
+2. `truncatedTo` in all three array types and in `VChrono`.
+3. Epoch milliseconds and microseconds, in `InstantVector` and `VChrono`.
+4. `ofInstant` and `InstantVector.atZone` that keep the table when some dates are outside its years.
+
+It does not hold the table of the local line (issue 93), a faster `plusNanos` at 128 bits (issue 85),
+arrays of dates, or calendar arithmetic. These come later.
+
 **Never here:** no parsing, no formatting, no `java.time` object in a lane, no time-zone data of
 the library's own, no run-time dependency.
 
@@ -136,7 +147,7 @@ seconds, the nanoseconds of the second, and a bitmap of the valid rows. All arra
 | :--- | :--- | :--- |
 | `InstantVector` | from the epoch | `ofEpochSecond(epochSecond, nanoAdjustment)`, `ofEpochMilli`, `ofEpochMicros`, `toEpochMilli`, `toEpochMicros`, `plusSeconds`, `plusNanos`, `truncatedTo`, `atZone`, `getEpochSecond`, `getNano` |
 | `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `truncatedTo` |
-| `ZonedDateTimeVector` | from the epoch, with an offset a row beside it, and one zone | `ofLocal(local, zone, preferredOffset)`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `getOffset`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `truncatedTo` |
+| `ZonedDateTimeVector` | from the epoch, with an offset a row beside it, and one zone | `ofLocal(local, zone, preferredOffset)`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `getOffset`, `getZone`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `truncatedTo` |
 
 **Arguments a row.** `plusSeconds` and `plusNanos` take a `long` or a `long[]`. An offset is a
 `ZoneOffset` or a `long[]` of seconds; one outside 18 hours either way throws `DateTimeException`,
