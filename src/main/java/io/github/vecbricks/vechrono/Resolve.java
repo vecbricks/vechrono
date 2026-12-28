@@ -9,8 +9,20 @@
 package io.github.vecbricks.vechrono;
 
 /**
- * How a form resolves a local time that a zone's rules skip (a gap) or give twice (an overlap).
- * Every other local time has one offset, and the rules agree on it.
+ * How a form of the base level resolves a local time that a zone's rules skip (a gap) or give twice
+ * (an overlap). Every other local time has one offset, and the rules agree on it.
+ *
+ * <p><b>Use it</b> with {@link LocalSteps} and {@link VChrono#toInstant(long, ZoneData, Resolve)}.
+ * <b>Do not use it</b> with the array types, which take no rule: {@code atZone} is
+ * {@link #EARLIER}, {@link ZonedDateTimeVector#ofLocal} is {@link #KEPT} and
+ * {@link ZonedDateTimeVector#withLaterOffsetAtOverlap} gives {@link #LATER}.
+ *
+ * {@snippet :
+ * ZoneData zone = Zones.of(ZoneId.of("America/New_York").getRules());
+ * long local = 1_699_147_800L;  // 01:30 on 2023-11-05, which the zone has twice
+ * long earlier = VChrono.toInstant(local, zone, Resolve.EARLIER);
+ * long later = VChrono.toInstant(local, zone, Resolve.LATER);
+ * }
  */
 public enum Resolve {
 

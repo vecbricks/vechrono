@@ -16,6 +16,25 @@ import java.time.Instant;
  * changes than {@link ZoneSteps} does. {@link
  * VChrono#toLocal(jdk.incubator.vector.LongVector, ZoneTable, int[])} takes it.
  *
+ * <p><b>Use it</b> for instants from 1900 up to 2100 over more than 8 changes. <b>Do not use it</b>
+ * for a few changes, where {@link ZoneSteps} are faster (with 128-bit vectors, measure both for 8),
+ * or for instants that {@link #covers} refuses:
+ * take {@link VChrono#toLocal(long, ZoneData)} for those. The array types choose by themselves.
+ *
+ * {@snippet :
+ * ZoneData zone = Zones.of(ZoneId.of("Europe/Paris").getRules());
+ * VectorSpecies<Long> species = LongVector.SPECIES_PREFERRED;
+ * long second = 946_684_800L;  // 2000-01-01T00:00:00Z
+ * if (ZoneTable.has(zone)) {
+ *   ZoneTable table = ZoneTable.of(zone);
+ *   if (table.covers(second, second)) {
+ *     int[] scratch = new int[2 * species.length()];
+ *     LongVector instant = LongVector.broadcast(species, second);
+ *     LongVector local = VChrono.toLocal(instant, table, scratch);
+ *   }
+ * }
+ * }
+ *
  * <p>The range is cut into buckets of about six days, each with at most one change of the offset. A
  * bucket is two longs. The first is the instant of its change, or {@code Long.MAX_VALUE}. The
  * second holds the offset before the change in its high half and the one after it in its low half.

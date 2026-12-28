@@ -44,6 +44,36 @@ import jdk.incubator.vector.VectorMask;
  *
  * <p>A method for one value throws {@code IllegalArgumentException} for a zone that is not {@link
  * ZoneData#served}, as making its steps or its table does.
+ *
+ * <p><b>Use it</b> in a vector loop of your own, such as a kernel of a query engine, where you know
+ * the least and the greatest value of the lanes. <b>Do not use it</b> for arrays: {@link
+ * InstantVector}, {@link LocalDateTimeVector} and {@link ZonedDateTimeVector} find the range,
+ * choose between {@link ZoneSteps}, {@link ZoneTable} and a row at a time, check the values and
+ * throw as {@code java.time} does. Nothing here checks the value of a lane.
+ *
+ * <p><b>Speed.</b> Over a few changes steps are faster than a table; with 128-bit vectors a table
+ * can be faster than 8 steps. At 128 bits some forms from local time to instant allocate, the
+ * masked ones among them. What a loop needs, such as steps, is made before it, and the measurements
+ * of this class on the <a
+ * href="https://github.com/vecbricks/vechrono/blob/main/bench/results/README.md">results page</a>
+ * leave that out.
+ *
+ * {@snippet :
+ * VectorSpecies<Long> species = LongVector.SPECIES_PREFERRED;
+ * ZoneData zone = Zones.of(ZoneId.of("America/New_York").getRules());
+ * long[] epochSecond = {1_700_000_000L, 1_710_000_000L, 1_720_000_000L};
+ * long[] local = new long[epochSecond.length];
+ * // The least and the greatest value of the array: at most 8 offset changes lie between them.
+ * ZoneSteps steps = ZoneSteps.of(zone, 1_700_000_000L, 1_720_000_000L);
+ * int i = 0;
+ * for (; i < species.loopBound(local.length); i += species.length()) {
+ *   LongVector second = LongVector.fromArray(species, epochSecond, i);
+ *   VChrono.toLocal(second, steps).intoArray(local, i);
+ * }
+ * for (; i < local.length; i++) {
+ *   local[i] = VChrono.toLocal(epochSecond[i], zone);
+ * }
+ * }
  */
 public final class VChrono {
 
@@ -259,7 +289,9 @@ public final class VChrono {
    * The instant of each local time under {@link Resolve#GAP_END}: a local time in a gap is the
    * instant the gap ends, and any other is as in {@link #toInstant(LongVector, LocalSteps)} for
    * {@link Resolve#EARLIER}. The instant a gap ends is a whole second, so the caller sets the
-   * second word to 0 in the lanes of {@link #insideGap}.
+   * second word to 0 in the lanes of {@link #insideGap}. {@code java.time} has no method of this
+   * name: in a gap it is {@code rules.getTransition(local).getInstant()}, which for a midnight is
+   * {@code date.atStartOfDay(zone)}.
    *
    * @throws IllegalArgumentException if {@code steps} is for another rule, or not in seconds
    */
@@ -315,7 +347,8 @@ public final class VChrono {
 
   /**
    * The lanes whose local time is in a gap, by steps for {@link Resolve#GAP_END} in the unit of
-   * {@code local}.
+   * {@code local}: those for which {@code rules.getTransition(local)} is a change that {@code
+   * isGap()}.
    *
    * @throws IllegalArgumentException if {@code steps} is for another rule
    */
@@ -508,7 +541,8 @@ public final class VChrono {
   }
 
   /**
-   * The sum of values and deltas of one long of nanoseconds each. A sum outside the range of {@code
+   * The sum of values and deltas of one long of nanoseconds each, as {@code
+   * instant.plusNanos(delta)} gives it. A sum outside the range of {@code
    * long} is unspecified.
    */
   public static LongVector plusNanosOneLong(LongVector epochNano, LongVector deltaNanos) {
@@ -617,7 +651,10 @@ public final class VChrono {
     return epochWhere(epochSecond, joinMillis(epochSecond, nano), live);
   }
 
-  /** As {@link #joinMillis(LongVector, LongVector)}, in microseconds. */
+  /**
+   * As {@link #joinMillis(LongVector, LongVector)}, in microseconds, as {@link
+   * InstantVector#toEpochMicros()} gives them.
+   */
   public static LongVector joinMicros(LongVector epochSecond, LongVector nano) {
     Objects.requireNonNull(epochSecond, "epochSecond");
     Objects.requireNonNull(nano, "nano");
