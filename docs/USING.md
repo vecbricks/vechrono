@@ -1,12 +1,13 @@
 # Using vechrono: a guide for AI agents and people in a hurry
 
-This page is for code that **calls** vechrono 0.1.0. To change vechrono itself, read `AGENTS.md`.
+This page is for code that **calls** vechrono 0.2.0. To change vechrono itself, read `AGENTS.md`.
 
 ## When to use it
 
-Use it when Java or Scala code on **JDK 25** converts **many** timestamps between instants and
-local times: instants or local times in `long[]` arrays, one time zone for a call, and results
-that must equal `java.time`'s.
+Use it when Java or Scala code on **JDK 25** works with **many** timestamps: it converts them
+between instants and local times, reads their fields such as the hour or the year, or truncates
+them. The values are in `long[]` arrays, a call has one time zone, and results must equal
+`java.time`'s.
 
 Do not use it, and keep `java.time`, when:
 
@@ -14,11 +15,18 @@ Do not use it, and keep `java.time`, when:
 - there are a few values, or each row has its own zone (group the rows by zone first);
 - you need parsing, formatting, or a method that the README's
   [What it has](../README.md#what-it-has) does not list;
-- the times of one call span many years **and** you call `atZone`: little is gained, see "Speed".
+- you already hold `LocalDateTime` or `ZonedDateTime` objects and only read fields from them: that
+  is often as fast or faster;
+- the times of one call span many years **and** you call `atZone` on local times: little is gained,
+  see "Speed".
+
+Short arrays gain less than long ones. With 64 values, the hour and the year in a zone are still
+faster than a `java.time` loop from epoch seconds. Fields read from `java.time` objects that you
+already have may be faster from the objects.
 
 ## Setup
 
-The dependency is `io.github.vecbricks:vechrono:0.1.0`, on Maven Central. It has no dependencies.
+The dependency is `io.github.vecbricks:vechrono:0.2.0`, on Maven Central. It has no dependencies.
 Every JVM that runs it, tests included, needs `--add-modules jdk.incubator.vector`.
 
 Maven, for the tests (`maven-surefire-plugin`):
@@ -32,7 +40,7 @@ Maven, for the tests (`maven-surefire-plugin`):
 sbt:
 
 ```scala
-libraryDependencies += "io.github.vecbricks" % "vechrono" % "0.1.0"
+libraryDependencies += "io.github.vecbricks" % "vechrono" % "0.2.0"
 fork := true
 javaOptions += "--add-modules=jdk.incubator.vector"
 ```
@@ -54,6 +62,9 @@ javaOptions += "--add-modules=jdk.incubator.vector"
 | :--- | :--- |
 | `Instant.ofEpochSecond(s, n)` | `InstantVector.ofEpochSecond(second, nano)` |
 | the same, with null rows | `InstantVector.ofEpochSecond(second, nano, valid)` |
+| `Instant.ofEpochMilli(ms)` | `InstantVector.ofEpochMilli(millis)` |
+| microseconds since 1970, as Spark holds them | `InstantVector.ofEpochMicros(micros)` |
+| `instant.toEpochMilli()`, and the microseconds | `instants.toEpochMilli()`, `toEpochMicros()` |
 | `instant.plusSeconds(k)`, `plusNanos(k)` | the same names, with one `long` or a `long[]` |
 | `LocalDateTime.ofInstant(instant, zone)` | `LocalDateTimeVector.ofInstant(instants, zone)` |
 | `local.toEpochSecond(ZoneOffset.UTC)` | `locals.toEpochSecond(ZoneOffset.UTC)` |
@@ -63,10 +74,15 @@ javaOptions += "--add-modules=jdk.incubator.vector"
 | `zoned.withEarlierOffsetAtOverlap()`, `withLaterOffsetAtOverlap()` | the same names |
 | `zoned.toInstant()`, `toLocalDateTime()`, `toEpochSecond()`, `getOffset()` | the same names |
 | `getEpochSecond()`, `getNano()` | the same names, where the `java.time` type has them |
+| `getYear()`, `getMonthValue()`, `getDayOfMonth()`, `getDayOfYear()` | the same names, on local and zoned date-times; each returns a `long[]` |
+| `getHour()`, `getMinute()`, `getSecond()` | the same names, likewise |
+| `getDayOfWeek().getValue()`, and other fields | `get(ChronoField.DAY_OF_WEEK)`, `get(field)` |
+| `truncatedTo(unit)` | the same name, on instants, local and zoned date-times |
 
-**Not in 0.1.0:** `getHour`, `getYear`, `getDayOfWeek`, `truncatedTo`, `plusMonths`, `until`,
-`LocalDate`, `Duration`. Do not guess a name: the README's "What it has" lists every public
-method. The hour and the start of the day take a line of arithmetic, as below.
+**Not in 0.2.0:** `plusDays`, `plusMonths`, `until`, methods that set a field, such as `withHour`, `getDayOfWeek`
+and `getMonth` (they return enums: use `get(field)` or `getMonthValue`), `LocalDate`, `LocalTime`,
+`Duration`, parsing and formatting. Do not guess a name: the README's "What it has" lists every
+public method.
 
 ## Recipe: the local hour and the start of the day
 
@@ -74,32 +90,21 @@ Microseconds in, null rows allowed, whatever they hold:
 
 ```java
 static void hourAndDayStart(
-    long[] micros, boolean[] isNull, ZoneId zone, int[] hour, long[] dayStartMicros) {
+    long[] micros, boolean[] isNull, ZoneId zone, long[] hour, long[] dayStartMicros) {
   int n = micros.length;
-  long[] second = new long[n];
-  long[] nano = new long[n];
   long[] valid = new long[(n + 63) / 64];             // one bit a row, the lowest bit first
   for (int i = 0; i < n; i++) {
-    second[i] = Math.floorDiv(micros[i], 1_000_000L);  // floorDiv, not /: times before 1970
-    nano[i] = Math.floorMod(micros[i], 1_000_000L) * 1_000L;
     if (!isNull[i]) {
       valid[i >>> 6] |= 1L << i;
     }
   }
-  InstantVector instants = InstantVector.ofEpochSecond(second, nano, valid);
-  long[] local = LocalDateTimeVector.ofInstant(instants, zone).secondArray();
-  long[] midnight = new long[n];
-  for (int i = 0; i < n; i++) {
-    long secondOfDay = Math.floorMod(local[i], 86_400L);
-    hour[i] = (int) (secondOfDay / 3_600);
-    midnight[i] = local[i] - secondOfDay;
-  }
-  long[] start = LocalDateTimeVector.wrap(midnight, new long[n], valid)
+  InstantVector instants = InstantVector.ofEpochMicros(micros, valid);
+  LocalDateTimeVector local = LocalDateTimeVector.ofInstant(instants, zone);
+  local.getHour(hour);                                // means nothing where isNull[i]
+  local.truncatedTo(ChronoUnit.DAYS)
       .atZone(zone)                                   // gaps and overlaps as LocalDateTime
-      .toEpochSecond();
-  for (int i = 0; i < n; i++) {
-    dayStartMicros[i] = start[i] * 1_000_000L;         // means nothing where isNull[i]
-  }
+      .toInstant()
+      .toEpochMicros(dayStartMicros);                 // likewise
 }
 ```
 
@@ -109,15 +114,18 @@ it where a gap starts before midnight and ends after it, as in America/Toronto o
 ## Speed
 
 - Speed depends on how many changes of the zone's offset the times of **one call** span. Up to 8,
-  about four years where summer time is kept, every conversion is at its fastest.
-- Over more changes, `atZone` works a row at a time. It is then 1.2 to 2 times as fast as
-  `java.time` in [the results](../bench/results/README.md). A loop that calls `ZoneRules` for each
-  row is slower than that. Only a loop of your own that searches the zone's changes in an array is
-  about as fast or faster.
-- Over more changes, `ofInstant` takes a table for the times from 1900 on and before
-  2100-01-01T00:00:00Z, and searches for each time outside those years on its own, a row at a time.
-  So a date such as 9999-12-31 among others costs its own search and does not decide how the rest
-  are done.
+  about four years where summer time is kept, each value is compared with those changes, which is
+  fast.
+- Over more changes, `ofInstant` and `InstantVector.atZone` use a table for the times from 1900 on
+  and before 2100-01-01T00:00:00Z. Each time outside those years is searched for on its own. So a
+  date such as 9999-12-31 among others costs its own search and does not decide how the rest are
+  done. An array of under 32 rows is then searched whole.
+- Over more changes, `LocalDateTimeVector.atZone`, `ofLocal`, and `truncatedTo` and the overlap
+  methods of zoned date-times work a row at a time. `atZone` is then 1.2 to 2 times as fast as
+  `java.time` in [the results](../bench/results/README.md), and a loop of your own that searches the
+  zone's changes in an array is about as fast or faster.
+- For `truncatedTo` of local times on a CPU with AVX2 only (EPYC 7763), a plain loop over longs is
+  faster with 128-bit vectors, and with 64 values also with 256-bit ones.
 - So call it once for each batch, not for a whole column, if the times of a batch are close
   together.
 - Use the forms with a result as the last argument, and pass the same objects for each batch. A

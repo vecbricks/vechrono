@@ -52,8 +52,10 @@ first. A row that is not valid never makes a call throw, and its numbers in a re
 InstantVector instants = InstantVector.ofEpochSecond(second, nano, valid);
 ```
 
-**Spark's timestamps.** Spark holds a timestamp as one long of microseconds. The array types take
-seconds and nanoseconds, so split it first:
+**Spark's timestamps.** Spark holds a timestamp as one long of microseconds.
+`InstantVector.ofEpochMicros(micros)` reads such longs as they are, and `toEpochMicros()` gives them
+back. Where you need the seconds and nanoseconds yourself, such as for local times that you hold as
+microseconds, split them like this:
 
 ```java
 second[i] = Math.floorDiv(micros[i], 1_000_000L);
@@ -66,12 +68,13 @@ nano[i] = Math.floorMod(micros[i], 1_000_000L) * 1_000L;
 <dependency>
   <groupId>io.github.vecbricks</groupId>
   <artifactId>vechrono</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
 It needs **JDK 25**, and no other version for now, since the Vector API is still incubating. The JVM
-loads an incubating module only when it is told to, so pass this option to `javac` and to `java`:
+loads an incubating module only when it is told to, so pass this option to `java`. `javac` needs it
+only for code that names a type of the module, such as `LongVector`:
 
     --add-modules jdk.incubator.vector
 
@@ -100,14 +103,50 @@ that is there.
 | instant to local time, EPYC 7763, 256 bits | 47 | 16 | 0.99 |
 | local time to instant, EPYC 7763, 256 bits | 61 | 30 | 1.5 |
 
-Each number is a median over many starts of the JVM, since the speed differs from start to start. A
-plain loop is as fast or faster in these cases:
+Each number in this table is a median over many starts of the JVM, since the speed differs from
+start to start.
 
-- `LocalDateTimeVector.atZone` over a range with more than 8 changes of the offset,
-- `LocalDateTimeVector.ofInstant` over such a range, for its times outside the years 1900 to 2099,
-- `InstantVector.plusNanos` on the EPYC 7763, and on 64 values at 128 bits on the EPYC 9V74.
+### The hour of a timestamp in a time zone
 
-In the first two cases it works a row at a time, and is 1.2 to 2.8 times as fast as `java.time`.
+From epoch seconds and nanoseconds to the hour in America/New_York, as
+`instants.atZone(zone).getHour()`. Nanoseconds a value, 4096 values. `java.time` runs
+`Instant.ofEpochSecond(s, n).atZone(zone).getHour()` in a loop. The plain loop is the faster of the
+two over arrays of longs, as above. These rows are from one run on each CPU. All three CPUs have
+AVX-512, also where the vectors are narrower: no CPU without it was measured.
+
+| CPU, vectors | the values span | `java.time` | plain loop | vechrono |
+| :--- | :--- | ---: | ---: | ---: |
+| EPYC 9V74, 512 bits | a year | 39.2 | 12.9 | 1.56 |
+| Xeon 8573C, 256 bits | a year | 40.7 | 17.3 | 3.01 |
+| Xeon 6975P-C, 128 bits | a year | 29.7 | 13.6 | 3.34 |
+| EPYC 9V74, 512 bits | 1850 to 2050 | 32.5 | 12.5 | 7.08 |
+| Xeon 8573C, 256 bits | 1850 to 2050 | 49.9 | 30.2 | 9.39 |
+| Xeon 6975P-C, 128 bits | 1850 to 2050 | 36.1 | 23.0 | 9.62 |
+
+The same runs have the year, and values of ten years. In all of them vechrono is 2.4 to 25 times
+as fast as `java.time`, and 1.8 to 8.3 times as fast as the plain loop. Values over two centuries
+are fast too, only less so.
+
+### Where vechrono does not win
+
+- **`LocalDateTimeVector.atZone` over more than 8 changes of the offset**, about four years where
+  summer time is kept. It works a row at a time. A plain loop is about as fast or faster, and
+  vechrono is 1.2 to 2 times as fast as `java.time`. `ofLocal`, and `truncatedTo` of zoned
+  date-times, also work a row at a time there.
+- **`InstantVector.plusNanos`** on the EPYC 7763, and on 64 values at 128 bits on the EPYC 9V74.
+- **`truncatedTo` of local times** on the EPYC 7763: at 128 bits a plain loop over longs is about
+  1.2 times as fast. With 64 values it is faster at 256 bits too.
+- **`getDayOfYear` at 128 bits** (EPYC 9V45): a plain loop over longs takes 5.71 ns a value, and
+  vechrono 6.23.
+- **`toEpochMicros` and `toEpochMilli` at 128 bits** (EPYC 9V45), when one value lies at the end of
+  a long's range: a plain loop is faster.
+- **Objects that you hold already.** A `LocalDateTime` keeps its year, month and day, so reading
+  them from it is faster than computing them. For the hour, minute and second of local times, the
+  objects are about as fast or faster with AVX2, and faster at 128 bits. A program that holds
+  `ZonedDateTime` objects reads the year faster from them on each measured CPU, and the hour with
+  128-bit vectors.
+- **Short arrays.** With 64 values, reading the hour, minute or second from `LocalDateTime` objects
+  that you hold is as fast or faster on every measured CPU.
 
 See [all the results](bench/results/README.md) and their files.
 
@@ -115,21 +154,25 @@ See [all the results](bench/results/README.md) and their files.
 
 | type | what a row is | methods |
 | :--- | :--- | :--- |
-| `InstantVector` | an `Instant` | `ofEpochSecond`, `plusSeconds`, `plusNanos`, `atZone`, `getEpochSecond`, `getNano` |
-| `LocalDateTimeVector` | a `LocalDateTime` | `ofEpochSecond`, `ofInstant`, `atZone`, `toEpochSecond`, `getNano` |
-| `ZonedDateTimeVector` | a `ZonedDateTime`, with one zone for all rows | `ofLocal`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getNano`, `getOffset`, `getZone` |
+| `InstantVector` | an `Instant` | `ofEpochSecond`, `ofEpochMilli`, `ofEpochMicros`, `toEpochMilli`, `toEpochMicros`, `plusSeconds`, `plusNanos`, `truncatedTo`, `atZone`, `getEpochSecond`, `getNano` |
+| `LocalDateTimeVector` | a `LocalDateTime` | `ofEpochSecond`, `ofInstant`, `atZone`, `toEpochSecond`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `getHour`, `getMinute`, `getSecond`, `getNano`, `get`, `truncatedTo` |
+| `ZonedDateTimeVector` | a `ZonedDateTime`, with one zone for all rows | `ofLocal`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `getHour`, `getMinute`, `getSecond`, `getNano`, `get`, `truncatedTo`, `getOffset`, `getZone` |
 
-A few methods have no twin in `java.time`: `length`, `wrap`, which makes an object over your arrays
-with no copy, and `secondArray`, `nanoArray`, `offsetArray` and `validArray`, which give out the
-arrays themselves.
+The getters return a `long[]`. `get` takes a `TemporalField`, for the fields that have no getter
+here, such as `local.get(ChronoField.DAY_OF_WEEK)`.
+
+A few methods have no twin in `java.time`: `ofEpochMicros` and `toEpochMicros`; `length`; `wrap`,
+which makes an object over your arrays with no copy; and `secondArray`, `nanoArray`, `offsetArray`
+and `validArray`, which give out the arrays themselves.
 
 Below these types is `VChrono`, for code that writes its own vector loop and knows the range of
 its values, such as the kernels of a query engine. Its methods take a `LongVector` and check no
-value. They also have forms for microseconds, and for one long of nanoseconds.
+value. The conversions, the sums, the fields and `truncatedTo` also have forms for microseconds, and
+for one long of nanoseconds.
 
 | type | what it is | methods |
 | :--- | :--- | :--- |
-| `VChrono` | the conversions and sums on one vector; some conversions also take one value | `toLocal`, `toLocalMicros`, `toLocalNanos`, `toInstant`, `toInstantMicros`, `toInstantNanos`, `toInstantGapEnd`, `toInstantGapEndMicros`, `toInstantGapEndNanos`, `insideGap`, `toInstantKept`, `toInstantKeptMicros`, `toInstantKeptNanos`, `plusNanos`, `plusNanosNano`, `plusNanosMicros`, `plusNanosMicrosNano`, `plusNanosOneLong`, `splitNanos`, `splitNanosNano` |
+| `VChrono` | the conversions, sums, fields and truncation on one vector; some conversions also take one value | `toLocal`, `toLocalMicros`, `toLocalNanos`, `toInstant`, `toInstantMicros`, `toInstantNanos`, `toInstantGapEnd`, `toInstantGapEndMicros`, `toInstantGapEndNanos`, `insideGap`, `toInstantKept`, `toInstantKeptMicros`, `toInstantKeptNanos`, `plusNanos`, `plusNanosNano`, `plusNanosMicros`, `plusNanosMicrosNano`, `plusNanosOneLong`, `splitNanos`, `splitNanosNano`, `splitMillis`, `splitMillisNano`, `splitMicros`, `splitMicrosNano`, `joinMillis`, `joinMicros`, `truncatedTo`, `truncatedToNano`, `truncatedToMicros`, `truncatedToMicrosNano`, `truncatedToNanos`; and, each also with `Micros` and `Nanos` at the end of the name, `getHour`, `getMinute`, `getSecond`, `epochDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `dayOfWeek`, `quarterOfYear`, `weekOfWeekBasedYear`, `weekBasedYear` |
 | `Zones` | the cache of `ZoneData` | `of`, `cached` |
 | `ZoneData` | the offset changes of one zone | `build`, `fixed`, `served`, `check`, `size`, `bytes`, `offsetSecondsAt`, `changes`, `localChanges`, `changesAt`, `changeOffsets`, `toLocalArgs`, `toInstantArgs` |
 | `ZoneData.Check` | what the check of a `ZoneData` against `java.time` found | `stored`, `ruleChanges`, `gaps`, `overlaps`, `closestWindowsSeconds`, `compared`, `failure` |
@@ -141,8 +184,10 @@ value. They also have forms for microseconds, and for one long of nanoseconds.
 
 ## What it does not do yet
 
-- **Fields and calendar arithmetic:** no `getHour`, `getYear`, `plusMonths`, `truncatedTo` or
-  `until`. They come in later releases; `PLAN.md`, "Scope, in order", has the order.
+- **Fields and calendar arithmetic:** no `plusDays`, `plusMonths`, `until` methods, and no
+  methods that set a field, such as `withHour`. Only `InstantVector` has sums, `plusSeconds` and `plusNanos`. There is no `getDayOfWeek` or
+  `getMonth`, since they return enums: use `get(field)` or `getMonthValue`. `PLAN.md`, "Scope, in
+  order", has what comes later.
 - **Other types:** no arrays of `LocalDate`, `LocalTime`, `OffsetDateTime` or `Duration`.
 - **Parsing and formatting** are not planned.
 

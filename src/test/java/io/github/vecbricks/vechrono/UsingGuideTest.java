@@ -40,32 +40,21 @@ class UsingGuideTest {
   private static final String FENCE = "```";
 
   static void hourAndDayStart(
-      long[] micros, boolean[] isNull, ZoneId zone, int[] hour, long[] dayStartMicros) {
+      long[] micros, boolean[] isNull, ZoneId zone, long[] hour, long[] dayStartMicros) {
     int n = micros.length;
-    long[] second = new long[n];
-    long[] nano = new long[n];
     long[] valid = new long[(n + 63) / 64];             // one bit a row, the lowest bit first
     for (int i = 0; i < n; i++) {
-      second[i] = Math.floorDiv(micros[i], 1_000_000L);  // floorDiv, not /: times before 1970
-      nano[i] = Math.floorMod(micros[i], 1_000_000L) * 1_000L;
       if (!isNull[i]) {
         valid[i >>> 6] |= 1L << i;
       }
     }
-    InstantVector instants = InstantVector.ofEpochSecond(second, nano, valid);
-    long[] local = LocalDateTimeVector.ofInstant(instants, zone).secondArray();
-    long[] midnight = new long[n];
-    for (int i = 0; i < n; i++) {
-      long secondOfDay = Math.floorMod(local[i], 86_400L);
-      hour[i] = (int) (secondOfDay / 3_600);
-      midnight[i] = local[i] - secondOfDay;
-    }
-    long[] start = LocalDateTimeVector.wrap(midnight, new long[n], valid)
+    InstantVector instants = InstantVector.ofEpochMicros(micros, valid);
+    LocalDateTimeVector local = LocalDateTimeVector.ofInstant(instants, zone);
+    local.getHour(hour);                                // means nothing where isNull[i]
+    local.truncatedTo(ChronoUnit.DAYS)
         .atZone(zone)                                   // gaps and overlaps as LocalDateTime
-        .toEpochSecond();
-    for (int i = 0; i < n; i++) {
-      dayStartMicros[i] = start[i] * 1_000_000L;         // means nothing where isNull[i]
-    }
+        .toInstant()
+        .toEpochMicros(dayStartMicros);                 // likewise
   }
 
   @Test
@@ -98,7 +87,7 @@ class UsingGuideTest {
             isNull[i] = true;
             micros[i] = i % 2 == 0 ? Long.MIN_VALUE : Long.MAX_VALUE;
           }
-          int[] hour = new int[n];
+          long[] hour = new long[n];
           long[] dayStart = new long[n];
           hourAndDayStart(micros, isNull, zone, hour, dayStart);
           for (int i = 0; i < n; i++) {
