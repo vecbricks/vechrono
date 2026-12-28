@@ -32,7 +32,8 @@ import jdk.incubator.vector.VectorOperators;
  * does. {@code s >> k} is under 2^51 either way for every second of an {@code Instant}, so {@link
  * ClockFields#quotient} is exact: its error is under {@code (|s >> k| + m/2) 2^-52 / m}, which is
  * under {@code 1/(2 m)}. Minutes, with a {@code k} of 2, are past that bound. The forms of one
- * vector do not choose between the two ways: a loop that met both arms left its vectors on the heap.
+ * vector do not choose between the two ways: a loop that met both arms left its vectors on the
+ * heap.
  *
  * <p><b>The rest.</b> With {@code r = u q + m} and {@code m} from 0 to {@code u - 1}, {@code (r -
  * (u - 1) / 2) / u} is {@code q} and at most {@code 1/2 - 1/(2 u)} either way, so its nearest whole
