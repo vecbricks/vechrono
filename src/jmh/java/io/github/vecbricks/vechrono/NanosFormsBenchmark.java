@@ -26,10 +26,11 @@ import org.openjdk.jmh.annotations.State;
 /**
  * One operation on timestamps of nanoseconds in two forms: {@code Parts}, epoch microseconds and
  * the nanoseconds within one, and {@code OneLong}, epoch nanoseconds in a long. A row is named
- * {@code <operation><form>[Narrow][From<arrival>]}, where the form is the one it computes in. The
- * values of a row with no {@code From} arrive as Apache Spark keeps them, a long and a short, and a
- * timestamp is stored in the form its operands arrived in. {@code Narrow} chooses between the
- * shorts as shorts, where the other rows widen them. The {@code convert} rows name both forms.
+ * {@code <operation><form>[Narrow|Scalar][From<arrival>]}, where the form is the one it computes
+ * in. The values of a row with no {@code From} arrive as Apache Spark keeps them, a long and a
+ * short, and a timestamp is stored in the form its operands arrived in. {@code Narrow} chooses
+ * between the shorts as shorts, where the other rows widen them, and {@code Scalar} is a plain
+ * loop. The {@code convert} rows name both forms.
  *
  * <p>No name ends in {@code Preferred}, {@code 256} or {@code Max}: {@code bench/alloc-check.py}
  * would run such a row with C2's own choice of what to inline. A run of this benchmark reports the
@@ -39,6 +40,9 @@ import org.openjdk.jmh.annotations.State;
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 public class NanosFormsBenchmark extends NanosFormsState {
+
+  private static final long MICROS_PER_DAY = 24 * MICROS_PER_HOUR;
+  private static final long NANOS_PER_HOUR = 1000 * MICROS_PER_HOUR;
 
   // ---------------------------------------------------------------------------------------------
   // Microseconds and the nanoseconds within one, from Spark's parts
@@ -426,5 +430,223 @@ public class NanosFormsBenchmark extends NanosFormsState {
       storeNano(nanoOf(a, micro), outNano, i);
     }
     return 0;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Plain loops over Spark's parts
+
+  private static long outside(long v) {
+    return v - LEAST_MICRO | GREATEST_MICRO - v;
+  }
+
+  private static long wrapped(long a, long b, long sum) {
+    return (a ^ sum) & (b ^ sum);
+  }
+
+  /** As in {@link ZonedFieldsBenchmark}, from the day. */
+  private static long year(long epochDay) {
+    long march = epochDay + 719_468;
+    int quad = 4 * (int) Math.floorMod(march, 146_097L) + 3;
+    int julian = quad + 4 * (quad / 146_097);
+    // January and February are from the 306th day of a year that begins with March.
+    return Math.floorDiv(march, 146_097L) * 400 + julian / 1461
+        + (julian % 1461 / 4 >= 306 ? 1 : 0);
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long lessPartsScalar() {
+    for (int i = 0; i < SIZE; i += 64) {
+      long word = 0;
+      for (int j = i; j < i + 64; j++) {
+        boolean less = m[j] < m2[j] || m[j] == m2[j] && n[j] < n2[j];
+        word |= (less ? 1L : 0L) << j;
+      }
+      bits[i >>> 6] = word;
+    }
+    return 0;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long choosePartsScalar() {
+    for (int i = 0; i < SIZE; i++) {
+      boolean less = m[i] < m2[i] || m[i] == m2[i] && n[i] < n2[i];
+      out[i] = less ? m[i] : m2[i];
+      outNano[i] = less ? n[i] : n2[i];
+    }
+    return 0;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long addPartsScalar() {
+    long bad = 0;
+    for (int i = 0; i < SIZE; i++) {
+      long sum = m[i] + q[i];
+      bad |= wrapped(m[i], q[i], sum);
+      out[i] = sum;
+      outNano[i] = n[i];
+    }
+    return bad;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long hourPartsScalar() {
+    for (int i = 0; i < SIZE; i++) {
+      out[i] = Math.floorMod(m[i], MICROS_PER_DAY) / MICROS_PER_HOUR;
+    }
+    return 0;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long secondPartsScalar() {
+    for (int i = 0; i < SIZE; i++) {
+      out[i] = Math.floorMod(m[i], 60_000_000L) * 1000 + n[i];
+    }
+    return 0;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long yearPartsScalar() {
+    for (int i = 0; i < SIZE; i++) {
+      out[i] = year(Math.floorDiv(m[i], MICROS_PER_DAY));
+    }
+    return 0;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long truncatePartsScalar() {
+    long bad = 0;
+    for (int i = 0; i < SIZE; i++) {
+      long floor = m[i] - Math.floorMod(m[i], MICROS_PER_HOUR);
+      bad |= m[i] & ~floor;
+      out[i] = floor;
+      outNano[i] = 0;
+    }
+    return bad;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long zonePartsScalar() {
+    long base = microSteps.base;
+    long at0 = microSteps.at0;
+    long at1 = microSteps.at1;
+    long after0 = microSteps.after0;
+    long after1 = microSteps.after1;
+    for (int i = 0; i < SIZE; i++) {
+      long at = m[i];
+      out[i] = at + (at < at0 ? base : at < at1 ? after0 : after1);
+      outNano[i] = n[i];
+    }
+    return 0;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long microsPartsScalar() {
+    for (int i = 0; i < SIZE; i++) {
+      out[i] = m[i];
+    }
+    return 0;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long chainPartsScalar() {
+    long bad = 0;
+    for (int i = 0; i < SIZE; i++) {
+      long first = m[i] < m2[i] || m[i] == m2[i] && n[i] < n2[i] ? m[i] : m2[i];
+      long sum = first + LITERAL;
+      bad |= wrapped(first, LITERAL, sum);
+      out[i] = sum - Math.floorMod(sum, MICROS_PER_HOUR);
+      outNano[i] = 0;
+    }
+    return bad;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long lessOneLongScalar() {
+    long bad = 0;
+    for (int i = 0; i < SIZE; i += 64) {
+      long word = 0;
+      for (int j = i; j < i + 64; j++) {
+        bad |= outside(m[j]) | outside(m2[j]);
+        boolean less = m[j] * 1000 + n[j] < m2[j] * 1000 + n2[j];
+        word |= (less ? 1L : 0L) << j;
+      }
+      bits[i >>> 6] = word;
+    }
+    return bad;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long chooseOneLongScalar() {
+    long bad = 0;
+    for (int i = 0; i < SIZE; i++) {
+      bad |= outside(m[i]) | outside(m2[i]);
+      long a = m[i] * 1000 + n[i];
+      long b = m2[i] * 1000 + n2[i];
+      long least = a < b ? a : b;
+      long micro = Math.floorDiv(least, 1000L);
+      out[i] = micro;
+      outNano[i] = (short) (least - micro * 1000);
+    }
+    return bad;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long addOneLongScalar() {
+    long bad = 0;
+    for (int i = 0; i < SIZE; i++) {
+      bad |= outside(m[i]) | outside(q[i]);
+      long a = m[i] * 1000 + n[i];
+      long delta = q[i] * 1000;
+      long sum = a + delta;
+      bad |= wrapped(a, delta, sum);
+      long micro = Math.floorDiv(sum, 1000L);
+      out[i] = micro;
+      outNano[i] = (short) (sum - micro * 1000);
+    }
+    return bad;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(SIZE)
+  public long chainOneLongScalar() {
+    long bad = 0;
+    for (int i = 0; i < SIZE; i++) {
+      bad |= outside(m[i]) | outside(m2[i]);
+      long a = m[i] * 1000 + n[i];
+      long b = m2[i] * 1000 + n2[i];
+      long least = a < b ? a : b;
+      long sum = least + LITERAL * 1000;
+      bad |= wrapped(least, LITERAL * 1000, sum);
+      out[i] = Math.floorDiv(sum - Math.floorMod(sum, NANOS_PER_HOUR), 1000L);
+      outNano[i] = 0;
+    }
+    return bad;
   }
 }
