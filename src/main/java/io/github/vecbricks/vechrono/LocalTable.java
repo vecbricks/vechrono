@@ -83,9 +83,12 @@ final class LocalTable {
    * is {@code EARLIER}, {@code LATER} or, with {@code preferred}, {@code KEPT}, and the offset that
    * the zone has there, which is the later one for a time in a gap. A row outside the years gets
    * some answer. The results may be the inputs.
+   *
+   * @param rows how many rows to answer, the first ones of arrays that may be longer
    */
-  void rows(Resolve rule, long[] local, long[] preferred, long[] toSecond, long[] toOffset) {
-    for (int i = 0; i < local.length; i++) {
+  void rows(Resolve rule, long[] local, long[] preferred, long[] toSecond, long[] toOffset,
+      int rows) {
+    for (int i = 0; i < rows; i++) {
       long x = local[i];
       int k = 2 * (int) Math.min(x - ORIGIN >>> BUCKET_SHIFT, LAST_BUCKET);
       long end = words[k];

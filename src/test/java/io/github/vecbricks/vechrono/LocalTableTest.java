@@ -27,17 +27,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.stream.LongStream;
-import jdk.incubator.vector.LongVector;
-import jdk.incubator.vector.VectorSpecies;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * {@link LocalTable} against {@code java.time}: by the array types, and by its loads and by gathers
- * at each width, whichever of them the array types take in this JVM.
+ * {@link LocalTable} against {@code java.time}: by the array types, and by its loads and by
+ * gathers, whichever of them the array types take in this JVM.
  */
 @DisplayName("LocalTableTest: local times by table")
 class LocalTableTest {
@@ -139,10 +135,10 @@ class LocalTableTest {
         for (Resolve rule : List.of(Resolve.EARLIER, Resolve.LATER, Resolve.KEPT)) {
           long[] toSecond = new long[n];
           long[] toOffset = new long[n];
-          table.rows(rule, second, preferred, toSecond, toOffset);
+          table.rows(rule, second, preferred, toSecond, toOffset, n);
           hold(rules, rule, second, preferred, toSecond, toOffset, "loads", wrong);
           ZoneInstants.byGathers(rule, table, new int[2 * Rows.LANES], second, preferred, toSecond,
-              toOffset, Rows.workspace());
+              toOffset, n, Rows.workspace());
           hold(rules, rule, second, preferred, toSecond, toOffset, "gathers", wrong);
         }
       }
@@ -231,38 +227,28 @@ class LocalTableTest {
         s + 1800, s + 3598, s + 3599, s + 3600, s + BUCKET)).toArray();
   }
 
-  /** The array types have one width in a JVM. */
-  @ParameterizedTest
-  @DisplayName("the gathers match the loads at each width, for lanes outside the years too")
-  @EnumSource(VectorWidth.class)
-  void gathersAtEachWidth(VectorWidth width) {
-    VectorSpecies<Long> species = width.species();
+  @Test
+  @DisplayName("the gathers match the loads, for rows outside the years too, at any length")
+  void gathersMatchLoads() {
     LocalTable table = Zones.of(LOS_ANGELES).localTable();
     long[] near = windows(LOS_ANGELES).stream()
         .flatMapToLong(w -> LongStream.of(w[0] - 1, w[0], w[1], w[1] + 1)).toArray();
     long[] far = {Long.MIN_VALUE, Long.MAX_VALUE, Y1900 - 1, Y2100 + 900 * BUCKET, -1};
-    int n = near.length / species.length() * species.length();
-    long[] second = new long[n];
-    // Every fifth, so that they come to each lane.
-    Arrays.setAll(second, i -> i % 5 == 4 ? far[i / 5 % far.length] : near[i]);
-    long[] preferred = new long[n];
-    Arrays.setAll(preferred, i -> new long[] {-25_200, -28_800, -28_801}[i % 3]);
-    int[] scratch = new int[2 * species.length()];
-    for (Resolve rule : List.of(Resolve.EARLIER, Resolve.LATER, Resolve.KEPT)) {
-      long[][] want = {new long[n], new long[n]};
-      long[][] got = {new long[n], new long[n]};
-      table.rows(rule, second, preferred, want[0], want[1]);
-      for (int i = 0; i < n; i += species.length()) {
-        var x = LongVector.fromArray(species, second, i);
-        switch (rule) {
-          case EARLIER -> TableLookup.earlier(x, table, scratch, got[0], got[1], i);
-          case LATER -> TableLookup.later(x, table, scratch, got[0], got[1], i);
-          default -> TableLookup.kept(x, LongVector.fromArray(species, preferred, i), table,
-              scratch, got[0], got[1], i);
-        }
+    for (int n = near.length; n > near.length - 9; n--) {
+      long[] second = new long[n];
+      // Every fifth, so that they come to each lane.
+      Arrays.setAll(second, i -> i % 5 == 4 ? far[i / 5 % far.length] : near[i]);
+      long[] preferred = new long[n];
+      Arrays.setAll(preferred, i -> new long[] {-25_200, -28_800, -28_801}[i % 3]);
+      for (Resolve rule : List.of(Resolve.EARLIER, Resolve.LATER, Resolve.KEPT)) {
+        long[][] want = {new long[n], new long[n]};
+        long[][] got = {new long[n], new long[n]};
+        table.rows(rule, second, preferred, want[0], want[1], n);
+        ZoneInstants.byGathers(rule, table, new int[2 * Rows.LANES], second, preferred, got[0],
+            got[1], n, Rows.workspace());
+        assertArrayEquals(want[0], got[0], rule + ", " + n + " rows");
+        assertArrayEquals(want[1], got[1], rule + ", " + n + " rows");
       }
-      assertArrayEquals(want[0], got[0], rule + " at " + species.length() + " lanes");
-      assertArrayEquals(want[1], got[1], rule + " at " + species.length() + " lanes");
     }
   }
 
