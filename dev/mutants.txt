@@ -31,6 +31,12 @@ ZoneTable.fill ConditionalsBoundary | for (int bucket = 0; bucket <= lastBucket;
 # As many buckets, or one more.
 ZoneTable.<init> Math | this.lastBucket = (int) ((limit - 1 - origin) >>> bucketShift) + 1;
 
+# As in ZoneTable, only a row whose answer is not used reads the last bucket.
+LocalTable.fill ConditionalsBoundary | for (int bucket = 0; bucket <= LAST_BUCKET; bucket++) {
+
+# The loads and the gathers give the same rows; which one runs is a matter of speed.
+ZoneInstants.byTable NegateConditionals | if (Rows.LANES == 2) {
+
 # A range of one instant: the two ranks are equal, and their difference is 0.
 ZoneData.changesBetween ConditionalsBoundary | return greatest <= least
 

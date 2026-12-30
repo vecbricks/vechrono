@@ -16,15 +16,17 @@ import java.time.zone.ZoneRules;
 import jdk.incubator.vector.LongVector;
 
 /**
- * How one call puts its local times in a zone, as {@link ZoneOffsets} does for instants. There is
- * no table of the local line yet, so a range that meets more than 8 changes is done a row at a
- * time.
+ * How one call puts its local times in a zone, as {@link ZoneOffsets} does for instants: by the
+ * steps, for a range that meets at most 8 changes; by the table, for a range inside 1900 to 2100,
+ * if the zone has one; and else a row at a time.
  */
 final class ZoneInstants {
 
   private static final boolean NINE_CHANGES = Faults.is("instants.nineChanges");
   private static final boolean CLOSE_BY_STEPS = Faults.is("instants.closeBySteps");
   private static final boolean PREFERRED_IN_GAP = Faults.is("instants.preferredInGap");
+
+  private static final boolean TABLE_UNCOVERED = Faults.is("instants.tableUncovered");
 
   private static final int MOST_CHANGES = NINE_CHANGES ? ZoneSteps.MOST + 1 : ZoneSteps.MOST;
 
@@ -38,6 +40,8 @@ final class ZoneInstants {
   private ZoneRules rules;
   private ZoneData zone;
   private Form form;
+  private LocalTable table;
+  private final int[] scratch = new int[2 * Rows.LANES];
   private final LocalSteps steps = new LocalSteps();
   /** The steps of {@link #ofLocal} for the later offset of an overlap. */
   private final LocalSteps laterSteps = new LocalSteps();
@@ -70,8 +74,17 @@ final class ZoneInstants {
       }
       form = Form.STEPS;
     } else {
-      form = Form.ROWS;
+      form = pastTheSteps(least, greatest);
     }
+  }
+
+  /** The form for more changes than the steps hold, {@link Form#TABLE} or {@link Form#ROWS}. */
+  private Form pastTheSteps(long least, long greatest) {
+    if (!zone.served() || !(ZoneTable.coversSeconds(least, greatest) || TABLE_UNCOVERED)) {
+      return Form.ROWS;
+    }
+    table = zone.localTable();
+    return table.complete ? Form.TABLE : Form.ROWS;
   }
 
   /**
@@ -85,14 +98,14 @@ final class ZoneInstants {
   void chooseAtOverlap(ZoneData entry, ZoneRules of, Resolve rule, long least, long greatest) {
     zone = entry;
     rules = of;
-    boolean bySteps = zone.served()
+    boolean apart = zone.served()
         && (zone.check().closestWindowsSeconds() >= LONGEST_GAP || CLOSE_BY_STEPS);
-    int changes = bySteps ? zone.localChanges(least, greatest) : ZoneData.MANY;
+    int changes = apart ? zone.localChanges(least, greatest) : ZoneData.MANY;
     if (changes <= MOST_CHANGES) {
       steps.fill(zone, rule, least, greatest, ZoneSteps.stepsFor(changes), args, widest);
       form = Form.STEPS;
     } else {
-      form = Form.ROWS;
+      form = apart ? pastTheSteps(least, greatest) : Form.ROWS;
     }
   }
 
@@ -112,9 +125,42 @@ final class ZoneInstants {
       Rows.copy(nano, toNano);
       return;
     }
+    if (form == Form.TABLE) {
+      byTable(Resolve.EARLIER, second, null, toSecond, toOffset, w);
+      Rows.copy(nano, toNano);
+      return;
+    }
     // Two loops, since one that follows both values is more than C2 takes at two lanes.
     toOffsets(second, toOffset, second.length, w);
     toInstants(second, nano, steps, toSecond, toNano, second.length, w);
+  }
+
+  /** By loads for two lanes, since C2 compiles no gather of two on x86 and allocates. */
+  private void byTable(Resolve rule, long[] local, long[] preferred, long[] toSecond,
+      long[] toOffset, Rows.Workspace w) {
+    if (Rows.LANES == 2) {
+      table.rows(rule, local, preferred, toSecond, toOffset);
+    } else {
+      byGathers(rule, table, scratch, local, preferred, toSecond, toOffset, w);
+    }
+  }
+
+  /**
+   * As {@link LocalTable#rows}: the one place that runs the loops over the table. Each reads a
+   * vector of rows before it writes them, so a result may be an input.
+   */
+  static void byGathers(Resolve rule, LocalTable table, int[] scratch, long[] local,
+      long[] preferred, long[] toSecond, long[] toOffset, Rows.Workspace w) {
+    w.start(local, preferred, null, toSecond, toOffset);
+    for (boolean more = true; more; more = w.again()) {
+      if (rule == Resolve.KEPT) {
+        Loops.kept(w.words[0], w.words[1], table, scratch, w.words[3], w.words[4], w.end);
+      } else if (rule == Resolve.LATER) {
+        Loops.later(w.words[0], table, scratch, w.words[3], w.words[4], w.end);
+      } else {
+        Loops.earlier(w.words[0], table, scratch, w.words[3], w.words[4], w.end);
+      }
+    }
   }
 
   /** The one place that runs the loop of the offsets. */
@@ -147,6 +193,11 @@ final class ZoneInstants {
     // The local seconds, until the last loop. They are not in toSecond, which may be second.
     for (int i = 0; i < toOffset.length; i++) {
       toOffset[i] = second[i] + offset[i];
+    }
+    if (form == Form.TABLE) {
+      byTable(rule, toOffset, null, toSecond, toOffset, w);
+      Rows.copy(nano, toNano);
+      return;
     }
     toInstants(toOffset, nano, steps, toSecond, toNano, toOffset.length, w);
     for (int i = 0; i < toOffset.length; i++) {
@@ -182,6 +233,8 @@ final class ZoneInstants {
       long[] toNano, long[] toOffset, Rows.Workspace w) {
     if (form == Form.ROWS) {
       rows(second, nano, preferred, valid, toSecond, toOffset);
+    } else if (form == Form.TABLE) {
+      byTable(Resolve.KEPT, second, preferred, toSecond, toOffset, w);
     } else {
       int rows;
       // Not by BLOCK, which would take from past the greatest int near the end of a longest array.
@@ -271,6 +324,31 @@ final class ZoneInstants {
             ToInstant.earlier(LongVector.fromArray(Rows.SPECIES, second, i), steps);
         instant.intoArray(toSecond, i);
         n.intoArray(toNano, i);
+      }
+    }
+
+    static void earlier(long[] local, LocalTable table, int[] scratch, long[] toSecond,
+        long[] toOffset, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        TableLookup.earlier(
+            LongVector.fromArray(Rows.SPECIES, local, i), table, scratch, toSecond, toOffset, i);
+      }
+    }
+
+    static void later(long[] local, LocalTable table, int[] scratch, long[] toSecond,
+        long[] toOffset, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        TableLookup.later(
+            LongVector.fromArray(Rows.SPECIES, local, i), table, scratch, toSecond, toOffset, i);
+      }
+    }
+
+    static void kept(long[] local, long[] preferred, LocalTable table, int[] scratch,
+        long[] toSecond, long[] toOffset, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        LongVector wanted = LongVector.fromArray(Rows.SPECIES, preferred, i);
+        TableLookup.kept(LongVector.fromArray(Rows.SPECIES, local, i), wanted, table, scratch,
+            toSecond, toOffset, i);
       }
     }
   }

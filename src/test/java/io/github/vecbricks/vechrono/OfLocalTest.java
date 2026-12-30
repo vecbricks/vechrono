@@ -141,7 +141,8 @@ class OfLocalTest {
         }
         check(pairs.seconds(), zone, pairs.offsets(), Form.STEPS);
       }
-      check(all.seconds(), zone, all.offsets(), changes <= 8 ? Form.STEPS : Form.ROWS);
+      check(all.seconds(), zone, all.offsets(),
+          changes <= 8 ? Form.STEPS : LocalTableTest.past(zone.getRules()));
     }
   }
 
@@ -149,8 +150,10 @@ class OfLocalTest {
   @DisplayName("ofLocal matches java.time across lengths, bitmaps and forms")
   void everyLengthAndForm() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
-    // The hours around the overlap of 1970-10-25, and two ranges for the steps and the rows.
-    for (long[] range : new long[][] {{25_660_000, 25_675_000}, {0, 100_000_000}, {0, 1L << 31}}) {
+    // The hours around the overlap of 1970-10-25, and a range for each form.
+    long far = 4_102_444_800L;
+    for (long[] range : new long[][] {
+        {25_660_000, 25_675_000}, {0, 100_000_000}, {0, 1L << 31}, {far, far + (1L << 31)}}) {
       for (int length : LENGTHS) {
         for (long[] valid : bitmaps(random, length)) {
           long[] second = random.longs(length, range[0], range[1]).toArray();
@@ -166,10 +169,10 @@ class OfLocalTest {
             }
           }
           var in = LocalDateTimeVector.wrap(second, nano, valid);
-          Form form = range[1] < 1L << 31 ? Form.STEPS : Form.ROWS;
-          // A short array may hold few changes, so only a long one is sure to need the rows.
+          Form form = range[1] < 1L << 31 ? Form.STEPS : range[0] < far ? Form.TABLE : Form.ROWS;
+          // A short array may hold few changes, so only a long one is sure to need another form.
           Form taken =
-              !any || form == Form.ROWS && (length < 60 || valid != null) ? null : form;
+              !any || form != Form.STEPS && (length < 60 || valid != null) ? null : form;
           check(in, LOS_ANGELES, preferred, new ZonedDateTimeVector(length), taken);
           ZonedDateTimeVector made = ZonedDateTimeVector.ofLocal(in, LOS_ANGELES, preferred);
           assertEquals(valid == null, made.validArray() == null);
@@ -373,7 +376,7 @@ class OfLocalTest {
           nano[i] = i;
         }
         check(LocalDateTimeVector.wrap(second, nano), LOS_ANGELES, preferred, to,
-            length < 12 * each ? Form.STEPS : Form.ROWS);
+            length < 12 * each ? Form.STEPS : Form.TABLE);
       }
     }
   }

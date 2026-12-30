@@ -61,7 +61,7 @@ class TruncatedToCallerTest {
     zoned = instants.atZone(ZoneId.of("America/New_York"));
     zonedResult = new ZonedDateTimeVector(ROWS);
     // Rows of one year, whose two changes the steps serve; the years of the rows above have more
-    // than the steps do, so those are done a row at a time.
+    // than the steps do, so those take the table.
     long year2025 = 1_735_689_600;
     aYear = InstantVector
         .wrap(random.longs(ROWS, year2025, year2025 + 365 * 86_400).toArray(), nanos)

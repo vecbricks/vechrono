@@ -45,10 +45,10 @@ public final class ZoneTable {
   static final boolean HALVES_SWAPPED = Faults.is("table.halvesSwapped");
 
   /** 1900-01-01T00:00:00Z. */
-  private static final long ORIGIN_SECOND = -2_208_988_800L;
+  static final long ORIGIN_SECOND = -2_208_988_800L;
 
   /** 2100-01-01T00:00:00Z. */
-  private static final long LIMIT_SECOND = 4_102_444_800L;
+  static final long LIMIT_SECOND = 4_102_444_800L;
 
   private final Unit unit;
 

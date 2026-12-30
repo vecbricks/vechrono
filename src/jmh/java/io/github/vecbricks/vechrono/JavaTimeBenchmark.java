@@ -67,8 +67,8 @@ public class JavaTimeBenchmark {
      * January; 2 changes; 8, the most that steps take; the table; and, for two centuries, which
      * start before the table's years, a block of rows at a time. {@code oneforever} is {@code
      * fouryears} but for one 9999-12-31 in each array, which many data sets hold for "no date".
-     * {@code atZone} has no table yet, and does a decade, two centuries and {@code oneforever} a
-     * row at a time.
+     * {@code atZone} of local times has a table too, but does two centuries and {@code oneforever}
+     * a row at a time, since some of their values are outside its years.
      */
     @Param({"week", "year", "fouryears", "oneforever", "decade", "twocenturies"})
     public String inputs;

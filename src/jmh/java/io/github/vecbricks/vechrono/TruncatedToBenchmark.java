@@ -86,7 +86,7 @@ public class TruncatedToBenchmark {
 
   /**
    * Date-times of one zone, and arrays for their results. The range chooses the form, as in {@link
-   * OfInstantBenchmark}: a year is 2 steps, four years 8, and a century a row at a time.
+   * OfInstantBenchmark}: a year is 2 steps, four years 8, and a century the table.
    */
   @State(Scope.Thread)
   public static class Zoned {

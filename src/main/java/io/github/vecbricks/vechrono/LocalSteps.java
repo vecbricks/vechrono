@@ -22,7 +22,7 @@ import java.util.Objects;
  * <p>As {@link ZoneSteps}, it holds 0, 2 or 8 steps, and a range with more than 8 changes has none.
  *
  * <p><b>Use it</b> for a range of local times with at most 8 changes, made once for a batch.
- * <b>Do not use it</b> for more, which it refuses: there is no table for local times, so take
+ * <b>Do not use it</b> for more, which it refuses: this level has no table for local times, so take
  * {@link VChrono#toInstant(long, ZoneData, Resolve)} a value at a time. The array types choose by
  * themselves.
  *

@@ -14,7 +14,10 @@ import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorOperators;
 import jdk.incubator.vector.VectorSpecies;
 
-/** The offset of each lane from a {@link ZoneTable}, in the table's unit. */
+/**
+ * The offset of each lane from a {@link ZoneTable}, in the table's unit, and the instants and the
+ * offsets of local times from a {@link LocalTable}.
+ */
 final class TableLookup {
 
   private TableLookup() {}
@@ -43,7 +46,7 @@ final class TableLookup {
   static LongVector gather(LongVector x, ZoneTable table, int[] scratch) {
     VectorSpecies<Integer> ints = ints(x);
     requireScratch(scratch, ints.length());
-    words(x, table, ints).intoArray(scratch, 0);
+    words(x, table.origin, table.bucketShift, table.lastBucket, ints).intoArray(scratch, 0);
     VectorSpecies<Long> longs = x.species();
     var change = LongVector.fromArray(longs, table.words, 0, scratch, 0);
     var offsets = LongVector.fromArray(longs, table.words, 1, scratch, 0);
@@ -59,10 +62,11 @@ final class TableLookup {
   }
 
   /** The index of the first word of each lane's bucket, in the low half of the vector. */
-  private static IntVector words(LongVector x, ZoneTable table, VectorSpecies<Integer> ints) {
-    LongVector bucket = x.sub(table.origin).lanewise(VectorOperators.LSHR, table.bucketShift);
+  private static IntVector words(
+      LongVector x, long origin, int shift, int lastBucket, VectorSpecies<Integer> ints) {
+    LongVector bucket = x.sub(origin).lanewise(VectorOperators.LSHR, shift);
     // A lane that is not live may hold any long. Clamped, it reads some bucket and not past them.
-    LongVector inside = ZoneTable.UNCLAMPED_INDEX ? bucket : bucket.min(table.lastBucket);
+    LongVector inside = ZoneTable.UNCLAMPED_INDEX ? bucket : bucket.min(lastBucket);
     return (IntVector) inside.lanewise(VectorOperators.LSHL, 1)
         .convertShape(VectorOperators.L2I, ints, 0);
   }
@@ -75,6 +79,75 @@ final class TableLookup {
       case 8 -> IntVector.SPECIES_512;
       default -> throw new IllegalArgumentException("no species of " + x.length() + " longs");
     };
+  }
+
+  // What LocalTable.rows gives, for a vector of local times: the instants to one array and the
+  // offsets to another, from i on. A method for each rule, as in ToInstant. Each gathers the
+  // two words of a bucket, the end of its window and the offsets on both sides of it.
+
+  static void earlier(LongVector x, LocalTable table, int[] scratch, long[] toSecond,
+      long[] toOffset, int i) {
+    buckets(x, scratch);
+    var end = LongVector.fromArray(x.species(), table.words, 0, scratch, 0);
+    var offsets = LongVector.fromArray(x.species(), table.words, 1, scratch, 0);
+    LongVector before = before(offsets);
+    LongVector after = after(offsets);
+    LongVector offset = reached(x, end, before, after);
+    x.sub(offset).intoArray(toSecond, i);
+    reached(x, start(end, after, before), offset, after).intoArray(toOffset, i);
+  }
+
+  static void later(LongVector x, LocalTable table, int[] scratch, long[] toSecond,
+      long[] toOffset, int i) {
+    buckets(x, scratch);
+    var end = LongVector.fromArray(x.species(), table.words, 0, scratch, 0);
+    var offsets = LongVector.fromArray(x.species(), table.words, 1, scratch, 0);
+    LongVector before = before(offsets);
+    LongVector after = after(offsets);
+    LongVector offset = reached(x, start(end, before, after), before, after);
+    x.sub(offset).intoArray(toSecond, i);
+    reached(x, start(end, after, before), offset, after).intoArray(toOffset, i);
+  }
+
+  /** An overlap counts from its start where the offset after it is the one preferred. */
+  static void kept(LongVector x, LongVector preferred, LocalTable table, int[] scratch,
+      long[] toSecond, long[] toOffset, int i) {
+    buckets(x, scratch);
+    var end = LongVector.fromArray(x.species(), table.words, 0, scratch, 0);
+    var offsets = LongVector.fromArray(x.species(), table.words, 1, scratch, 0);
+    LongVector before = before(offsets);
+    LongVector after = after(offsets);
+    VectorMask<Long> wanted = preferred.compare(VectorOperators.EQ, after);
+    LongVector offset =
+        reached(x, end.blend(start(end, before, after), wanted), before, after);
+    x.sub(offset).intoArray(toSecond, i);
+    reached(x, start(end, after, before), offset, after).intoArray(toOffset, i);
+  }
+
+  private static void buckets(LongVector local, int[] scratch) {
+    VectorSpecies<Integer> ints = ints(local);
+    requireScratch(scratch, ints.length());
+    words(local, LocalTable.ORIGIN, LocalTable.BUCKET_SHIFT, LocalTable.LAST_BUCKET, ints)
+        .intoArray(scratch, 0);
+  }
+
+  private static LongVector before(LongVector offsets) {
+    return offsets.lanewise(VectorOperators.ASHR, 32);
+  }
+
+  private static LongVector after(LongVector offsets) {
+    return offsets.lanewise(VectorOperators.LSHL, 32).lanewise(VectorOperators.ASHR, 32);
+  }
+
+  /** As {@code LocalTable.start}, for each lane. */
+  private static LongVector start(LongVector end, LongVector greater, LongVector lesser) {
+    return LocalTable.END_FOR_START ? end : end.sub(greater.sub(lesser).max(0));
+  }
+
+  /** {@code after} where the lane has reached {@code from}, else {@code before}. */
+  private static LongVector reached(
+      LongVector x, LongVector from, LongVector before, LongVector after) {
+    return before.blend(after, x.compare(VectorOperators.GE, from));
   }
 
   /** By one load a lane, for a host whose gather is slow or not compiled. */

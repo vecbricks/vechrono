@@ -30,8 +30,8 @@ cd "$(dirname "$0")/.."
 PIT=1.30.0
 PLUGIN=1.2.3
 OUT=target/mutants
-SCALAR=(InstantVector LocalDateTimeVector LocalSteps Rows ToInstant ToLocal TruncatedTo VChrono
-  ZoneData ZoneInstants ZoneOffsets ZoneSteps ZoneTable ZonedDateTimeVector Zones)
+SCALAR=(InstantVector LocalDateTimeVector LocalSteps LocalTable Rows ToInstant ToLocal TruncatedTo
+  VChrono ZoneData ZoneInstants ZoneOffsets ZoneSteps ZoneTable ZonedDateTimeVector Zones)
 VECTOR=(CalendarFields ClockFields EpochUnits PlusNanos Rows SplitNanos TableLookup ToInstant
   ToLocal TruncatedTo VChrono)
 PACKAGE=io.github.vecbricks.vechrono
