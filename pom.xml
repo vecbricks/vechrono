@@ -894,6 +894,46 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-plusNanos.plainTruncates</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=plusNanos.plainTruncates</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-plusNanos.lowBitsLost</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=plusNanos.lowBitsLost</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-truncatedTo.narrowHalfLost</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=truncatedTo.narrowHalfLost</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-truncatedTo.plainTruncates</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=truncatedTo.plainTruncates</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-calendar.marchShiftShort</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>

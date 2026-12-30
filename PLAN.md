@@ -75,7 +75,7 @@ An arm equals the contract through its conversion, on every lane of its domain.
 **After 0.2.0**, the forms come as their Varka rows do: the other casts, the constructors, the
 calendar sums and the difference, under `java.time`'s names (`plusMonths`, `until`, ...), arrays of
 dates, the table of the local line (issue 93), and the forms that read the second word. Each comes
-in the contract's shape and both arms. A faster `plusNanos` at 128 bits (issue 85) is open too.
+in the contract's shape and both arms.
 
 **Never here:** no parsing, no formatting, no `java.time` object in a lane, no time-zone data of
 the library's own, no run-time dependency.
@@ -305,8 +305,8 @@ value with `java.time`.
 ## 7. Measurement
 
 A claim about speed traces to a committed file under `bench/results/`, written by the benchmark
-workflow on GitHub's runners: an AMD EPYC 7763 at 256 and 128 bits, and an AVX-512 host at 512
-bits. JMH runs with the body inlined and the arms of a comparison in one run. A ratio under 1.3
+workflow on GitHub's runners: an AMD EPYC 7763 at 256 and 128 bits, an AVX-512 host at 512
+bits, and a Neoverse N2 where the 128 bits of Arm are asked about. JMH runs with the body inlined and the arms of a comparison in one run. A ratio under 1.3
 is run again and compared by minimums. The laptop's numbers are never quoted.
 
 ## 8. The rules
