@@ -34,7 +34,7 @@ class NanosFormsBenchmarkTest {
   @DisplayName("each benchmark row matches java.time")
   void everyRowAnswersAsJavaTime() throws Exception {
     List<Method> rows = rows();
-    assertEquals(22, rows.size());
+    assertEquals(36, rows.size());
     for (Method row : rows) {
       check(data(), row);
     }
@@ -97,21 +97,23 @@ class NanosFormsBenchmarkTest {
   @Test
   @DisplayName("a row outside the range is declined, and the last one inside is not")
   void everyRangeEndsWhereItShould() throws Exception {
-    ends("addParts", Long.MAX_VALUE - 1, Long.MAX_VALUE, (b, v) -> {
+    ends("addParts addPartsScalar", Long.MAX_VALUE - 1, Long.MAX_VALUE, (b, v) -> {
       b.m[AT] = v;
       b.q[AT] = 1;
     });
-    ends("truncateParts", -9_223_372_036_800_000_000L, -9_223_372_036_800_000_001L,
-        (b, v) -> b.m[AT] = v);
-    ends("chainParts", 9_223_372_033_253_275_807L, 9_223_372_033_253_275_808L, (b, v) -> {
-      b.m[AT] = v;
-      b.m2[AT] = v;
-    });
+    ends("truncateParts truncatePartsScalar", -9_223_372_036_800_000_000L,
+        -9_223_372_036_800_000_001L, (b, v) -> b.m[AT] = v);
+    ends("chainParts chainPartsScalar", 9_223_372_033_253_275_807L, 9_223_372_033_253_275_808L,
+        (b, v) -> {
+          b.m[AT] = v;
+          b.m2[AT] = v;
+        });
 
-    String fromTwo = "lessOneLong chooseOneLong chainOneLong";
+    String fromTwo = "lessOneLong chooseOneLong chainOneLong"
+        + " lessOneLongScalar chooseOneLongScalar chainOneLongScalar";
     window("convertPartsToOneLong " + fromTwo, (b, v) -> b.m[AT] = v);
     window(fromTwo, (b, v) -> b.m2[AT] = v);
-    String add = "addOneLong";
+    String add = "addOneLong addOneLongScalar";
     window(add, (b, v) -> {
       b.m[AT] = v;
       b.q[AT] = 0;
@@ -127,7 +129,7 @@ class NanosFormsBenchmarkTest {
       b.q[AT] = v;
     });
 
-    ends("chainOneLong", 807, 808, (b, v) -> {
+    ends("chainOneLong chainOneLongScalar", 807, 808, (b, v) -> {
       b.m[AT] = 9_223_368_435_354_775L;
       b.m2[AT] = 9_223_368_435_354_775L;
       b.n[AT] = (short) v;
