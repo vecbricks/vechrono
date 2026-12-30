@@ -133,13 +133,13 @@ are fast too, only less so.
   summer time is kept. It works a row at a time. A plain loop is about as fast or faster, and
   vechrono is 1.2 to 2 times as fast as `java.time`. `ofLocal`, and `truncatedTo` of zoned
   date-times, also work a row at a time there.
-- **`InstantVector.plusNanos` with 128-bit vectors.** With a delta for each value it is only about as
-  fast as a plain loop on the EPYC 7763 and on Arm (Neoverse N2), and with 64 values no faster. A
-  processor with two lanes and no fast 64-bit product gains little from vectors.
-- **`truncatedTo` of local times, to a minute**: a plain loop is 1.2 to 1.4 times as fast with
-  128-bit vectors, and 1.1 times with AVX2. To a millisecond it is 1.1 times as fast on Arm. To a day
-  or an hour the library is as fast or faster, but with 128-bit vectors not with 64 values. A loop
-  of your own does both words in one pass, with no call to pay for.
+- **`InstantVector.plusNanos` with 128-bit vectors.** With a delta for each value it is only about
+  as fast as a plain loop on the EPYC 7763 and on Arm (Neoverse N2), and with 64 values no faster.
+- **`truncatedTo` of local times.** To a minute a plain loop is 1.2 to 1.4 times as fast with 128-bit
+  vectors, and 1.1 times with AVX2. To a millisecond it is 1.1 times as fast on Arm. To an hour or a
+  day the library is as fast or faster. That is with 4096 values. With 64 a plain loop is faster to
+  every unit with 128-bit vectors, and with AVX2 it is 1.6 times as fast to a minute, 1.1 times to a
+  millisecond, and as fast to a day.
 - **`getDayOfYear` at 128 bits** (EPYC 9V45): a plain loop over longs takes 5.71 ns a value, and
   vechrono 6.23.
 - **`toEpochMicros` and `toEpochMilli` at 128 bits** (EPYC 9V45), when one value lies at the end of

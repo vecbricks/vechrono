@@ -52,7 +52,7 @@ import jdk.incubator.vector.LongVector;
  * faster; with 128-bit vectors, and in short arrays, the objects are as fast or faster. The day of
  * the year and the week are computed by the object too, and there this class is faster. For {@link
  * #truncatedTo}, a plain loop over your own longs is faster to a minute with 128-bit vectors and with
- * AVX2, and in short arrays with 128-bit vectors.
+ * AVX2, most of all in short arrays, and to every unit in short arrays with 128-bit vectors.
  *
  * <p id="speed-instants"><b>Speed of {@code ofInstant}</b> and of {@link InstantVector#atZone}, by
  * the offset changes between the least and the greatest instant of the array:

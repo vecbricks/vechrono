@@ -126,7 +126,8 @@ it where a gap starts before midnight and ends after it, as in America/Toronto o
   zone's changes in an array is about as fast or faster.
 - With 128-bit vectors, as most Arm CPUs have, `plusNanos` with a delta for each value and
   `truncatedTo` an hour or a day are about as fast as a plain loop over longs or faster, but not with
-  64 values. For `truncatedTo` a minute a plain loop is faster there, and a little with AVX2 too.
+  64 values. For `truncatedTo` a minute a plain loop is faster there. With AVX2 it is faster too: a
+  little with long arrays, 1.6 times with 64 values.
 - So call it once for each batch, not for a whole column, if the times of a batch are close
   together.
 - Use the forms with a result as the last argument, and pass the same objects for each batch. A

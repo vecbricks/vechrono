@@ -191,8 +191,9 @@ CPU takes it. An hour takes the loop of a day.
 With 64 values a call, at 128 bits, a caller's loop is as fast or faster: on the EPYC 7763 2.97
 against 3.21 for `plusNanos`, where both rows spread by 0.4, and 1.14 against 1.45 to a day; on the
 Neoverse N2 2.20 against 2.41, and 0.99 against 1.56. A call has a cost of its own, and `plusNanos`
-looks at the range of the values first. The files are `loop-forms-*`, one run each. Ratios under 1.3
-here are not confirmed by a second run.
+looks at the range of the values first. At 256 bits on the EPYC 7763 it is 1.14 against 1.14 to a
+day, 1.26 against 2.06 to a minute and 1.09 against 1.25 to a millisecond. The files are
+`loop-forms-*`, one run each. Ratios under 1.3 here are not confirmed by a second run.
 
 ## The clock fields (`getHour`, `getMinute`, `getSecond`)
 
