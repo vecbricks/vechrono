@@ -18,7 +18,8 @@ import jdk.incubator.vector.LongVector;
 /**
  * How one call puts its local times in a zone, as {@link ZoneOffsets} does for instants: by the
  * steps, for a range that meets at most 8 changes; by the table, for a range inside 1900 to 2100,
- * if the zone has one; and else a row at a time.
+ * if the zone has one; by blocks, for a range that also goes past those years; and else a row at a
+ * time.
  */
 final class ZoneInstants {
 
@@ -27,6 +28,7 @@ final class ZoneInstants {
   private static final boolean PREFERRED_IN_GAP = Faults.is("instants.preferredInGap");
 
   private static final boolean TABLE_UNCOVERED = Faults.is("instants.tableUncovered");
+  private static final boolean FAR_UNSEARCHED = Faults.is("instants.farUnsearched");
 
   private static final int MOST_CHANGES = NINE_CHANGES ? ZoneSteps.MOST + 1 : ZoneSteps.MOST;
 
@@ -34,7 +36,7 @@ final class ZoneInstants {
   private static final long LONGEST_GAP =
       ZoneOffset.MAX.getTotalSeconds() - ZoneOffset.MIN.getTotalSeconds();
 
-  /** The rows that {@link #ofLocal} does at a time, a whole number of vectors. */
+  /** The rows that {@link #ofLocal} by steps and {@link #blocks} do at a time, whole vectors. */
   static final int BLOCK = 256;
 
   private ZoneRules rules;
@@ -48,10 +50,11 @@ final class ZoneInstants {
   private final long[] args = new long[LocalSteps.NUMBERS];
   private final long[] widest = new long[LocalSteps.WIDEST];
 
-  // A block of ofLocal, whose inputs may all be the arrays of its result.
+  // A block of rows, whose inputs may all be the arrays of its result.
   private final long[] local = new long[BLOCK];
   private final long[] earlier = new long[BLOCK];
   private final long[] later = new long[BLOCK];
+  private final long[] wanted = new long[BLOCK];
   private final long[] offset = new long[BLOCK];
   private final long[] unused = new long[BLOCK];
 
@@ -78,13 +81,14 @@ final class ZoneInstants {
     }
   }
 
-  /** The form for more changes than the steps hold, {@link Form#TABLE} or {@link Form#ROWS}. */
+  /** The form for more changes than the steps hold. */
   private Form pastTheSteps(long least, long greatest) {
-    if (!zone.served() || !(ZoneTable.coversSeconds(least, greatest) || TABLE_UNCOVERED)) {
+    if (!zone.served() || !ZoneTable.meetsSeconds(least, greatest)) {
       return Form.ROWS;
     }
     table = zone.localTable();
-    return table.complete ? Form.TABLE : Form.ROWS;
+    boolean covered = ZoneTable.coversSeconds(least, greatest) || TABLE_UNCOVERED;
+    return !table.complete ? Form.ROWS : covered ? Form.TABLE : Form.BLOCKS;
   }
 
   /**
@@ -125,8 +129,7 @@ final class ZoneInstants {
       Rows.copy(nano, toNano);
       return;
     }
-    if (form == Form.TABLE) {
-      byTable(Resolve.EARLIER, second, null, toSecond, toOffset, w);
+    if (answered(Resolve.EARLIER, second, null, valid, toSecond, toOffset, w)) {
       Rows.copy(nano, toNano);
       return;
     }
@@ -135,13 +138,52 @@ final class ZoneInstants {
     toInstants(second, nano, steps, toSecond, toNano, second.length, w);
   }
 
+  /** Whether the form is one of the two that read the table; if so, the answer by it. */
+  private boolean answered(Resolve rule, long[] local, long[] preferred, long[] valid,
+      long[] toSecond, long[] toOffset, Rows.Workspace w) {
+    if (form == Form.TABLE) {
+      byTable(rule, local, preferred, toSecond, toOffset, local.length, w);
+    } else if (form == Form.BLOCKS) {
+      blocks(rule, local, preferred, valid, toSecond, toOffset, w);
+    } else {
+      return false;
+    }
+    return true;
+  }
+
   /** By loads for two lanes, since C2 compiles no gather of two on x86 and allocates. */
   private void byTable(Resolve rule, long[] local, long[] preferred, long[] toSecond,
-      long[] toOffset, Rows.Workspace w) {
+      long[] toOffset, int rows, Rows.Workspace w) {
     if (Rows.LANES == 2) {
-      table.rows(rule, local, preferred, toSecond, toOffset);
+      table.rows(rule, local, preferred, toSecond, toOffset, rows);
     } else {
-      byGathers(rule, table, scratch, local, preferred, toSecond, toOffset, w);
+      byGathers(rule, table, scratch, local, preferred, toSecond, toOffset, rows, w);
+    }
+  }
+
+  /**
+   * A block at a time by the table, which gives some answer to a row outside its years, and then a
+   * search for each valid one of those. The search reads the copy of the block, since a result may
+   * be the array of an input.
+   */
+  private void blocks(Resolve rule, long[] second, long[] preferred, long[] valid,
+      long[] toSecond, long[] toOffset, Rows.Workspace w) {
+    int rows;
+    for (int from = 0; from < second.length; from += rows) {
+      rows = Math.min(BLOCK, second.length - from);
+      System.arraycopy(second, from, local, 0, rows);
+      if (preferred != null) {
+        System.arraycopy(preferred, from, wanted, 0, rows);
+      }
+      byTable(rule, local, preferred == null ? null : wanted, earlier, offset, rows, w);
+      for (int i = 0; i < rows; i++) {
+        long x = local[i];
+        if (!ZoneTable.coversSeconds(x, x) && Rows.isValid(valid, from + i) && !FAR_UNSEARCHED) {
+          search(rule, x, wanted[i], earlier, offset, i);
+        }
+      }
+      System.arraycopy(earlier, 0, toSecond, from, rows);
+      System.arraycopy(offset, 0, toOffset, from, rows);
     }
   }
 
@@ -150,8 +192,8 @@ final class ZoneInstants {
    * vector of rows before it writes them, so a result may be an input.
    */
   static void byGathers(Resolve rule, LocalTable table, int[] scratch, long[] local,
-      long[] preferred, long[] toSecond, long[] toOffset, Rows.Workspace w) {
-    w.start(local, preferred, null, toSecond, toOffset);
+      long[] preferred, long[] toSecond, long[] toOffset, int rows, Rows.Workspace w) {
+    w.start(local, preferred, null, toSecond, toOffset, rows);
     for (boolean more = true; more; more = w.again()) {
       if (rule == Resolve.KEPT) {
         Loops.kept(w.words[0], w.words[1], table, scratch, w.words[3], w.words[4], w.end);
@@ -194,8 +236,7 @@ final class ZoneInstants {
     for (int i = 0; i < toOffset.length; i++) {
       toOffset[i] = second[i] + offset[i];
     }
-    if (form == Form.TABLE) {
-      byTable(rule, toOffset, null, toSecond, toOffset, w);
+    if (answered(rule, toOffset, null, valid, toSecond, toOffset, w)) {
       Rows.copy(nano, toNano);
       return;
     }
@@ -233,9 +274,7 @@ final class ZoneInstants {
       long[] toNano, long[] toOffset, Rows.Workspace w) {
     if (form == Form.ROWS) {
       rows(second, nano, preferred, valid, toSecond, toOffset);
-    } else if (form == Form.TABLE) {
-      byTable(Resolve.KEPT, second, preferred, toSecond, toOffset, w);
-    } else {
+    } else if (!answered(Resolve.KEPT, second, preferred, valid, toSecond, toOffset, w)) {
       int rows;
       // Not by BLOCK, which would take from past the greatest int near the end of a longest array.
       for (int from = 0; from < second.length; from += rows) {
@@ -267,38 +306,50 @@ final class ZoneInstants {
     }
   }
 
-  /**
-   * The answer a row at a time, for {@code atZone} if {@code preferred} is null. One search finds
-   * the offsets on both sides of the gap or the overlap that a local time is in, and they are equal
-   * outside of one. The instant has the offset before it, but in an overlap the later offset if it
-   * is the one preferred. In a gap the local time moves, and has the offset after.
-   */
+  /** The answer a row at a time, for {@code atZone} if {@code preferred} is null. */
   private void rows(long[] second, long[] nano, long[] preferred, long[] valid, long[] toSecond,
       long[] toOffset) {
     boolean served = zone.served();
+    Resolve rule = preferred == null ? Resolve.EARLIER : Resolve.KEPT;
     for (int i = 0; i < second.length; i++) {
       if (!Rows.isValid(valid, i)) {
         continue;
       }
       long local = second[i];
-      long before;
-      long after;
+      long kept = preferred == null ? 0 : preferred[i];
       if (served) {
-        long r = zone.localRank(local);
-        before = zone.secondsOf(r);
-        after = zone.secondsAfterWindow(r, local);
-      } else {
-        // The nanosecond counts here: where the windows of two changes overlap, ZoneRules compares
-        // a local time with the end of the first before it looks at the second.
-        LocalDateTime at = LocalDateTime.ofEpochSecond(local, (int) nano[i], ZoneOffset.UTC);
-        ZoneOffsetTransition change = rules.getTransition(at);
-        before = rules.getOffset(at).getTotalSeconds();
-        after = change == null ? before : change.getOffsetAfter().getTotalSeconds();
+        search(rule, local, kept, toSecond, toOffset, i);
+        continue;
       }
-      boolean later = preferred != null && after < before && preferred[i] == after;
-      toOffset[i] = later ? after : Math.max(before, after);
-      toSecond[i] = local - (later ? after : before);
+      // The nanosecond counts here: where the windows of two changes overlap, ZoneRules compares
+      // a local time with the end of the first before it looks at the second.
+      LocalDateTime at = LocalDateTime.ofEpochSecond(local, (int) nano[i], ZoneOffset.UTC);
+      ZoneOffsetTransition change = rules.getTransition(at);
+      long before = rules.getOffset(at).getTotalSeconds();
+      long after = change == null ? before : change.getOffsetAfter().getTotalSeconds();
+      write(rule, local, kept, before, after, toSecond, toOffset, i);
     }
+  }
+
+  /** The answer for one local time, from the entry of a zone that is served. */
+  private void search(
+      Resolve rule, long local, long preferred, long[] toSecond, long[] toOffset, int i) {
+    long r = zone.localRank(local);
+    write(rule, local, preferred, zone.secondsOf(r), zone.secondsAfterWindow(r, local), toSecond,
+        toOffset, i);
+  }
+
+  /**
+   * Writes row {@code i} from the offsets on both sides of the gap or the overlap that a local time
+   * is in, which are equal outside of one. The instant has the offset before it, but in an overlap
+   * the later offset if the rule takes it. In a gap the local time moves, and has the offset after.
+   */
+  private static void write(Resolve rule, long local, long preferred, long before, long after,
+      long[] toSecond, long[] toOffset, int i) {
+    boolean later = after < before
+        && (rule == Resolve.LATER || rule == Resolve.KEPT && preferred == after);
+    toOffset[i] = later ? after : Math.max(before, after);
+    toSecond[i] = local - (later ? after : before);
   }
 
   /**

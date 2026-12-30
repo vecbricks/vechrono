@@ -1144,6 +1144,16 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-instants.farUnsearched</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=instants.farUnsearched</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-localTable.firstBucketAlone</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>

@@ -205,8 +205,8 @@ them, a block of rows at a time, in which the valid rows inside those years take
 table of their own range and each of the others a scalar answer, or, where the block is short or
 none of its rows is inside, every row a scalar answer; else, and for a short array, a scalar answer a
 row, from the zone's entry. A scalar answer equals `java.time`. **From a local time to an instant**
-it takes the steps, then a table of its own where the zone has one and it covers the range, then the
-scalar answer for every row. A zone that `ZoneData`
+it takes the first of the same four, with a table of its own; a block of rows always takes that table,
+however short it is, and then a scalar answer for each valid row outside the years. A zone that `ZoneData`
 does not serve always takes the scalar answer, from its `ZoneRules`. So no call throws where `java.time` does not.
 
 **The preferred offset.** `ofLocal` does not use `toInstantKept`, which follows two values and so
@@ -225,7 +225,7 @@ the offset after it. So a local time in a gap moves later by the length of the g
 offset may change again before the time that the gap moved to.
 
 **An overlap.** `withEarlierOffsetAtOverlap` and `withLaterOffsetAtOverlap` find the new offset
-from the local time, by the steps, the table or a row at a time as `atZone` does. The first two give each local
+from the local time, by the steps, the table or a scalar answer as `atZone` does. The first two give each local
 time an offset that the zone has there. A gap may have moved a row past the start of the next
 change, and then `java.time` keeps an offset that the zone does not have there. So a zone with two
 changes nearer than 36 hours, the longest gap there can be, takes the scalar answer; no zone of

@@ -14,7 +14,9 @@ import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
@@ -34,13 +36,15 @@ import jdk.incubator.vector.VectorSpecies;
  * Compares one form with {@code java.time} on every second around every change of every distinct
  * set of rules in the JDK, in each shape that holds the change. Each vector arm of the form runs,
  * with the fewest steps and with 8, and the form for the lanes set in a mask, and the scalar form.
- * {@code plusNanos} reads no zone and is not here. The form {@code ofInstant} is
- * {@code LocalDateTimeVector.ofInstant}, over arrays that mix each change's seconds with rows from
- * the other side of 1900 to 2100. The form {@code clock} is {@code getHour},
- * {@code getMinute} and {@code getSecond}, the form {@code calendar} {@code epochDay} and the
- * calendar getters, and the form {@code truncated} {@code truncatedTo} every unit, on the local
- * times around each change. The form {@code zoned} is {@code ZonedDateTimeVector.truncatedTo} on
- * the instants around each change. The nightly workflow runs it; by hand:
+ * {@code plusNanos} reads no zone and is not here. The form {@code ofInstant} is {@code
+ * LocalDateTimeVector.ofInstant}, over arrays that mix each change's seconds with rows from the
+ * other side of 1900 to 2100, and the form {@code atZone} is {@code atZone} of the local times
+ * around each change and {@code ofLocal} with the offset after it, over such arrays. The form
+ * {@code clock} is {@code getHour}, {@code getMinute} and {@code getSecond}, the form {@code
+ * calendar} {@code epochDay} and the calendar getters, and the form {@code truncated} {@code
+ * truncatedTo} every unit, on the local times around each change. The form {@code zoned} is {@code
+ * ZonedDateTimeVector.truncatedTo} on the instants around each change. The nightly workflow runs
+ * it; by hand:
  *
  * <pre>
  *   mvn -q test-compile
@@ -49,12 +53,11 @@ import jdk.incubator.vector.VectorSpecies;
  * </pre>
  *
  * <p>The options are {@code --form} (toLocal, table, earlier, later, gapEnd, kept, clock, calendar,
- * truncated, zoned or ofInstant), {@code --species} (128, 256, 512 or max; {@code ofInstant}, a
- * type over arrays, has the host's own), {@code --shard i/n} (the sets whose index is i modulo n),
- * {@code --step}
- * (seconds between two points, 1 unless given) and {@code --out} (a file for the mismatches, each
- * written as it is found). The last line of both is the number of mismatches: a file without it is
- * of a run cut short. The exit status is 0 only for none, with every zone read.
+ * truncated, zoned, ofInstant or atZone), {@code --species} (128, 256, 512 or max; the last two are
+ * types over arrays and have the host's own), {@code --shard i/n} (the sets whose index is i modulo
+ * n), {@code --step} (seconds between two points, 1 unless given) and {@code --out} (a file for the
+ * mismatches, each written as it is found). The last line of both is the number of mismatches: a
+ * file without it is of a run cut short. The exit status is 0 only for none, with every zone read.
  */
 final class Sweep {
 
@@ -75,7 +78,7 @@ final class Sweep {
 
   private static final Set<String> FORMS =
       Set.of("toLocal", "table", "earlier", "later", "gapEnd", "kept", "clock", "calendar",
-          "truncated", "zoned", "ofInstant");
+          "truncated", "zoned", "ofInstant", "atZone");
 
   private final String form;
   private final VectorSpecies<Long> species;
@@ -88,7 +91,7 @@ final class Sweep {
   private final LongAdder changes = new LongAdder();
   private final Map<Shape, LongAdder> checked = adders();
   private final LongAdder lanes = new LongAdder();
-  /** The arrays of {@code ofInstant} that were answered a block at a time. */
+  /** The arrays of {@code ofInstant} and {@code atZone} that were answered a block at a time. */
   private final LongAdder blocks = new LongAdder();
   private final LongAdder mismatches = new LongAdder();
   private final Map<String, Integer> linesOf = new HashMap<>();
@@ -160,7 +163,8 @@ final class Sweep {
     // A shape is checked at fewer changes than there are where a long, or the table, ends first.
     log.println(form + ": " + mine.length + " sets, " + sweep.changes + " changes, checked in "
         + sweep.checked + ", " + sweep.lanes + " lanes"
-        + (form.equals("ofInstant") ? ", " + sweep.blocks + " arrays by blocks" : ""));
+        + (Set.of("ofInstant", "atZone").contains(form)
+            ? ", " + sweep.blocks + " arrays by blocks" : ""));
     if (sweep.lanes.sum() == 0) {
       log.println("nothing was checked");
       return 1;
@@ -251,6 +255,7 @@ final class Sweep {
           case "toLocal" -> toLocal(zone, data, in, lo, hi, r);
           case "table" -> covered = table(zone, data, in, lo, hi);
           case "ofInstant" -> covered = ofInstant(zone, in, lo);
+          case "atZone" -> covered = atZone(zone, in, lo, data.secondsOf(r + 1));
           case "earlier" -> toInstant(zone, data, in, lo, hi, r, Resolve.EARLIER);
           case "later" -> toInstant(zone, data, in, lo, hi, r, Resolve.LATER);
           case "gapEnd" -> toInstant(zone, data, in, lo, hi, r, Resolve.GAP_END);
@@ -391,16 +396,9 @@ final class Sweep {
     if (in.shape() != Shape.SECONDS) {
       return false;
     }
-    boolean inside = ZoneTable.coversSeconds(lo - HOURS, lo + HOURS);
     for (boolean wide : BOTH) {
-      long[] first = in.first().clone();
-      for (int i = 3; i < first.length; i += 8) {
-        first[i] = inside ? FAR[i / 8 % FAR.length] : NEAR[i / 8 % NEAR.length];
-      }
-      for (int i = 5; wide && i < first.length; i += 8) {
-        first[i] = APART[i / 8 % APART.length];
-      }
-      var rows = new Lanes(in.shape(), first, in.second());
+      Lanes rows = mixed(in, lo, wide);
+      long[] first = rows.first();
       Pair[] expected = new Pair[rows.length()];
       for (int i = 0; i < expected.length; i++) {
         expected[i] = Oracle.toLocal(zone, rows.pair(i));
@@ -411,6 +409,52 @@ final class Sweep {
       Arrays.fill(live, true);
       hold(wide ? "arrays, far apart" : "arrays", zone, rows, got.secondArray(), got.nanoArray(),
           expected, live);
+    }
+    return true;
+  }
+
+  private static Lanes mixed(Lanes in, long lo, boolean wide) {
+    boolean inside = ZoneTable.coversSeconds(lo - HOURS, lo + HOURS);
+    long[] first = in.first().clone();
+    for (int i = 3; i < first.length; i += 8) {
+      first[i] = inside ? FAR[i / 8 % FAR.length] : NEAR[i / 8 % NEAR.length];
+    }
+    for (int i = 5; wide && i < first.length; i += 8) {
+      first[i] = APART[i / 8 % APART.length];
+    }
+    return new Lanes(in.shape(), first, in.second());
+  }
+
+  /** As {@link #ofInstant}, for the way back: the instants, and the local times of the results. */
+  private boolean atZone(ZoneId zone, Lanes in, long lo, int after) {
+    if (in.shape() != Shape.SECONDS) {
+      return false;
+    }
+    ZoneOffset kept = ZoneOffset.ofTotalSeconds(after);
+    long[] preferred = new long[in.length()];
+    Arrays.fill(preferred, after);
+    boolean[] live = new boolean[in.length()];
+    Arrays.fill(live, true);
+    for (boolean wide : BOTH) {
+      Lanes rows = mixed(in, lo, wide);
+      var locals = LocalDateTimeVector.wrap(rows.first(), rows.second());
+      for (boolean ofLocal : BOTH) {
+        var got = ofLocal ? ZonedDateTimeVector.ofLocal(locals, zone, preferred)
+            : locals.atZone(zone);
+        blocks.add(Rows.workspace().instants.form() == ZoneOffsets.Form.BLOCKS ? 1 : 0);
+        Pair[] instant = new Pair[rows.length()];
+        Pair[] local = new Pair[rows.length()];
+        for (int i = 0; i < instant.length; i++) {
+          LocalDateTime at = rows.pair(i).local();
+          ZonedDateTime want = ofLocal ? ZonedDateTime.ofLocal(at, zone, kept) : at.atZone(zone);
+          instant[i] = Pair.of(want.toInstant());
+          local[i] = Pair.of(want.toLocalDateTime());
+        }
+        String arm = (ofLocal ? "ofLocal" : "atZone") + (wide ? ", far apart" : "");
+        hold(arm, zone, rows, got.secondArray(), got.nanoArray(), instant, live);
+        var moved = got.toLocalDateTime();
+        hold(arm + ", local", zone, rows, moved.secondArray(), moved.nanoArray(), local, live);
+      }
     }
     return true;
   }

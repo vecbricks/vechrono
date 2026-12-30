@@ -133,7 +133,7 @@ are fast too, only less so.
   summer time is kept, in 0.2.0. It works a row at a time. A plain loop is about as fast or faster,
   and vechrono is 1.2 to 2 times as fast as `java.time`. `ofLocal`, and `truncatedTo` of zoned
   date-times, also work a row at a time there. The next version has a table for the local times from
-  1900 to 2100, which is not measured yet.
+  1900 to 2100, and searches for the others alone. It is not measured yet.
 - **`InstantVector.plusNanos`** on the EPYC 7763, and on 64 values at 128 bits on the EPYC 9V74.
 - **`truncatedTo` of local times** on the EPYC 7763: at 128 bits a plain loop over longs is about
   1.2 times as fast. With 64 values it is faster at 256 bits too.

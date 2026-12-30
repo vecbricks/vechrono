@@ -135,9 +135,13 @@ class LocalAtZoneTest {
   @DisplayName("atZone matches java.time across lengths, bitmaps and forms")
   void everyLengthAndForm() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
-    for (Form form : List.of(Form.STEPS, Form.TABLE, Form.ROWS)) {
-      // The rows are for the years past the table's.
-      long least = form == Form.ROWS ? 4_102_444_800L : 0;
+    for (Form form : Form.values()) {
+      // The rows are for the years past the table's, and the blocks for those and some before.
+      long least = switch (form) {
+        case STEPS, TABLE -> 0;
+        case BLOCKS -> 3_100_000_000L;
+        case ROWS -> 4_102_444_800L;
+      };
       long greatest = form == Form.STEPS ? 100_000_000L : least + (1L << 31);
       for (int length : LENGTHS) {
         for (long[] valid : bitmaps(random, length)) {
@@ -389,6 +393,39 @@ class LocalAtZoneTest {
     }
   }
 
+  @Test
+  @DisplayName("the benchmark's rows match java.time, each by the form it is meant to time")
+  void theBenchmarksRowsAnswerAsJavaTime() {
+    for (int size : new int[] {64, 4096}) {
+      for (var taken : Map.of("year", Form.STEPS, "fouryears", Form.STEPS, "decade", Form.TABLE,
+          "twocenturies", Form.BLOCKS, "oneforever", Form.BLOCKS).entrySet()) {
+        var benchmark = new JavaTimeBenchmark();
+        var s = new JavaTimeBenchmark.Zoned();
+        s.inputs = taken.getKey();
+        s.size = size;
+        s.setUp();
+        Instant[] atZone = benchmark.javaTimeAtZone(s);
+        InstantVector[] got = benchmark.vechronoAtZone(s);
+        assertEquals(taken.getValue(), Rows.workspace().instants.form(), taken.getKey());
+        for (int i = 0; i < atZone.length; i++) {
+          assertEquals(atZone[i].getEpochSecond(), got[i / size].secondArray()[i % size]);
+        }
+        Instant[] ofLocal = benchmark.javaTimeOfLocal(s);
+        ZonedDateTimeVector[] kept = benchmark.vechronoOfLocal(s);
+        assertEquals(taken.getValue(), Rows.workspace().instants.form(), taken.getKey());
+        long[] longs = benchmark.scalarLongsOfLocal(s).clone();
+        long[] search = benchmark.scalarSearchOfLocal(s);
+        for (int i = 0; i < ofLocal.length; i++) {
+          assertEquals(s.instants[i], ofLocal[i], "the offset of the instant is kept");
+          long second = ofLocal[i].getEpochSecond();
+          assertEquals(second, kept[i / size].secondArray()[i % size]);
+          assertEquals(second, longs[i]);
+          assertEquals(second, search[i]);
+        }
+      }
+    }
+  }
+
   /** The local times may be in the array that takes the instants. */
   @Test
   @DisplayName("the input may share the arrays and the bitmap of the result")
@@ -425,6 +462,19 @@ class LocalAtZoneTest {
     assertNotEquals(LOS_ANGELES, none.atZone(ZoneOffset.UTC).getZone());
   }
 
+  /**
+   * Seconds up to {@code greatest}. For 2^40 they are those up to 2^31 and, in every eighth row,
+   * one after the table's years, so that a zone with changes takes blocks.
+   */
+  static long[] upTo(SplittableRandom random, int length, long greatest) {
+    boolean blocks = greatest == 1L << 40;
+    long[] second = random.longs(length, 0, blocks ? 1L << 31 : greatest).toArray();
+    for (int i = 3; blocks && i < length; i += 8) {
+      second[i] = random.nextLong(5_000_000_000L, greatest);
+    }
+    return second;
+  }
+
   /** As {@code OfInstantTest.aCallAllocatesNothing}: the zones and the ranges follow each other. */
   @Test
   @DisplayName("a call allocates nothing after warm-up, for each zone and range")
@@ -436,8 +486,9 @@ class LocalAtZoneTest {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     var to = new ZonedDateTimeVector(67);
     for (ZoneId zone : List.of(LOS_ANGELES, ZoneOffset.ofHours(-7), LOS_ANGELES)) {
-      for (long greatest : new long[] {1000, 40_000_000, 100_000_000, 1L << 31, 1L << 40}) {
-        var in = over(random.longs(67, 0, greatest).toArray(), null);
+      for (long greatest : new long[] {
+          1000, 40_000_000, 100_000_000, 1L << 31, 1L << 40, 1L << 42}) {
+        var in = over(upTo(random, 67, greatest), null);
         // The JIT compiles beside this thread, so the calls run until it is done or time is up.
         long until = System.nanoTime() + 5_000_000_000L;
         long allocated;
@@ -450,6 +501,9 @@ class LocalAtZoneTest {
         } while (allocated > 8192 && System.nanoTime() < until);
         assertTrue(allocated <= 8192, zone + " to " + greatest + ", "
             + Rows.workspace().instants.form() + ": 1000 calls allocated " + allocated);
+        if (greatest == 1L << 40 && zone == LOS_ANGELES) {
+          assertEquals(Form.BLOCKS, Rows.workspace().instants.form());
+        }
       }
     }
   }

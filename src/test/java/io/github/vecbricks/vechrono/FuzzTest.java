@@ -56,8 +56,8 @@ class FuzzTest {
     assertTrue(Integer.parseInt(counts[2]) < madeUp / 2, lines.get(1));
     // The arrays had rows, calls that throw, and each form that finds an offset.
     for (String count : List.of("ROWS", "STEPS", "TABLE", "BLOCKS", "ofLocal ROWS", "ofLocal STEPS",
-        "ofLocal TABLE", "atOverlap ROWS", "atOverlap STEPS", "atOverlap TABLE", "calls that threw",
-        "rows of arrays")) {
+        "ofLocal TABLE", "ofLocal BLOCKS", "atOverlap ROWS", "atOverlap STEPS", "atOverlap TABLE",
+        "atOverlap BLOCKS", "calls that threw", "rows of arrays")) {
       assertTrue(lines.get(1).matches(".*(\\{|, )" + count + "=.*"), lines.get(1));
     }
   }
@@ -157,6 +157,9 @@ class FuzzTest {
       Map.entry("offsets.firstBitmap", "LocalDateTimeVector.ofInstant"),
       Map.entry("offsets.wholeBlockUnwritten", "LocalDateTimeVector.ofInstant"),
       Map.entry("instants.nineChanges", "LocalDateTimeVector.atZone"),
+      // atZone, ofLocal and the overlap methods all read the table.
+      Map.entry("instants.tableUncovered", "DateTimeVector."),
+      Map.entry("instants.farUnsearched", "DateTimeVector."),
       Map.entry("instants.preferredInGap", "ZonedDateTimeVector.ofLocal"),
       Map.entry("instants.closeBySteps", "OffsetAtOverlap, "),
       Map.entry("toInstant.gapOffsetBefore", "LocalDateTimeVector.atZone"),

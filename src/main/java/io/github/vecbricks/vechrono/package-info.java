@@ -112,18 +112,14 @@
  * JIT's optimizing compiler has compiled a loop, its vectors can be objects on the heap. What
  * follows, and the measurements, are about code that has warmed up.
  *
- * <p>A call that converts in a zone looks at the least and the greatest value of the valid rows and
- * counts the changes of the zone's offset between them. Up to 8 changes, about four years where
- * summer time is kept, each value is compared with those changes, which is fast. Over more, it
- * depends on the method. {@code
- * ofInstant} and {@code InstantVector.atZone} use a table of the years 1900 to 2100, and search for
- * each value outside them. {@code LocalDateTimeVector.atZone}, {@code ofLocal}, and the truncation
- * and overlap methods of {@code ZonedDateTimeVector}, use another where every value is inside those
- * years, and otherwise search for one row at a time. So pass one batch of close values in a call,
- * not a whole column of values that lie years apart. Each class
- * says more, also where a plain loop or {@code java.time} is faster. The measurements are on the <a
- * href="https://github.com/vecbricks/vechrono/blob/main/bench/results/README.md">results
- * page</a>.
+ * <p>A call that converts in a zone looks at the least and the greatest value of the valid rows
+ * and counts the changes of the zone's offset between them. Up to 8 changes, about four years
+ * where summer time is kept, each value is compared with those changes, which is fast. Over more,
+ * it uses tables of the years 1900 to 2100, one for instants and one for local times, and searches
+ * for each value outside them. So pass one batch of close values in a call, not a whole column of
+ * values that lie years apart. Each class says more, also where a plain loop or {@code java.time}
+ * is faster. The measurements are on the <a
+ * href="https://github.com/vecbricks/vechrono/blob/main/bench/results/README.md">results page</a>.
  *
  * <p>The base level, {@link io.github.vecbricks.vechrono.VChrono}, works on one vector. Each lane,
  * a position of a {@code LongVector}, holds one value: its seconds in one vector and its

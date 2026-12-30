@@ -617,7 +617,7 @@ final class FuzzArrays {
   }
 
   /**
-   * Makes the valid rows of {@code second} instants of a range in the table's years, but for some
+   * Makes the valid rows of {@code second} values of a range in the table's years, but for some
    * outside them, of any share of the rows, or at times all of them, so that a block has none
    * inside.
    */
@@ -636,7 +636,7 @@ final class FuzzArrays {
     }
   }
 
-  /** An instant outside the table's years, beside them or a long way off. */
+  /** A value outside the table's years, beside them or a long way off. */
   private long farSecond() {
     long beside = random.nextInt(-2, 3);
     return switch (random.nextInt(4)) {
@@ -647,9 +647,18 @@ final class FuzzArrays {
     };
   }
 
+  /** Local times, at times of the table's years and outside them. */
+  private Lanes localValues() {
+    Lanes lanes = values(true);
+    if (random.nextInt(4) == 0) {
+      nearWithFar(lanes.first());
+    }
+    return lanes;
+  }
+
   private void atZone(boolean local) {
     ZonedDateTimeVector to = zonedResult();
-    long[][] from = input(values(local), to);
+    long[][] from = input(local ? localValues() : values(false), to);
     long[] s = from[0];
     long[] n = from[1];
     var instants = local ? null : InstantVector.wrap(s, n, from[2]);
@@ -675,7 +684,7 @@ final class FuzzArrays {
 
   private void ofLocal() {
     ZonedDateTimeVector to = zonedResult();
-    long[][] from = input(values(true), to);
+    long[][] from = input(localValues(), to);
     long[] s = from[0];
     long[] n = from[1];
     long[] p = preferred(s, n, to);

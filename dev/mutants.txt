@@ -44,7 +44,7 @@ ZoneData.changesBetween ConditionalsBoundary | return greatest <= least
 ZoneInstants.chooseAtOverlap ConditionalsBoundary | && (zone.check().closestWindowsSeconds() >= LONGEST_GAP || CLOSE_BY_STEPS);
 
 # Outside a gap or an overlap the two offsets are equal, so it does not matter which one is taken.
-ZoneInstants.rows ConditionalsBoundary | boolean later = preferred != null && after < before && preferred[i] == after;
+ZoneInstants.write ConditionalsBoundary | boolean later = after < before
 
 # Only a planted fault runs what is changed.
 ZonedDateTimeVector.finish NegateConditionals | zone = ZONE_KEPT && zone != null ? zone : of;

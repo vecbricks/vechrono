@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.time.Year;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.time.zone.ZoneRules;
 import java.time.temporal.ChronoField;
 import java.time.temporal.IsoFields;
@@ -67,8 +68,7 @@ public class JavaTimeBenchmark {
      * January; 2 changes; 8, the most that steps take; the table; and, for two centuries, which
      * start before the table's years, a block of rows at a time. {@code oneforever} is {@code
      * fouryears} but for one 9999-12-31 in each array, which many data sets hold for "no date".
-     * {@code atZone} of local times has a table too, but does two centuries and {@code oneforever}
-     * a row at a time, since some of their values are outside its years.
+     * {@code atZone} and {@code ofLocal} of the local times do the same, by a table of their own.
      */
     @Param({"week", "year", "fouryears", "oneforever", "decade", "twocenturies"})
     public String inputs;
@@ -80,6 +80,7 @@ public class JavaTimeBenchmark {
     ZoneRules rules;
     long[] second;
     long[] local;
+    long[] offset;
     long[] nano;
     long[] toSecond;
     long[] toNano;
@@ -87,6 +88,7 @@ public class JavaTimeBenchmark {
     LocalDateTime[] locals;
     InstantVector[] in;
     LocalDateTimeVector[] inLocal;
+    long[][] inOffset;
     LocalDateTimeVector[] outLocal;
     ZonedDateTimeVector[] outZoned;
     InstantVector[] outInstant;
@@ -121,7 +123,11 @@ public class JavaTimeBenchmark {
       locals = new LocalDateTime[VALUES];
       Arrays.setAll(locals, i -> LocalDateTime.ofInstant(instants[i], zone));
       local = Arrays.stream(locals).mapToLong(l -> l.toEpochSecond(ZoneOffset.UTC)).toArray();
+      offset = new long[VALUES];
+      Arrays.setAll(offset, i -> local[i] - second[i]);
       int calls = VALUES / size;
+      inOffset = new long[calls][];
+      Arrays.setAll(inOffset, c -> part(offset, c, size));
       in = new InstantVector[calls];
       Arrays.setAll(in, c -> InstantVector.wrap(part(second, c, size), part(nano, c, size)));
       inLocal = new LocalDateTimeVector[calls];
@@ -349,6 +355,53 @@ public class JavaTimeBenchmark {
       s.inLocal[c].atZone(s.zone, s.outZoned[c]).toInstant(s.outInstant[c]);
     }
     return s.outInstant;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public Instant[] javaTimeOfLocal(Zoned s) {
+    var to = new Instant[VALUES];
+    for (int i = 0; i < VALUES; i++) {
+      to[i] = ZonedDateTime.ofLocal(
+          s.locals[i], s.zone, ZoneOffset.ofTotalSeconds((int) s.offset[i])).toInstant();
+    }
+    return to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsOfLocal(Zoned s) {
+    for (int i = 0; i < VALUES; i++) {
+      LocalDateTime local = LocalDateTime.ofEpochSecond(s.local[i], 0, ZoneOffset.UTC);
+      ZoneOffset kept = ZoneOffset.ofTotalSeconds((int) s.offset[i]);
+      ZoneOffset offset = s.rules.isValidOffset(local, kept) ? kept : s.rules.getOffset(local);
+      s.toSecond[i] = s.local[i] - offset.getTotalSeconds();
+      s.toNano[i] = s.nano[i];
+    }
+    return s.toSecond;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarSearchOfLocal(Zoned s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.toSecond[i] = s.data.instantOf(Resolve.KEPT, s.local[i], s.offset[i]);
+      s.toNano[i] = s.nano[i];
+    }
+    return s.toSecond;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public ZonedDateTimeVector[] vechronoOfLocal(Zoned s) {
+    for (int c = 0; c < s.inLocal.length; c++) {
+      ZonedDateTimeVector.ofLocal(s.inLocal[c], s.zone, s.inOffset[c], s.outZoned[c]);
+    }
+    return s.outZoned;
   }
 
   @Benchmark

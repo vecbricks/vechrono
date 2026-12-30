@@ -16,9 +16,9 @@ lane's value is unspecified, and nothing is checked or thrown.
 ### Changed
 
 - `LocalDateTimeVector.atZone`, `ZonedDateTimeVector.ofLocal`, `truncatedTo` and the two overlap
-  methods of `ZonedDateTimeVector` use a table over more than 8 changes of the offset, if every
-  valid local time is from 1900 on and before 2100. They searched for each row. The results are the
-  same. A zone keeps about 190 kB more from the first such call.
+  methods of `ZonedDateTimeVector` use a table over more than 8 changes of the offset, for the local
+  times from 1900 on and before 2100. They searched for each row. The results are the same. A zone
+  keeps about 190 kB more from the first such call.
 
 ## [0.2.0] - 2026-12-28
 

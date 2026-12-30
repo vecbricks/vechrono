@@ -76,8 +76,9 @@ import jdk.incubator.vector.LongVector;
  * <li>more, all from 1900 and before 2100: a second table of the zone, whose cost does not depend
  *     on the number of changes. The first such call for a zone makes it, about 190 kB that stay as
  *     long as the zone is kept.
- * <li>more, and some local times outside those years: <b>every row is searched for on its own</b>,
- *     so one date far from the others makes the whole call slow. So does a zone with no table,
+ * <li>more, and some local times in those years and some outside: each one outside costs a search
+ *     of its own and the others take the table.
+ * <li>more, and all outside those years: a search for each row. So does a zone with no such table,
  *     which two changes within six days of each other can cause.
  * </ul>
  *
