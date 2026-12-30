@@ -80,24 +80,21 @@ public class NanosWiderFormsBenchmark extends NanosFormsState {
     return ClockFields.quotient(nano, (unit - 1) / 2.0, 1.0 / unit);
   }
 
-  private static LongVector floorToHour(LongVector nano) {
-    return over(nano, NANOS_PER_HOUR).mul(NANOS_PER_HOUR);
-  }
-
   /** The nanosecond of the day of Spark's two words, given the day. */
   private static LongVector nanoOfDay(LongVector micro, LongVector day, short[] nanos, int i) {
     return micro.sub(day.mul(MICROS_PER_DAY)).mul(1000).add(loadNano(nanos, i));
   }
 
-  /** The microsecond of a day and its nanosecond. */
-  private static LongVector microOfDays(LongVector day, LongVector nano) {
-    return day.mul(MICROS_PER_DAY).add(over(nano, 1000));
+  /** The microsecond that the hour of a day and its nanosecond starts at. */
+  private static LongVector microOfHour(LongVector day, LongVector nano) {
+    return day.mul(MICROS_PER_DAY).add(over(nano, NANOS_PER_HOUR).mul(MICROS_PER_HOUR));
   }
 
   /** Stores a day and its nanosecond as Spark's two words. */
   private void storeDays(LongVector day, LongVector nano, int i) {
-    microOfDays(day, nano).intoArray(out, i);
-    storeNano(nanoOf(nano, over(nano, 1000)), outNano, i);
+    LongVector micro = over(nano, 1000);
+    day.mul(MICROS_PER_DAY).add(micro).intoArray(out, i);
+    storeNano(nanoOf(nano, micro), outNano, i);
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -518,8 +515,10 @@ public class NanosWiderFormsBenchmark extends NanosFormsState {
       LongVector by = load(q, i);
       LongVector delta = ClockFields.dayMicros(by);
       LongVector deltaNano = by.sub(delta.mul(MICROS_PER_DAY)).mul(1000);
-      LongVector first = PlusNanos.first(a, aNano, delta, deltaNano, NANOS_PER_DAY);
-      LongVector second = PlusNanos.second(aNano, deltaNano, NANOS_PER_DAY);
+      LongVector over = PlusNanos.overUnit(aNano, deltaNano, NANOS_PER_DAY);
+      LongVector borrow = PlusNanos.borrow(over);
+      LongVector first = PlusNanos.first(a, delta, borrow);
+      LongVector second = over.add(borrow.and(NANOS_PER_DAY));
       bad = bad.or(outside(first, LEAST_DAY, GREATEST_DAY));
       storeDays(first, second, i);
     }
@@ -569,7 +568,7 @@ public class NanosWiderFormsBenchmark extends NanosFormsState {
       LongVector am = load(m, i);
       LongVector a = ClockFields.dayMicros(am);
       bad = bad.or(outside(a, LEAST_DAY, GREATEST_DAY));
-      microOfDays(a, floorToHour(nanoOfDay(am, a, n, i))).intoArray(out, i);
+      microOfHour(a, nanoOfDay(am, a, n, i)).intoArray(out, i);
       zeroNano(outNano, i);
     }
     return declined(bad);
@@ -594,16 +593,20 @@ public class NanosWiderFormsBenchmark extends NanosFormsState {
       if (NO_MASK) {
         LongVector before1 = lessSign(a, aNano, day1, nano1);
         LongVector before0 = lessSign(a, aNano, day0, nano0);
-        day = choose(choose(day, a.broadcast(after0Day), before1), a.broadcast(baseDay), before0);
-        nano = choose(choose(nano, a.broadcast(after0Nano), before1), a.broadcast(baseNano), before0);
+        day = choose(day, a.broadcast(after0Day), before1);
+        day = choose(day, a.broadcast(baseDay), before0);
+        nano = choose(nano, a.broadcast(after0Nano), before1);
+        nano = choose(nano, a.broadcast(baseNano), before0);
       } else {
         VectorMask<Long> before1 = less(a, aNano, day1, nano1);
         VectorMask<Long> before0 = less(a, aNano, day0, nano0);
         day = day.blend(after0Day, before1).blend(baseDay, before0);
         nano = nano.blend(after0Nano, before1).blend(baseNano, before0);
       }
-      LongVector first = PlusNanos.first(a, aNano, day, nano, NANOS_PER_DAY);
-      LongVector second = PlusNanos.second(aNano, nano, NANOS_PER_DAY);
+      LongVector over = PlusNanos.overUnit(aNano, nano, NANOS_PER_DAY);
+      LongVector borrow = PlusNanos.borrow(over);
+      LongVector first = PlusNanos.first(a, day, borrow);
+      LongVector second = over.add(borrow.and(NANOS_PER_DAY));
       bad = bad.or(outside(first, LEAST_DAY, GREATEST_DAY));
       storeDays(first, second, i);
     }
@@ -620,7 +623,7 @@ public class NanosWiderFormsBenchmark extends NanosFormsState {
       LongVector a = ClockFields.dayMicros(am);
       LongVector aNano = nanoOfDay(am, a, n, i);
       bad = bad.or(outside(a, LEAST_DAY, GREATEST_DAY));
-      microOfDays(a, aNano).intoArray(out, i);
+      a.mul(MICROS_PER_DAY).add(over(aNano, 1000)).intoArray(out, i);
     }
     return declined(bad);
   }
@@ -649,10 +652,11 @@ public class NanosWiderFormsBenchmark extends NanosFormsState {
         second = bNano.blend(aNano, less);
       }
       LongVector literal = first.broadcast(1000 * LITERAL);
-      LongVector day = PlusNanos.first(first, second, LongVector.zero(LONGS), literal, NANOS_PER_DAY);
-      LongVector nano = PlusNanos.second(second, literal, NANOS_PER_DAY);
+      LongVector over = PlusNanos.overUnit(second, literal, NANOS_PER_DAY);
+      LongVector borrow = PlusNanos.borrow(over);
+      LongVector day = PlusNanos.first(first, LongVector.zero(LONGS), borrow);
       bad = bad.or(outside(day, LEAST_DAY, GREATEST_DAY));
-      microOfDays(day, floorToHour(nano)).intoArray(out, i);
+      microOfHour(day, over.add(borrow.and(NANOS_PER_DAY))).intoArray(out, i);
       zeroNano(outNano, i);
     }
     return declined(bad);
@@ -695,10 +699,12 @@ public class NanosWiderFormsBenchmark extends NanosFormsState {
           .or(outside(bx, LEAST_DAY, GREATEST_DAY));
       LongVector ay = load(t, i);
       LongVector by = load(t2, i);
-      LongVector a = microOfDays(ax, ay);
-      LongVector b = microOfDays(bx, by);
-      LongVector aNano = nanoOf(ay, over(ay, 1000));
-      LongVector bNano = nanoOf(by, over(by, 1000));
+      LongVector aMicro = over(ay, 1000);
+      LongVector bMicro = over(by, 1000);
+      LongVector a = ax.mul(MICROS_PER_DAY).add(aMicro);
+      LongVector b = bx.mul(MICROS_PER_DAY).add(bMicro);
+      LongVector aNano = nanoOf(ay, aMicro);
+      LongVector bNano = nanoOf(by, bMicro);
       long less = NO_MASK ? bitsOf(lessSign(a, aNano, b, bNano))
           : less(a, aNano, b, bNano).toLong();
       word |= less << (i & 63);
@@ -731,9 +737,11 @@ public class NanosWiderFormsBenchmark extends NanosFormsState {
         second = bNano.blend(aNano, less);
       }
       LongVector literal = first.broadcast(1000 * LITERAL);
-      PlusNanos.first(first, second, LongVector.zero(LONGS), literal, NANOS_PER_DAY)
-          .intoArray(out, i);
-      floorToHour(PlusNanos.second(second, literal, NANOS_PER_DAY)).intoArray(outSecond, i);
+      LongVector over = PlusNanos.overUnit(second, literal, NANOS_PER_DAY);
+      LongVector borrow = PlusNanos.borrow(over);
+      PlusNanos.first(first, LongVector.zero(LONGS), borrow).intoArray(out, i);
+      over(over.add(borrow.and(NANOS_PER_DAY)), NANOS_PER_HOUR).mul(NANOS_PER_HOUR)
+          .intoArray(outSecond, i);
     }
     return 0;
   }
@@ -750,10 +758,12 @@ public class NanosWiderFormsBenchmark extends NanosFormsState {
           .or(outside(bx, LEAST_DAY, GREATEST_DAY));
       LongVector ay = load(t, i);
       LongVector by = load(t2, i);
-      LongVector a = microOfDays(ax, ay);
-      LongVector b = microOfDays(bx, by);
-      LongVector aNano = nanoOf(ay, over(ay, 1000));
-      LongVector bNano = nanoOf(by, over(by, 1000));
+      LongVector aMicro = over(ay, 1000);
+      LongVector bMicro = over(by, 1000);
+      LongVector a = ax.mul(MICROS_PER_DAY).add(aMicro);
+      LongVector b = bx.mul(MICROS_PER_DAY).add(bMicro);
+      LongVector aNano = nanoOf(ay, aMicro);
+      LongVector bNano = nanoOf(by, bMicro);
       LongVector first = NO_MASK ? choose(b, a, lessSign(a, aNano, b, bNano))
           : b.blend(a, less(a, aNano, b, bNano));
       // No sum wraps: the last day that the guards leave ends 14,000 seconds before a long does.
@@ -843,7 +853,8 @@ public class NanosWiderFormsBenchmark extends NanosFormsState {
       LongVector nano = load(t, i);
       LongVector secondOfDay = over(nano, NANOS_PER_SECOND);
       load(d, i).mul(SECONDS_PER_DAY).add(secondOfDay).intoArray(out, i);
-      nano.sub(EpochUnits.mulHalves(secondOfDay.and(LOW32), NANOS_PER_SECOND)).intoArray(outSecond, i);
+      nano.sub(EpochUnits.mulHalves(secondOfDay.and(LOW32), NANOS_PER_SECOND))
+          .intoArray(outSecond, i);
     }
     return 0;
   }
