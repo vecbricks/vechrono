@@ -564,9 +564,14 @@ public final class LocalDateTimeVector {
 
   /** As {@link #truncatedTo(ChronoUnit)}, into {@code result}. */
   public LocalDateTimeVector truncatedTo(ChronoUnit unit, LocalDateTimeVector result) {
+    return truncatedTo(unit, result, Form.CHOSEN);
+  }
+
+  /** By a form of the loops that the caller names, for the tests and the benchmarks too. */
+  LocalDateTimeVector truncatedTo(ChronoUnit unit, LocalDateTimeVector result, Form form) {
     Rows.requireLength("result", result.length(), length());
     if (TruncatedTo.rows(unit, length(), valid)) {
-      TruncatedTo.words(unit, second, nano, result.second, result.nano);
+      TruncatedTo.words(unit, second, nano, result.second, result.nano, form);
     }
     result.setValid(valid);
     return result;

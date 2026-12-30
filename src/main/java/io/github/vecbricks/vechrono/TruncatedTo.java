@@ -35,6 +35,16 @@ import jdk.incubator.vector.VectorOperators;
  * vector do not choose between the two ways: a loop that met both arms left its vectors on the
  * heap.
  *
+ * <p><b>The same with AVX2 instructions alone</b> ({@link Form#NARROW}). {@code s + 2^55} is from 0
+ * to under 2^56, so a shift that brings in zeros does for {@code s >> k}, and leaves a number under
+ * 2^52, which becomes a double by the bits of 2^52 set over it. What was added is taken away there,
+ * with {@code (m - 1) / 2} in one exact subtraction. The quotient stays a double: its product with
+ * {@code m} is a whole number under 2^51, so it is exact, and a shift to the left by {@code k}
+ * makes the result of it.
+ *
+ * <p><b>The plain loops</b> ({@link Form#PLAIN}) are one for each unit, since C2 divides by a
+ * multiplication only where it sees the divisor in the loop.
+ *
  * <p><b>The rest.</b> With {@code r = u q + m} and {@code m} from 0 to {@code u - 1}, {@code (r -
  * (u - 1) / 2) / u} is {@code q} and at most {@code 1/2 - 1/(2 u)} either way, so its nearest whole
  * number is {@code q}. The subtraction is exact, and two roundings, of {@code 1 / u} and of the
@@ -47,6 +57,10 @@ import jdk.incubator.vector.VectorOperators;
 final class TruncatedTo {
 
   private static final boolean HALF_SHORT = Faults.is("truncatedTo.halfShort");
+
+  private static final boolean NARROW_HALF_LOST = Faults.is("truncatedTo.narrowHalfLost");
+
+  private static final boolean PLAIN_TRUNCATES = Faults.is("truncatedTo.plainTruncates");
 
   private static final boolean MINUTES_KEPT = Faults.is("truncatedTo.minutesKept");
 
@@ -101,6 +115,12 @@ final class TruncatedTo {
   private static final double SHIFT = 0x1.8p52;
   private static final long SHIFT_BITS = Double.doubleToRawLongBits(SHIFT);
 
+  /** Over the seconds of every {@code Instant} and {@code LocalDateTime}, either way. */
+  private static final long SECOND_BIAS = 1L << 55;
+  /** 2^52. Set over a whole number from 0 to under 2^52, its bits make the double of the sum. */
+  private static final double WHOLE = 0x1p52;
+  private static final long WHOLE_BITS = Double.doubleToRawLongBits(WHOLE);
+
   private TruncatedTo() {}
 
   static LongVector second(LongVector second, ChronoUnit unit) {
@@ -113,6 +133,18 @@ final class TruncatedTo {
     Divisor odd = ODD[unit];
     LongVector high = second.lanewise(VectorOperators.ASHR, TWOS[unit]);
     return ClockFields.quotient(high, odd.half, odd.inverse).mul((long) SECONDS[unit].unit);
+  }
+
+  /** As {@link #wholeUnits}, with no product of longs and no shift that keeps the sign. */
+  private static LongVector wholeUnitsNarrow(LongVector second, int unit) {
+    Divisor odd = ODD[unit];
+    int twos = TWOS[unit];
+    double away = WHOLE + (SECOND_BIAS >> twos) + (NARROW_HALF_LOST ? 0 : odd.half);
+    DoubleVector less = second.add(SECOND_BIAS).lanewise(VectorOperators.LSHR, twos)
+        .or(WHOLE_BITS).reinterpretAsDoubles().sub(away);
+    DoubleVector quotient = less.mul(odd.inverse).add(SHIFT).sub(SHIFT);
+    return quotient.mul(odd.unit).add(SHIFT).reinterpretAsLongs().sub(SHIFT_BITS)
+        .lanewise(VectorOperators.LSHL, twos);
   }
 
   static LongVector nanoOfSecond(LongVector nano, ChronoUnit unit) {
@@ -167,16 +199,29 @@ final class TruncatedTo {
    */
   static void words(
       ChronoUnit unit, long[] second, long[] nano, long[] toSecond, long[] toNano) {
+    words(unit, second, nano, toSecond, toNano, Form.CHOSEN);
+  }
+
+  /**
+   * As the other, by the loops of {@code form}. {@link Form#NARROW} has one of its own for the
+   * seconds of an hour or more, and takes those of {@link Form#WIDE} for the rest.
+   */
+  static void words(ChronoUnit unit, long[] second, long[] nano, long[] toSecond, long[] toNano,
+      Form form) {
     if (unit.compareTo(KEEPS_SECONDS) <= 0) {
       System.arraycopy(second, 0, toSecond, 0, second.length);
+    } else if (form == Form.PLAIN) {
+      plainSeconds(unit, second, toSecond);
     } else if (unit.ordinal() > MINUTES) {
-      hours(unit.ordinal(), second, toSecond);
+      hours(unit.ordinal(), second, toSecond, form);
     } else {
       seconds(unit, second, toSecond);
     }
     // A unit of a second or more leaves no nanoseconds.
     if (unit.compareTo(ChronoUnit.SECONDS) >= 0) {
       Arrays.fill(toNano, 0);
+    } else if (form == Form.PLAIN) {
+      plainNanos(unit, nano, toNano);
     } else {
       nanos(unit, nano, toNano);
     }
@@ -195,11 +240,15 @@ final class TruncatedTo {
   }
 
   /** The one place that runs the loop of the seconds for an hour or more. */
-  private static void hours(int unit, long[] second, long[] to) {
+  private static void hours(int unit, long[] second, long[] to, Form form) {
     Rows.Workspace w = Rows.workspace();
     w.start(second, null, null, to, null);
     for (boolean more = true; more; more = w.again()) {
-      Loops.hours(w.words[0], unit, w.words[3], w.end);
+      if (form == Form.NARROW) {
+        Loops.hoursNarrow(w.words[0], unit, w.words[3], w.end);
+      } else {
+        Loops.hours(w.words[0], unit, w.words[3], w.end);
+      }
     }
   }
 
@@ -209,6 +258,78 @@ final class TruncatedTo {
     w.start(nano, null, null, to, null);
     for (boolean more = true; more; more = w.again()) {
       Loops.nanos(w.words[0], unit, w.words[3], w.end);
+    }
+  }
+
+  /** Truncates the seconds with no vectors, to a unit over {@code SECONDS}. */
+  private static void plainSeconds(ChronoUnit unit, long[] second, long[] to) {
+    switch (unit) {
+      case MINUTES -> Plain.minutes(second, to);
+      case HOURS -> Plain.hours(second, to);
+      case HALF_DAYS -> Plain.halfDays(second, to);
+      case DAYS -> Plain.days(second, to);
+      default -> throw new AssertionError(unit);
+    }
+  }
+
+  /** Truncates the nanoseconds of the second with no vectors, to a unit under {@code SECONDS}. */
+  private static void plainNanos(ChronoUnit unit, long[] nano, long[] to) {
+    switch (unit) {
+      case NANOS -> System.arraycopy(nano, 0, to, 0, nano.length);
+      case MICROS -> Plain.micros(nano, to);
+      case MILLIS -> Plain.millis(nano, to);
+      default -> throw new AssertionError(unit);
+    }
+  }
+
+  /**
+   * The loops with no vectors, one for each unit, over every row. They have no branch a row, which
+   * {@code Math.floorMod} has for the sign.
+   */
+  @SuppressWarnings("serial")
+  private static final class Plain extends NotInlined {
+
+    static void minutes(long[] second, long[] to) {
+      for (int i = 0; i < second.length; i++) {
+        to[i] = less(second[i], second[i] % 60, 60);
+      }
+    }
+
+    static void hours(long[] second, long[] to) {
+      for (int i = 0; i < second.length; i++) {
+        to[i] = less(second[i], second[i] % 3600, 3600);
+      }
+    }
+
+    static void halfDays(long[] second, long[] to) {
+      for (int i = 0; i < second.length; i++) {
+        to[i] = less(second[i], second[i] % 43_200, 43_200);
+      }
+    }
+
+    static void days(long[] second, long[] to) {
+      for (int i = 0; i < second.length; i++) {
+        to[i] = less(second[i], second[i] % 86_400, 86_400);
+      }
+    }
+
+    /** {@code s} less its rest, where {@code %} gives a rest below zero for one below zero. */
+    private static long less(long s, long rest, long unit) {
+      return s - rest - (PLAIN_TRUNCATES ? 0 : unit & rest >> 63);
+    }
+
+    // A nanosecond of the second is never below zero.
+
+    static void micros(long[] nano, long[] to) {
+      for (int i = 0; i < nano.length; i++) {
+        to[i] = nano[i] - nano[i] % 1000;
+      }
+    }
+
+    static void millis(long[] nano, long[] to) {
+      for (int i = 0; i < nano.length; i++) {
+        to[i] = nano[i] - nano[i] % 1_000_000;
+      }
     }
   }
 
@@ -225,6 +346,12 @@ final class TruncatedTo {
     static void hours(long[] second, int unit, long[] to, int end) {
       for (int i = 0; i < end; i += Rows.LANES) {
         wholeUnits(LongVector.fromArray(Rows.SPECIES, second, i), unit).intoArray(to, i);
+      }
+    }
+
+    static void hoursNarrow(long[] second, int unit, long[] to, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        wholeUnitsNarrow(LongVector.fromArray(Rows.SPECIES, second, i), unit).intoArray(to, i);
       }
     }
 
