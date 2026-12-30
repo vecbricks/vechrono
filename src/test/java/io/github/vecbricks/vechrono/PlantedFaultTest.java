@@ -60,6 +60,7 @@ class PlantedFaultTest {
     CATCHERS.putAll(TruncatedToTest.faultCatchers());
     CATCHERS.putAll(TruncatedToVectorTest.faultCatchers());
     CATCHERS.putAll(TruncatedToZonedTest.faultCatchers());
+    CATCHERS.putAll(FormTest.faultCatchers());
     CATCHERS.putAll(EpochUnitsTest.faultCatchers());
     CATCHERS.putAll(InstantVectorTest.faultCatchers());
     CATCHERS.putAll(InstantVectorEpochTest.faultCatchers());

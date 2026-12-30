@@ -13,6 +13,13 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 ## [Unreleased]
 
+### Changed
+
+- `InstantVector.plusNanos` with a delta for each row, and `truncatedTo` of the types over arrays,
+  choose their loops by the CPU. On an EPYC 7763 `plusNanos` takes about half the time it did, with
+  128-bit and 256-bit vectors, and `truncatedTo` an hour or more about two thirds. On a Neoverse N2
+  `plusNanos` takes about 0.7 of it. The results are the same.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added
