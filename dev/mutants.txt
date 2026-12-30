@@ -151,6 +151,11 @@ TruncatedTo.words ConditionalsBoundary | if (unit.compareTo(KEEPS_SECONDS) <= 0)
 # writes 0, as the fill does. A row that is not valid may get another word, which is unspecified.
 TruncatedTo.words ConditionalsBoundary | if (unit.compareTo(ChronoUnit.SECONDS) >= 0) {
 
+# Every form of a loop gives the same rows; which one runs is a matter of speed.
+TruncatedTo.hours NegateConditionals | if (form == Form.NARROW) {
+InstantVector.plusNanos NegateConditionals | if (form == Form.PLAIN) {
+InstantVector.plusNanos NegateConditionals | if (form == Form.NARROW) {
+
 # A block of the far dates is searched for whole, from its copy, or takes the loop and then a search
 # of each far row. Both answer every valid row exactly, so which one a block took shows in no result.
 # A block that meets none of the table's years has no row inside them: the pass that sorts its rows,

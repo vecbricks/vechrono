@@ -4,7 +4,8 @@ name: Benchmark
 # the run's artifact). Its file is named after the CPU, and two files are compared only when they
 # name the same one. The run asks for the EPYC 7763 (PLAN.md, "Measurement"), or for an AVX-512
 # host for 512-bit vectors, and ends in seconds on any other CPU; the dispatch is then made again
-# by hand. With `any` it is kept on whatever GitHub gives.
+# by hand. With `any` it is kept on whatever x86 CPU GitHub gives. `neoverse-n2` runs on GitHub's
+# Arm runners, whose vectors have 128 bits.
 #
 #   gh workflow run benchmark.yml -f benchmarks=ToLocalBenchmark
 
@@ -20,7 +21,7 @@ on:
         description: 'The CPU to insist on; any keeps the run whatever is drawn'
         type: choice
         default: epyc7763
-        options: [epyc7763, xeon8573c, epyc9v45, epyc9v74, any]
+        options: [epyc7763, xeon8573c, epyc9v45, epyc9v74, neoverse-n2, any]
       jvm-args:
         description: 'JVM options for the benchmark JVMs, e.g. "-XX:MaxVectorSize=16"'
         default: ''
@@ -34,7 +35,7 @@ permissions:
 
 jobs:
   benchmark:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.host == 'neoverse-n2' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 350
     env:
       # -foe true: a benchmark that throws fails the run. By default JMH leaves its row out and

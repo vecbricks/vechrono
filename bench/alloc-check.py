@@ -16,8 +16,8 @@ none. It reads the numbers from JMH's JSON result.
 
 A host whose vectors are 128 bits is left to the tests: on x86, C2 lowers no mask of two 64-bit
 lanes, so a masked body boxes there whatever the form does. The methods of the array types,
-vechrono* in JavaTimeBenchmark, use no mask and are checked there too: a loop of theirs may box in
-this benchmark at 128 bits and nowhere in the tests.
+vechrono* in JavaTimeBenchmark and TwoLanesBenchmark, use no mask and are checked there too: a loop
+of theirs may box in these benchmarks at 128 bits and nowhere in the tests.
 
 Usage, from the repository root:
     bench/alloc-check.py                                  # the host's own flags

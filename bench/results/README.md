@@ -144,7 +144,56 @@ two centuries do; "One date far from the others" below has what it does since.
 | any | plain loop | 2.31 | 2.39 | 2.59 | 2.81 |
 | any | vechrono | 0.74 | 1.94 | 2.57 | 4.97 |
 
-At 128 bits on the EPYC 7763 the plain loop is 1.8 times as fast as the library.
+At 128 bits on the EPYC 7763 the plain loop was 1.8 times as fast as the library. These rows are of
+0.1.0. "The forms of a loop" below has what `plusNanos` does since #85.
+
+## The forms of a loop (`plusNanos`, `truncatedTo`)
+
+For issues #85 and #120, `TwoLanesBenchmark` measured up to three forms of each loop: the vectors the
+library had (wide), vectors with no product of 64-bit lanes and no shift that keeps the sign, which
+AVX2 has no single instruction for (narrow), and a loop with no vectors (plain). Nanoseconds a value,
+4096 values, by whole calls with their checks. The form that the library takes is in bold. The
+caller's loop is the one of the tables above and below, which checks nothing.
+
+| `plusNanos`, a delta for each value | caller's loop | wide | narrow | plain |
+| :--- | ---: | ---: | ---: | ---: |
+| EPYC 7763, 128 bits | 2.75 | 4.97 | **2.67** | 3.20 |
+| EPYC 7763, 256 bits | 3.12 | 2.53 | **1.25** | 2.49 |
+| EPYC 9V74, 128 bits | 2.82 | 1.99 | **1.63** | 2.31 |
+| EPYC 9V74, 512 bits | 2.41 | 0.76 | **0.69** | 1.94 |
+| Neoverse N2, 128 bits | 2.21 | 2.97 | 3.21 | **2.10** |
+
+| `truncatedTo` a day | caller's loop | wide | narrow | plain |
+| :--- | ---: | ---: | ---: | ---: |
+| EPYC 7763, 128 bits | 1.15 | 1.35 | **0.86** | 1.60 |
+| EPYC 7763, 256 bits | 1.15 | 0.71 | **0.48** | 1.40 |
+| EPYC 9V74, 128 bits | 1.03 | 0.54 | **0.71** | 1.41 |
+| EPYC 9V74, 512 bits | 1.03 | **0.26** | 0.32 | 1.25 |
+| Neoverse N2, 128 bits | 0.99 | **0.96** | 1.35 | 1.11 |
+
+| `truncatedTo` a minute, a millisecond | caller's loop | wide | plain |
+| :--- | ---: | ---: | ---: |
+| a minute, EPYC 7763, 128 bits | 1.27 | 2.75 | **1.73** |
+| a minute, EPYC 7763, 256 bits | 1.26 | **1.38** | 1.56 |
+| a minute, EPYC 9V74, 128 bits | 1.08 | 1.52 | **1.52** |
+| a minute, EPYC 9V74, 512 bits | 1.08 | **0.58** | 1.33 |
+| a minute, Neoverse N2, 128 bits | 1.08 | 2.44 | **1.34** |
+| a millisecond, EPYC 7763, 128 bits | 1.04 | **0.96** | 1.02 |
+| a millisecond, EPYC 7763, 256 bits | 1.06 | **0.68** | 0.99 |
+| a millisecond, EPYC 9V74, 128 bits | 0.88 | **0.76** | 0.88 |
+| a millisecond, EPYC 9V74, 512 bits | 0.95 | **0.39** | 0.89 |
+| a millisecond, Neoverse N2, 128 bits | 0.59 | 1.23 | **0.67** |
+
+Minutes and milliseconds have no narrow form: the rows of the files that name one ran the wide loop,
+and differ from it by noise. The plain form to a day, in the files and here, was dropped, since no
+CPU takes it. An hour takes the loop of a day.
+
+With 64 values a call, at 128 bits, a caller's loop is as fast or faster: on the EPYC 7763 2.97
+against 3.21 for `plusNanos`, where both rows spread by 0.4, and 1.14 against 1.45 to a day; on the
+Neoverse N2 2.20 against 2.41, and 0.99 against 1.56. A call has a cost of its own, and `plusNanos`
+looks at the range of the values first. At 256 bits on the EPYC 7763 it is 1.14 against 1.14 to a
+day, 1.26 against 2.06 to a minute and 1.09 against 1.25 to a millisecond. The files are
+`loop-forms-*`, one run each. Ratios under 1.3 here are not confirmed by a second run.
 
 ## The clock fields (`getHour`, `getMinute`, `getSecond`)
 
@@ -242,9 +291,10 @@ the code before #119, commit 8c85be5: the EPYC 9V45 was not measured again.
 | | zoned to the day, a century | 56.7 | 71.8 | 113 | |
 
 The library beats `java.time` in every row, by 1.3 to 50 times. For local times on the EPYC 7763,
-**a plain loop over longs is still faster at 128 bits**, about 1.2 times (issue #120). At 256 bits
-the library is now 1.5 times as fast as the plain loop with 4096 values, but with 64 values the
-plain loop is still faster: 1.15 against 1.34. With 64 values at 128 bits it is 1.14 against 1.87.
+a plain loop over longs was still faster at 128 bits, about 1.2 times, until issue #120: "The forms
+of a loop" above has the rows since. At 256 bits
+the library was 1.5 times as fast as the plain loop with 4096 values, but with 64 values the
+plain loop was faster: 1.15 against 1.34. With 64 values at 128 bits it was 1.14 against 1.87.
 Zoned times gain most when the values of an array lie close together. Values spread over a century
 meet a change of offset in almost every batch, and the gain falls to 1.3 to 2.7 times over ready
 objects. The files are `truncated-to-*`.

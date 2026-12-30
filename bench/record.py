@@ -28,6 +28,9 @@ import sys
 import tempfile
 
 RESULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
+# /proc/cpuinfo names no model on Arm, only the number of the core's design.
+ARM_PARTS = {"0xd0c": "Neoverse-N1", "0xd40": "Neoverse-V1", "0xd49": "Neoverse-N2",
+             "0xd4f": "Neoverse-V2"}
 TZDB = 'System.out.println(java.time.zone.ZoneRulesProvider.getVersions("UTC").lastKey());'
 
 
@@ -42,9 +45,14 @@ def slug(model):
 
 def host():
     """The CPU's short name. GitHub's EPYC 9V74 comes with AVX-512 and, rarely, without."""
-    name = slug(cpuinfo("model name"))
+    name = slug(model())
     without = name == "epyc9v74" and "avx512f" not in cpuinfo("flags").split()
     return name + "-avx2" if without else name
+
+
+def model():
+    part = cpuinfo("CPU part")
+    return cpuinfo("model name") or ARM_PARTS.get(part, f"Arm part {part}" if part else "")
 
 
 def cpuinfo(field):
@@ -69,7 +77,8 @@ def tzdb():
 def header(jmh, jvm_args):
     flags = output("java", *jvm_args.split(), "-XX:+PrintFlagsFinal", "-version")
     vector = " ".join(f"{name}={value}" for name, value
-                      in re.findall(r" (MaxVectorSize|UseAVX)\s+=\s+(\d+)", flags))
+                      in re.findall(r" (MaxVectorSize|UseAVX|UseSVE)\s+=\s+(\d+)", flags))
+    extensions = cpuinfo("flags") or cpuinfo("Features")
     env = os.environ.get
     run = "/".join([env("GITHUB_SERVER_URL", ""), env("GITHUB_REPOSITORY", ""), "actions/runs",
                     env("GITHUB_RUN_ID", "")])
@@ -77,8 +86,9 @@ def header(jmh, jvm_args):
     return "\n".join([
         f"# Date: {now:%Y-%m-%d %H:%M} UTC",
         f"# Host: {host()}",
-        f"# CPU: {cpuinfo('model name')}, {os.cpu_count()} threads",
-        "# CPU flags: " + " ".join(f for f in cpuinfo("flags").split() if f.startswith("avx")),
+        f"# CPU: {model()}, {os.cpu_count()} threads",
+        "# CPU flags: " + " ".join(f for f in extensions.split()
+                                    if f.startswith(("avx", "asimd", "sve"))),
         f"# Vectors: {vector}",
         f"# Commit: {env('GITHUB_SHA')} ({env('GITHUB_REF_NAME')})",
         f"# Run: {run}",

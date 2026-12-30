@@ -19,6 +19,10 @@ lane's value is unspecified, and nothing is checked or thrown.
   methods of `ZonedDateTimeVector` use a table over more than 8 changes of the offset, for the local
   times from 1900 on and before 2100. They searched for each row. The results are the same. A zone
   keeps about 190 kB more from the first such call.
+- `InstantVector.plusNanos` with a delta for each row, and `truncatedTo` of the types over arrays,
+  choose their loops by the CPU. On an EPYC 7763 `plusNanos` takes about half the time it did, with
+  128-bit and 256-bit vectors, and `truncatedTo` an hour or more about two thirds. On a Neoverse N2
+  `plusNanos` takes about 0.7 of it. The results are the same.
 
 ## [0.2.0] - 2026-12-28
 

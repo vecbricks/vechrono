@@ -98,7 +98,7 @@ jobs:
           # The array types alone, whose loops have no mask.
           - name: x86 128 bits
             jvm-args: -XX:MaxVectorSize=16
-            include: --include=JavaTimeBenchmark.vechrono
+            include: "'--include=(JavaTime|TwoLanes)Benchmark.vechrono'"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0

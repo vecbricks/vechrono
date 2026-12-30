@@ -51,8 +51,8 @@ import jdk.incubator.vector.LongVector;
  * bits, these getters are as fast or faster; with AVX2 the two are about equal, or the objects are
  * faster; with 128-bit vectors, and in short arrays, the objects are as fast or faster. The day of
  * the year and the week are computed by the object too, and there this class is faster. For {@link
- * #truncatedTo} on a CPU with AVX2 only, a plain loop over your own longs can be faster with 128-bit
- * vectors and in short arrays.
+ * #truncatedTo}, a plain loop over your own longs is faster to a minute with 128-bit vectors and with
+ * AVX2, most of all in short arrays, and to every unit in short arrays with 128-bit vectors.
  *
  * <p id="speed-instants"><b>Speed of {@code ofInstant}</b> and of {@link InstantVector#atZone}, by
  * the offset changes between the least and the greatest instant of the array:
@@ -572,8 +572,14 @@ public final class LocalDateTimeVector {
   /** As {@link #truncatedTo(ChronoUnit)}, into {@code result}. */
   public LocalDateTimeVector truncatedTo(ChronoUnit unit, LocalDateTimeVector result) {
     Rows.requireLength("result", result.length(), length());
+    Objects.requireNonNull(unit, "unit");
+    return truncatedTo(unit, result, Form.truncatedTo(unit));
+  }
+
+  /** Into a result of the same length by one form, for the tests and the benchmarks too. */
+  LocalDateTimeVector truncatedTo(ChronoUnit unit, LocalDateTimeVector result, Form form) {
     if (TruncatedTo.rows(unit, length(), valid)) {
-      TruncatedTo.words(unit, second, nano, result.second, result.nano);
+      TruncatedTo.words(unit, second, nano, result.second, result.nano, form);
     }
     result.setValid(valid);
     return result;

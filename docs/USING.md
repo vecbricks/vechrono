@@ -125,8 +125,10 @@ it where a gap starts before midnight and ends after it, as in America/Toronto o
   time. `atZone` is then 1.2 to 2 times as fast as `java.time` in [the
   results](../bench/results/README.md), and a loop of your own that searches the zone's changes in
   an array is about as fast or faster.
-- For `truncatedTo` of local times on a CPU with AVX2 only (EPYC 7763), a plain loop over longs is
-  faster with 128-bit vectors, and with 64 values also with 256-bit ones.
+- With 128-bit vectors, as most Arm CPUs have, `plusNanos` with a delta for each value and
+  `truncatedTo` an hour or a day are about as fast as a plain loop over longs or faster, but not with
+  64 values. For `truncatedTo` a minute a plain loop is faster there. With AVX2 it is faster too: a
+  little with long arrays, 1.6 times with 64 values.
 - So call it once for each batch, not for a whole column, if the times of a batch are close
   together.
 - Use the forms with a result as the last argument, and pass the same objects for each batch. A

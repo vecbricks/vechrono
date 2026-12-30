@@ -108,5 +108,12 @@ EpochUnits.over1000000 LSHR>ASHR | return mulHalves(n, BY_15625).lanewise(Vector
 # v is below 2^61, so its sign bit is clear.
 EpochUnits.floorDivide LSHR>ASHR | LongVector high = v.lanewise(VectorOperators.LSHR, 32);
 
+# v is below 2^55, and t, of a valid row, from 0 to under 2^30.
+SumNanos.seconds LSHR>ASHR | LongVector high = v.lanewise(VectorOperators.LSHR, 32);
+SumNanos.seconds LSHR>ASHR | .add(t.lanewise(VectorOperators.LSHR, 9)).sub(BIAS % D);
+
+# A second of a valid row and 2^55 make a number from 0 to under 2^56.
+TruncatedTo.wholeUnitsNarrow LSHR>ASHR | DoubleVector less = second.add(SECOND_BIAS).lanewise(VectorOperators.LSHR, twos)
+
 # The constant is below 2^31, so the shifted number has its sign bit clear.
 EpochUnits.mulHalves LSHR>ASHR | return half.mul(half.broadcast(c << 32).lanewise(VectorOperators.LSHR, 32));

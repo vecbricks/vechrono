@@ -28,7 +28,7 @@ import jdk.incubator.vector.LongVector;
  * in a zone.
  *
  * <p><b>Do not use it</b> for a few values. For {@code plusNanos}, a plain loop over your own
- * arrays of longs is as fast or faster on some CPUs. {@code truncatedTo} is not measured for
+ * arrays of longs is about as fast with 128-bit vectors. {@code truncatedTo} is not measured for
  * instants; for local and zoned times, see {@link LocalDateTimeVector}.
  *
  * <p><b>Speed.</b> {@link #atZone} is fast or slow on the same arrays as {@link
@@ -391,14 +391,28 @@ public final class InstantVector {
 
   /** As {@link #plusNanos(long[], long[])}, into {@code result}. */
   public InstantVector plusNanos(long[] nanosToAdd, long[] valid, InstantVector result) {
+    return plusNanos(nanosToAdd, valid, result, Form.PLUS_NANOS);
+  }
+
+  /** By a form of the loop that the caller names, for the tests and the benchmarks too. */
+  InstantVector plusNanos(long[] nanosToAdd, long[] valid, InstantVector result, Form form) {
     require(nanosToAdd, valid, result);
     Rows.Workspace w = Rows.workspace();
     if (nearAnEnd(second, this.valid, valid, w)) {
       check(valid, i -> nanosToAdd[i] + " ns", i -> instant(i).plusNanos(nanosToAdd[i]));
     }
-    w.start(second, nano, nanosToAdd, result.second, result.nano);
-    for (boolean more = true; more; more = w.again()) {
-      Loops.addNanos(w.words[0], w.words[1], w.words[2], w.words[3], w.words[4], w.end);
+    if (form == Form.PLAIN) {
+      SumNanos.Loops.plain(second, nano, nanosToAdd, result.second, result.nano);
+    } else {
+      w.start(second, nano, nanosToAdd, result.second, result.nano);
+      for (boolean more = true; more; more = w.again()) {
+        if (form == Form.NARROW) {
+          SumNanos.Loops.narrow(
+              w.words[0], w.words[1], w.words[2], w.words[3], w.words[4], w.end);
+        } else {
+          Loops.addNanos(w.words[0], w.words[1], w.words[2], w.words[3], w.words[4], w.end);
+        }
+      }
     }
     result.valid = Rows.and(this.valid, valid, result.valid, length());
     return result;
