@@ -42,8 +42,8 @@ import jdk.incubator.vector.VectorOperators;
  * {@code m} is a whole number under 2^51, so it is exact, and a shift to the left by {@code k}
  * makes the result of it.
  *
- * <p><b>The plain loops</b> ({@link Form#PLAIN}) are for minutes and milliseconds. {@link Form} says
- * which CPU takes which loop.
+ * <p><b>The plain loops</b> ({@link Form#PLAIN}) are for minutes and milliseconds. {@link Form}
+ * says which CPU takes which loop.
  *
  * <p><b>The rest.</b> With {@code r = u q + m} and {@code m} from 0 to {@code u - 1}, {@code (r -
  * (u - 1) / 2) / u} is {@code q} and at most {@code 1/2 - 1/(2 u)} either way, so its nearest whole

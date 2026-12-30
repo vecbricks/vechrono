@@ -28,7 +28,7 @@ import jdk.incubator.vector.LongVector;
  * in a zone.
  *
  * <p><b>Do not use it</b> for a few values. For {@code plusNanos}, a plain loop over your own
- * arrays of longs is as fast or faster on some CPUs. {@code truncatedTo} is not measured for
+ * arrays of longs is about as fast with 128-bit vectors. {@code truncatedTo} is not measured for
  * instants; for local and zoned times, see {@link LocalDateTimeVector}.
  *
  * <p><b>Speed.</b> {@link #atZone} is fast or slow on the same arrays as {@link

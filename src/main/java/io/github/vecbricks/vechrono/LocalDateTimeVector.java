@@ -51,8 +51,8 @@ import jdk.incubator.vector.LongVector;
  * bits, these getters are as fast or faster; with AVX2 the two are about equal, or the objects are
  * faster; with 128-bit vectors, and in short arrays, the objects are as fast or faster. The day of
  * the year and the week are computed by the object too, and there this class is faster. For {@link
- * #truncatedTo} on a CPU with AVX2 only, a plain loop over your own longs can be faster with 128-bit
- * vectors and in short arrays.
+ * #truncatedTo}, a plain loop over your own longs is faster to a minute with 128-bit vectors and with
+ * AVX2, and in short arrays with 128-bit vectors.
  *
  * <p id="speed-instants"><b>Speed of {@code ofInstant}</b> and of {@link InstantVector#atZone}, by
  * the offset changes between the least and the greatest instant of the array:
