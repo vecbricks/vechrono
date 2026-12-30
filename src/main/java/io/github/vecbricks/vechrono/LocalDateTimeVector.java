@@ -564,7 +564,7 @@ public final class LocalDateTimeVector {
 
   /** As {@link #truncatedTo(ChronoUnit)}, into {@code result}. */
   public LocalDateTimeVector truncatedTo(ChronoUnit unit, LocalDateTimeVector result) {
-    return truncatedTo(unit, result, Form.CHOSEN);
+    return truncatedTo(unit, result, TruncatedTo.chosen(unit));
   }
 
   /** By a form of the loops that the caller names, for the tests and the benchmarks too. */

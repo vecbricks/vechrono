@@ -30,8 +30,11 @@ enum Form {
   PLAIN;
 
   /**
-   * What the methods of the array types take on this CPU. The plain loop is the faster one at two
-   * lanes on an x86 CPU without AVX-512 ({@code bench/results/README.md}).
+   * What {@code plusNanos} with a delta for each row and {@code truncatedTo} of the seconds take
+   * here. At two lanes on an x86 CPU without AVX-512 a plain loop is faster than {@link #WIDE}
+   * ({@code bench/results/README.md}). An x86 CPU with AVX-512 has two lanes only where a JVM
+   * option asks for them. It takes the plain loop too, though {@link #WIDE} may be the faster one
+   * there: Java has no way to ask for AVX-512.
    */
   static final Form CHOSEN = Rows.LANES == 2 && ToLocal.X86 ? PLAIN : WIDE;
 }

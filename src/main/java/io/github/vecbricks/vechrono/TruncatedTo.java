@@ -199,7 +199,15 @@ final class TruncatedTo {
    */
   static void words(
       ChronoUnit unit, long[] second, long[] nano, long[] toSecond, long[] toNano) {
-    words(unit, second, nano, toSecond, toNano, Form.CHOSEN);
+    words(unit, second, nano, toSecond, toNano, chosen(unit));
+  }
+
+  /**
+   * The form of the loops for a unit. One below a second divides the nanoseconds, by vectors that
+   * AVX2 has every instruction for, and no result says that a plain loop is faster there.
+   */
+  static Form chosen(ChronoUnit unit) {
+    return unit != null && unit.compareTo(ChronoUnit.SECONDS) < 0 ? Form.WIDE : Form.CHOSEN;
   }
 
   /**

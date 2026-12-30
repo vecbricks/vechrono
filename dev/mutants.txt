@@ -135,6 +135,9 @@ TruncatedTo.of Math | return new Divisor(unit, (unit - 1) / 2.0 - (HALF_SHORT ? 
 TruncatedTo.words NegateConditionals | } else if (form == Form.PLAIN) {
 TruncatedTo.words NegateConditionals | } else if (form == Form.PLAIN) {
 TruncatedTo.hours NegateConditionals | if (form == Form.NARROW) {
+TruncatedTo.chosen NegateConditionals | return unit != null && unit.compareTo(ChronoUnit.SECONDS) < 0 ? Form.WIDE : Form.CHOSEN;
+TruncatedTo.chosen ConditionalsBoundary | return unit != null && unit.compareTo(ChronoUnit.SECONDS) < 0 ? Form.WIDE : Form.CHOSEN;
+TruncatedTo.chosen NullReturnVals | return unit != null && unit.compareTo(ChronoUnit.SECONDS) < 0 ? Form.WIDE : Form.CHOSEN;
 InstantVector.plusNanos NegateConditionals | if (form == Form.PLAIN) {
 InstantVector.plusNanos NegateConditionals | if (form == Form.NARROW) {
 
