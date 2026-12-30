@@ -150,7 +150,7 @@ final class EpochUnits {
    * API and not three: with a mask here and one on every lane, C2 reached its limit on the size of
    * a graph in a caller's loop of a split and a join, and put vectors on the heap.
    */
-  private static LongVector mulHalves(LongVector half, long c) {
+  static LongVector mulHalves(LongVector half, long c) {
     return half.mul(half.broadcast(c << 32).lanewise(VectorOperators.LSHR, 32));
   }
 }
