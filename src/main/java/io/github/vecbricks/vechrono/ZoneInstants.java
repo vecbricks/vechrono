@@ -141,13 +141,10 @@ final class ZoneInstants {
   /** Whether the form is one of the two that read the table; if so, the answer by it. */
   private boolean answered(Resolve rule, long[] local, long[] preferred, long[] valid,
       long[] toSecond, long[] toOffset, Rows.Workspace w) {
-    if (form == Form.TABLE) {
-      byTable(rule, local, preferred, toSecond, toOffset, local.length, w);
-    } else if (form == Form.BLOCKS) {
-      blocks(rule, local, preferred, valid, toSecond, toOffset, w);
-    } else {
+    if (form != Form.TABLE && form != Form.BLOCKS) {
       return false;
     }
+    blocks(rule, local, preferred, valid, toSecond, toOffset, w);
     return true;
   }
 
@@ -162,9 +159,9 @@ final class ZoneInstants {
   }
 
   /**
-   * A block at a time by the table, which gives some answer to a row outside its years, and then a
-   * search for each valid one of those. The search reads the copy of the block, since a result may
-   * be the array of an input.
+   * A block at a time by the table, from a copy of it, since a result may be the array of an input.
+   * The table gives some answer to a row outside its years, and then each valid one of those is
+   * searched for.
    */
   private void blocks(Resolve rule, long[] second, long[] preferred, long[] valid,
       long[] toSecond, long[] toOffset, Rows.Workspace w) {
@@ -176,7 +173,7 @@ final class ZoneInstants {
         System.arraycopy(preferred, from, wanted, 0, rows);
       }
       byTable(rule, local, preferred == null ? null : wanted, earlier, offset, rows, w);
-      for (int i = 0; i < rows; i++) {
+      for (int i = 0; form == Form.BLOCKS && i < rows; i++) {
         long x = local[i];
         if (!ZoneTable.coversSeconds(x, x) && Rows.isValid(valid, from + i) && !FAR_UNSEARCHED) {
           search(rule, x, wanted[i], earlier, offset, i);
@@ -188,19 +185,30 @@ final class ZoneInstants {
   }
 
   /**
-   * As {@link LocalTable#rows}: the one place that runs the loops over the table. Each reads a
-   * vector of rows before it writes them, so a result may be an input.
+   * As {@link LocalTable#rows}, but a result may not be an input: the one place that runs the loops
+   * over the table. The first gives the offset of the instant, and the second that of the result,
+   * which is the later one from the start of a gap.
    */
   static void byGathers(Resolve rule, LocalTable table, int[] scratch, long[] local,
       long[] preferred, long[] toSecond, long[] toOffset, int rows, Rows.Workspace w) {
-    w.start(local, preferred, null, toSecond, toOffset, rows);
+    long start = LocalTable.END_FOR_START ? 0 : -1;
+    offsets(rule, table, scratch, local, preferred, 0, toSecond, rows, w);
+    offsets(rule, table, scratch, local, preferred, start, toOffset, rows, w);
+    for (int i = 0; i < rows; i++) {
+      toSecond[i] = local[i] - toSecond[i];
+    }
+  }
+
+  private static void offsets(Resolve rule, LocalTable table, int[] scratch, long[] local,
+      long[] preferred, long gap, long[] to, int rows, Rows.Workspace w) {
+    long overlap = rule == Resolve.LATER && !LocalTable.END_FOR_START ? -1 : 0;
+    w.start(local, rule == Resolve.KEPT ? preferred : null, null, to, null, rows);
     for (boolean more = true; more; more = w.again()) {
       if (rule == Resolve.KEPT) {
-        Loops.kept(w.words[0], w.words[1], table, scratch, w.words[3], w.words[4], w.end);
-      } else if (rule == Resolve.LATER) {
-        Loops.later(w.words[0], table, scratch, w.words[3], w.words[4], w.end);
+        TableLookup.Loops.kept(w.words[0], w.words[1], table, scratch, gap, w.words[3], w.end);
       } else {
-        Loops.earlier(w.words[0], table, scratch, w.words[3], w.words[4], w.end);
+        TableLookup.Loops.offsets(
+            w.words[0], table, scratch, overlap, gap, w.words[3], w.end);
       }
     }
   }
@@ -375,31 +383,6 @@ final class ZoneInstants {
             ToInstant.earlier(LongVector.fromArray(Rows.SPECIES, second, i), steps);
         instant.intoArray(toSecond, i);
         n.intoArray(toNano, i);
-      }
-    }
-
-    static void earlier(long[] local, LocalTable table, int[] scratch, long[] toSecond,
-        long[] toOffset, int end) {
-      for (int i = 0; i < end; i += Rows.LANES) {
-        TableLookup.earlier(
-            LongVector.fromArray(Rows.SPECIES, local, i), table, scratch, toSecond, toOffset, i);
-      }
-    }
-
-    static void later(long[] local, LocalTable table, int[] scratch, long[] toSecond,
-        long[] toOffset, int end) {
-      for (int i = 0; i < end; i += Rows.LANES) {
-        TableLookup.later(
-            LongVector.fromArray(Rows.SPECIES, local, i), table, scratch, toSecond, toOffset, i);
-      }
-    }
-
-    static void kept(long[] local, long[] preferred, LocalTable table, int[] scratch,
-        long[] toSecond, long[] toOffset, int end) {
-      for (int i = 0; i < end; i += Rows.LANES) {
-        LongVector wanted = LongVector.fromArray(Rows.SPECIES, preferred, i);
-        TableLookup.kept(LongVector.fromArray(Rows.SPECIES, local, i), wanted, table, scratch,
-            toSecond, toOffset, i);
       }
     }
   }

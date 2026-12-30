@@ -81,75 +81,6 @@ final class TableLookup {
     };
   }
 
-  // What LocalTable.rows gives, for a vector of local times: the instants to one array and the
-  // offsets to another, from i on. A method for each rule, as in ToInstant. Each gathers the
-  // two words of a bucket, the end of its window and the offsets on both sides of it.
-
-  static void earlier(LongVector x, LocalTable table, int[] scratch, long[] toSecond,
-      long[] toOffset, int i) {
-    buckets(x, scratch);
-    var end = LongVector.fromArray(x.species(), table.words, 0, scratch, 0);
-    var offsets = LongVector.fromArray(x.species(), table.words, 1, scratch, 0);
-    LongVector before = before(offsets);
-    LongVector after = after(offsets);
-    LongVector offset = reached(x, end, before, after);
-    x.sub(offset).intoArray(toSecond, i);
-    reached(x, start(end, after, before), offset, after).intoArray(toOffset, i);
-  }
-
-  static void later(LongVector x, LocalTable table, int[] scratch, long[] toSecond,
-      long[] toOffset, int i) {
-    buckets(x, scratch);
-    var end = LongVector.fromArray(x.species(), table.words, 0, scratch, 0);
-    var offsets = LongVector.fromArray(x.species(), table.words, 1, scratch, 0);
-    LongVector before = before(offsets);
-    LongVector after = after(offsets);
-    LongVector offset = reached(x, start(end, before, after), before, after);
-    x.sub(offset).intoArray(toSecond, i);
-    reached(x, start(end, after, before), offset, after).intoArray(toOffset, i);
-  }
-
-  /** An overlap counts from its start where the offset after it is the one preferred. */
-  static void kept(LongVector x, LongVector preferred, LocalTable table, int[] scratch,
-      long[] toSecond, long[] toOffset, int i) {
-    buckets(x, scratch);
-    var end = LongVector.fromArray(x.species(), table.words, 0, scratch, 0);
-    var offsets = LongVector.fromArray(x.species(), table.words, 1, scratch, 0);
-    LongVector before = before(offsets);
-    LongVector after = after(offsets);
-    VectorMask<Long> wanted = preferred.compare(VectorOperators.EQ, after);
-    LongVector offset =
-        reached(x, end.blend(start(end, before, after), wanted), before, after);
-    x.sub(offset).intoArray(toSecond, i);
-    reached(x, start(end, after, before), offset, after).intoArray(toOffset, i);
-  }
-
-  private static void buckets(LongVector local, int[] scratch) {
-    VectorSpecies<Integer> ints = ints(local);
-    requireScratch(scratch, ints.length());
-    words(local, LocalTable.ORIGIN, LocalTable.BUCKET_SHIFT, LocalTable.LAST_BUCKET, ints)
-        .intoArray(scratch, 0);
-  }
-
-  private static LongVector before(LongVector offsets) {
-    return offsets.lanewise(VectorOperators.ASHR, 32);
-  }
-
-  private static LongVector after(LongVector offsets) {
-    return offsets.lanewise(VectorOperators.LSHL, 32).lanewise(VectorOperators.ASHR, 32);
-  }
-
-  /** As {@code LocalTable.start}, for each lane. */
-  private static LongVector start(LongVector end, LongVector greater, LongVector lesser) {
-    return LocalTable.END_FOR_START ? end : end.sub(greater.sub(lesser).max(0));
-  }
-
-  /** {@code after} where the lane has reached {@code from}, else {@code before}. */
-  private static LongVector reached(
-      LongVector x, LongVector from, LongVector before, LongVector after) {
-    return before.blend(after, x.compare(VectorOperators.GE, from));
-  }
-
   /** By one load a lane, for a host whose gather is slow or not compiled. */
   static LongVector scalarLoads(LongVector x, ZoneTable table, long[] scratch) {
     int lanes = x.length();
@@ -162,5 +93,67 @@ final class TableLookup {
       scratch[i] = table.offsetAt(scratch[i]);
     }
     return LongVector.fromArray(x.species(), scratch, 0);
+  }
+
+  /**
+   * The offsets of an array of local times from a {@link LocalTable}. A bucket's first word is the
+   * end of its window and the second holds the offsets on both sides of it.
+   *
+   * <p>Each loop has one result, and its steps are written in place: where C2 leaves a call in a
+   * loop, the vectors that go in and out of it are objects.
+   */
+  @SuppressWarnings("serial")
+  static final class Loops extends NotInlined {
+
+    private static final VectorSpecies<Integer> INTS = Rows.SPECIES.withLanes(int.class);
+
+    /**
+     * The offset after a window from its end on, and before it until then. With -1 for {@code
+     * overlap} an overlap counts from its start, and with -1 for {@code gap} a gap does; else 0.
+     */
+    static void offsets(long[] local, LocalTable table, int[] scratch, long overlap, long gap,
+        long[] to, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        LongVector x = LongVector.fromArray(Rows.SPECIES, local, i);
+        LongVector bucket = x.sub(LocalTable.ORIGIN)
+            .lanewise(VectorOperators.LSHR, LocalTable.BUCKET_SHIFT);
+        // A row that is not valid may hold any long.
+        LongVector inside = ZoneTable.UNCLAMPED_INDEX ? bucket : bucket.min(LocalTable.LAST_BUCKET);
+        ((IntVector) inside.lanewise(VectorOperators.LSHL, 1)
+            .convertShape(VectorOperators.L2I, INTS, 0)).intoArray(scratch, 0);
+        LongVector from = LongVector.fromArray(Rows.SPECIES, table.words, 0, scratch, 0);
+        LongVector offsets = LongVector.fromArray(Rows.SPECIES, table.words, 1, scratch, 0);
+        LongVector before = offsets.lanewise(VectorOperators.ASHR, 32);
+        LongVector after =
+            offsets.lanewise(VectorOperators.LSHL, 32).lanewise(VectorOperators.ASHR, 32);
+        from = from.sub(before.sub(after).max(0).and(overlap))
+            .sub(after.sub(before).max(0).and(gap));
+        before.blend(after, x.compare(VectorOperators.GE, from)).intoArray(to, i);
+      }
+    }
+
+    /** The same, where an overlap counts from its start if the offset after it is preferred. */
+    static void kept(long[] local, long[] preferred, LocalTable table, int[] scratch, long gap,
+        long[] to, int end) {
+      long overlap = LocalTable.END_FOR_START ? 0 : -1;
+      for (int i = 0; i < end; i += Rows.LANES) {
+        LongVector x = LongVector.fromArray(Rows.SPECIES, local, i);
+        LongVector bucket = x.sub(LocalTable.ORIGIN)
+            .lanewise(VectorOperators.LSHR, LocalTable.BUCKET_SHIFT);
+        LongVector inside = ZoneTable.UNCLAMPED_INDEX ? bucket : bucket.min(LocalTable.LAST_BUCKET);
+        ((IntVector) inside.lanewise(VectorOperators.LSHL, 1)
+            .convertShape(VectorOperators.L2I, INTS, 0)).intoArray(scratch, 0);
+        LongVector from = LongVector.fromArray(Rows.SPECIES, table.words, 0, scratch, 0);
+        LongVector offsets = LongVector.fromArray(Rows.SPECIES, table.words, 1, scratch, 0);
+        LongVector before = offsets.lanewise(VectorOperators.ASHR, 32);
+        LongVector after =
+            offsets.lanewise(VectorOperators.LSHL, 32).lanewise(VectorOperators.ASHR, 32);
+        VectorMask<Long> wanted =
+            LongVector.fromArray(Rows.SPECIES, preferred, i).compare(VectorOperators.EQ, after);
+        from = from.blend(from.sub(before.sub(after).max(0).and(overlap)), wanted)
+            .sub(after.sub(before).max(0).and(gap));
+        before.blend(after, x.compare(VectorOperators.GE, from)).intoArray(to, i);
+      }
+    }
   }
 }
