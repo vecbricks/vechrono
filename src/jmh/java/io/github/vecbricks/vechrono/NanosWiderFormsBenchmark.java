@@ -167,8 +167,11 @@ public class NanosWiderFormsBenchmark extends NanosFormsState {
       LongVector by = load(q, i);
       LongVector delta = VChrono.splitMicros(by);
       LongVector deltaNano = VChrono.splitMicrosNano(by, delta);
-      LongVector first = VChrono.plusNanos(a, aNano, delta, deltaNano);
-      LongVector second = VChrono.plusNanosNano(aNano, deltaNano);
+      // One carry for both words: made twice, it could take the loop past C2's limit on a graph.
+      LongVector over = PlusNanos.overUnit(aNano, deltaNano, NANOS_PER_SECOND);
+      LongVector borrow = PlusNanos.borrow(over);
+      LongVector first = PlusNanos.first(a, delta, borrow);
+      LongVector second = over.add(borrow.and(NANOS_PER_SECOND));
       bad = bad.or(outside(first, LEAST_SECOND, GREATEST_SECOND));
       storeSeconds(first, second, i);
     }
