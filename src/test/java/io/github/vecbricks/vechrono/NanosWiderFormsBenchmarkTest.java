@@ -31,7 +31,7 @@ class NanosWiderFormsBenchmarkTest {
   @DisplayName("each benchmark row matches java.time")
   void everyRowAnswersAsJavaTime() throws Exception {
     List<Method> rows = rows();
-    assertEquals(18, rows.size());
+    assertEquals(38, rows.size());
     for (Method row : rows) {
       check(data(), row);
     }
@@ -110,11 +110,36 @@ class NanosWiderFormsBenchmarkTest {
     ends("convertSecondsToOneLong", 9_223_372_035L, 9_223_372_036L, (b, v) -> b.s[AT] = v);
   }
 
+  @Test
+  @DisplayName("a row of days outside the range is declined, and the last one inside is not")
+  void everyRangeOfDaysEndsWhereItShould() throws Exception {
+    ObjLongConsumer<NanosWiderFormsBenchmark> both = (b, v) -> {
+      b.m[AT] = v;
+      b.m2[AT] = v;
+      b.q[AT] = 0;
+    };
+    String stored = "chooseDays addDays microsDays truncateDays";
+    ends(stored, -9_223_372_022_400_000_000L, -9_223_372_022_400_000_001L, both);
+    ends(stored, 9_223_372_022_399_999_999L, 9_223_372_022_400_000_000L, both);
+    ends("chainDays", -9_223_372_026_001_500_000L, -9_223_372_026_001_500_001L, both);
+    ends("chainDays", 9_223_372_018_798_499_999L, 9_223_372_018_798_500_000L, both);
+
+    String fromTwo = "lessPartsFromDays chainPartsFromDays";
+    String first = "convertDaysToParts " + fromTwo;
+    ends(first, -106_751_991, -106_751_992, (b, v) -> b.d[AT] = v);
+    ends(first, 106_751_990, 106_751_991, (b, v) -> b.d[AT] = v);
+    ends(fromTwo, -106_751_991, -106_751_992, (b, v) -> b.d2[AT] = v);
+    ends(fromTwo, 106_751_990, 106_751_991, (b, v) -> b.d2[AT] = v);
+    ends("convertDaysToOneLong", -106_751, -106_752, (b, v) -> b.d[AT] = v);
+    ends("convertDaysToOneLong", 106_750, 106_751, (b, v) -> b.d[AT] = v);
+  }
+
   // The steps are for 2025, so java.time has other local times there. The offset is -5 hours.
   @Test
   @DisplayName("a local time under the range is declined, and the first one inside is not")
   void theZoneDeclinesUnderTheRange() throws Exception {
     zoneEnds("zoneSeconds", -9_223_372_018_854_000_000L);
+    zoneEnds("zoneDays", -9_223_372_004_400_000_000L);
   }
 
   private static void zoneEnds(String name, long accepted) throws Exception {
@@ -191,6 +216,7 @@ class NanosWiderFormsBenchmarkTest {
       case "Parts" -> Shape.MICROS.pair(b.m[i], b.n[i]);
       case "OneLong" -> Shape.NANOS.pair(b.x[i], 0);
       case "Seconds" -> new Pair(b.s[i], b.f[i]);
+      case "Days" -> ofDay(b.d[i], b.t[i]);
       default -> throw new IllegalArgumentException("no such form: " + form);
     };
   }
@@ -200,8 +226,13 @@ class NanosWiderFormsBenchmarkTest {
       case "Parts" -> Shape.MICROS.pair(b.m2[i], b.n2[i]);
       case "OneLong" -> Shape.NANOS.pair(b.x2[i], 0);
       case "Seconds" -> new Pair(b.s2[i], b.f2[i]);
+      case "Days" -> ofDay(b.d2[i], b.t2[i]);
       default -> throw new IllegalArgumentException("no such form: " + form);
     };
+  }
+
+  private static Pair ofDay(long day, long nano) {
+    return new Pair(day * 86_400 + nano / 1_000_000_000, nano % 1_000_000_000);
   }
 
   private static long first(String form, Pair p) {
@@ -209,6 +240,7 @@ class NanosWiderFormsBenchmarkTest {
       case "Parts" -> Shape.MICROS.first(p);
       case "OneLong" -> Shape.NANOS.first(p);
       case "Seconds" -> p.seconds();
+      case "Days" -> Math.floorDiv(p.seconds(), 86_400L);
       default -> throw new IllegalArgumentException("no such form: " + form);
     };
   }
@@ -217,6 +249,7 @@ class NanosWiderFormsBenchmarkTest {
     return switch (form) {
       case "Parts" -> Shape.MICROS.second(p);
       case "Seconds" -> p.nanos();
+      case "Days" -> Math.floorMod(p.seconds(), 86_400L) * 1_000_000_000 + p.nanos();
       default -> throw new IllegalArgumentException("no such form: " + form);
     };
   }
