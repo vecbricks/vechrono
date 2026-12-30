@@ -78,8 +78,8 @@ final class LocalTable {
   }
 
   /**
-   * The answer by two loads a row, for a JVM of two lanes; {@link TableLookup} has the same by
-   * gathers. A row holds what {@code atZone} gives a local time: the instant by {@code rule}, which
+   * The answer by two loads a row, for a JVM of two lanes; {@link ZoneInstants#byGathers} has the
+   * same by gathers. A row holds what {@code atZone} gives a local time: the instant by {@code rule}, which
    * is {@code EARLIER}, {@code LATER} or, with {@code preferred}, {@code KEPT}, and the offset that
    * the zone has there, which is the later one for a time in a gap. A row outside the years gets
    * some answer. The results may be the inputs.

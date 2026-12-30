@@ -34,7 +34,7 @@ final class ZoneInstants {
   private static final long LONGEST_GAP =
       ZoneOffset.MAX.getTotalSeconds() - ZoneOffset.MIN.getTotalSeconds();
 
-  /** The rows that {@link #ofLocal} does at a time, a whole number of vectors. */
+  /** The rows that {@link #ofLocal} and {@link #byTable} do at a time, whole vectors. */
   static final int BLOCK = 256;
 
   private ZoneRules rules;
@@ -48,7 +48,7 @@ final class ZoneInstants {
   private final long[] args = new long[LocalSteps.NUMBERS];
   private final long[] widest = new long[LocalSteps.WIDEST];
 
-  // A block of ofLocal, whose inputs may all be the arrays of its result.
+  // A block of rows, whose inputs may all be the arrays of the result.
   private final long[] local = new long[BLOCK];
   private final long[] earlier = new long[BLOCK];
   private final long[] later = new long[BLOCK];
