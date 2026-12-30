@@ -20,9 +20,10 @@ import org.openjdk.jmh.annotations.State;
 
 /**
  * The data of the benchmarks of a nanosecond timestamp's forms, and what their loops share. A
- * timestamp arrives as epoch microseconds in a long and the nanoseconds within one in a short,
- * or as one long of nanoseconds. A loop returns a negative number if a row was outside the range
- * of what it computes, and then no row of its result counts.
+ * timestamp arrives as epoch microseconds in a long and the nanoseconds within one in a short, as
+ * one long of nanoseconds, or as epoch seconds and the nanosecond of the second, two longs. A loop
+ * returns a negative number if a row was outside the range of what it computes, and then no row of
+ * its result counts.
  */
 @State(Scope.Thread)
 public abstract class NanosFormsState {
@@ -62,13 +63,19 @@ public abstract class NanosFormsState {
   short[] n2 = new short[SIZE + PAD];
   long[] x = new long[SIZE];
   long[] x2 = new long[SIZE];
+  long[] s = new long[SIZE];
+  long[] s2 = new long[SIZE];
+  long[] f = new long[SIZE];
+  long[] f2 = new long[SIZE];
   long[] q = new long[SIZE];
 
   long[] out = new long[SIZE];
   short[] outNano = new short[SIZE + PAD];
+  long[] outSecond = new long[SIZE];
   long[] bits = new long[SIZE / 64];
 
   ZoneSteps microSteps;
+  ZoneSteps secondSteps;
 
   /** Days of 2025, two of them left out at each end, so that every result is in 2025. */
   @Setup
@@ -85,11 +92,23 @@ public abstract class NanosFormsState {
       m2[i] = tie < 2 ? m[i] : tie == 2 ? m[i] + 1 : random.nextLong(least, until);
       n2[i] = tie == 0 ? n[i] : (short) random.nextInt(1000);
       q[i] = random.nextLong(-86_400_000_000L, 86_400_000_001L);
+    }
+    fillForms();
+    ZoneData zone = Zones.of(ToLocalBenchmark.ZONE.getRules());
+    microSteps = ZoneSteps.ofMicros(zone, least, until - 1);
+    secondSteps = ZoneSteps.of(zone, least / 1_000_000, (until - 1) / 1_000_000);
+  }
+
+  /** Writes the values of Spark's parts in the other forms. */
+  void fillForms() {
+    for (int i = 0; i < SIZE; i++) {
       x[i] = m[i] * 1000 + n[i];
       x2[i] = m2[i] * 1000 + n2[i];
+      s[i] = Math.floorDiv(m[i], 1_000_000L);
+      s2[i] = Math.floorDiv(m2[i], 1_000_000L);
+      f[i] = Math.floorMod(m[i], 1_000_000L) * 1000 + n[i];
+      f2[i] = Math.floorMod(m2[i], 1_000_000L) * 1000 + n2[i];
     }
-    microSteps =
-        ZoneSteps.ofMicros(Zones.of(ToLocalBenchmark.ZONE.getRules()), least, until - 1);
   }
 
   static LongVector load(long[] values, int i) {

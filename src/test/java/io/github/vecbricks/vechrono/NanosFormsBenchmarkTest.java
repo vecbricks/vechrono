@@ -176,7 +176,7 @@ class NanosFormsBenchmarkTest {
   }
 
   /** The lower-case word that a row's name starts with. */
-  private static String operation(String name) {
+  static String operation(String name) {
     return name.split("(?=[A-Z])")[0];
   }
 
@@ -211,7 +211,7 @@ class NanosFormsBenchmarkTest {
   }
 
   /** A {@code Pair} for a timestamp, a {@code Long} for a number, a {@code Boolean} for a test. */
-  private static Object expected(String operation, Pair a, Pair b, long q) {
+  static Object expected(String operation, Pair a, Pair b, long q) {
     boolean less = a.instant().isBefore(b.instant());
     Pair chosen = less ? a : b;
     return switch (operation) {
