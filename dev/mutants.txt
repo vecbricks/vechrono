@@ -36,6 +36,10 @@ LocalTable.fill ConditionalsBoundary | for (int bucket = 0; bucket <= LAST_BUCKE
 
 # The loads and the gathers give the same rows; which one runs is a matter of speed.
 ZoneInstants.byTable NegateConditionals | if (Rows.LANES == 2) {
+# These JVMs have two lanes, where byTable takes the loads: only wider ones run the gathers and use
+# their scratch. LocalTableTest calls byGathers itself.
+ZoneInstants.<init> Math | private final int[] scratch = new int[2 * Rows.LANES];
+ZoneInstants.byTable VoidMethodCall | byGathers(rule, table, scratch, local, preferred, toSecond, toOffset, rows, w);
 
 # A range of one instant: the two ranks are equal, and their difference is 0.
 ZoneData.changesBetween ConditionalsBoundary | return greatest <= least

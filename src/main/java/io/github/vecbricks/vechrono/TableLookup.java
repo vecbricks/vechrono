@@ -15,8 +15,8 @@ import jdk.incubator.vector.VectorOperators;
 import jdk.incubator.vector.VectorSpecies;
 
 /**
- * The offset of each lane from a {@link ZoneTable}, in the table's unit, and the instants and the
- * offsets of local times from a {@link LocalTable}.
+ * The offset of each lane from a {@link ZoneTable}, in the table's unit, and the offsets of local
+ * times from a {@link LocalTable}.
  */
 final class TableLookup {
 

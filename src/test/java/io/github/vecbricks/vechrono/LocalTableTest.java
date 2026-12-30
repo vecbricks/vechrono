@@ -138,6 +138,9 @@ class LocalTableTest {
           long[] toOffset = new long[n];
           table.rows(rule, second, preferred, toSecond, toOffset, n);
           hold(rules, rule, second, preferred, toSecond, toOffset, "loads", wrong);
+          // New arrays, so that a row byGathers does not write is a wrong one.
+          toSecond = new long[n];
+          toOffset = new long[n];
           ZoneInstants.byGathers(rule, table, new int[2 * Rows.LANES], second, preferred, toSecond,
               toOffset, n, Rows.workspace());
           hold(rules, rule, second, preferred, toSecond, toOffset, "gathers", wrong);
