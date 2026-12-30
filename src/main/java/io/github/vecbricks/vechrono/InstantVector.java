@@ -391,7 +391,7 @@ public final class InstantVector {
 
   /** As {@link #plusNanos(long[], long[])}, into {@code result}. */
   public InstantVector plusNanos(long[] nanosToAdd, long[] valid, InstantVector result) {
-    return plusNanos(nanosToAdd, valid, result, Form.CHOSEN);
+    return plusNanos(nanosToAdd, valid, result, Form.PLUS_NANOS);
   }
 
   /** By a form of the loop that the caller names, for the tests and the benchmarks too. */

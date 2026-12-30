@@ -166,6 +166,10 @@ class FormTest {
   // ---------------------------------------------------------------------------------------------
   // truncatedTo
 
+  private static List<ChronoUnit> unitsOf(Form form) {
+    return Arrays.stream(Truncated.UNITS).filter(form::truncatesTo).toList();
+  }
+
   /** The call by {@code form} into {@code to}, held to {@code LocalDateTime.truncatedTo}. */
   private static void truncates(Form form, ChronoUnit unit, long[] s, long[] n, long[] valid,
       LocalDateTimeVector to) {
@@ -189,13 +193,13 @@ class FormTest {
   }
 
   @ParameterizedTest
-  @DisplayName("each form truncates to every unit as LocalDateTime at every length, rows left out")
+  @DisplayName("each form truncates to its units as LocalDateTime at every length, rows left out")
   @EnumSource(Form.class)
   void truncatesAtEveryLength(Form form) {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     for (int length : LENGTHS) {
       for (long[] valid : bitmaps(random, length)) {
-        for (ChronoUnit unit : Truncated.UNITS) {
+        for (ChronoUnit unit : unitsOf(form)) {
           long[] s = random.longs(length, MIN / 2, MAX / 2)
               .map(x -> x >> random.nextInt(56)).toArray();
           long[] n = random.longs(length, 0, SECOND).toArray();
@@ -217,7 +221,7 @@ class FormTest {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     long low = LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC);
     long high = LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC);
-    for (ChronoUnit unit : Truncated.UNITS) {
+    for (ChronoUnit unit : unitsOf(form)) {
       long step = Math.max(1, unit.getDuration().toSeconds());
       long nanos = Math.min(SECOND, unit.getDuration().toNanos());
       long[] s = LongStream.concat(LongStream.of(low, high, low + step, high - step, 0, -step),
@@ -247,6 +251,63 @@ class FormTest {
         assertSame(to, none.truncatedTo(unit, to, form));
       }
     }
+  }
+
+  @Test
+  @DisplayName("a form that has no loop for a unit is refused, and nothing is written")
+  void formsThatAUnitDoesNotHave() {
+    int refused = 0;
+    for (Form form : Form.values()) {
+      for (ChronoUnit unit : Truncated.UNITS) {
+        if (!form.truncatesTo(unit)) {
+          long[] to = {5};
+          assertThrows(IllegalArgumentException.class,
+              () -> TruncatedTo.words(unit, new long[1], new long[1], to, to, form));
+          assertEquals(5, to[0]);
+          refused++;
+        }
+      }
+    }
+    // NARROW has 3 of the 8 units, and PLAIN 2.
+    assertEquals(11, refused);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The choice
+
+  @Test
+  @DisplayName("each method takes the form of the table in Form, by lanes and architecture")
+  void theChoice() {
+    // x86 with 2, 4 and 8 lanes, and another architecture with 2, 4 and 8.
+    choice("NARROW NARROW NARROW PLAIN WIDE WIDE", Form::plusNanos);
+    for (ChronoUnit unit : Truncated.UNITS) {
+      choice(switch (unit) {
+        case HOURS, HALF_DAYS, DAYS -> "NARROW NARROW WIDE WIDE WIDE WIDE";
+        case MINUTES -> "PLAIN WIDE WIDE PLAIN WIDE WIDE";
+        case MILLIS -> "WIDE WIDE WIDE PLAIN WIDE WIDE";
+        default -> "WIDE WIDE WIDE WIDE WIDE WIDE";
+      }, (lanes, x86) -> {
+        Form form = Form.truncatedTo(unit, lanes, x86);
+        assertTrue(form.truncatesTo(unit), form + " to " + unit);
+        return form;
+      });
+      assertSame(Form.truncatedTo(unit, Rows.LANES, ToLocal.X86), Form.truncatedTo(unit));
+    }
+    assertSame(Form.plusNanos(Rows.LANES, ToLocal.X86), Form.PLUS_NANOS);
+  }
+
+  private interface Choice {
+    Form of(int lanes, boolean x86);
+  }
+
+  private static void choice(String want, Choice choice) {
+    var got = new ArrayList<String>();
+    for (boolean x86 : new boolean[] {true, false}) {
+      for (int lanes : new int[] {2, 4, 8}) {
+        got.add(choice.of(lanes, x86).name());
+      }
+    }
+    assertEquals(want, String.join(" ", got));
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -279,12 +340,11 @@ class FormTest {
         assertArrayEquals(nano,
             Arrays.stream(got).flatMapToLong(c -> Arrays.stream(c.nanoArray())).toArray());
       }
-      truncatingRows(benchmark, size, forms);
+      truncatingRows(benchmark, size);
     }
   }
 
-  private static void truncatingRows(
-      TwoLanesBenchmark benchmark, int size, List<TwoLanesBenchmark.Forms> forms) {
+  private static void truncatingRows(TwoLanesBenchmark benchmark, int size) {
     var times = new TruncatedToBenchmark.Times();
     times.size = size;
     times.setUp();
@@ -300,10 +360,14 @@ class FormTest {
       assertArrayEquals(
           Arrays.stream(want).mapToLong(to -> to.toEpochSecond(ZoneOffset.UTC)).toArray(), second);
       assertArrayEquals(nano, times.toNano);
-      var units = new TwoLanesBenchmark.Units();
-      units.unit = unit;
-      for (var form : forms) {
-        LocalDateTimeVector[] got = benchmark.vechronoTruncatedToBy(times, units, form);
+      for (Form form : Form.values()) {
+        if (!form.truncatesTo(unit)) {
+          continue;
+        }
+        var by = new TwoLanesBenchmark.Units();
+        by.to = unit.name() + "-" + form;
+        by.setUp();
+        LocalDateTimeVector[] got = benchmark.vechronoTruncatedToBy(times, by);
         assertArrayEquals(second,
             Arrays.stream(got).flatMapToLong(c -> Arrays.stream(c.secondArray())).toArray());
         assertArrayEquals(nano,

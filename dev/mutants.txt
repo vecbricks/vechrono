@@ -131,13 +131,18 @@ ToLocal.offset NegateConditionals | return X86 && x.length() == 2 && s.noMaskExa
 # and x - 0 and x + 0 are the same double for the x here, which is never negative.
 TruncatedTo.of Math | return new Divisor(unit, (unit - 1) / 2.0 - (HALF_SHORT ? 1 : 0), 1.0 / unit);
 
+# At SECONDS the seconds go through the loop in place of the copy. The divisor is 1 there, which
+# leaves no rest of any second, so the loop writes what it read. The words of a row that is not
+# valid are unspecified in any case.
+TruncatedTo.words ConditionalsBoundary | if (unit.compareTo(KEEPS_SECONDS) <= 0) {
+
+# At SECONDS the nanoseconds go through the loop in place of the fill. The divisor is 1e9 there,
+# and the nanoseconds of a valid row are from 0 to under 1e9, so each is its own rest and the loop
+# writes 0, as the fill does. A row that is not valid may get another word, which is unspecified.
+TruncatedTo.words ConditionalsBoundary | if (unit.compareTo(ChronoUnit.SECONDS) >= 0) {
+
 # Every form of a loop gives the same rows; which one runs is a matter of speed.
-TruncatedTo.words NegateConditionals | } else if (form == Form.PLAIN) {
-TruncatedTo.words NegateConditionals | } else if (form == Form.PLAIN) {
 TruncatedTo.hours NegateConditionals | if (form == Form.NARROW) {
-TruncatedTo.chosen NegateConditionals | return unit != null && unit.compareTo(ChronoUnit.SECONDS) < 0 ? Form.WIDE : Form.CHOSEN;
-TruncatedTo.chosen ConditionalsBoundary | return unit != null && unit.compareTo(ChronoUnit.SECONDS) < 0 ? Form.WIDE : Form.CHOSEN;
-TruncatedTo.chosen NullReturnVals | return unit != null && unit.compareTo(ChronoUnit.SECONDS) < 0 ? Form.WIDE : Form.CHOSEN;
 InstantVector.plusNanos NegateConditionals | if (form == Form.PLAIN) {
 InstantVector.plusNanos NegateConditionals | if (form == Form.NARROW) {
 

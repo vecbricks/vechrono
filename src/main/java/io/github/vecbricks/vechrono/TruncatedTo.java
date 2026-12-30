@@ -42,8 +42,8 @@ import jdk.incubator.vector.VectorOperators;
  * {@code m} is a whole number under 2^51, so it is exact, and a shift to the left by {@code k}
  * makes the result of it.
  *
- * <p><b>The plain loops</b> ({@link Form#PLAIN}) are one for each unit, since C2 divides by a
- * multiplication only where it sees the divisor in the loop.
+ * <p><b>The plain loops</b> ({@link Form#PLAIN}) are for minutes and milliseconds. {@link Form} says
+ * which CPU takes which loop.
  *
  * <p><b>The rest.</b> With {@code r = u q + m} and {@code m} from 0 to {@code u - 1}, {@code (r -
  * (u - 1) / 2) / u} is {@code q} and at most {@code 1/2 - 1/(2 u)} either way, so its nearest whole
@@ -199,27 +199,19 @@ final class TruncatedTo {
    */
   static void words(
       ChronoUnit unit, long[] second, long[] nano, long[] toSecond, long[] toNano) {
-    words(unit, second, nano, toSecond, toNano, chosen(unit));
+    words(unit, second, nano, toSecond, toNano, Form.truncatedTo(unit));
   }
 
-  /**
-   * The form of the loops for a unit. One below a second divides the nanoseconds, by vectors that
-   * AVX2 has every instruction for, and no result says that a plain loop is faster there.
-   */
-  static Form chosen(ChronoUnit unit) {
-    return unit != null && unit.compareTo(ChronoUnit.SECONDS) < 0 ? Form.WIDE : Form.CHOSEN;
-  }
-
-  /**
-   * As the other, by the loops of {@code form}. {@link Form#NARROW} has one of its own for the
-   * seconds of an hour or more, and takes those of {@link Form#WIDE} for the rest.
-   */
+  /** As the other, by a form that {@link Form#truncatesTo} the unit, for the tests too. */
   static void words(ChronoUnit unit, long[] second, long[] nano, long[] toSecond, long[] toNano,
       Form form) {
+    if (!form.truncatesTo(unit)) {
+      throw new IllegalArgumentException("no form " + form + " to " + unit);
+    }
     if (unit.compareTo(KEEPS_SECONDS) <= 0) {
       System.arraycopy(second, 0, toSecond, 0, second.length);
     } else if (form == Form.PLAIN) {
-      plainSeconds(unit, second, toSecond);
+      Plain.minutes(second, toSecond);
     } else if (unit.ordinal() > MINUTES) {
       hours(unit.ordinal(), second, toSecond, form);
     } else {
@@ -229,7 +221,7 @@ final class TruncatedTo {
     if (unit.compareTo(ChronoUnit.SECONDS) >= 0) {
       Arrays.fill(toNano, 0);
     } else if (form == Form.PLAIN) {
-      plainNanos(unit, nano, toNano);
+      Plain.millis(nano, toNano);
     } else {
       nanos(unit, nano, toNano);
     }
@@ -269,68 +261,19 @@ final class TruncatedTo {
     }
   }
 
-  /** Truncates the seconds with no vectors, to a unit over {@code SECONDS}. */
-  private static void plainSeconds(ChronoUnit unit, long[] second, long[] to) {
-    switch (unit) {
-      case MINUTES -> Plain.minutes(second, to);
-      case HOURS -> Plain.hours(second, to);
-      case HALF_DAYS -> Plain.halfDays(second, to);
-      case DAYS -> Plain.days(second, to);
-      default -> throw new AssertionError(unit);
-    }
-  }
-
-  /** Truncates the nanoseconds of the second with no vectors, to a unit under {@code SECONDS}. */
-  private static void plainNanos(ChronoUnit unit, long[] nano, long[] to) {
-    switch (unit) {
-      case NANOS -> System.arraycopy(nano, 0, to, 0, nano.length);
-      case MICROS -> Plain.micros(nano, to);
-      case MILLIS -> Plain.millis(nano, to);
-      default -> throw new AssertionError(unit);
-    }
-  }
-
   /**
-   * The loops with no vectors, one for each unit, over every row. They have no branch a row, which
-   * {@code Math.floorMod} has for the sign.
+   * The loops with no vectors, one for each unit that has one, over every row. C2 divides by a
+   * multiplication only where it sees the divisor in the loop.
    */
   @SuppressWarnings("serial")
   private static final class Plain extends NotInlined {
 
     static void minutes(long[] second, long[] to) {
       for (int i = 0; i < second.length; i++) {
-        to[i] = less(second[i], second[i] % 60, 60);
-      }
-    }
-
-    static void hours(long[] second, long[] to) {
-      for (int i = 0; i < second.length; i++) {
-        to[i] = less(second[i], second[i] % 3600, 3600);
-      }
-    }
-
-    static void halfDays(long[] second, long[] to) {
-      for (int i = 0; i < second.length; i++) {
-        to[i] = less(second[i], second[i] % 43_200, 43_200);
-      }
-    }
-
-    static void days(long[] second, long[] to) {
-      for (int i = 0; i < second.length; i++) {
-        to[i] = less(second[i], second[i] % 86_400, 86_400);
-      }
-    }
-
-    /** {@code s} less its rest, where {@code %} gives a rest below zero for one below zero. */
-    private static long less(long s, long rest, long unit) {
-      return s - rest - (PLAIN_TRUNCATES ? 0 : unit & rest >> 63);
-    }
-
-    // A nanosecond of the second is never below zero.
-
-    static void micros(long[] nano, long[] to) {
-      for (int i = 0; i < nano.length; i++) {
-        to[i] = nano[i] - nano[i] % 1000;
+        long s = second[i];
+        long rest = s % 60;
+        // The rest is below zero for a second below zero. No branch, which Math.floorMod has.
+        to[i] = s - rest - (PLAIN_TRUNCATES ? 0 : 60 & rest >> 63);
       }
     }
 

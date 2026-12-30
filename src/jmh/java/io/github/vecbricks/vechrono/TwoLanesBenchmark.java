@@ -22,8 +22,8 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * Each {@link Form} of {@code plusNanos} with a delta for each row, and of {@code truncatedTo} of
- * local times, by whole calls with their checks. They are for 128 bits first, but run at any width.
+ * Each {@link Form} of {@code plusNanos} with a delta for each row, and those that {@code
+ * truncatedTo} of local times has, by whole calls with their checks: what {@link Form} chooses by.
  *
  * <p>Run it with the callers' loops and the public methods, on the same values, so that all are in
  * one file: {@code TwoLanesBenchmark}, {@code JavaTimeBenchmark.(scalarLongs|vechrono)PlusNanos}
@@ -53,15 +53,23 @@ public class TwoLanesBenchmark {
     }
   }
 
-  /**
-   * A unit of each kind: over a minute, a minute, and under a second. {@link Form#NARROW} takes the
-   * loops of {@link Form#WIDE} for the last two, so there these rows show the noise.
-   */
+  /** A unit of each kind that has a choice, with each form that it has. */
   @State(Scope.Thread)
   public static class Units {
 
-    @Param({"DAYS", "MINUTES", "MILLIS"})
-    public ChronoUnit unit;
+    @Param({"DAYS-WIDE", "DAYS-NARROW", "MINUTES-WIDE", "MINUTES-PLAIN", "MILLIS-WIDE",
+        "MILLIS-PLAIN"})
+    public String to;
+
+    ChronoUnit unit;
+    Form form;
+
+    @Setup
+    public void setUp() {
+      String[] parts = to.split("-");
+      unit = ChronoUnit.valueOf(parts[0]);
+      form = Form.valueOf(parts[1]);
+    }
   }
 
   @Benchmark
@@ -93,10 +101,9 @@ public class TwoLanesBenchmark {
   @Benchmark
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   @OperationsPerInvocation(VALUES)
-  public LocalDateTimeVector[] vechronoTruncatedToBy(
-      TruncatedToBenchmark.Times s, Units units, Forms forms) {
+  public LocalDateTimeVector[] vechronoTruncatedToBy(TruncatedToBenchmark.Times s, Units by) {
     for (int c = 0; c < s.in.length; c++) {
-      s.in[c].truncatedTo(units.unit, s.out[c], forms.of);
+      s.in[c].truncatedTo(by.unit, s.out[c], by.form);
     }
     return s.out;
   }
