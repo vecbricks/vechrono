@@ -115,13 +115,19 @@ it where a gap starts before midnight and ends after it, as in America/Toronto o
   about four years where summer time is kept, each value is compared with those changes, which is
   fast.
 - Over more changes, a call uses a table for the times from 1900 on and before
-  2100-01-01T00:00:00Z. Each time outside those years is searched for on its own. So a date such as
-  9999-12-31 among others costs its own search and does not decide how the rest are done. An array
-  of under 32 rows of instants is then searched whole.
-- Both ways do so: `ofInstant` and `InstantVector.atZone`, and since 0.3.0
+  2100-01-01T00:00:00Z. Each time outside those years is searched for on its own. An array of under
+  32 rows of instants is then searched whole.
+- One date such as 9999-12-31 among instants costs its own search, and does not decide how the rest
+  are done. Among **local** times it does, in a zone that keeps summer time: every row of
+  `LocalDateTimeVector.atZone` and `ofLocal` then reads the table. Among times of four years, with
+  4096 values a call and 256-bit or 512-bit vectors, `atZone` takes about four times as long as
+  without that date. The closer together the other times lie, the larger the difference. The call is
+  still about four times as fast as a plain loop.
+- Both ways use the table: `ofInstant` and `InstantVector.atZone`, and since 0.3.0
   `LocalDateTimeVector.atZone`, `ofLocal`, and `truncatedTo` and the overlap methods of zoned
-  date-times. Over ten years `atZone` is about 5 to 7 times as fast as a loop of your own that searches the zone's changes in an array,
-  with 4096 values, in [the results](../bench/results/README.md).
+  date-times. Over ten years `atZone` is about 5 to 7 times as fast as a loop of your own that
+  searches the zone's changes in an array, with 4096 values, in
+  [the results](../bench/results/README.md).
 - With 128-bit vectors, as most Arm CPUs have, `plusNanos` with a delta for each value and
   `truncatedTo` an hour or a day are about as fast as a plain loop over longs or faster, but not with
   64 values. For `truncatedTo` a minute a plain loop is faster there. With AVX2 it is faster too: a
