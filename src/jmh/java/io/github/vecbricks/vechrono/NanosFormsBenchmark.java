@@ -8,12 +8,20 @@
  */
 package io.github.vecbricks.vechrono;
 
+import static jdk.incubator.vector.VectorOperators.ASHR;
+import static jdk.incubator.vector.VectorOperators.EQ;
+import static jdk.incubator.vector.VectorOperators.L2S;
+import static jdk.incubator.vector.VectorOperators.LSHR;
+import static jdk.incubator.vector.VectorOperators.LT;
+import static jdk.incubator.vector.VectorOperators.OR;
+import static jdk.incubator.vector.VectorOperators.XOR;
+
 import java.time.temporal.ChronoUnit;
 import java.util.concurrent.TimeUnit;
+import jdk.incubator.vector.DoubleVector;
 import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.ShortVector;
 import jdk.incubator.vector.VectorMask;
-import jdk.incubator.vector.VectorOperators;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.CompilerControl;
@@ -33,15 +41,15 @@ import org.openjdk.jmh.annotations.State;
  * loop. The {@code convert} rows name both forms.
  *
  * <p>No name ends in {@code Preferred}, {@code 256} or {@code Max}: {@code bench/alloc-check.py}
- * would run such a row with C2's own choice of what to inline. A run of this benchmark reports the
- * allocation of each row, and one of a byte a value or more fell back to Java.
+ * would run such a row with C2's own choice of what to inline. CI runs the rows that are not
+ * {@code Scalar} by that script with the library inlined, and fails on one that allocates a byte a
+ * value or more: it has a call that C2 did not inline, and its time is not its form's.
  */
 @State(Scope.Thread)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 public class NanosFormsBenchmark extends NanosFormsState {
 
-  private static final long MICROS_PER_DAY = 24 * MICROS_PER_HOUR;
   private static final long NANOS_PER_HOUR = 1000 * MICROS_PER_HOUR;
 
   // ---------------------------------------------------------------------------------------------
@@ -133,11 +141,11 @@ public class NanosFormsBenchmark extends NanosFormsState {
       LongVector a = load(m, i);
       LongVector delta = load(q, i);
       LongVector sum = a.add(delta);
-      bad = bad.or(wrapped(a, delta, sum));
+      bad = wrapped(a, delta, sum).or(bad);
       sum.intoArray(out, i);
       copyNano(n, outNano, i);
     }
-    return declined(bad);
+    return bad.reduceLanes(OR);
   }
 
   @Benchmark
@@ -182,11 +190,11 @@ public class NanosFormsBenchmark extends NanosFormsState {
       LongVector a = load(m, i);
       LongVector floor = TruncatedTo.micro(a, ChronoUnit.HOURS);
       // A floor that wrapped is positive, and its value is negative.
-      bad = bad.or(a.and(floor.not()));
+      bad = a.and(floor.not()).or(bad);
       floor.intoArray(out, i);
-      zeroNano(outNano, i);
+      ShortVector.zero(SHORTS).intoArray(outNano, i);
     }
-    return declined(bad);
+    return bad.reduceLanes(OR);
   }
 
   @Benchmark
@@ -223,11 +231,20 @@ public class NanosFormsBenchmark extends NanosFormsState {
       LongVector first = NO_MASK ? choose(b, a, lessSign(a, aNano, b, bNano))
           : b.blend(a, less(a, aNano, b, bNano));
       LongVector sum = first.add(LITERAL);
-      bad = bad.or(wrapped(first, first.broadcast(LITERAL), sum));
-      TruncatedTo.micro(sum, ChronoUnit.HOURS).intoArray(out, i);
-      zeroNano(outNano, i);
+      bad = wrapped(first, first.broadcast(LITERAL), sum).or(bad);
+      // TruncatedTo.micro, written out.
+      LongVector day = sum.lanewise(ASHR, 13).add(SHIFT_BITS).reinterpretAsDoubles().sub(SHIFT)
+          .sub(5_273_437.0).mul(1.0 / 10_546_875).add(SHIFT).reinterpretAsLongs().sub(SHIFT_BITS);
+      DoubleVector micro = sum.sub(day.mul(MICROS_PER_DAY)).add(SHIFT_BITS).reinterpretAsDoubles()
+          .sub(SHIFT);
+      DoubleVector hour = micro.sub((MICROS_PER_HOUR - 1) / 2.0).mul(1.0 / MICROS_PER_HOUR)
+          .add(SHIFT).sub(SHIFT);
+      LongVector result = sum.sub(micro.sub(hour.mul((double) MICROS_PER_HOUR)).add(SHIFT)
+          .reinterpretAsLongs().sub(SHIFT_BITS));
+      result.intoArray(out, i);
+      ShortVector.zero(SHORTS).intoArray(outNano, i);
     }
-    return declined(bad);
+    return bad.reduceLanes(OR);
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -242,18 +259,18 @@ public class NanosFormsBenchmark extends NanosFormsState {
     for (int i = 0; i < SIZE; i += LANES) {
       LongVector am = load(m, i);
       LongVector bm = load(m2, i);
-      bad = bad.or(outside(am, LEAST_MICRO, GREATEST_MICRO))
-          .or(outside(bm, LEAST_MICRO, GREATEST_MICRO));
+      bad = outside(am, LEAST_MICRO, GREATEST_MICRO)
+          .or(outside(bm, LEAST_MICRO, GREATEST_MICRO)).or(bad);
       LongVector a = ofParts(am, loadNano(n, i));
       LongVector b = ofParts(bm, loadNano(n2, i));
-      long less = NO_MASK ? bitsOf(lessSign(a, b)) : a.compare(VectorOperators.LT, b).toLong();
+      long less = NO_MASK ? bitsOf(lessSign(a, b)) : a.compare(LT, b).toLong();
       word |= less << (i & 63);
       if ((i + LANES & 63) == 0) {
         bits[i >>> 6] = word;
         word = 0;
       }
     }
-    return declined(bad);
+    return bad.reduceLanes(OR);
   }
 
   @Benchmark
@@ -261,20 +278,30 @@ public class NanosFormsBenchmark extends NanosFormsState {
   @OperationsPerInvocation(SIZE)
   public long chooseOneLong() {
     LongVector bad = LongVector.zero(LONGS);
+    LongVector rest = half(TWO32 % 125);
+    LongVector times = half(TWO32 / 125);
+    LongVector thousand = half(1000);
     for (int i = 0; i < SIZE; i += LANES) {
       LongVector am = load(m, i);
       LongVector bm = load(m2, i);
-      bad = bad.or(outside(am, LEAST_MICRO, GREATEST_MICRO))
-          .or(outside(bm, LEAST_MICRO, GREATEST_MICRO));
+      bad = outside(am, LEAST_MICRO, GREATEST_MICRO)
+          .or(outside(bm, LEAST_MICRO, GREATEST_MICRO)).or(bad);
       LongVector a = ofParts(am, loadNano(n, i));
       LongVector b = ofParts(bm, loadNano(n2, i));
       LongVector least = NO_MASK ? choose(b, a, lessSign(a, b))
-          : b.blend(a, a.compare(VectorOperators.LT, b));
-      LongVector micro = microOf(least);
+          : b.blend(a, a.compare(LT, b));
+      // microOf and nanoOf, written out.
+      LongVector v = least.lanewise(XOR, Long.MIN_VALUE).lanewise(LSHR, 3);
+      LongVector high = v.lanewise(LSHR, 32);
+      LongVector low = high.mul(rest).add(v.and(LOW32)).sub(BIAS_125 % 125);
+      LongVector floor = low.add(SHIFT_BITS).reinterpretAsDoubles().sub(SHIFT)
+          .mul(1.0 / 125).sub(HALF_125).add(SHIFT).reinterpretAsLongs().sub(SHIFT_BITS);
+      LongVector micro = high.mul(times).add(floor).sub(BIAS_125 / 125);
       micro.intoArray(out, i);
-      storeNano(nanoOf(least, micro), outNano, i);
+      LongVector nano = least.sub(micro.and(LOW32).mul(thousand)).and(LOW32);
+      ((ShortVector) nano.convertShape(L2S, SHORTS, 0)).intoArray(outNano, i);
     }
-    return declined(bad);
+    return bad.reduceLanes(OR);
   }
 
   @Benchmark
@@ -282,20 +309,30 @@ public class NanosFormsBenchmark extends NanosFormsState {
   @OperationsPerInvocation(SIZE)
   public long addOneLong() {
     LongVector bad = LongVector.zero(LONGS);
+    LongVector rest = half(TWO32 % 125);
+    LongVector times = half(TWO32 / 125);
+    LongVector thousand = half(1000);
     for (int i = 0; i < SIZE; i += LANES) {
       LongVector am = load(m, i);
       LongVector by = load(q, i);
-      bad = bad.or(outside(am, LEAST_MICRO, GREATEST_MICRO))
-          .or(outside(by, LEAST_MICRO, GREATEST_MICRO));
+      bad = outside(am, LEAST_MICRO, GREATEST_MICRO)
+          .or(outside(by, LEAST_MICRO, GREATEST_MICRO)).or(bad);
       LongVector a = ofParts(am, loadNano(n, i));
       LongVector delta = by.mul(1000);
       LongVector sum = a.add(delta);
-      bad = bad.or(wrapped(a, delta, sum));
-      LongVector micro = microOf(sum);
+      bad = wrapped(a, delta, sum).or(bad);
+      // microOf and nanoOf, written out.
+      LongVector v = sum.lanewise(XOR, Long.MIN_VALUE).lanewise(LSHR, 3);
+      LongVector high = v.lanewise(LSHR, 32);
+      LongVector low = high.mul(rest).add(v.and(LOW32)).sub(BIAS_125 % 125);
+      LongVector floor = low.add(SHIFT_BITS).reinterpretAsDoubles().sub(SHIFT)
+          .mul(1.0 / 125).sub(HALF_125).add(SHIFT).reinterpretAsLongs().sub(SHIFT_BITS);
+      LongVector micro = high.mul(times).add(floor).sub(BIAS_125 / 125);
       micro.intoArray(out, i);
-      storeNano(nanoOf(sum, micro), outNano, i);
+      LongVector nano = sum.sub(micro.and(LOW32).mul(thousand)).and(LOW32);
+      ((ShortVector) nano.convertShape(L2S, SHORTS, 0)).intoArray(outNano, i);
     }
-    return declined(bad);
+    return bad.reduceLanes(OR);
   }
 
   @Benchmark
@@ -303,21 +340,39 @@ public class NanosFormsBenchmark extends NanosFormsState {
   @OperationsPerInvocation(SIZE)
   public long chainOneLong() {
     LongVector bad = LongVector.zero(LONGS);
+    LongVector rest = half(TWO32 % 125);
+    LongVector times = half(TWO32 / 125);
     for (int i = 0; i < SIZE; i += LANES) {
       LongVector am = load(m, i);
       LongVector bm = load(m2, i);
-      bad = bad.or(outside(am, LEAST_MICRO, GREATEST_MICRO))
-          .or(outside(bm, LEAST_MICRO, GREATEST_MICRO));
+      bad = outside(am, LEAST_MICRO, GREATEST_MICRO)
+          .or(outside(bm, LEAST_MICRO, GREATEST_MICRO)).or(bad);
       LongVector a = ofParts(am, loadNano(n, i));
       LongVector b = ofParts(bm, loadNano(n2, i));
       LongVector least = NO_MASK ? choose(b, a, lessSign(a, b))
-          : b.blend(a, a.compare(VectorOperators.LT, b));
+          : b.blend(a, a.compare(LT, b));
       LongVector sum = least.add(LITERAL * 1000);
-      bad = bad.or(wrapped(least, least.broadcast(LITERAL * 1000), sum));
-      microOf(TruncatedTo.oneLong(sum, ChronoUnit.HOURS)).intoArray(out, i);
-      zeroNano(outNano, i);
+      bad = wrapped(least, least.broadcast(LITERAL * 1000), sum).or(bad);
+      // TruncatedTo.oneLong and microOf, written out.
+      LongVector day = sum.lanewise(ASHR, 16).add(SHIFT_BITS).reinterpretAsDoubles().sub(SHIFT)
+          .sub(659_179_687.0).mul(1.0 / 1_318_359_375).add(SHIFT).reinterpretAsLongs()
+          .sub(SHIFT_BITS);
+      DoubleVector nano = sum.sub(day.mul(NANOS_PER_DAY)).add(SHIFT_BITS).reinterpretAsDoubles()
+          .sub(SHIFT);
+      DoubleVector hour = nano.sub((NANOS_PER_HOUR - 1) / 2.0).mul(1.0 / NANOS_PER_HOUR)
+          .add(SHIFT).sub(SHIFT);
+      LongVector truncated = sum.sub(nano.sub(hour.mul((double) NANOS_PER_HOUR)).add(SHIFT)
+          .reinterpretAsLongs().sub(SHIFT_BITS));
+      LongVector v = truncated.lanewise(XOR, Long.MIN_VALUE).lanewise(LSHR, 3);
+      LongVector high = v.lanewise(LSHR, 32);
+      LongVector low = high.mul(rest).add(v.and(LOW32)).sub(BIAS_125 % 125);
+      LongVector floor = low.add(SHIFT_BITS).reinterpretAsDoubles().sub(SHIFT)
+          .mul(1.0 / 125).sub(HALF_125).add(SHIFT).reinterpretAsLongs().sub(SHIFT_BITS);
+      LongVector micro = high.mul(times).add(floor).sub(BIAS_125 / 125);
+      micro.intoArray(out, i);
+      ShortVector.zero(SHORTS).intoArray(outNano, i);
     }
-    return declined(bad);
+    return bad.reduceLanes(OR);
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -331,7 +386,7 @@ public class NanosFormsBenchmark extends NanosFormsState {
     for (int i = 0; i < SIZE; i += LANES) {
       LongVector a = load(x, i);
       LongVector b = load(x2, i);
-      long less = NO_MASK ? bitsOf(lessSign(a, b)) : a.compare(VectorOperators.LT, b).toLong();
+      long less = NO_MASK ? bitsOf(lessSign(a, b)) : a.compare(LT, b).toLong();
       word |= less << (i & 63);
       if ((i + LANES & 63) == 0) {
         bits[i >>> 6] = word;
@@ -346,15 +401,30 @@ public class NanosFormsBenchmark extends NanosFormsState {
   @OperationsPerInvocation(SIZE)
   public long lessPartsFromOneLong() {
     long word = 0;
+    LongVector rest = half(TWO32 % 125);
+    LongVector times = half(TWO32 / 125);
+    LongVector thousand = half(1000);
     for (int i = 0; i < SIZE; i += LANES) {
       LongVector ax = load(x, i);
       LongVector bx = load(x2, i);
       LongVector a = microOf(ax);
-      LongVector b = microOf(bx);
       LongVector aNano = nanoOf(ax, a);
-      LongVector bNano = nanoOf(bx, b);
-      long less = NO_MASK ? bitsOf(lessSign(a, aNano, b, bNano))
-          : less(a, aNano, b, bNano).toLong();
+      // The same of bx, written out.
+      LongVector v = bx.lanewise(XOR, Long.MIN_VALUE).lanewise(LSHR, 3);
+      LongVector high = v.lanewise(LSHR, 32);
+      LongVector low = high.mul(rest).add(v.and(LOW32)).sub(BIAS_125 % 125);
+      LongVector floor = low.add(SHIFT_BITS).reinterpretAsDoubles().sub(SHIFT)
+          .mul(1.0 / 125).sub(HALF_125).add(SHIFT).reinterpretAsLongs().sub(SHIFT_BITS);
+      LongVector b = high.mul(times).add(floor).sub(BIAS_125 / 125);
+      LongVector bNano = bx.sub(b.and(LOW32).mul(thousand)).and(LOW32);
+      long less;
+      if (NO_MASK) {
+        LongVector borrow = aNano.sub(bNano).lanewise(ASHR, 63);
+        less = a.and(b.not()).or(a.lanewise(XOR, b).not().and(a.sub(b).add(borrow)))
+            .lanewise(ASHR, 63).and(BIT_OF_LANE).reduceLanes(OR);
+      } else {
+        less = a.compare(LT, b).or(a.compare(EQ, b).and(aNano.compare(LT, bNano))).toLong();
+      }
       word |= less << (i & 63);
       if ((i + LANES & 63) == 0) {
         bits[i >>> 6] = word;
@@ -373,12 +443,12 @@ public class NanosFormsBenchmark extends NanosFormsState {
       LongVector a = load(x, i);
       LongVector b = load(x2, i);
       LongVector least = NO_MASK ? choose(b, a, lessSign(a, b))
-          : b.blend(a, a.compare(VectorOperators.LT, b));
+          : b.blend(a, a.compare(LT, b));
       LongVector sum = least.add(LITERAL * 1000);
-      bad = bad.or(wrapped(least, least.broadcast(LITERAL * 1000), sum));
+      bad = wrapped(least, least.broadcast(LITERAL * 1000), sum).or(bad);
       TruncatedTo.oneLong(sum, ChronoUnit.HOURS).intoArray(out, i);
     }
-    return declined(bad);
+    return bad.reduceLanes(OR);
   }
 
   @Benchmark
@@ -386,21 +456,46 @@ public class NanosFormsBenchmark extends NanosFormsState {
   @OperationsPerInvocation(SIZE)
   public long chainPartsFromOneLong() {
     LongVector bad = LongVector.zero(LONGS);
+    LongVector rest = half(TWO32 % 125);
+    LongVector times = half(TWO32 / 125);
+    LongVector thousand = half(1000);
     for (int i = 0; i < SIZE; i += LANES) {
       LongVector ax = load(x, i);
       LongVector bx = load(x2, i);
       LongVector a = microOf(ax);
-      LongVector b = microOf(bx);
       LongVector aNano = nanoOf(ax, a);
-      LongVector bNano = nanoOf(bx, b);
-      LongVector first = NO_MASK ? choose(b, a, lessSign(a, aNano, b, bNano))
-          : b.blend(a, less(a, aNano, b, bNano));
+      // The same of bx, written out.
+      LongVector v = bx.lanewise(XOR, Long.MIN_VALUE).lanewise(LSHR, 3);
+      LongVector high = v.lanewise(LSHR, 32);
+      LongVector low = high.mul(rest).add(v.and(LOW32)).sub(BIAS_125 % 125);
+      LongVector floor = low.add(SHIFT_BITS).reinterpretAsDoubles().sub(SHIFT)
+          .mul(1.0 / 125).sub(HALF_125).add(SHIFT).reinterpretAsLongs().sub(SHIFT_BITS);
+      LongVector b = high.mul(times).add(floor).sub(BIAS_125 / 125);
+      LongVector bNano = bx.sub(b.and(LOW32).mul(thousand)).and(LOW32);
+      LongVector first;
+      if (NO_MASK) {
+        LongVector borrow = aNano.sub(bNano).lanewise(ASHR, 63);
+        LongVector less = a.and(b.not())
+            .or(a.lanewise(XOR, b).not().and(a.sub(b).add(borrow))).lanewise(ASHR, 63);
+        first = b.lanewise(XOR, b.lanewise(XOR, a).and(less));
+      } else {
+        first = b.blend(a, a.compare(LT, b).or(a.compare(EQ, b).and(aNano.compare(LT, bNano))));
+      }
       // No sum wraps: the microsecond of a long of nanoseconds is far from a long's ends.
-      LongVector result = TruncatedTo.micro(first.add(LITERAL), ChronoUnit.HOURS);
-      bad = bad.or(outside(result, LEAST_MICRO, GREATEST_MICRO));
+      LongVector sum = first.add(LITERAL);
+      // TruncatedTo.micro, written out.
+      LongVector day = sum.lanewise(ASHR, 13).add(SHIFT_BITS).reinterpretAsDoubles().sub(SHIFT)
+          .sub(5_273_437.0).mul(1.0 / 10_546_875).add(SHIFT).reinterpretAsLongs().sub(SHIFT_BITS);
+      DoubleVector micro = sum.sub(day.mul(MICROS_PER_DAY)).add(SHIFT_BITS).reinterpretAsDoubles()
+          .sub(SHIFT);
+      DoubleVector hour = micro.sub((MICROS_PER_HOUR - 1) / 2.0).mul(1.0 / MICROS_PER_HOUR)
+          .add(SHIFT).sub(SHIFT);
+      LongVector result = sum.sub(micro.sub(hour.mul((double) MICROS_PER_HOUR)).add(SHIFT)
+          .reinterpretAsLongs().sub(SHIFT_BITS));
+      bad = result.sub(LEAST_MICRO).or(result.broadcast(GREATEST_MICRO).sub(result)).or(bad);
       result.mul(1000).intoArray(out, i);
     }
-    return declined(bad);
+    return bad.reduceLanes(OR);
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -413,10 +508,10 @@ public class NanosFormsBenchmark extends NanosFormsState {
     LongVector bad = LongVector.zero(LONGS);
     for (int i = 0; i < SIZE; i += LANES) {
       LongVector a = load(m, i);
-      bad = bad.or(outside(a, LEAST_MICRO, GREATEST_MICRO));
+      bad = outside(a, LEAST_MICRO, GREATEST_MICRO).or(bad);
       ofParts(a, loadNano(n, i)).intoArray(out, i);
     }
-    return declined(bad);
+    return bad.reduceLanes(OR);
   }
 
   @Benchmark

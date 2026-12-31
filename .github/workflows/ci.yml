@@ -99,6 +99,17 @@ jobs:
           - name: x86 128 bits
             jvm-args: -XX:MaxVectorSize=16
             include: "'--include=(JavaTime|TwoLanes)Benchmark.vechrono'"
+          # The forms of a nanosecond timestamp, inlined as benchmark.yml runs them. Their loops are
+          # near C2's limit on a graph, and one that passes it times the heap and not its form.
+          - name: forms, x86 as drawn
+            jvm-args: -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+            include: "'--include=Nanos(Wider)?FormsBenchmark.(?!.*Scalar$)'"
+          - name: forms, x86 as AVX2
+            jvm-args: -XX:UseAVX=2 -XX:MaxVectorSize=32 -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+            include: "'--include=Nanos(Wider)?FormsBenchmark.(?!.*Scalar$)'"
+          - name: forms, x86 128 bits
+            jvm-args: -XX:MaxVectorSize=16 -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+            include: "'--include=Nanos(Wider)?FormsBenchmark.(?!.*Scalar$)'"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
