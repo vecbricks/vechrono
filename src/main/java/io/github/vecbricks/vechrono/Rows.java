@@ -228,6 +228,13 @@ final class Rows {
       greatest.intoArray(greatests, 0);
     }
 
+    /**
+     * Each {@code min} and {@code max} is a method of the vector of the rows, and takes the one that
+     * the loop carries as its argument. C2 knows the class of a loaded vector, but that of a carried
+     * one only from the profile of the calls. It stops trusting the profile once the past traps of
+     * all that it has inlined add up to a limit, and in some JVM starts this loop passed that limit
+     * at its last call, {@code greatest.max}, and left {@code greatest} an object.
+     */
     static void rangeOfValid(
         long[] word, long[] a, long[] b, int whole, long[] leasts, long[] greatests) {
       LongVector least = LongVector.broadcast(SPECIES, Long.MAX_VALUE);
@@ -238,8 +245,8 @@ final class Rows {
         // All ones where the row is valid, else 0. A row that is not becomes the start value.
         LongVector on = LongVector.broadcast(SPECIES, bits(a, b, i))
             .lanewise(VectorOperators.LSHL, toSign).lanewise(VectorOperators.ASHR, 63);
-        least = least.min(x.and(on).or(on.not().and(Long.MAX_VALUE)));
-        greatest = greatest.max(x.and(on).or(on.not().and(Long.MIN_VALUE)));
+        least = x.and(on).or(on.not().and(Long.MAX_VALUE)).min(least);
+        greatest = x.and(on).or(on.not().and(Long.MIN_VALUE)).max(greatest);
       }
       least.intoArray(leasts, 0);
       greatest.intoArray(greatests, 0);
