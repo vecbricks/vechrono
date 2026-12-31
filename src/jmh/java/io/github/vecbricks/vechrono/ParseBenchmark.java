@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.CompilerControl;
+import org.openjdk.jmh.annotations.Level;
 import org.openjdk.jmh.annotations.Mode;
 import org.openjdk.jmh.annotations.OperationsPerInvocation;
 import org.openjdk.jmh.annotations.OutputTimeUnit;
@@ -32,108 +33,142 @@ import org.openjdk.jmh.annotations.State;
  *
  * <p>The rows that end in {@code Preferred} must not allocate ({@code bench/alloc-check.py}).
  */
-@State(Scope.Thread)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 @OperationsPerInvocation(ParseBenchmark.SIZE)
 @CompilerControl(CompilerControl.Mode.DONT_INLINE)
 public class ParseBenchmark {
 
-  /** So many that a CPU does not learn which rows are odd. */
   static final int SIZE = 16_384;
 
-  /** The rows of a hundred that are of another layout, 2026-1-5, or of no day, 2026-02-30. */
-  @Param({"0", "1", "10"})
-  public int odd;
+  /**
+   * How many times other rows are parsed before the first ones are again. A CPU remembers which of
+   * a few thousand rows were odd, and then a branch on that costs nothing, as it would not on data
+   * seen once.
+   */
+  private static final int SETS = 64;
 
-  ParseForms.Texts dates;
-  ParseForms.Texts dateTimes;
+  /** Texts of one layout, copied from the next set before each invocation. */
+  @State(Scope.Thread)
+  public abstract static class Column {
 
-  @Setup
-  public void setUp() {
-    dates = texts(false);
-    dateTimes = texts(true);
-  }
+    /** The rows of a hundred that are of another layout, 2026-1-5, or of no day, 2026-02-30. */
+    @Param({"0", "1", "10"})
+    public int odd;
 
-  private ParseForms.Texts texts(boolean time) {
-    var random = new SplittableRandom(124);
-    long least = LocalDate.of(1970, 1, 1).toEpochDay();
-    long until = LocalDate.of(2040, 1, 1).toEpochDay();
-    var text = new StringBuilder();
-    int[] offsets = new int[SIZE + 1];
-    for (int i = 0; i < SIZE; i++) {
-      if (random.nextInt(100) < odd) {
-        text.append(random.nextBoolean() ? "2026-1-5" : "2026-02-30");
-      } else {
-        text.append(LocalDate.ofEpochDay(random.nextLong(least, until)));
-      }
-      if (time) {
-        text.append(String.format("T%02d:%02d:%02d",
-            random.nextInt(24), random.nextInt(60), random.nextInt(60)));
-      }
-      offsets[i + 1] = text.length();
+    private final boolean time;
+    private final byte[][] bytes = new byte[SETS][];
+    private final int[][] offsets = new int[SETS][SIZE + 1];
+    private int set;
+    ParseForms.Texts texts;
+
+    Column(boolean time) {
+      this.time = time;
     }
-    return new ParseForms.Texts(
-        text.toString().getBytes(StandardCharsets.ISO_8859_1), offsets);
+
+    @Setup
+    public void setUp() {
+      var random = new SplittableRandom(124);
+      for (int s = 0; s < SETS; s++) {
+        var text = new StringBuilder();
+        for (int i = 0; i < SIZE; i++) {
+          if (random.nextInt(100) < odd) {
+            text.append(random.nextBoolean() ? "2026-1-5" : "2026-02-30");
+          } else {
+            // The years 1970 to 2039.
+            text.append(LocalDate.ofEpochDay(random.nextInt(25_567)));
+          }
+          if (time) {
+            text.append(String.format("T%02d:%02d:%02d",
+                random.nextInt(24), random.nextInt(60), random.nextInt(60)));
+          }
+          offsets[s][i + 1] = text.length();
+        }
+        bytes[s] = text.toString().getBytes(StandardCharsets.ISO_8859_1);
+      }
+      texts = new ParseForms.Texts(new byte[SIZE * (time ? 19 : 10)], new int[SIZE + 1]);
+      next();
+    }
+
+    @Setup(Level.Invocation)
+    public void next() {
+      set = (set + 1) % SETS;
+      System.arraycopy(bytes[set], 0, texts.bytes, 0, bytes[set].length);
+      System.arraycopy(offsets[set], 0, texts.offsets, 0, SIZE + 1);
+    }
+  }
+
+  @State(Scope.Thread)
+  public static class Dates extends Column {
+    public Dates() {
+      super(false);
+    }
+  }
+
+  @State(Scope.Thread)
+  public static class DateTimes extends Column {
+    public DateTimes() {
+      super(true);
+    }
   }
 
   @Benchmark
-  public int javaTimeDate() {
-    return ParseForms.javaTime(dates, false);
+  public int javaTimeDate(Dates in) {
+    return ParseForms.javaTime(in.texts, false);
   }
 
   @Benchmark
-  public int javaTimeDateTime() {
-    return ParseForms.javaTime(dateTimes, true);
+  public int javaTimeDateTime(DateTimes in) {
+    return ParseForms.javaTime(in.texts, true);
   }
 
   @Benchmark
-  public int plainDate() {
-    return ParseForms.plain(dates, false);
+  public int plainDate(Dates in) {
+    return ParseForms.plain(in.texts, false);
   }
 
   @Benchmark
-  public int plainDateTime() {
-    return ParseForms.plain(dateTimes, true);
+  public int plainDateTime(DateTimes in) {
+    return ParseForms.plain(in.texts, true);
   }
 
   @Benchmark
-  public int maskDate() {
-    return ParseForms.mask(dates, false);
+  public int maskDate(Dates in) {
+    return ParseForms.mask(in.texts, false);
   }
 
   @Benchmark
-  public int maskDateTime() {
-    return ParseForms.mask(dateTimes, true);
+  public int maskDateTime(DateTimes in) {
+    return ParseForms.mask(in.texts, true);
   }
 
   @Benchmark
-  public int wordsDate() {
-    return ParseForms.words(dates, false);
+  public int wordsDate(Dates in) {
+    return ParseForms.words(in.texts, false);
   }
 
   @Benchmark
-  public int wordsDateTime() {
-    return ParseForms.words(dateTimes, true);
+  public int wordsDateTime(DateTimes in) {
+    return ParseForms.words(in.texts, true);
   }
 
   @Benchmark
-  public int lanesDatePreferred() {
-    return ParseForms.lanes(dates, false);
+  public int lanesDatePreferred(Dates in) {
+    return ParseForms.lanes(in.texts, false);
   }
 
   @Benchmark
-  public int lanesDateTimePreferred() {
-    return ParseForms.lanes(dateTimes, true);
+  public int lanesDateTimePreferred(DateTimes in) {
+    return ParseForms.lanes(in.texts, true);
   }
 
   @Benchmark
-  public long loadsDatePreferred() {
-    return ParseForms.loads(dates, false);
+  public long loadsDatePreferred(Dates in) {
+    return ParseForms.loads(in.texts, false);
   }
 
   @Benchmark
-  public long loadsDateTimePreferred() {
-    return ParseForms.loads(dateTimes, true);
+  public long loadsDateTimePreferred(DateTimes in) {
+    return ParseForms.loads(in.texts, true);
   }
 }

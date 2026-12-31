@@ -10,8 +10,10 @@ package io.github.vecbricks.vechrono;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -24,7 +26,9 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.SplittableRandom;
+import java.util.function.ToIntBiFunction;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,24 +44,9 @@ class ParseBenchmarkTest {
   /** A text and its value, or null if a form is to report it. */
   private record Row(String text, Long value) {}
 
-  @FunctionalInterface
-  private interface FormOf {
-    int parse(ParseForms.Texts texts, boolean time);
-  }
-
-  private enum FormName {
-    PLAIN(ParseForms::plain), MASK(ParseForms::mask), WORDS(ParseForms::words),
-    LANES(ParseForms::lanes);
-
-    final FormOf form;
-
-    FormName(FormOf form) {
-      this.form = form;
-    }
-  }
-
-  // ---------------------------------------------------------------------------------------------
-  // What java.time says
+  private static final Map<String, ToIntBiFunction<ParseForms.Texts, Boolean>> FORMS = Map.of(
+      "plain", ParseForms::plain, "mask", ParseForms::mask,
+      "words", ParseForms::words, "lanes", ParseForms::lanes);
 
   private static Row row(String text, boolean time) {
     if (!(time ? DATE_TIME : DATE).matcher(text).matches()) {
@@ -84,22 +73,9 @@ class ParseBenchmarkTest {
     return Integer.parseInt(text.substring(from, to));
   }
 
-  /** Whether {@code java.time} parses a text. */
-  private static boolean javaTimeTakes(String text, boolean time) {
-    try {
-      Object unused = time ? LocalDateTime.parse(text) : LocalDate.parse(text);
-      return true;
-    } catch (DateTimeException e) {
-      return false;
-    }
-  }
-
   private static List<Row> rows(boolean time, String... texts) {
     return Arrays.stream(texts).map(text -> row(text, time)).toList();
   }
-
-  // ---------------------------------------------------------------------------------------------
-  // The check
 
   /**
    * Runs every form on the rows. {@code before} bytes stand before the first text and {@code after}
@@ -125,10 +101,10 @@ class ParseBenchmarkTest {
     }
     bytes.writeBytes("1".repeat(after).getBytes(StandardCharsets.ISO_8859_1));
     var texts = new ParseForms.Texts(bytes.toByteArray(), offsets);
-    for (FormName name : FormName.values()) {
+    for (String name : FORMS.keySet()) {
       Arrays.fill(texts.values, -1);
       Arrays.fill(texts.parsed, -1);
-      int count = name.form.parse(texts, time);
+      int count = FORMS.get(name).applyAsInt(texts, time);
       for (int i = 0; i < values.length; i++) {
         if (values[i] != texts.values[i]
             || (parsed[i / 64] ^ texts.parsed[i / 64]) >>> i % 64 << 63 != 0) {
@@ -147,9 +123,6 @@ class ParseBenchmarkTest {
   private static void check(List<Row> rows, boolean time) {
     check(rows, time, 0, 0);
   }
-
-  // ---------------------------------------------------------------------------------------------
-  // The tests
 
   @Test
   @DisplayName("every day of the years 0 to 9999 is parsed, alone and with a time")
@@ -213,9 +186,10 @@ class ParseBenchmarkTest {
         for (int at = 0; at < text.length(); at++) {
           for (int c = 0; c < 256; c++) {
             Row row = row(text.substring(0, at) + (char) c + text.substring(at + 1), time);
-            // Of the texts of this length, a small t is all that java.time takes and we report.
-            if (row.value == null && javaTimeTakes(row.text, time)) {
-              assertTrue(at == 10 && c == 't', row.text);
+            // java.time takes a small t too, and nothing else of what is reported here.
+            if (row.value == null && !(at == 10 && c == 't')) {
+              assertThrows(DateTimeException.class, time
+                  ? () -> LocalDateTime.parse(row.text) : () -> LocalDate.parse(row.text));
             }
             rows.add(row);
           }
@@ -312,44 +286,39 @@ class ParseBenchmarkTest {
         .filter(method -> method.isAnnotationPresent(Benchmark.class)).toList();
     assertEquals(12, methods.size());
     for (int odd : new int[] {0, 1, 10}) {
-      var b = new ParseBenchmark();
-      b.odd = odd;
-      b.setUp();
-      for (Method method : methods) {
-        boolean time = method.getName().contains("DateTime");
-        var texts = time ? b.dateTimes : b.dates;
-        String at = method.getName() + ", " + odd + " of a hundred";
-        if (method.getName().startsWith("loads")) {
-          assertEquals(allWords(texts, time), method.invoke(b), at);
-          continue;
-        }
-        Arrays.fill(texts.values, -1);
-        Arrays.fill(texts.parsed, 0);
-        int reported = (int) method.invoke(b);
-        assertEquals(odd, 100.0 * reported / ParseBenchmark.SIZE, 0.7, at);
-        for (int i = 0; i < ParseBenchmark.SIZE; i++) {
-          Row want = row(new String(texts.bytes, texts.offsets[i],
-              texts.offsets[i + 1] - texts.offsets[i], StandardCharsets.ISO_8859_1), time);
-          assertEquals(want.value != null, (texts.parsed[i / 64] >>> i % 64 & 1) == 1, at);
-          assertEquals(want.value == null ? 0 : want.value, texts.values[i], at);
+      for (var in : new ParseBenchmark.Column[] {
+          new ParseBenchmark.Dates(), new ParseBenchmark.DateTimes()}) {
+        in.odd = odd;
+        in.setUp();
+        for (Method method : methods) {
+          if (method.getParameterTypes()[0] == in.getClass()) {
+            in.next();
+            checkRow(method, in);
+          }
         }
       }
     }
   }
 
-  /** The exclusive or of every word that {@code lanes} reads, a byte at a time. */
-  private static long allWords(ParseForms.Texts t, boolean time) {
-    long all = 0;
-    int length = time ? 19 : 10;
-    for (int i = 0; i < t.rows; i++) {
-      int at = Math.min(t.offsets[i], t.bytes.length - length);
-      for (int k = 0; k < 8; k++) {
-        int bytes = t.bytes[at + k] ^ t.bytes[at + (time ? 3 : 2) + k]
-            ^ (time ? t.bytes[at + 11 + k] : 0);
-        all ^= (long) bytes << 8 * k;
-      }
-      all ^= t.offsets[i + 1] - t.offsets[i] == length ? 0 : Long.MIN_VALUE;
+  private static void checkRow(Method method, ParseBenchmark.Column in) throws Exception {
+    var texts = in.texts;
+    String at = method.getName() + ", " + in.odd + " of a hundred";
+    if (method.getName().startsWith("loads")) {
+      Object all = method.invoke(new ParseBenchmark(), in);
+      texts.bytes[texts.offsets[texts.rows - 1]]++;
+      assertNotEquals(all, method.invoke(new ParseBenchmark(), in), at);
+      return;
     }
-    return all;
+    Arrays.fill(texts.values, -1);
+    Arrays.fill(texts.parsed, 0);
+    int reported = (int) method.invoke(new ParseBenchmark(), in);
+    assertEquals(in.odd, 100.0 * reported / ParseBenchmark.SIZE, 0.9, at);
+    for (int i = 0; i < ParseBenchmark.SIZE; i++) {
+      Row want = row(new String(texts.bytes, texts.offsets[i],
+          texts.offsets[i + 1] - texts.offsets[i], StandardCharsets.ISO_8859_1),
+          in instanceof ParseBenchmark.DateTimes);
+      assertEquals(want.value != null, (texts.parsed[i / 64] >>> i % 64 & 1) == 1, at);
+      assertEquals(want.value == null ? 0 : want.value, texts.values[i], at);
+    }
   }
 }

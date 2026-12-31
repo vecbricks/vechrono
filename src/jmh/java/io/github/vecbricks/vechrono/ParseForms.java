@@ -55,8 +55,8 @@ import jdk.incubator.vector.VectorSpecies;
  * reported anyway. Each later check too sets the high bit of some byte, so one test ends them all.
  *
  * <p><b>The numbers.</b> {@code 10 x + (x >>> 8)} has the number of two digits in the byte of the
- * first, at most 99, and no byte carries. A year is {@code 100 h + l}. Before it, from year 0, are
- * {@code 365 (100 h + l) + ceil(y / 4) - ceil(y / 100) + ceil(y / 400)} days, where {@code
+ * first. It is at most 99, so no byte carries. A year is {@code 100 h + l}. Before it, from year 0,
+ * are {@code 365 (100 h + l) + ceil(y / 4) - ceil(y / 100) + ceil(y / 400)} days, where {@code
  * ceil(y / 4) = 25 h + ceil(l / 4)} and {@code ceil(y / 100)} is {@code h}, or {@code h + 1} if
  * {@code l} is not 0. Before month {@code m} of a year whose February has 30 days are {@code
  * (489 m - 480) >> 4} days, which the test holds for each month.
@@ -212,28 +212,19 @@ final class ParseForms {
   }
 
   private static long plainDate(byte[] b, int start, int end, byte[] scratch) {
-    return end - start == DATE && dateLayout(b, start) ? epochDay(b, start) : REPORTED;
+    return end - start == DATE && layout(b, start, DATE, 4, '-') ? epochDay(b, start) : REPORTED;
   }
 
   private static long plainDateTime(byte[] b, int start, int end, byte[] scratch) {
-    return end - start == DATE_TIME && dateLayout(b, start) && separator(b[start + 10])
-        && clockLayout(b, start + 11) ? epochSecond(b, start) : REPORTED;
+    return end - start == DATE_TIME && layout(b, start, DATE, 4, '-') && separator(b[start + 10])
+        && layout(b, start + 11, 8, 2, ':') ? epochSecond(b, start) : REPORTED;
   }
 
-  private static boolean dateLayout(byte[] b, int at) {
-    for (int i = 0; i < DATE; i++) {
+  /** Digits, and a separator at {@code first} and three characters on. */
+  private static boolean layout(byte[] b, int at, int length, int first, char separator) {
+    for (int i = 0; i < length; i++) {
       byte c = b[at + i];
-      if (i == 4 || i == 7 ? c != '-' : c < '0' || c > '9') {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  private static boolean clockLayout(byte[] b, int at) {
-    for (int i = 0; i < 8; i++) {
-      byte c = b[at + i];
-      if (i == 2 || i == 5 ? c != ':' : c < '0' || c > '9') {
+      if (i == first || i == first + 3 ? c != separator : c < '0' || c > '9') {
         return false;
       }
     }
