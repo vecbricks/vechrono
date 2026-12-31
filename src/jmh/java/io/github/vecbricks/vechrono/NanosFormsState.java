@@ -24,6 +24,19 @@ import org.openjdk.jmh.annotations.State;
  * one long of nanoseconds, or as two longs: epoch seconds and the nanosecond of the second, or
  * epoch days and the nanosecond of the day. A loop returns a negative number if a row was outside
  * the range of what it computes, and then no row of its result counts.
+ *
+ * <p><b>What a loop may call.</b> C2 inlines a method of ours, unless it is trivial, only while it
+ * has made at most 18,000 nodes for the loop, dead ones among them ({@code
+ * NodeCountInliningCutoff}, which no option of a product JVM moves). A call past that stays a call,
+ * and each vector it takes or returns is an object in every step. The Vector API's own methods are
+ * exempt: C2 inlines them later. One of them makes 400 to 650 nodes, and a division to seconds
+ * 11,000. So a loop that would come near the limit calls our methods for its first conversions
+ * alone, and writes out what comes after in calls of the Vector API, as a code generator does. What
+ * is written out is the library's arithmetic, operation by operation. CI fails on a loop that
+ * allocates.
+ *
+ * <p>A loop that carries a vector passes it as an argument, as in {@code x.or(bad)}, and calls no
+ * method of it: C2 knows the class of a carried vector from a profile alone.
  */
 @State(Scope.Thread)
 public abstract class NanosFormsState {
@@ -57,8 +70,22 @@ public abstract class NanosFormsState {
   static final long LEAST_MICRO = -9_223_372_036_854_775L;
   static final long GREATEST_MICRO = 9_223_372_036_854_774L;
 
-  private static final LongVector BIT_OF_LANE =
+  static final LongVector BIT_OF_LANE =
       LongVector.fromArray(LONGS, new long[] {1, 2, 4, 8, 16, 32, 64, 128}, 0);
+
+  /** As in {@link SplitNanos}: added to a whole number under 2^51, it leaves it in the low bits. */
+  static final double SHIFT = SplitNanos.SHIFT;
+  static final long SHIFT_BITS = SplitNanos.SHIFT_BITS;
+
+  // floor(v / 1000) and floor(v / 1000000), as EpochUnits.floorDivide makes them: by 125 and by
+  // 15,625, after a shift by 3 and by 6 of v + 2^63, which adds a bias of 2^60 and of 2^57.
+  static final long BIAS_125 = 1L << 60;
+  static final long BIAS_15625 = 1L << 57;
+  static final double HALF_125 = 124 / 250.0;
+  static final double HALF_15625 = 15_624 / 31_250.0;
+  static final long TWO32 = 1L << 32;
+  /** {@code n * 137438954 >>> 34} is {@code n / 125} for {@code n} under 125,000,000. */
+  static final long BY_125 = 137_438_954;
 
   long[] m = new long[SIZE];
   long[] m2 = new long[SIZE];
@@ -155,10 +182,6 @@ public abstract class NanosFormsState {
     ShortVector.fromArray(SHORTS, from, i).intoArray(to, i);
   }
 
-  static void zeroNano(short[] nanos, int i) {
-    ShortVector.zero(SHORTS).intoArray(nanos, i);
-  }
-
   /** Negative in a lane outside {@code least} to {@code greatest}, which are under 2^63 apart. */
   static LongVector outside(LongVector v, long least, long greatest) {
     return v.sub(least).or(v.broadcast(greatest).sub(v));
@@ -169,8 +192,12 @@ public abstract class NanosFormsState {
     return a.lanewise(VectorOperators.XOR, sum).and(b.lanewise(VectorOperators.XOR, sum));
   }
 
-  static long declined(LongVector bad) {
-    return bad.reduceLanes(VectorOperators.OR);
+  /**
+   * {@code c}, below 2^32, in each lane, for a product written out. As in
+   * {@link EpochUnits#mulHalves}, the shift shows C2 that the upper half is zero.
+   */
+  static LongVector half(long c) {
+    return LongVector.broadcast(LONGS, c << 32).lanewise(VectorOperators.LSHR, 32);
   }
 
   static LongVector ofParts(LongVector micro, LongVector nano) {
