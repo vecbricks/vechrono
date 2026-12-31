@@ -19,6 +19,9 @@ lanes, so a masked body boxes there whatever the form does. The methods of the a
 vechrono* in JavaTimeBenchmark and TwoLanesBenchmark, use no mask and are checked there too: a loop
 of theirs may box in these benchmarks at 128 bits and nowhere in the tests.
 
+The loops of NanosFormsBenchmark and NanosWiderFormsBenchmark, which have an arm with no mask, are
+checked at every width by an --include of CI, with the library inlined as benchmark.yml does it.
+
 Usage, from the repository root:
     bench/alloc-check.py                                  # the host's own flags
     bench/alloc-check.py --jvm-args "-XX:UseAVX=2 -XX:MaxVectorSize=32"   # as an AVX2 host
