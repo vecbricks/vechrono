@@ -364,12 +364,12 @@ loop is the faster of the two. Nanoseconds a value, 4096 values a call, one run 
 
 Over ten years `atZone` went from 27.0 to 4.07 on the EPYC 9V74 at 512 bits, and from 24.8 to 3.01
 at 128. Over the three columns `atZone` is 4.8 to 7.3 times as fast as the plain loop, and with 64
-values a call 3.2 to 5.7 times. At 512 and 256 bits ten years cost about three times what four years cost, since every
-row reads the table. At 128 bits they cost less than four years, whose range has eight steps. Two
-centuries cost more because the rows before 1900 are searched for. They are 1.8 to 2.1 times as fast
-as the plain loop, and 1.6 to 2.0 times with 64 values a call. One far date makes every row read the
-table too, so `atZone` then takes about four times what four years take at 512 and 256 bits. No row
-of vechrono allocates. The files are `local-years-*`.
+values a call 3.2 to 5.7 times. At 512 and 256 bits ten years cost about three times what four years
+cost, since every row reads the table. At 128 bits they cost less than four years, whose range has
+eight steps. Two centuries cost more because the rows before 1900 are searched for. They are 1.8 to
+2.1 times as fast as the plain loop, and 1.6 to 2.0 times with 64 values a call. One far date makes
+every row read the table too, so `atZone` then takes about four times what four years take at 512
+and 256 bits. No row of vechrono allocates. The files are `local-years-*`.
 
 ## The fields of a zone's local time
 
