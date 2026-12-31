@@ -134,7 +134,8 @@ other files of the array types are older code.
 Up to 0.2.0, a range with more than 8 changes of the offset is done a value at a time by
 `LocalDateTimeVector.atZone`, and there a plain loop is about as fast or faster. The same held in
 0.1.0 for `ofInstant` if such a range also goes outside 1900 to 2100, the years of its table, as the
-two centuries do; "One date far from the others" below has what it does since.
+two centuries do. "One date far from the others" and "Local times over many years" below have what
+both do since.
 
 `InstantVector.plusNanos` with a delta for each value:
 
@@ -320,6 +321,53 @@ the input of two centuries, whose arrays took that way too, went from 12.0 to 6.
 at 4096 values. The other inputs are within the spread of JVM starts of what they were on that CPU:
 0.41, 0.58, 0.59 and 1.76 for a week, a year, four years and a decade in 0.1.0, and 0.44, 0.60, 0.66
 and 1.75 now. The files are `ofinstant-far-*`.
+
+## Local times over many years (`atZone`, `ofLocal`)
+
+`JavaTimeBenchmark` in America/New_York, on main after the table of local times (#93), which 0.2.0
+does not have. *One far* is the input of four years with one 9999-12-31 in each array. The plain
+loop is the faster of the two. Nanoseconds a value, 4096 values a call, one run each:
+
+`LocalDateTimeVector.atZone`, then `toInstant`:
+
+| the values span | form | EPYC 9V74, 512 bits | EPYC 9V45, 256 bits | EPYC 9V74, 128 bits |
+| :--- | :--- | ---: | ---: | ---: |
+| four years | `java.time` | 48.7 | 40.7 | 48.4 |
+| four years | plain loop | 23.2 | 22.3 | 23.3 |
+| four years | vechrono | 1.31 | 1.27 | 4.06 |
+| one far | `java.time` | 50.0 | 38.4 | 47.9 |
+| one far | plain loop | 23.5 | 21.3 | 23.2 |
+| one far | vechrono | 5.76 | 5.29 | 5.01 |
+| ten years | `java.time` | 46.4 | 41.3 | 48.4 |
+| ten years | plain loop | 23.0 | 18.6 | 22.0 |
+| ten years | vechrono | 4.07 | 3.87 | 3.01 |
+| two centuries | `java.time` | 34.3 | 27.8 | 42.4 |
+| two centuries | plain loop | 22.5 | 18.5 | 22.8 |
+| two centuries | vechrono | 11.4 | 9.37 | 11.1 |
+
+`ZonedDateTimeVector.ofLocal`:
+
+| the values span | form | EPYC 9V74, 512 bits | EPYC 9V45, 256 bits | EPYC 9V74, 128 bits |
+| :--- | :--- | ---: | ---: | ---: |
+| four years | `java.time` | 48.1 | 42.1 | 49.7 |
+| four years | plain loop | 22.7 | 23.2 | 23.3 |
+| four years | vechrono | 3.21 | 2.57 | 6.99 |
+| one far | `java.time` | 49.8 | 42.5 | 49.5 |
+| one far | plain loop | 23.3 | 22.8 | 22.9 |
+| one far | vechrono | 5.60 | 4.80 | 5.40 |
+| ten years | `java.time` | 49.5 | 42.4 | 51.0 |
+| ten years | plain loop | 23.1 | 19.5 | 23.1 |
+| ten years | vechrono | 4.08 | 3.65 | 3.44 |
+| two centuries | `java.time` | 39.5 | 35.9 | 43.9 |
+| two centuries | plain loop | 23.8 | 19.4 | 23.2 |
+| two centuries | vechrono | 11.6 | 10.5 | 11.5 |
+
+Over ten years `atZone` went from 27.0 to 4.07 on the EPYC 9V74 at 512 bits, and from 24.8 to 3.01
+at 128. That is 4.8 to 7.3 times as fast as the plain loop here, and with 64 values a call 3.2 to
+5.7 times. At 512 and 256 bits ten years cost about three times what four years cost, since every
+row reads the table. At 128 bits they cost less than four years, whose range has eight steps. Two
+centuries cost more because the rows before 1900 are searched for, and are 1.6 to 2.1 times as fast
+as the plain loop. No row of vechrono allocates. The files are `local-years-*`.
 
 ## The fields of a zone's local time
 
