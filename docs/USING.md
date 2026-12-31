@@ -117,11 +117,12 @@ it where a gap starts before midnight and ends after it, as in America/Toronto o
 - Over more changes, a call uses a table for the times from 1900 on and before
   2100-01-01T00:00:00Z. Each time outside those years is searched for on its own. An array of under
   32 rows of instants is then searched whole.
-- So one date such as 9999-12-31 among times that lie close together costs more than its own search:
-  the whole call reads the table. `ofInstant` then takes 1.4 to 2.1 times as long as without that
-  date. `LocalDateTimeVector.atZone` takes about four times as long with 256-bit and 512-bit
-  vectors, and 1.2 times with 128-bit ones. With 4096 values both stay about four times as fast as a
-  plain loop, or more.
+- One date such as 9999-12-31 among instants costs its own search, and does not decide how the rest
+  are done. Among **local** times it does, in a zone that keeps summer time: every row of
+  `LocalDateTimeVector.atZone` and `ofLocal` then reads the table. Among times of four years, with
+  4096 values a call and 256-bit or 512-bit vectors, `atZone` takes about four times as long as
+  without that date. The closer together the other times lie, the larger the difference. The call is
+  still about four times as fast as a plain loop.
 - Both ways use the table: `ofInstant` and `InstantVector.atZone`, and since 0.3.0
   `LocalDateTimeVector.atZone`, `ofLocal`, and `truncatedTo` and the overlap methods of zoned
   date-times. Over ten years `atZone` is about 5 to 7 times as fast as a loop of your own that
