@@ -212,6 +212,13 @@ final class Rows {
    * The loops, a method for each, which ends in arrays. Where one of the two has seldom run, C2
    * leaves calls in it, whose vectors are objects, and the vectors of both would be if they met
    * after it.
+   *
+   * <p>Each {@code min} and {@code max} is a method of the vector of the rows, and takes the one
+   * that the loop carries as its argument. C2 knows the class of a loaded vector, but that of a
+   * carried one only from the profile of the calls. It stops trusting the profile once the past
+   * traps of all that it has inlined add up to a limit. In some JVM starts {@code rangeOfValid}
+   * passed that limit at its last call, then {@code greatest.max}, and left {@code greatest} an
+   * object.
    */
   @SuppressWarnings("serial")
   private static final class Loops extends NotInlined {
@@ -221,20 +228,13 @@ final class Rows {
       LongVector greatest = LongVector.broadcast(SPECIES, Long.MIN_VALUE);
       for (int i = 0; i < whole; i += LANES) {
         LongVector x = LongVector.fromArray(SPECIES, word, i);
-        least = least.min(x);
-        greatest = greatest.max(x);
+        least = x.min(least);
+        greatest = x.max(greatest);
       }
       least.intoArray(leasts, 0);
       greatest.intoArray(greatests, 0);
     }
 
-    /**
-     * Each {@code min} and {@code max} is a method of the vector of the rows, and takes the one that
-     * the loop carries as its argument. C2 knows the class of a loaded vector, but that of a carried
-     * one only from the profile of the calls. It stops trusting the profile once the past traps of
-     * all that it has inlined add up to a limit, and in some JVM starts this loop passed that limit
-     * at its last call, {@code greatest.max}, and left {@code greatest} an object.
-     */
     static void rangeOfValid(
         long[] word, long[] a, long[] b, int whole, long[] leasts, long[] greatests) {
       LongVector least = LongVector.broadcast(SPECIES, Long.MAX_VALUE);
