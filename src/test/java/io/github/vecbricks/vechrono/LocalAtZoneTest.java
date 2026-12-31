@@ -125,7 +125,8 @@ class LocalAtZoneTest {
         all.addAll(seconds);
       }
       if (all.size() > 7 * 9) {
-        check(all.stream().mapToLong(s -> s).toArray(), zone, Form.ROWS);
+        check(all.stream().mapToLong(s -> s).toArray(), zone,
+            LocalTableTest.past(zone.getRules()));
       }
     }
   }
@@ -134,11 +135,13 @@ class LocalAtZoneTest {
   @DisplayName("atZone matches java.time across lengths, bitmaps and forms")
   void everyLengthAndForm() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
-    for (Form form : List.of(Form.STEPS, Form.ROWS)) {
-      long greatest = form == Form.STEPS ? 100_000_000L : 1L << 31;
+    for (Form form : List.of(Form.STEPS, Form.TABLE, Form.ROWS)) {
+      // The rows are for the years past the table's.
+      long least = form == Form.ROWS ? 4_102_444_800L : 0;
+      long greatest = form == Form.STEPS ? 100_000_000L : least + (1L << 31);
       for (int length : LENGTHS) {
         for (long[] valid : bitmaps(random, length)) {
-          long[] second = random.longs(length, 0, greatest).toArray();
+          long[] second = random.longs(length, least, greatest).toArray();
           long[] nano = random.longs(length, 0, 1_000_000_000).toArray();
           boolean any = false;
           for (int i = 0; i < length; i++) {
@@ -149,8 +152,8 @@ class LocalAtZoneTest {
             }
           }
           var in = LocalDateTimeVector.wrap(second, nano, valid);
-          // A short array may hold few changes, so only a long one is sure to need the rows.
-          Form taken = !any || form == Form.ROWS && (length < 60 || valid != null) ? null : form;
+          // A short array may hold few changes, so only a long one is sure to need another form.
+          Form taken = !any || form != Form.STEPS && (length < 60 || valid != null) ? null : form;
           check(in, LOS_ANGELES, new ZonedDateTimeVector(length), taken);
           assertEquals(valid == null, in.atZone(LOS_ANGELES).validArray() == null);
         }
@@ -159,7 +162,7 @@ class LocalAtZoneTest {
   }
 
   @Test
-  @DisplayName("up to eight changes take the steps, and more go a row at a time")
+  @DisplayName("up to eight changes take the steps, and more take the table")
   void stepsUpToEightChanges() {
     for (String id : List.of("America/Los_Angeles", "Europe/Berlin", "Australia/Lord_Howe")) {
       ZoneId zone = ZoneId.of(id);
@@ -172,7 +175,7 @@ class LocalAtZoneTest {
             new SplittableRandom(count).longs(67, least, greatest + 1).toArray();
         second[0] = least;
         second[66] = greatest;
-        check(second, zone, count <= 8 ? Form.STEPS : Form.ROWS);
+        check(second, zone, count <= 8 ? Form.STEPS : Form.TABLE);
       }
     }
   }

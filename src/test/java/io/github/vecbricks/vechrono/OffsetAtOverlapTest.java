@@ -120,7 +120,8 @@ class OffsetAtOverlapTest {
         check(instants(beside(change).toArray()), zone, Form.STEPS);
         beside(change).forEach(all);
       }
-      check(instants(all.build().toArray()), zone, count > 9 ? Form.ROWS : null);
+      check(instants(all.build().toArray()), zone,
+          count > 9 ? LocalTableTest.past(zone.getRules()) : null);
     }
   }
 
@@ -128,7 +129,7 @@ class OffsetAtOverlapTest {
   @DisplayName("both methods match java.time across lengths, bitmaps and forms")
   void everyLengthAndForm() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
-    // The hours about the overlap of 2 November 2008, a few years, and as many as need the rows.
+    // The hours about the overlap of 2 November 2008, a few years, and as many as need the table.
     long overlap = Instant.parse("2008-11-02T09:00:00Z").getEpochSecond();
     long[][] ranges = {{overlap - 7200, overlap + 7200}, {0, 100_000_000}, {0, 1L << 31}};
     for (long[] range : ranges) {
@@ -136,16 +137,16 @@ class OffsetAtOverlapTest {
         for (long[] valid : bitmaps(random, length)) {
           var in = over(random.longs(length, range[0], range[1]).toArray(),
               random.longs(length, 0, 1_000_000_000).toArray(), valid);
-          // A short array may hold few changes, so only a long one is sure to need the rows.
+          // A short array may hold few changes, so only a long one is sure to need the table.
           check(in, LOS_ANGELES, valid != null || length < 60 ? null
-              : range[1] == 1L << 31 ? Form.ROWS : Form.STEPS);
+              : range[1] == 1L << 31 ? Form.TABLE : Form.STEPS);
         }
       }
     }
   }
 
   @Test
-  @DisplayName("up to eight changes take the steps, and more go a row at a time")
+  @DisplayName("up to eight changes take the steps, and more take the table")
   void stepsUpToEightChanges() {
     long[] changes =
         Zones.of(LOS_ANGELES.getRules()).changesAt(1_000_000_000L, 1_500_000_000L);
@@ -153,7 +154,7 @@ class OffsetAtOverlapTest {
       long[] second = LongStream.range(0, count).flatMap(
           i -> LongStream.of(-604_800, -1800, 1800, 604_800).map(s -> changes[(int) i] + s))
           .toArray();
-      check(instants(second), LOS_ANGELES, count <= 8 ? Form.STEPS : Form.ROWS);
+      check(instants(second), LOS_ANGELES, count <= 8 ? Form.STEPS : Form.TABLE);
     }
   }
 

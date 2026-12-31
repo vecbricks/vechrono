@@ -115,7 +115,7 @@ class TruncatedToZonedTest {
     check(zone, from(Instant.parse("1969-12-31T12:00:00Z"), 4999, 99));
   }
 
-  /** All changes in one call: too many for steps, so a row at a time. */
+  /** All changes in one call: too many for steps. */
   @ParameterizedTest
   @DisplayName("one call over every change of a zone is truncated as java.time truncates it")
   @ValueSource(strings = {"America/Sao_Paulo", "Australia/Lord_Howe", "Africa/Cairo"})

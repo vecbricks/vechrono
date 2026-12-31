@@ -130,9 +130,10 @@ are fast too, only less so.
 ### Where vechrono does not win
 
 - **`LocalDateTimeVector.atZone` over more than 8 changes of the offset**, about four years where
-  summer time is kept. It works a row at a time. A plain loop is about as fast or faster, and
-  vechrono is 1.2 to 2 times as fast as `java.time`. `ofLocal`, and `truncatedTo` of zoned
-  date-times, also work a row at a time there.
+  summer time is kept, in 0.2.0. It works a row at a time. A plain loop is about as fast or faster,
+  and vechrono is 1.2 to 2 times as fast as `java.time`. `ofLocal`, and `truncatedTo` of zoned
+  date-times, also work a row at a time there. The next version has a table for the local times from
+  1900 to 2100, which is not measured yet.
 - **`InstantVector.plusNanos` with 128-bit vectors.** With a delta for each value it is only about
   as fast as a plain loop on the EPYC 7763 and on Arm (Neoverse N2), and with 64 values no faster.
 - **`truncatedTo` of local times.** To a minute a plain loop is 1.2 to 1.4 times as fast with 128-bit

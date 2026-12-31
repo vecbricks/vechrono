@@ -18,6 +18,7 @@ import java.time.zone.ZoneRules;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /**
@@ -181,7 +182,7 @@ public final class ZoneData {
     return at.length;
   }
 
-  /** The size of the entry's arrays in bytes, without its {@link ZoneTable}s. */
+  /** The size of the entry's arrays in bytes, without the tables it keeps. */
   public long bytes() {
     return (long) at.length * Long.BYTES + (long) offsetSeconds.length * Integer.BYTES;
   }
@@ -326,7 +327,7 @@ public final class ZoneData {
   }
 
   /** The number of windows that start at or before {@code local}. */
-  private long localStarted(long local) {
+  long localStarted(long local) {
     long r = rank(local - MAX_OFFSET);
     long end = rank(local + MAX_OFFSET);
     while (r < end && loOf(r) <= local) {
@@ -470,6 +471,19 @@ public final class ZoneData {
     if (table == null) {
       table = ZoneTable.build(this, unit);
       ZoneTable first = tables.compareAndExchange(unit.ordinal(), null, table);
+      return first == null ? table : first;
+    }
+    return table;
+  }
+
+  private final AtomicReference<LocalTable> localTable = new AtomicReference<>();
+
+  /** As {@link #table}, for local times in seconds. The zone must be {@link #served()}. */
+  LocalTable localTable() {
+    LocalTable table = localTable.get();
+    if (table == null) {
+      table = new LocalTable(this);
+      LocalTable first = localTable.compareAndExchange(null, table);
       return first == null ? table : first;
     }
     return table;

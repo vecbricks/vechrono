@@ -43,10 +43,10 @@ import java.util.Objects;
  *
  * <p><b>Speed.</b> {@code atZone} and {@code ofLocal} are described in {@link LocalDateTimeVector}.
  * {@link #truncatedTo}, {@link #withEarlierOffsetAtOverlap} and {@link #withLaterOffsetAtOverlap}
- * are alike: fast for up to 8 offset changes between the earliest and the latest local time of the
- * array, and a search for each row otherwise. The two overlap methods also search for each row in a
- * zone whose changes come very close together. The measurements are on the <a
- * href="https://github.com/vecbricks/vechrono/blob/main/bench/results/README.md">results page</a>.
+ * are alike: see its {@linkplain LocalDateTimeVector##speed-local speed}. The two overlap methods
+ * also search for each row in a zone whose changes come very close together. The measurements are
+ * on the <a href="https://github.com/vecbricks/vechrono/blob/main/bench/results/README.md">results
+ * page</a>.
  *
  * {@snippet :
  * ZoneId zone = ZoneId.of("America/New_York");

@@ -118,8 +118,9 @@
  * depends on the method. {@code
  * ofInstant} and {@code InstantVector.atZone} use a table of the years 1900 to 2100, and search for
  * each value outside them. {@code LocalDateTimeVector.atZone}, {@code ofLocal}, and the truncation
- * and overlap methods of {@code ZonedDateTimeVector}, search for one row at a time. So pass one
- * batch of close values in a call, not a whole column of values that lie years apart. Each class
+ * and overlap methods of {@code ZonedDateTimeVector}, use another where every value is inside those
+ * years, and otherwise search for one row at a time. So pass one batch of close values in a call,
+ * not a whole column of values that lie years apart. Each class
  * says more, also where a plain loop or {@code java.time} is faster. The measurements are on the <a
  * href="https://github.com/vecbricks/vechrono/blob/main/bench/results/README.md">results
  * page</a>.

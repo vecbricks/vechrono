@@ -15,6 +15,10 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 ### Changed
 
+- `LocalDateTimeVector.atZone`, `ZonedDateTimeVector.ofLocal`, `truncatedTo` and the two overlap
+  methods of `ZonedDateTimeVector` use a table over more than 8 changes of the offset, if every
+  valid local time is from 1900 on and before 2100. They searched for each row. The results are the
+  same. A zone keeps about 190 kB more from the first such call.
 - `InstantVector.plusNanos` with a delta for each row, and `truncatedTo` of the types over arrays,
   choose their loops by the CPU. On an EPYC 7763 `plusNanos` takes about half the time it did, with
   128-bit and 256-bit vectors, and `truncatedTo` an hour or more about two thirds. On a Neoverse N2

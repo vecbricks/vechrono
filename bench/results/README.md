@@ -131,7 +131,7 @@ other files of the array types are older code.
 | two centuries | plain loop | 21.9 | 22.9 | 48.2 | 48.1 |
 | two centuries | vechrono | 24.8 | 22.5 | 52.7 | 46.6 |
 
-A range with more than 8 changes of the offset is done a value at a time by
+Up to 0.2.0, a range with more than 8 changes of the offset is done a value at a time by
 `LocalDateTimeVector.atZone`, and there a plain loop is about as fast or faster. The same held in
 0.1.0 for `ofInstant` if such a range also goes outside 1900 to 2100, the years of its table, as the
 two centuries do; "One date far from the others" below has what it does since.

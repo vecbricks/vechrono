@@ -1173,6 +1173,36 @@
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=instants.preferredInGap</argLine>
             </configuration>
           </execution>
+          <execution>
+            <id>fault-instants.tableUncovered</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=instants.tableUncovered</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-localTable.firstBucketAlone</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=localTable.firstBucketAlone</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-localTable.endForStart</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=localTable.endForStart</argLine>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
     </plugins>

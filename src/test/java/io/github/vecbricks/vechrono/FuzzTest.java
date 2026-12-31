@@ -56,7 +56,8 @@ class FuzzTest {
     assertTrue(Integer.parseInt(counts[2]) < madeUp / 2, lines.get(1));
     // The arrays had rows, calls that throw, and each form that finds an offset.
     for (String count : List.of("ROWS", "STEPS", "TABLE", "BLOCKS", "ofLocal ROWS", "ofLocal STEPS",
-        "atOverlap ROWS", "atOverlap STEPS", "calls that threw", "rows of arrays")) {
+        "ofLocal TABLE", "atOverlap ROWS", "atOverlap STEPS", "atOverlap TABLE", "calls that threw",
+        "rows of arrays")) {
       assertTrue(lines.get(1).matches(".*(\\{|, )" + count + "=.*"), lines.get(1));
     }
   }

@@ -69,11 +69,17 @@ import jdk.incubator.vector.LongVector;
  *     which two changes within six days of each other can cause.
  * </ul>
  *
- * <p id="speed-local"><b>Speed of {@code atZone} and of {@link ZonedDateTimeVector#ofLocal}</b>:
- * there is no table for local times. With up to 8 offset changes between the least and the greatest
- * local time of the array they are fast. With more, <b>every row is searched for on its own</b>, so
- * one date far from the others makes the whole call slow. It is then about as fast as, or slower
- * than, a loop of your own that searches the zone's changes in an array.
+ * <p id="speed-local"><b>Speed of {@code atZone} and of {@link ZonedDateTimeVector#ofLocal}</b>,
+ * by the offset changes between the least and the greatest local time of the array:
+ * <ul>
+ * <li>up to 8: each local time is compared with the changes in the range, as for {@code ofInstant}.
+ * <li>more, all from 1900 and before 2100: a second table of the zone, whose cost does not depend
+ *     on the number of changes. The first such call for a zone makes it, about 190 kB that stay as
+ *     long as the zone is kept.
+ * <li>more, and some local times outside those years: <b>every row is searched for on its own</b>,
+ *     so one date far from the others makes the whole call slow. So does a zone with no table,
+ *     which two changes within six days of each other can cause.
+ * </ul>
  *
  * <p>The measurements are on the <a
  * href="https://github.com/vecbricks/vechrono/blob/main/bench/results/README.md">results page</a>.
@@ -627,9 +633,7 @@ public final class LocalDateTimeVector {
    * {@code LocalDateTime.atZone(zone)} of each row. In an overlap it takes the earlier offset, and
    * a local time in a gap moves later by the gap's length.
    *
-   * <p>A call is slow where the local times of the array span more than 8 changes of the offset,
-   * since every row is then searched for on its own: see
-   * {@linkplain LocalDateTimeVector##speed-local speed}.
+   * <p>For when a call is slow, see {@linkplain LocalDateTimeVector##speed-local speed}.
    */
   public ZonedDateTimeVector atZone(ZoneId zone) {
     return atZone(zone, new ZonedDateTimeVector(length()));

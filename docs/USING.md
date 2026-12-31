@@ -121,9 +121,10 @@ it where a gap starts before midnight and ends after it, as in America/Toronto o
   date such as 9999-12-31 among others costs its own search and does not decide how the rest are
   done. An array of under 32 rows is then searched whole.
 - Over more changes, `LocalDateTimeVector.atZone`, `ofLocal`, and `truncatedTo` and the overlap
-  methods of zoned date-times work a row at a time. `atZone` is then 1.2 to 2 times as fast as
-  `java.time` in [the results](../bench/results/README.md), and a loop of your own that searches the
-  zone's changes in an array is about as fast or faster.
+  methods of zoned date-times use a table too, after 0.2.0, but only if every time of the call is
+  from 1900 on and before 2100. Otherwise, and in 0.2.0 always, they work a row at a time. `atZone`
+  is then 1.2 to 2 times as fast as `java.time` in [the results](../bench/results/README.md), and a
+  loop of your own that searches the zone's changes in an array is about as fast or faster.
 - With 128-bit vectors, as most Arm CPUs have, `plusNanos` with a delta for each value and
   `truncatedTo` an hour or a day are about as fast as a plain loop over longs or faster, but not with
   64 values. For `truncatedTo` a minute a plain loop is faster there. With AVX2 it is faster too: a
