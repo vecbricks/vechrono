@@ -129,16 +129,20 @@ class OffsetAtOverlapTest {
   @DisplayName("both methods match java.time across lengths, bitmaps and forms")
   void everyLengthAndForm() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
-    // The hours about the overlap of 2 November 2008, a few years, and as many as need the table.
+    // The hours about the overlap of 2 November 2008, a few years, as many as need the table, and
+    // some past it.
     long overlap = Instant.parse("2008-11-02T09:00:00Z").getEpochSecond();
-    long[][] ranges = {{overlap - 7200, overlap + 7200}, {0, 100_000_000}, {0, 1L << 31}};
+    long far = 4_102_444_800L;
+    long[][] ranges = {{overlap - 7200, overlap + 7200}, {0, 100_000_000}, {0, 1L << 31},
+        {far - (1L << 30), far + (1L << 30)}};
     for (long[] range : ranges) {
       for (int length : LENGTHS) {
         for (long[] valid : bitmaps(random, length)) {
           var in = over(random.longs(length, range[0], range[1]).toArray(),
               random.longs(length, 0, 1_000_000_000).toArray(), valid);
-          // A short array may hold few changes, so only a long one is sure to need the table.
+          // A short array may hold few changes, so only a long one is sure to need another form.
           check(in, LOS_ANGELES, valid != null || length < 60 ? null
+              : range[1] > far ? Form.BLOCKS
               : range[1] == 1L << 31 ? Form.TABLE : Form.STEPS);
         }
       }
@@ -420,9 +424,10 @@ class OffsetAtOverlapTest {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     var to = new ZonedDateTimeVector(67);
     for (ZoneId zone : List.of(LOS_ANGELES, ZoneOffset.ofHours(-7), LOS_ANGELES)) {
-      for (long greatest : new long[] {1000, 40_000_000, 100_000_000, 1L << 31, 1L << 40}) {
-        var in = InstantVector.wrap(random.longs(67, 0, greatest).toArray(), new long[67])
-            .atZone(zone);
+      for (long greatest : new long[] {
+          1000, 40_000_000, 100_000_000, 1L << 31, 1L << 40, 1L << 42}) {
+        var in = InstantVector
+            .wrap(LocalAtZoneTest.upTo(random, 67, greatest), new long[67]).atZone(zone);
         // The JIT compiles beside this thread, so the calls run until it is done or time is up.
         long until = System.nanoTime() + 5_000_000_000L;
         long allocated;
@@ -436,6 +441,9 @@ class OffsetAtOverlapTest {
         } while (allocated > 8192 && System.nanoTime() < until);
         assertTrue(allocated <= 8192, zone + " to " + greatest + ", "
             + Rows.workspace().instants.form() + ": 1000 calls allocated " + allocated);
+        if (greatest == 1L << 40 && zone == LOS_ANGELES) {
+          assertEquals(Form.BLOCKS, Rows.workspace().instants.form());
+        }
       }
     }
   }

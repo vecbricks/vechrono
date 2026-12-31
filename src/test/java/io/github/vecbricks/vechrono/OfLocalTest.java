@@ -153,7 +153,8 @@ class OfLocalTest {
     // The hours around the overlap of 1970-10-25, and a range for each form.
     long far = 4_102_444_800L;
     for (long[] range : new long[][] {
-        {25_660_000, 25_675_000}, {0, 100_000_000}, {0, 1L << 31}, {far, far + (1L << 31)}}) {
+        {25_660_000, 25_675_000}, {0, 100_000_000}, {0, 1L << 31},
+        {far - (1L << 30), far + (1L << 30)}, {far, far + (1L << 31)}}) {
       for (int length : LENGTHS) {
         for (long[] valid : bitmaps(random, length)) {
           long[] second = random.longs(length, range[0], range[1]).toArray();
@@ -169,7 +170,8 @@ class OfLocalTest {
             }
           }
           var in = LocalDateTimeVector.wrap(second, nano, valid);
-          Form form = range[1] < 1L << 31 ? Form.STEPS : range[0] < far ? Form.TABLE : Form.ROWS;
+          Form form = range[1] < 1L << 31 ? Form.STEPS
+              : range[1] < far ? Form.TABLE : range[0] < far ? Form.BLOCKS : Form.ROWS;
           // A short array may hold few changes, so only a long one is sure to need another form.
           Form taken =
               !any || form != Form.STEPS && (length < 60 || valid != null) ? null : form;
@@ -410,9 +412,10 @@ class OfLocalTest {
         .map(n -> random.longs(n, 7, 9).map(hours -> -hours * 3600).toArray()).toList();
     var allocating = new ArrayList<String>();
     for (ZoneId zone : List.of(LOS_ANGELES, ZoneOffset.ofHours(-7), LOS_ANGELES)) {
-      for (long greatest : new long[] {1000, 40_000_000, 100_000_000, 1L << 31, 1L << 40}) {
+      for (long greatest : new long[] {
+          1000, 40_000_000, 100_000_000, 1L << 31, 1L << 40, 1L << 42}) {
         var in = lengths.stream()
-            .map(n -> over(random.longs(n, 0, greatest).toArray(), null)).toList();
+            .map(n -> over(LocalAtZoneTest.upTo(random, n, greatest), null)).toList();
         // The JIT compiles beside this thread, so the calls run until it is done or time is up.
         long until = System.nanoTime() + 5_000_000_000L;
         long allocated;
@@ -426,6 +429,9 @@ class OfLocalTest {
         } while (allocated > 8192 && System.nanoTime() < until);
         if (allocated > 8192) {
           allocating.add(zone + " to " + greatest + ": " + allocated);
+        }
+        if (greatest == 1L << 40 && zone == LOS_ANGELES) {
+          assertEquals(Form.BLOCKS, Rows.workspace().instants.form());
         }
       }
     }

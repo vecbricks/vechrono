@@ -50,7 +50,8 @@ class LocalTableTest {
     Map.<String, Executable>of(
         "localTable.firstBucketAlone", () -> new LocalTableTest().windowsOverAnEdge(),
         "localTable.endForStart", () -> new LocalTableTest().windowsOverAnEdge(),
-        "instants.tableUncovered", () -> new LocalTableTest().onlyTheYears())
+        "instants.tableUncovered", () -> new LocalTableTest().onlyTheYears(),
+        "instants.farUnsearched", () -> new LocalTableTest().farRowsAmongNearOnes())
         .forEach((fault, check) ->
             catchers.put(fault, () -> PlantedFaultTest.assertCaught(fault, check)));
     return catchers;
@@ -137,6 +138,9 @@ class LocalTableTest {
           long[] toOffset = new long[n];
           table.rows(rule, second, preferred, toSecond, toOffset, n);
           hold(rules, rule, second, preferred, toSecond, toOffset, "loads", wrong);
+          // New arrays, so that a row byGathers does not write is a wrong one.
+          toSecond = new long[n];
+          toOffset = new long[n];
           ZoneInstants.byGathers(rule, table, new int[2 * Rows.LANES], second, preferred, toSecond,
               toOffset, n, Rows.workspace());
           hold(rules, rule, second, preferred, toSecond, toOffset, "gathers", wrong);
@@ -289,7 +293,7 @@ class LocalTableTest {
   }
 
   @Test
-  @DisplayName("the table takes local times from 1900 to 2099, and none before or after")
+  @DisplayName("the table alone takes 1900 to 2099, and a time before or after makes it blocks")
   void onlyTheYears() {
     long[] second = new SplittableRandom(ZoneFixtures.SEED).longs(67, Y1900, Y2100).toArray();
     second[0] = Y1900;
@@ -298,7 +302,51 @@ class LocalTableTest {
     // The last bucket has an offset of winter, and summer time is on in July 2100.
     for (long outside : new long[] {Y2100 + 200 * 86_400, Y2100, Y1900 - 1, 1L << 40}) {
       second[33] = outside;
-      check(LOS_ANGELES, second, Form.ROWS);
+      check(LOS_ANGELES, second, past(LOS_ANGELES) == Form.TABLE ? Form.BLOCKS : Form.ROWS);
+    }
+    Arrays.setAll(second, i -> Y2100 + i * 86_400L * 300);
+    check(LOS_ANGELES, second, Form.ROWS);
+  }
+
+  /** Beside the windows inside the years and outside them, over more than one block of rows. */
+  @Test
+  @DisplayName("times outside the years among others are right, in each block and under a bitmap")
+  void farRowsAmongNearOnes() {
+    // Seventy windows from 2085 on, half of them after 2100, and one after the year 9000.
+    var start = new long[70];
+    Arrays.setAll(start, i -> 3_629_000_000L + i * 13_600_000L);
+    start[69] = 222_000_000_000L;
+    ZoneRules rules = hours(start);
+    long[] second = around(start);
+    assertTrue(second.length > 2 * ZoneInstants.BLOCK, "three blocks");
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    for (int i = second.length - 1; i > 0; i--) {
+      int k = random.nextInt(i + 1);
+      long other = second[k];
+      second[k] = second[i];
+      second[i] = other;
+    }
+    check(rules, second, Form.BLOCKS);
+    for (int length : new int[] {2, 9, ZoneInstants.BLOCK, ZoneInstants.BLOCK + 1}) {
+      check(rules, Arrays.copyOf(second, length), null);
+    }
+    // The results may be the inputs, and a row that is not valid holds any long.
+    long[] valid = random.longs(Rows.words(second.length)).toArray();
+    long[] preferred = preferred(rules, second, 0);
+    var to = new ZonedDateTimeVector(second.length);
+    for (int i = 0; i < second.length; i++) {
+      boolean on = Rows.isValid(valid, i);
+      to.secondArray()[i] = on ? second[i] : i % 2 == 0 ? Long.MIN_VALUE : Long.MAX_VALUE;
+      to.offsetArray()[i] = on ? preferred[i] : Long.MIN_VALUE;
+    }
+    to.set(LocalDateTimeVector.wrap(to.secondArray(), to.nanoArray(), valid), null, rules,
+        to.offsetArray());
+    assertEquals(Form.BLOCKS, Rows.workspace().instants.form());
+    for (int i = 0; i < second.length; i++) {
+      if (Rows.isValid(valid, i)) {
+        assertArrayEquals(expected(rules, Resolve.KEPT, second[i], preferred[i]),
+            new long[] {to.secondArray()[i], to.offsetArray()[i]}, "row " + i);
+      }
     }
   }
 
