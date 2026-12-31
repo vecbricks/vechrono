@@ -13,7 +13,7 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 ## [Unreleased]
 
-## [0.3.0] - unreleased
+## [0.3.0] - 2026-12-31
 
 No new public method: this version is faster and allocates less. A client of 0.2.0 changes only the
 version.
