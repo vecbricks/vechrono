@@ -1,6 +1,6 @@
 # Using vechrono: a guide for AI agents and people in a hurry
 
-This page is for code that **calls** vechrono 0.2.0. To change vechrono itself, read `AGENTS.md`.
+This page is for code that **calls** vechrono 0.3.0. To change vechrono itself, read `AGENTS.md`.
 
 ## When to use it
 
@@ -16,9 +16,7 @@ Do not use it, and keep `java.time`, when:
 - you need parsing, formatting, or a method that the README's
   [What it has](../README.md#what-it-has) does not list;
 - you already hold `LocalDateTime` or `ZonedDateTime` objects and only read fields from them: that
-  is often as fast or faster;
-- the times of one call span many years **and** you call `atZone` on local times: little is gained,
-  see "Speed".
+  is often as fast or faster.
 
 Short arrays gain less than long ones. With 64 values, the hour and the year in a zone are still
 faster than a `java.time` loop from epoch seconds. Fields read from `java.time` objects that you
@@ -26,7 +24,7 @@ already have may be faster from the objects.
 
 ## Setup
 
-The dependency is `io.github.vecbricks:vechrono:0.2.0`, on Maven Central. It has no dependencies.
+The dependency is `io.github.vecbricks:vechrono:0.3.0`, on Maven Central. It has no dependencies.
 Every JVM that runs it, tests included, needs `--add-modules jdk.incubator.vector`.
 
 Maven, for the tests (`maven-surefire-plugin`):
@@ -40,7 +38,7 @@ Maven, for the tests (`maven-surefire-plugin`):
 sbt:
 
 ```scala
-libraryDependencies += "io.github.vecbricks" % "vechrono" % "0.2.0"
+libraryDependencies += "io.github.vecbricks" % "vechrono" % "0.3.0"
 fork := true
 javaOptions += "--add-modules=jdk.incubator.vector"
 ```
@@ -79,7 +77,7 @@ javaOptions += "--add-modules=jdk.incubator.vector"
 | `getDayOfWeek().getValue()`, and other fields | `get(ChronoField.DAY_OF_WEEK)`, `get(field)` |
 | `truncatedTo(unit)` | the same name, on instants, local and zoned date-times |
 
-**Not in 0.2.0:** `plusDays`, `plusMonths`, `until`, methods that set a field, such as `withHour`, `getDayOfWeek`
+**Not in 0.3.0:** `plusDays`, `plusMonths`, `until`, methods that set a field, such as `withHour`, `getDayOfWeek`
 and `getMonth` (they return enums: use `get(field)` or `getMonthValue`), `LocalDate`, `LocalTime`,
 `Duration`, parsing and formatting. Do not guess a name: the README's "What it has" lists every
 public method.
@@ -120,11 +118,10 @@ it where a gap starts before midnight and ends after it, as in America/Toronto o
   2100-01-01T00:00:00Z. Each time outside those years is searched for on its own. So a date such as
   9999-12-31 among others costs its own search and does not decide how the rest are done. An array
   of under 32 rows of instants is then searched whole.
-- In 0.2.0 only `ofInstant` and `InstantVector.atZone` do so. `LocalDateTimeVector.atZone`,
-  `ofLocal`, and `truncatedTo` and the overlap methods of zoned date-times work there a row at a
-  time. `atZone` is then 1.2 to 2 times as fast as `java.time` in [the
-  results](../bench/results/README.md), and a loop of your own that searches the zone's changes in
-  an array is about as fast or faster.
+- Both ways do so: `ofInstant` and `InstantVector.atZone`, and since 0.3.0
+  `LocalDateTimeVector.atZone`, `ofLocal`, and `truncatedTo` and the overlap methods of zoned
+  date-times. Over ten years `atZone` is about 5 to 7 times as fast as a loop of your own that searches the zone's changes in an array,
+  with 4096 values, in [the results](../bench/results/README.md).
 - With 128-bit vectors, as most Arm CPUs have, `plusNanos` with a delta for each value and
   `truncatedTo` an hour or a day are about as fast as a plain loop over longs or faster, but not with
   64 values. For `truncatedTo` a minute a plain loop is faster there. With AVX2 it is faster too: a

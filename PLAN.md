@@ -72,10 +72,12 @@ An arm equals the contract through its conversion, on every lane of its domain.
 3. Epoch milliseconds and microseconds, in `InstantVector` and `VChrono`.
 4. `ofInstant` and `InstantVector.atZone` that keep the table when some dates are outside its years.
 
-**After 0.2.0**, the forms come as their Varka rows do: the other casts, the constructors, the
+**Release 0.3.0** adds no public method. It has the table of the local line (issue 93), loops of
+`plusNanos` and `truncatedTo` that are chosen by the CPU, and a fix of a rare allocation.
+
+**After 0.3.0**, the forms come as their Varka rows do: the other casts, the constructors, the
 calendar sums and the difference, under `java.time`'s names (`plusMonths`, `until`, ...), arrays of
-dates, the table of the local line (issue 93), and the forms that read the second word. Each comes
-in the contract's shape and both arms.
+dates, and the forms that read the second word. Each comes in the contract's shape and both arms.
 
 **Never here:** no parsing, no formatting, no `java.time` object in a lane, no time-zone data of
 the library's own, no run-time dependency.
