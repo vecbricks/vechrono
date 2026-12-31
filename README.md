@@ -68,7 +68,7 @@ nano[i] = Math.floorMod(micros[i], 1_000_000L) * 1_000L;
 <dependency>
   <groupId>io.github.vecbricks</groupId>
   <artifactId>vechrono</artifactId>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
 </dependency>
 ```
 
@@ -127,14 +127,23 @@ The same runs have the year, and values of ten years. In all of them vechrono is
 as fast as `java.time`, and 1.8 to 8.3 times as fast as the plain loop. Values over two centuries
 are fast too, only less so.
 
+### Many years in one call
+
+`LocalDateTimeVector.atZone` and then `toInstant`, in America/New_York. Nanoseconds a value, 4096
+values, one run on each CPU. The plain loop is the faster of the two, as above. In 0.2.0 the library
+took 27.0 over ten years at 512 bits on the same CPU model, no faster than the plain loop.
+
+| CPU, vectors | the values span | `java.time` | plain loop | vechrono |
+| :--- | :--- | ---: | ---: | ---: |
+| EPYC 9V74, 512 bits | ten years | 46.4 | 23.0 | 4.07 |
+| EPYC 9V45, 256 bits | ten years | 41.3 | 18.6 | 3.87 |
+| EPYC 9V74, 128 bits | ten years | 48.4 | 22.0 | 3.01 |
+| EPYC 9V74, 512 bits | two centuries | 34.3 | 22.5 | 11.4 |
+| EPYC 9V45, 256 bits | two centuries | 27.8 | 18.5 | 9.37 |
+| EPYC 9V74, 128 bits | two centuries | 42.4 | 22.8 | 11.1 |
+
 ### Where vechrono does not win
 
-- **`LocalDateTimeVector.atZone` over more than 8 changes of the offset**, about four years where
-  summer time is kept, in 0.2.0. It works a row at a time. A plain loop is about as fast or faster,
-  and vechrono is 1.2 to 2 times as fast as `java.time`. `ofLocal`, and `truncatedTo` of zoned
-  date-times, also work a row at a time there. The next version has a table for the local times from
-  1900 to 2100, and searches for the others alone. With it `atZone` over ten years is 4.8 to 7.3
-  times as fast as the plain loop, with 4096 values.
 - **`InstantVector.plusNanos` with 128-bit vectors.** With a delta for each value it is only about
   as fast as a plain loop on the EPYC 7763 and on Arm (Neoverse N2), and with 64 values no faster.
 - **`truncatedTo` of local times.** To a minute a plain loop is 1.2 to 1.4 times as fast with 128-bit

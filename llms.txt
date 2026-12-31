@@ -4,7 +4,7 @@
 > converts timestamps between instants and local times in a time zone, reads their fields (year to
 > second), truncates them, and reads and writes epoch milliseconds and microseconds. It has the
 > names and the exact results of java.time. It needs JDK 25.
-> Maven Central: io.github.vecbricks:vechrono:0.2.0. Apache License 2.0.
+> Maven Central: io.github.vecbricks:vechrono:0.3.0. Apache License 2.0.
 
 Main types: InstantVector, LocalDateTimeVector, ZonedDateTimeVector (arrays), and VChrono (one
 vector, for your own loop).
@@ -13,9 +13,7 @@ Use it for many values in one time zone, held as longs.
 
 Do not use it for a few values, for rows that each have their own zone, for parsing or formatting,
 or for plusDays, plusMonths or until. Short arrays gain less. Reading fields from LocalDateTime or
-ZonedDateTime objects that you hold already may be faster from the objects. In version
-0.2.0, atZone on local times gains little when the values of one call are spread over more than
-about four years: it then works a row at a time.
+ZonedDateTime objects that you hold already may be faster from the objects.
 
 ## Docs
 
