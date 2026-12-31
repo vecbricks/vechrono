@@ -13,6 +13,11 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 ## [Unreleased]
 
+## [0.3.0] - unreleased
+
+No new public method: this version is faster and allocates less. A client of 0.2.0 changes only the
+version.
+
 ### Changed
 
 - `LocalDateTimeVector.atZone`, `ZonedDateTimeVector.ofLocal`, `truncatedTo` and the two overlap
@@ -23,6 +28,11 @@ lane's value is unspecified, and nothing is checked or thrown.
   choose their loops by the CPU. On an EPYC 7763 `plusNanos` takes about half the time it did, with
   128-bit and 256-bit vectors, and `truncatedTo` an hour or more about two thirds. On a Neoverse N2
   `plusNanos` takes about 0.7 of it. The results are the same.
+
+### Fixed
+
+- A call over an array with a bitmap no longer allocates. With 128-bit vectors it did so in about
+  one JVM start of a hundred. The results were right.
 
 ## [0.2.0] - 2026-12-28
 
@@ -111,5 +121,6 @@ lane's value is unspecified, and nothing is checked or thrown.
 - `ZoneTable.ofNanos` and `ZoneTable.hasNanos`, and `VChrono.toLocalNanos` over such a table, for
   values of one long of nanoseconds.
 
+[0.3.0]: https://github.com/vecbricks/vechrono/releases/tag/v0.3.0
 [0.2.0]: https://github.com/vecbricks/vechrono/releases/tag/v0.2.0
 [0.1.0]: https://github.com/vecbricks/vechrono/releases/tag/v0.1.0

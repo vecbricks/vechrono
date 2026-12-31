@@ -110,16 +110,17 @@ and reading the data may cost more. Beyond that:
 - **Short arrays** gain less, since each call has some work to do first: 4.6 times at 64 values.
 - **Timestamps spread over many years** gain less, since the clocks change twice in most of them.
   Over ten years, the way to local time is still 6 times faster than the best plain loop. The
-  way back is about 1.8 times faster than `java.time` there, and a good plain loop is a
-  little faster than vechrono.
+  way back, since version 0.3.0, is 11 times faster than `java.time` there, and nearly 6 times
+  faster than the best plain loop.
 - **A date far away**, such as 9999-12-31 for "no date", costs some time. On the way to local
   time, 4096 values with one such date take 1.4 ns a value in place of 0.66, which is still 13 times
-  faster than the plain loop. On the way back, vechrono then searches for each row.
+  faster than the plain loop. On the way back they take 5.8 in place of 1.3,
+  4 times faster than the plain loop.
 - **Older or smaller CPUs** have narrower vectors. With two longs in a vector it is 13 times. I
   measured that on the same CPU, limited to 128-bit vectors, so a real smaller CPU may differ.
 - **JVM starts differ.** The three times in the figure are medians over 12 to 22 starts. In 7 of 22, vechrono
   took 0.55 to 1.03 ns instead of about 0.42. The comparisons in this list rest on fewer starts.
-- **Not all of `java.time` is there.** 0.2.0 has instants, local and zoned date-times, the
+- **Not all of `java.time` is there.** 0.3.0 has instants, local and zoned date-times, the
   conversions between them, adding seconds and nanoseconds, the fields such as `getHour`, and
   `truncatedTo`. So it does all of `hour(ts)`: `instants.atZone(zone).getHour()`. For the hour
   and the year, on three CPUs, that is 2.4 to 25 times as fast as `java.time`, and 1.8 to 8.3 times as fast as the
@@ -142,7 +143,7 @@ timestamps, in a data source, a batch function or a service, you can use it toda
 <dependency>
   <groupId>io.github.vecbricks</groupId>
   <artifactId>vechrono</artifactId>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
 </dependency>
 ```
 
