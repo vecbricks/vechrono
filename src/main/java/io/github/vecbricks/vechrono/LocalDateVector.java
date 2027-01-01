@@ -8,8 +8,14 @@
  */
 package io.github.vecbricks.vechrono;
 
+import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.temporal.ChronoField;
+import java.time.temporal.IsoFields;
+import java.time.temporal.TemporalField;
 import java.util.Arrays;
+import java.util.Objects;
+import jdk.incubator.vector.LongVector;
 
 /**
  * An array of {@code LocalDate}s: for each row the days since 1970-01-01, {@code
@@ -19,8 +25,8 @@ import java.util.Arrays;
  * {@linkplain io.github.vecbricks.vechrono##results results} and
  * {@linkplain io.github.vecbricks.vechrono##errors errors}.
  *
- * <p><b>Use it</b> for many dates that you hold as counts of days, to take them to local times and
- * back. {@code atStartOfDay()} has their fields, such as {@code getYear}.
+ * <p><b>Use it</b> for many dates that you hold as counts of days: for their fields, or to take
+ * them to local times and back.
  *
  * <p>The days are longs, since an int does not hold every {@code LocalDate}: its days end in the
  * year 5,881,580. Copy days that you hold as ints, as Spark and Arrow do, into a {@code long[]}
@@ -33,8 +39,8 @@ import java.util.Arrays;
  * {@snippet :
  * long[] epochDay = {0L, 19_675L};  // 1970-01-01 and 2023-11-14
  * LocalDateVector dates = LocalDateVector.ofEpochDay(epochDay);
+ * long[] month = dates.getMonthValue();
  * long[] midnight = dates.atStartOfDay().toEpochSecond(ZoneOffset.UTC);
- * long[] back = dates.atStartOfDay().toLocalDate().toEpochDay();
  * }
  */
 public final class LocalDateVector {
@@ -137,6 +143,192 @@ public final class LocalDateVector {
     return Rows.copy(epochDay, result);
   }
 
+  /** {@code LocalDate.getYear()} of each row, in a new array. */
+  public long[] getYear() {
+    return getYear(new long[length()]);
+  }
+
+  /** As {@link #getYear()}, into {@code result}. */
+  public long[] getYear(long[] result) {
+    Rows.requireLength("result", result.length, length());
+    Rows.Workspace w = Rows.workspace();
+    w.start(epochDay, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.year(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** {@code LocalDate.getMonthValue()} of each row, in a new array. */
+  public long[] getMonthValue() {
+    return getMonthValue(new long[length()]);
+  }
+
+  /** As {@link #getMonthValue()}, into {@code result}. */
+  public long[] getMonthValue(long[] result) {
+    Rows.requireLength("result", result.length, length());
+    Rows.Workspace w = Rows.workspace();
+    w.start(epochDay, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.month(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** {@code LocalDate.getDayOfMonth()} of each row, in a new array. */
+  public long[] getDayOfMonth() {
+    return getDayOfMonth(new long[length()]);
+  }
+
+  /** As {@link #getDayOfMonth()}, into {@code result}. */
+  public long[] getDayOfMonth(long[] result) {
+    Rows.requireLength("result", result.length, length());
+    Rows.Workspace w = Rows.workspace();
+    w.start(epochDay, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.dayOfMonth(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** {@code LocalDate.getDayOfYear()} of each row, in a new array. */
+  public long[] getDayOfYear() {
+    return getDayOfYear(new long[length()]);
+  }
+
+  /** As {@link #getDayOfYear()}, into {@code result}. */
+  public long[] getDayOfYear(long[] result) {
+    Rows.requireLength("result", result.length, length());
+    Rows.Workspace w = Rows.workspace();
+    w.start(epochDay, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.dayOfYear(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** {@code LocalDate.lengthOfMonth()} of each row, in a new array. */
+  public long[] lengthOfMonth() {
+    return lengthOfMonth(new long[length()]);
+  }
+
+  /** As {@link #lengthOfMonth()}, into {@code result}. */
+  public long[] lengthOfMonth(long[] result) {
+    Rows.requireLength("result", result.length, length());
+    Rows.Workspace w = Rows.workspace();
+    w.start(epochDay, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.lengthOfMonth(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /**
+   * {@code LocalDate.get(field)} of each row, in a new array, where a row that is not valid has an
+   * unspecified value.
+   *
+   * <p>The fields that have a getter here and {@code DAY_OF_WEEK}, {@code QUARTER_OF_YEAR}, {@code
+   * WEEK_OF_WEEK_BASED_YEAR} and {@code WEEK_BASED_YEAR} are computed on vectors, without an
+   * exception. Any other field is asked of {@code java.time}, a valid row at a time from the first,
+   * which makes a {@code LocalDate} for each.
+   *
+   * <p>A null field is refused whatever the rows are. Otherwise, with no valid row nothing is asked
+   * and nothing thrown.
+   *
+   * @throws java.time.temporal.UnsupportedTemporalTypeException if a valid row's {@code get}
+   *     throws it, as for a field of the time, and for {@code EPOCH_DAY}, which is too large for an
+   *     int. Its message names the first such row
+   * @throws java.time.DateTimeException likewise. What else a field of the caller's throws is
+   *     thrown as it is
+   */
+  public long[] get(TemporalField field) {
+    return get(field, new long[length()]);
+  }
+
+  /**
+   * As {@link #get(TemporalField)}, into {@code result}. A call that throws may have written the
+   * rows before the one that it names.
+   */
+  public long[] get(TemporalField field, long[] result) {
+    Objects.requireNonNull(field, "field");
+    Rows.requireLength("result", result.length, length());
+    if (field == ChronoField.YEAR) {
+      return getYear(result);
+    }
+    if (field == ChronoField.MONTH_OF_YEAR) {
+      return getMonthValue(result);
+    }
+    if (field == ChronoField.DAY_OF_MONTH) {
+      return getDayOfMonth(result);
+    }
+    if (field == ChronoField.DAY_OF_YEAR) {
+      return getDayOfYear(result);
+    }
+    if (field == ChronoField.DAY_OF_WEEK) {
+      return dayOfWeek(result);
+    }
+    if (field == IsoFields.QUARTER_OF_YEAR) {
+      return quarterOfYear(result);
+    }
+    if (field == IsoFields.WEEK_OF_WEEK_BASED_YEAR) {
+      return weekOfWeekBasedYear(result);
+    }
+    if (field == IsoFields.WEEK_BASED_YEAR) {
+      return weekBasedYear(result);
+    }
+    return getEach(field, result);
+  }
+
+  private long[] dayOfWeek(long[] result) {
+    Rows.Workspace w = Rows.workspace();
+    w.start(epochDay, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.dayOfWeek(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  private long[] quarterOfYear(long[] result) {
+    Rows.Workspace w = Rows.workspace();
+    w.start(epochDay, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.quarterOfYear(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  private long[] weekOfWeekBasedYear(long[] result) {
+    Rows.Workspace w = Rows.workspace();
+    w.start(epochDay, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.weekOfWeekBasedYear(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  private long[] weekBasedYear(long[] result) {
+    Rows.Workspace w = Rows.workspace();
+    w.start(epochDay, null, null, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.weekBasedYear(w.words[0], w.words[3], w.end);
+    }
+    return result;
+  }
+
+  /** The fields that no vector form computes. */
+  private long[] getEach(TemporalField field, long[] result) {
+    for (int i = 0; i < result.length; i++) {
+      if (Rows.isValid(valid, i)) {
+        try {
+          result[i] = LocalDate.ofEpochDay(epochDay[i]).get(field);
+        } catch (DateTimeException e) {
+          throw LocalDateTimeVector.named(e, "row " + i + ", epoch day " + epochDay[i] + ": ");
+        }
+      }
+    }
+    return result;
+  }
+
   /** Makes the valid rows those of {@code from}. */
   void setValid(long[] from) {
     valid = Rows.and(from, null, valid, length());
@@ -172,5 +364,74 @@ public final class LocalDateVector {
     }
     result.setValid(valid);
     return result;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The loops
+
+  /** A method for each field, so that no loop chooses a field a vector. */
+  @SuppressWarnings("serial")
+  private static final class Loops extends NotInlined {
+
+    static void year(long[] epochDay, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        CalendarFields.year(LongVector.fromArray(Rows.SPECIES, epochDay, i)).intoArray(result, i);
+      }
+    }
+
+    static void month(long[] epochDay, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        CalendarFields.month(LongVector.fromArray(Rows.SPECIES, epochDay, i)).intoArray(result, i);
+      }
+    }
+
+    static void dayOfMonth(long[] epochDay, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        CalendarFields.dayOfMonth(LongVector.fromArray(Rows.SPECIES, epochDay, i))
+            .intoArray(result, i);
+      }
+    }
+
+    static void dayOfYear(long[] epochDay, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        CalendarFields.dayOfYear(LongVector.fromArray(Rows.SPECIES, epochDay, i))
+            .intoArray(result, i);
+      }
+    }
+
+    static void lengthOfMonth(long[] epochDay, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        CalendarFields.lengthOfMonth(LongVector.fromArray(Rows.SPECIES, epochDay, i))
+            .intoArray(result, i);
+      }
+    }
+
+    static void dayOfWeek(long[] epochDay, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        CalendarFields.dayOfWeek(LongVector.fromArray(Rows.SPECIES, epochDay, i))
+            .intoArray(result, i);
+      }
+    }
+
+    static void quarterOfYear(long[] epochDay, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        CalendarFields.quarterOfYear(LongVector.fromArray(Rows.SPECIES, epochDay, i))
+            .intoArray(result, i);
+      }
+    }
+
+    static void weekOfWeekBasedYear(long[] epochDay, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        CalendarFields.weekOfWeekBasedYear(LongVector.fromArray(Rows.SPECIES, epochDay, i))
+            .intoArray(result, i);
+      }
+    }
+
+    static void weekBasedYear(long[] epochDay, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        CalendarFields.weekBasedYear(LongVector.fromArray(Rows.SPECIES, epochDay, i))
+            .intoArray(result, i);
+      }
+    }
   }
 }

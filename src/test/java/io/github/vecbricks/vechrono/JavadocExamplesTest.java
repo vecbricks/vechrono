@@ -72,9 +72,9 @@ class JavadocExamplesTest {
   static long[][] localDateVector() {
     long[] epochDay = {0L, 19_675L};  // 1970-01-01 and 2023-11-14
     LocalDateVector dates = LocalDateVector.ofEpochDay(epochDay);
+    long[] month = dates.getMonthValue();
     long[] midnight = dates.atStartOfDay().toEpochSecond(ZoneOffset.UTC);
-    long[] back = dates.atStartOfDay().toLocalDate().toEpochDay();
-    return new long[][] {midnight, back};
+    return new long[][] {month, midnight};
   }
 
   static long[][] localDateTimeVector() {
@@ -256,8 +256,8 @@ class JavadocExamplesTest {
     assertArrayEquals(new long[] {1970, local.getYear()}, dates[0]);
     assertEquals(local.atZone(paris).toEpochSecond(), dates[1][1]);
     LocalDate date = LocalDate.of(2023, 11, 14);
-    assertArrayEquals(new long[][] {{0, date.atStartOfDay().toEpochSecond(ZoneOffset.UTC)},
-        {0, date.toEpochDay()}}, localDateVector());
+    assertArrayEquals(new long[][] {{1, date.getMonthValue()},
+        {0, date.atStartOfDay().toEpochSecond(ZoneOffset.UTC)}}, localDateVector());
     LocalDateTime twice = LocalDateTime.ofEpochSecond(1_699_147_800L, 0, ZoneOffset.UTC);
     ZonedDateTime later = twice.atZone(newYork).withLaterOffsetAtOverlap();
     assertArrayEquals(

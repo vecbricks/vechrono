@@ -83,6 +83,11 @@ import jdk.incubator.vector.VectorOperators;
  * Both are {@code VarkaChrono}'s. The Thursday's day of the era is the day's plus 3 less its
  * weekday, so the era is found once ({@code thursdayDate}).
  *
+ * <p><b>The length of the month</b> is 30, and 1 more where {@code m * 13 + 21 >>> 4} is odd, with
+ * {@code m} the month from 3 for March to 14 for February. That is so for the months of 31 days and
+ * for no other of the twelve. February then loses 2 days, or 1 in a leap year. It ends the
+ * March-based year, so the year asked for the leap flag is the next one, 1 to 400 in the era.
+ *
  * <p><b>What C2 inlines.</b> C2 stops inlining a method's calls once the compiled loop has grown
  * past a count of nodes, and a call that it leaves puts its vectors on the heap; the Vector API's
  * own methods are inlined past it. The calendar is near that count. So a form calls {@code era},
@@ -99,6 +104,7 @@ final class CalendarFields {
   private static final boolean MONTH_TURN_LATE = Faults.is("calendar.monthTurnLate");
   private static final boolean WEEKDAY_SHORT = Faults.is("calendar.weekdayShort");
   private static final boolean THURSDAY_LATE = Faults.is("calendar.thursdayLate");
+  private static final boolean LEAP_OF_MARCH_YEAR = Faults.is("calendar.leapOfMarchYear");
 
   /** Days in 400 years: 400 * 365 and 97 leap days. */
   static final int ERA_DAYS = 146_097;
@@ -129,6 +135,13 @@ final class CalendarFields {
   private static final int DOM_K = 26;
   /** The last month of the March-based year that is in the same calendar year, December. */
   private static final int DECEMBER = MONTH_TURN_LATE ? 13 : 12;
+
+  /** From the March-based year to the calendar year of its February. */
+  private static final int FEBRUARY_YEAR = LEAP_OF_MARCH_YEAR ? 0 : 1;
+  /** {@code m * 13 + 21 >>> 4} is odd for a month of 31 days, m from 3 for March to 14. */
+  private static final int LONG_MONTH_M = 13;
+  private static final int LONG_MONTH_ADD = 21;
+  private static final int LONG_MONTH_K = 4;
 
   /** Day 0 of an era is a Wednesday, two days after a Monday. */
   private static final int ERA_WEEKDAY = WEEKDAY_SHORT ? 1 : 2;
@@ -187,6 +200,23 @@ final class CalendarFields {
     IntVector numerator = marchDate(dayOfEra(march, era(march))).and(DAY_MASK)
         .mul(MONTH_NUM_M).add(MONTH_NUM_ADD);
     return numerator.and(0xFFFF).mul(DOM_M).lanewise(VectorOperators.LSHR, DOM_K).add(1)
+        .reinterpretAsLongs().and(0xFFFF_FFFFL);
+  }
+
+  /** The length of the month, 28 to 31, of each day since the epoch. */
+  static LongVector lengthOfMonth(LongVector epochDay) {
+    LongVector march = epochDay.add(MARCH_EPOCH_SHIFT);
+    IntVector date = marchDate(dayOfEra(march, era(march)));
+    IntVector month = date.and(DAY_MASK).mul(MONTH_NUM_M).add(MONTH_NUM_ADD)
+        .lanewise(VectorOperators.LSHR, MONTH_NUM_K);
+    IntVector hash = date.lanewise(VectorOperators.LSHR, DAY_BITS).add(FEBRUARY_YEAR)
+        .mul(LEAP_M).and(LEAP_MASK);
+    IntVector leap = hash.sub(LEAP_MAX + 1).and(hash.not()).lanewise(VectorOperators.LSHR, 31);
+    // All ones in February, which is 14 here, else 0.
+    IntVector february = month.neg().add(13).lanewise(VectorOperators.ASHR, 31);
+    return month.mul(LONG_MONTH_M).add(LONG_MONTH_ADD)
+        .lanewise(VectorOperators.LSHR, LONG_MONTH_K).and(1).add(30)
+        .sub(leap.neg().add(2).and(february))
         .reinterpretAsLongs().and(0xFFFF_FFFFL);
   }
 

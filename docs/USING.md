@@ -84,8 +84,9 @@ public method.
 
 **On `main` and in the next release:** `LocalDateVector`, an array of `LocalDate`s held as epoch
 days in a `long[]`. `LocalDate.ofEpochDay(d)` is `LocalDateVector.ofEpochDay(epochDay)`,
-`local.toLocalDate()` is `locals.toLocalDate()`, and `date.atStartOfDay()` and `toEpochDay()` keep
-their names.
+`local.toLocalDate()` is `locals.toLocalDate()`, and `date.atStartOfDay()`, `toEpochDay()`,
+`getYear()`, `getMonthValue()`, `getDayOfMonth()`, `getDayOfYear()`, `lengthOfMonth()` and
+`get(field)` keep their names.
 
 ## Recipe: the local hour and the start of the day
 
