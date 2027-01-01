@@ -18,7 +18,8 @@ lane's value is unspecified, and nothing is checked or thrown.
 - `LocalDateVector`, an array of `LocalDate`s held as epoch days: `of(year, month, dayOfMonth)`,
   `ofEpochDay`, `toEpochDay`, `atStartOfDay`, `getYear`, `getMonthValue`, `getDayOfMonth`,
   `getDayOfYear`, `lengthOfMonth` and `get(TemporalField)`, and `wrap`, `length`, `epochDayArray`
-  and `validArray`.
+  and `validArray`. Days held as ints, as Spark and Arrow hold them, go in by `ofEpochDay(int[])`
+  and come out by `toEpochDayInt`.
 - `LocalDateTimeVector.toLocalDate`.
 
 ### Changed
