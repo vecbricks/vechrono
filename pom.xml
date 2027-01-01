@@ -265,6 +265,7 @@
               <failIfNoTests>true</failIfNoTests>
               <excludes combine.children="append">
                 <exclude>**/CalendarSumsCallerTest.java</exclude>
+                <exclude>**/LocalDateTimeVectorCallerTest.java</exclude>
                 <exclude>**/ToInstantTest.java</exclude>
                 <exclude>**/GapEndPairTest.java</exclude>
                 <exclude>**/MixedBitmapsTest.java</exclude>
@@ -412,6 +413,18 @@
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/CalendarSumsCallerTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-localDateTimeVectorCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/LocalDateTimeVectorCallerTest.java</include>
               </includes>
             </configuration>
           </execution>

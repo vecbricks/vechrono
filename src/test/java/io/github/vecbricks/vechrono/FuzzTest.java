@@ -149,6 +149,7 @@ class FuzzTest {
       Map.entry("rows.unchecked", "InstantVector.ofEpochSecond"),
       Map.entry("rows.tailBitsKept", "the bitmap is"),
       Map.entry("local.offsetAdded", "LocalDateTimeVector.toEpochSecond"),
+      Map.entry("local.weekShort", "Weeks"),
       Map.entry("local.endsUnchecked", "LocalDateTimeVector.ofEpochSecond"),
       Map.entry("offsets.nineChanges", "LocalDateTimeVector.ofInstant"),
       Map.entry("offsets.tableUncovered", "LocalDateTimeVector.ofInstant"),
