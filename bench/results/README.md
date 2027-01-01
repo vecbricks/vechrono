@@ -500,3 +500,65 @@ the mean of its two: at 512 bits `convertDaysToOneLong` took 0.99, 0.12, 0.65 an
 starts, and `chainSecondsFromSeconds`, `chainPartsFromDays` and `copyParts` had one start apart
 from the rest. In the tables above only the choice over parts at 256 bits differed by 1.3 times,
 0.64 once and 0.49 three times. Varka's row 662 reads its choice of a form from these files.
+
+## Parsing a date, or a date with a time
+
+Issue #124, an experiment: no method of the library parses text. `ParseBenchmark` reads
+`2026-12-29` to an epoch day, and `2026-12-29T10:15:30` to the second of a local time, from texts
+that lie one after another in one array of bytes. The ways to do it:
+
+- *`java.time`* makes a string of the bytes and calls `LocalDate.parse` or `LocalDateTime.parse`.
+- *Plain loop* takes one text at a time, and a byte at a time.
+- *Mask* takes one text at a time, and finds its digits by one comparison of 16 bytes.
+- *Words* takes one text at a time, with the arithmetic of the lanes in plain longs.
+- *Lanes* takes as many texts at once as a vector has longs: 2 at 128 bits and 8 at 512.
+- *Loading* is the step of the lanes that brings the bytes into vectors, measured alone.
+
+All but `java.time` and loading make the same checks. A row that does not fit the layout, such as
+`2026-1-5`, or that names no day, such as `2026-02-30`, is reported to the caller and not parsed.
+What the caller then does with it is not in these numbers. Nanoseconds a value, 16384 values a
+call, every row in the layout:
+
+| text | CPU, vectors | `java.time` | plain loop | mask | words | lanes | loading |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| a date | EPYC 7763, 128 bits | 188 | 23.0 | 17.1 | 9.51 | 7.50 | 2.02 |
+| | Neoverse N2, 128 bits | 214 | 19.2 | 12.3 | 8.33 | 8.62 | 1.80 |
+| | EPYC 9V45, 512 bits | 99.4 | 14.6 | 11.8 | 6.23 | 1.93 | 1.35 |
+| with a time | EPYC 7763, 128 bits | 668 | 40.7 | 24.1 | 12.5 | 9.42 | 2.58 |
+| | Neoverse N2, 128 bits | 609 | 30.4 | 17.5 | 11.6 | 12.3 | 2.35 |
+| | EPYC 9V45, 512 bits | 335 | 24.1 | 14.2 | 8.03 | 2.54 | 1.54 |
+
+How many times as fast the lanes are depends on what they are compared with, and only the last
+column shows what the lanes themselves give:
+
+| text | CPU, vectors | against `java.time` | against the plain loop | against words |
+| :--- | :--- | ---: | ---: | ---: |
+| a date | EPYC 7763, 128 bits | 25 | 3.1 | 1.27 |
+| | Neoverse N2, 128 bits | 25 | 2.2 | 0.97 |
+| | EPYC 9V45, 512 bits | 52 | 7.6 | 3.2 |
+| with a time | EPYC 7763, 128 bits | 71 | 4.3 | 1.33 |
+| | Neoverse N2, 128 bits | 49 | 2.5 | 0.94 |
+| | EPYC 9V45, 512 bits | 132 | 9.5 | 3.2 |
+
+- **Against `java.time`** most of the gain is not of the lanes: the plain loop is already 6.8 to 20
+  times as fast. `java.time` also makes a string and other objects, 512 bytes a date and 1352 a
+  date with a time. No other way allocates.
+- **Against the plain loop** the gain is of the arithmetic and the lanes together. The arithmetic
+  alone, words against the plain loop, gives 2.3 to 3.3 times, with one text at a time.
+- **Against words** the lanes give 3.2 times at 512 bits, from 8 texts at once. At 128 bits they
+  give 1.27 and 1.33 times on the EPYC 7763, and nothing on the Neoverse N2, where words are as
+  fast or slightly faster. At 512 bits loading alone takes 0.6 to 0.7 of the time of the lanes.
+  The two x86 rows are of different CPUs, so the step from 1.3 to 3.2 is not of the width alone.
+
+Words are 1.5 to 1.9 times as fast as the mask, so they and not the mask are what the lanes have to
+beat.
+
+With 1 or 10 rows of a hundred that do not fit, the lanes take the same time within 2 percent, since
+they have no branch on a row. Words take up to 1.2 times as long, so there the lanes are 1.24
+to 1.59 times as fast on the EPYC 7763, 0.97 to 0.99 on the Neoverse N2 and 3.1 to 3.5 on the EPYC
+9V45. With 10 such rows `java.time` takes 1.3 to 2.5 times as long, since it throws an exception
+for each.
+
+The files are `parse-*`, one run a CPU, each of two JVMs, so a ratio under 1.3 here is not
+confirmed. The forms are forced inline. The EPYC 7763 was held to 128 bits. **No run at 256 bits is
+here yet**, and nothing above says what the lanes give there.
