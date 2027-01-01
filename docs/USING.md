@@ -148,6 +148,11 @@ it where a gap starts before midnight and ends after it, as in America/Toronto o
   together.
 - Use the forms with a result as the last argument, and pass the same objects for each batch. A
   result must have as many rows as the input, so a shorter last batch needs a result of its own.
+- In your own loops over `VChrono`, call each large loop's method from a place of its own. HotSpot
+  can merge several large loops into one compiled method, and that can allocate; the results stay
+  right. In our test, three loops over `daysUntil` and its two other units, called from one method,
+  allocated in 19 of 20 starts of the JVM with AVX2, in 18 of 20 with 512-bit vectors and in none
+  with 128-bit ones. Each called from a method of its own, they allocated in none.
 
 ## Trust, and how to check
 
