@@ -18,7 +18,8 @@
  * <li>{@link io.github.vecbricks.vechrono.InstantVector}: an array of {@code Instant}s, made from
  *     epoch seconds, milliseconds or microseconds. {@code atZone} puts it in a zone.
  * <li>{@link io.github.vecbricks.vechrono.LocalDateTimeVector}: an array of {@code LocalDateTime}s.
- *     {@code ofInstant} and {@code atZone} convert, and it has the fields, such as {@code getYear}.
+ *     {@code ofInstant} and {@code atZone} convert, and it has the fields, such as {@code getYear},
+ *     and the sums of days to years, such as {@code plusMonths}.
  * <li>{@link io.github.vecbricks.vechrono.LocalDateVector}: an array of {@code LocalDate}s, made
  *     from epoch days or by {@code toLocalDate}. {@code atStartOfDay} gives the local times.
  * <li>{@link io.github.vecbricks.vechrono.ZonedDateTimeVector}: an array of {@code ZonedDateTime}s
