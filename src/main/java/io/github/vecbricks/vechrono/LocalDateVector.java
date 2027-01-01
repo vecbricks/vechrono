@@ -158,16 +158,16 @@ public final class LocalDateVector {
     if (!FIELDS_UNCHECKED
         && refuses(year, month, dayOfMonth, valid, Rows.workspace().buffers[0])) {
       Rows.check(year.length, valid, null, i -> "year " + year[i] + ", month " + month[i]
-          + ", day of month " + dayOfMonth[i], i -> date(year[i], month[i], dayOfMonth[i]));
+          + ", day of month " + dayOfMonth[i], i -> requireDate(year[i], month[i], dayOfMonth[i]));
     }
     epochDays(year, month, dayOfMonth, result.epochDay);
     result.setValid(valid);
     return result;
   }
 
-  /** {@code LocalDate.of}, which throws for a long that no int holds as for any other. */
-  static LocalDate date(long year, long month, long dayOfMonth) {
-    return LocalDate.of(ChronoField.YEAR.checkValidIntValue(year),
+  /** Throws what {@code LocalDate.of} throws, and for a long that no int holds as for any other. */
+  static void requireDate(long year, long month, long dayOfMonth) {
+    LocalDate.of(ChronoField.YEAR.checkValidIntValue(year),
         ChronoField.MONTH_OF_YEAR.checkValidIntValue(month),
         ChronoField.DAY_OF_MONTH.checkValidIntValue(dayOfMonth));
   }

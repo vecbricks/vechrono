@@ -194,8 +194,8 @@ public final class LocalDateTimeVector {
       Rows.check(length, valid, null, i -> "year " + year[i] + ", month " + month[i]
           + ", day of month " + dayOfMonth[i] + ", hour " + hour[i] + ", minute " + minute[i]
           + ", second " + second[i] + ", nano " + nanoOfSecond[i], i -> {
-            LocalDateVector.date(year[i], month[i], dayOfMonth[i]);
-            time(hour[i], minute[i], second[i], nanoOfSecond[i]);
+            LocalDateVector.requireDate(year[i], month[i], dayOfMonth[i]);
+            requireTime(hour[i], minute[i], second[i], nanoOfSecond[i]);
           });
     }
     LocalDateVector.epochDays(year, month, dayOfMonth, result.second);
@@ -203,9 +203,9 @@ public final class LocalDateTimeVector {
     return result.finish(nanoOfSecond, valid);
   }
 
-  /** {@code LocalTime.of}, which throws for a long that no int holds as for any other. */
-  private static LocalTime time(long hour, long minute, long second, long nanoOfSecond) {
-    return LocalTime.of(ChronoField.HOUR_OF_DAY.checkValidIntValue(hour),
+  /** Throws what {@code LocalTime.of} throws, and for a long that no int holds as for any other. */
+  private static void requireTime(long hour, long minute, long second, long nanoOfSecond) {
+    LocalTime.of(ChronoField.HOUR_OF_DAY.checkValidIntValue(hour),
         ChronoField.MINUTE_OF_HOUR.checkValidIntValue(minute),
         ChronoField.SECOND_OF_MINUTE.checkValidIntValue(second),
         ChronoField.NANO_OF_SECOND.checkValidIntValue(nanoOfSecond));

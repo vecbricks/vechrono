@@ -127,8 +127,9 @@ class LocalDateTimeOfTest {
           for (int i = 0; i < length; i++) {
             assertEquals(on(valid, i), on(got.validArray(), i), "row " + i);
             if (on(valid, i)) {
-              assertEquals(want[i], LocalDateTime.ofEpochSecond(
-                  got.secondArray()[i], (int) got.nanoArray()[i], ZoneOffset.UTC), "row " + i);
+              assertEquals(
+                  want[i].toEpochSecond(ZoneOffset.UTC), got.secondArray()[i], "row " + i);
+              assertEquals(want[i].getNano(), got.nanoArray()[i], "row " + i);
             }
           }
         }
