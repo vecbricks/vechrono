@@ -1219,6 +1219,102 @@ public final class VChrono {
     return localNano.add(days.mul(NANOS_PER_DAY));
   }
 
+  /**
+   * As {@link #plusDays(LongVector, long)}, for {@code LocalDateTime.plusMonths(months)}. A day
+   * past the end of the month it comes to becomes that month's last, as {@code java.time} has it.
+   */
+  public static LongVector plusMonths(LongVector localSecond, long months) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return plusMonths(localSecond, localSecond.broadcast(months));
+  }
+
+  /** As {@link #plusMonths(LongVector, long)}, with an amount for each lane. */
+  public static LongVector plusMonths(LongVector localSecond, LongVector months) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    Objects.requireNonNull(months, "months");
+    LongVector moved = CalendarSums.months(ClockFields.day(localSecond), months);
+    return localSecond.add(moved.mul(SECONDS_PER_DAY));
+  }
+
+  /**
+   * As {@link #plusMonths(LongVector, long)}, for microseconds. A lane is unspecified where no long
+   * holds the result.
+   */
+  public static LongVector plusMonthsMicros(LongVector localMicro, long months) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return plusMonthsMicros(localMicro, localMicro.broadcast(months));
+  }
+
+  /** As {@link #plusMonthsMicros(LongVector, long)}, with an amount for each lane. */
+  public static LongVector plusMonthsMicros(LongVector localMicro, LongVector months) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    Objects.requireNonNull(months, "months");
+    LongVector moved = CalendarSums.months(ClockFields.dayMicros(localMicro), months);
+    return localMicro.add(moved.mul(MICROS_PER_DAY));
+  }
+
+  /** As {@link #plusMonthsMicros(LongVector, long)}, for one long of nanoseconds. */
+  public static LongVector plusMonthsNanos(LongVector localNano, long months) {
+    Objects.requireNonNull(localNano, "localNano");
+    return plusMonthsNanos(localNano, localNano.broadcast(months));
+  }
+
+  /** As {@link #plusMonthsNanos(LongVector, long)}, with an amount for each lane. */
+  public static LongVector plusMonthsNanos(LongVector localNano, LongVector months) {
+    Objects.requireNonNull(localNano, "localNano");
+    Objects.requireNonNull(months, "months");
+    LongVector moved = CalendarSums.months(ClockFields.dayNanos(localNano), months);
+    return localNano.add(moved.mul(NANOS_PER_DAY));
+  }
+
+  /**
+   * As {@link #plusDays(LongVector, long)}, for {@code LocalDateTime.plusYears(years)}. 29 February
+   * becomes 28 February in a year without it, as {@code java.time} has it.
+   */
+  public static LongVector plusYears(LongVector localSecond, long years) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return plusYears(localSecond, localSecond.broadcast(years));
+  }
+
+  /** As {@link #plusYears(LongVector, long)}, with an amount for each lane. */
+  public static LongVector plusYears(LongVector localSecond, LongVector years) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    Objects.requireNonNull(years, "years");
+    LongVector moved = CalendarSums.years(ClockFields.day(localSecond), years);
+    return localSecond.add(moved.mul(SECONDS_PER_DAY));
+  }
+
+  /**
+   * As {@link #plusYears(LongVector, long)}, for microseconds. A lane is unspecified where no long
+   * holds the result.
+   */
+  public static LongVector plusYearsMicros(LongVector localMicro, long years) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return plusYearsMicros(localMicro, localMicro.broadcast(years));
+  }
+
+  /** As {@link #plusYearsMicros(LongVector, long)}, with an amount for each lane. */
+  public static LongVector plusYearsMicros(LongVector localMicro, LongVector years) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    Objects.requireNonNull(years, "years");
+    LongVector moved = CalendarSums.years(ClockFields.dayMicros(localMicro), years);
+    return localMicro.add(moved.mul(MICROS_PER_DAY));
+  }
+
+  /** As {@link #plusYearsMicros(LongVector, long)}, for one long of nanoseconds. */
+  public static LongVector plusYearsNanos(LongVector localNano, long years) {
+    Objects.requireNonNull(localNano, "localNano");
+    return plusYearsNanos(localNano, localNano.broadcast(years));
+  }
+
+  /** As {@link #plusYearsNanos(LongVector, long)}, with an amount for each lane. */
+  public static LongVector plusYearsNanos(LongVector localNano, LongVector years) {
+    Objects.requireNonNull(localNano, "localNano");
+    Objects.requireNonNull(years, "years");
+    LongVector moved = CalendarSums.years(ClockFields.dayNanos(localNano), years);
+    return localNano.add(moved.mul(NANOS_PER_DAY));
+  }
+
   // ---------------------------------------------------------------------------------------------
   // Truncating
 

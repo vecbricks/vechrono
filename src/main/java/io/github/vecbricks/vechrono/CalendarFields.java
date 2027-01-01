@@ -119,14 +119,14 @@ final class CalendarFields {
 
   /** The day of the year of 1 March in a common year. */
   private static final int MARCH_FIRST = 60;
-  private static final int LEAP_M = 1_073_750_999;
-  private static final int LEAP_MASK = 0xC001F00F;
-  private static final int LEAP_MAX = 126_976;
-  private static final int MONTH_NUM_M = 2141;
-  private static final int MONTH_NUM_ADD = 197_913;
-  private static final int MONTH_NUM_K = 16;
-  private static final int DOM_M = 31_345;
-  private static final int DOM_K = 26;
+  static final int LEAP_M = 1_073_750_999;
+  static final int LEAP_MASK = 0xC001F00F;
+  static final int LEAP_MAX = 126_976;
+  static final int MONTH_NUM_M = 2141;
+  static final int MONTH_NUM_ADD = 197_913;
+  static final int MONTH_NUM_K = 16;
+  static final int DOM_M = 31_345;
+  static final int DOM_K = 26;
   /** The last month of the March-based year that is in the same calendar year, December. */
   private static final int DECEMBER = MONTH_TURN_LATE ? 13 : 12;
 

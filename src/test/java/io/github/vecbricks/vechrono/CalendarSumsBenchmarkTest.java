@@ -25,7 +25,7 @@ class CalendarSumsBenchmarkTest {
   void everyRowAnswersAsJavaTime() throws Exception {
     List<Method> rows = Arrays.stream(CalendarSumsBenchmark.class.getDeclaredMethods())
         .filter(method -> method.isAnnotationPresent(Benchmark.class)).toList();
-    assertEquals(4, rows.size());
+    assertEquals(12, rows.size());
     var benchmark = new CalendarSumsBenchmark();
     benchmark.setUp();
     for (Method row : rows) {

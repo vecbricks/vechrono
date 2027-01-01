@@ -15,8 +15,9 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 ### Added
 
-- `VChrono.plusDays`, a local time plus an amount for all lanes or one for each, and its forms in
-  microseconds, `plusDaysMicros`, and in one long of nanoseconds, `plusDaysNanos`.
+- `VChrono.plusDays`, `plusMonths` and `plusYears`, a local time plus an amount for all lanes or one
+  for each, and their forms in microseconds, such as `plusDaysMicros`, and in one long of
+  nanoseconds, such as `plusDaysNanos`. A day that the new month does not have becomes its last.
 
 ### Changed
 
