@@ -147,8 +147,10 @@ From `TestLocalDate`:
   `test_isLeapYear`, `test_lengthOfYear`, `test_with*`, `test_until`, `test_atTime_*`, text
   (`factory_parse_*`, `test_toString`, `test_format_*`) and comparisons (`test_comparisons`,
   `test_compareTo_*`, `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
-- `LocalDateVector` has no such method, and the sum from its midnights is not ported: `test_plus*`
-  and `test_minus*`.
+- `LocalDateVector` has the method, and its cases are not ported yet: `test_plusDays_*`,
+  `test_plusWeeks_*`, `test_plusMonths_*`, `test_plusYears_*` and the same with `minus`.
+- The library has no sum of a period or of a unit: `test_plus_Period_*`,
+  `test_plus_longPeriodUnit_*`, `test_minus_Period_*` and `test_minus_longPeriodUnit_*`.
 - It asks a field of the test's own: `test_get_TemporalField_invalidField`. `CalendarGetTest` has
   such fields.
 - It expects an exception, and `atStartOfDay` takes no zone: `test_atStartOfDay_nullTimeZone`.
