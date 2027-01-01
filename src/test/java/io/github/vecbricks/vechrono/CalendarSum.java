@@ -13,22 +13,30 @@ import java.lang.reflect.Method;
 import java.time.DateTimeException;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Stream;
 import jdk.incubator.vector.LongVector;
 
 /**
- * The calendar sums, each with its {@code java.time} definition and its forms in the shapes. The
- * forms are found by their names, since there are six for each sum.
+ * The calendar sums, each with its {@code java.time} definition and, for those of {@link
+ * #OF_VECTORS}, its forms in the shapes, found by their names, since there are six for each.
  */
 enum CalendarSum {
   PLUS_DAYS("plusDays", ChronoUnit.DAYS, LocalDateTime::plusDays),
   PLUS_MONTHS("plusMonths", ChronoUnit.MONTHS, LocalDateTime::plusMonths),
-  PLUS_YEARS("plusYears", ChronoUnit.YEARS, LocalDateTime::plusYears);
+  PLUS_YEARS("plusYears", ChronoUnit.YEARS, LocalDateTime::plusYears),
+  PLUS_WEEKS("plusWeeks", ChronoUnit.WEEKS, LocalDateTime::plusWeeks),
+  MINUS_DAYS("minusDays", ChronoUnit.DAYS, LocalDateTime::minusDays),
+  MINUS_WEEKS("minusWeeks", ChronoUnit.WEEKS, LocalDateTime::minusWeeks),
+  MINUS_MONTHS("minusMonths", ChronoUnit.MONTHS, LocalDateTime::minusMonths),
+  MINUS_YEARS("minusYears", ChronoUnit.YEARS, LocalDateTime::minusYears);
 
-  /** The sums that {@link VChrono} has. */
+  /** The sums that {@link VChrono} has. {@link LocalDateTimeVector} has them all. */
   static final List<CalendarSum> OF_VECTORS = List.of(PLUS_DAYS, PLUS_MONTHS, PLUS_YEARS);
 
   /** Their forms, by the name and the type of the amount. */
@@ -72,7 +80,8 @@ enum CalendarSum {
 
   /** The amount that takes {@code from} to within a unit of {@code to}. */
   long between(Shape shape, long from, long to) {
-    return unit.between(local(shape, from), local(shape, to));
+    long amount = unit.between(local(shape, from), local(shape, to));
+    return method.startsWith("minus") ? -amount : amount;
   }
 
   private static LocalDateTime local(Shape shape, long first) {
@@ -90,9 +99,35 @@ enum CalendarSum {
   }
 
   private LongVector call(Shape shape, Class<?> type, LongVector x, Object amount) {
-    Method form = FORMS.get(name(shape) + type);
+    return (LongVector) invoke(FORMS.get(name(shape) + type), null, x, amount);
+  }
+
+  /**
+   * The method of the type over arrays, with a {@code Long} or a {@code long[]} of amounts. A null
+   * bitmap or result is not passed.
+   */
+  LocalDateTimeVector run(
+      LocalDateTimeVector in, Object amount, long[] valid, LocalDateTimeVector to) {
+    var types = new ArrayList<Class<?>>();
+    types.add(amount instanceof Long ? long.class : long[].class);
+    if (valid != null) {
+      types.add(long[].class);
+    }
+    if (to != null) {
+      types.add(LocalDateTimeVector.class);
+    }
     try {
-      return (LongVector) form.invoke(null, x, amount);
+      return (LocalDateTimeVector) invoke(
+          LocalDateTimeVector.class.getMethod(method, types.toArray(Class<?>[]::new)), in,
+          Stream.of(amount, valid, to).filter(Objects::nonNull).toArray());
+    } catch (NoSuchMethodException e) {
+      throw new AssertionError(method, e);
+    }
+  }
+
+  private static Object invoke(Method form, Object receiver, Object... arguments) {
+    try {
+      return form.invoke(receiver, arguments);
     } catch (InvocationTargetException e) {
       if (e.getCause() instanceof RuntimeException thrown) {
         throw thrown;

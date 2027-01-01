@@ -184,7 +184,7 @@ public class JavaTimeBenchmark {
     }
   }
 
-  /** Local times of 1970 to 2038, for the clock and the date fields. */
+  /** Local times of 1970 to 2038, for the clock, the date fields and the sum of months. */
   @State(Scope.Thread)
   public static class Clock {
 
@@ -196,6 +196,9 @@ public class JavaTimeBenchmark {
     LocalDateTime[] locals;
     LocalDateTimeVector[] in;
     long[][] out;
+    long[] month;
+    long[][] months;
+    LocalDateTimeVector[] outLocal;
 
     @Setup
     public void setUp() {
@@ -208,6 +211,11 @@ public class JavaTimeBenchmark {
       Arrays.setAll(in,
           c -> LocalDateTimeVector.wrap(part(local, c, size), new long[size]));
       out = new long[calls][size];
+      month = new SplittableRandom(680).longs(VALUES, -40, 41).toArray();
+      months = new long[calls][];
+      Arrays.setAll(months, c -> part(month, c, size));
+      outLocal = new LocalDateTimeVector[calls];
+      Arrays.setAll(outLocal, c -> new LocalDateTimeVector(size));
     }
   }
 
@@ -441,6 +449,39 @@ public class JavaTimeBenchmark {
       s.in[c].plusNanos(s.deltas[c], s.out[c]);
     }
     return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public LocalDateTime[] javaTimePlusMonths(Clock s) {
+    var to = new LocalDateTime[VALUES];
+    for (int i = 0; i < VALUES; i++) {
+      to[i] = s.locals[i].plusMonths(s.month[i]);
+    }
+    return to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsPlusMonths(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      long day = Math.floorDiv(s.local[i], 86_400L);
+      s.to[i] = s.local[i]
+          + (CalendarSumsBenchmark.monthsLater(day, s.month[i]) - day) * 86_400;
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public LocalDateTimeVector[] vechronoPlusMonths(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].plusMonths(s.months[c], s.outLocal[c]);
+    }
+    return s.outLocal;
   }
 
   @Benchmark

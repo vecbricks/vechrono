@@ -131,7 +131,7 @@ public class CalendarSumsBenchmark {
   }
 
   /** The steps of {@link CalendarSums} on one day, with the divisions left to C2. */
-  private static long monthsLater(long day, long months) {
+  static long monthsLater(long day, long months) {
     long march = day + 719_468;
     long era = Math.floorDiv(march, 146_097L);
     long quad = 4 * (march - era * 146_097) + 3;

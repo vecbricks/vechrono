@@ -24,6 +24,8 @@ lane's value is unspecified, and nothing is checked or thrown.
   and `validArray`. Days held as ints, as Spark and Arrow hold them, go in by `ofEpochDay(int[])`
   and come out by `toEpochDayInt`.
 - `LocalDateTimeVector.toLocalDate`.
+- `LocalDateTimeVector.plusDays`, `plusWeeks`, `plusMonths`, `plusYears` and the same with `minus`,
+  with one amount or one for each row.
 
 ### Changed
 
