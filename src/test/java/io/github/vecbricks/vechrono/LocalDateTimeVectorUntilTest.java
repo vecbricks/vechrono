@@ -209,6 +209,8 @@ class LocalDateTimeVectorUntilTest {
             check(unit, of(starts), of(ends), null);
             check(unit, of(starts), of(ends), new long[length]);
           }
+          // Alone, so that the range needs both the starts and the ends.
+          check(unit, of(List.of(start)), of(List.of(end)), null);
           try {
             start.until(end, unit);
           } catch (ArithmeticException e) {

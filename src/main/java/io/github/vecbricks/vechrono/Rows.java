@@ -103,11 +103,14 @@ final class Rows {
       int from = SPECIES.loopBound(length);
       boolean first = words[0] != buffers[0];
       if (first && from < length) {
-        for (int i = 0; i < 5; i++) {
-          if (arrays[i] != null && (i < 3 || i == 4 && fourIn)) {
+        for (int i = 0; i < 3; i++) {
+          if (arrays[i] != null) {
             // The lanes past the last row keep what they hold.
             System.arraycopy(arrays[i], from, buffers[i], 0, length - from);
           }
+        }
+        if (fourIn) {
+          System.arraycopy(arrays[4], from, buffers[4], 0, length - from);
         }
         System.arraycopy(buffers, 0, words, 0, 5);
         end = LANES;

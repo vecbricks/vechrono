@@ -41,8 +41,9 @@ import jdk.incubator.vector.VectorOperators;
  *
  * <p><b>The other units</b> are quotients of whole seconds, days or months, by {@link
  * ClockFields#quotient} of the magnitude, since {@code until} rounds toward zero and the quotient
- * down. Every dividend is under 2^51. The same program held each divisor to both ends of every
- * quotient, or of the first and the last 2^29 where there are more.
+ * down. Every dividend is under 2^40, so by the bound in {@link ClockFields} the error is under
+ * 2^-11 of what it may be. The same program held each divisor to both ends of every quotient, or of
+ * the first and the last 2^29 where there are more.
  */
 final class CalendarUntil {
 
@@ -286,7 +287,11 @@ final class CalendarUntil {
       }
     }
 
-    /** By way of the days, since a count of seconds can be over 2^51. */
+    /**
+     * By way of the days, since a count of seconds can be over 2^51. It is under 2^56, twice what
+     * the table in {@link ClockFields} has for a day, so the error there is under 0.22 of what it
+     * may be.
+     */
     static void clock(
         long[] in, long[] to, long perDay, double half, double inverse, int rows) {
       for (int i = 0; i < rows; i += Rows.LANES) {

@@ -182,7 +182,9 @@ and returns it.
   and for a zone other than the last call's, whose entry is looked up. A workspace for each thread holds the numbers of
   the steps, the table's scratch, the last zone with its entry, a copy of one block of rows where
   `ofInstant` takes blocks, and a buffer of one vector for each word. The rows after the last whole vector go through that buffer, so there is no scalar tail and
-  no mask. An object that gets its first bitmap allocates it once and keeps it.
+  no mask. An object that gets its first bitmap allocates it once and keeps it. Where a start and an
+  end of `until`, of any two rows, lie too far apart for a long, `java.time` counts each valid row
+  first, which may allocate.
 - C2 stops inlining at a limit on the size of all it compiles together, and a vector that meets a
   call past it is an object. So each loop over vectors is a method of a class that C2 does not inline
   into a caller (`NotInlined`), and has the whole limit to itself, however many calls the caller's

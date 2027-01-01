@@ -128,6 +128,11 @@ CalendarUntil.months LSHR>ASHR | .add(numerator.lanewise(VectorOperators.LSHR, C
 CalendarUntil.months LSHR>ASHR | .add(packed.lanewise(VectorOperators.LSHR, 32)).sub(packed.and(LOW32));
 # The months between two days, by 32, are far below 2^62, so bits 62 and 63 are equal.
 CalendarUntil.months , 63)>, 62) | return between.add(between.lanewise(VectorOperators.ASHR, 63).and(FLOORED ? 0 : 31))
+# So are those of a day, of a count of seconds, under 2^56, and of each dividend, under 2^40.
+CalendarUntil.towardZero , 63)>, 62) | LongVector sign = QUOTIENT_FLOORED ? v.and(0) : v.lanewise(VectorOperators.ASHR, 63);
+CalendarUntil.eras , 63)>, 62) | endDay.lanewise(VectorOperators.ASHR, 63).sub(day.lanewise(VectorOperators.ASHR, 63))
+CalendarUntil.eras , 63)>, 62) | endDay.lanewise(VectorOperators.ASHR, 63).sub(day.lanewise(VectorOperators.ASHR, 63))
+CalendarUntil.clock , 63)>, 62) | LongVector sign = x.lanewise(VectorOperators.ASHR, 63);
 
 # The rest is from 0 to 999,999,999 and its product with M is below 2^54, so neither shift meets a
 # sign bit. A row that is not valid may have any nanosecond, and its result is unspecified.

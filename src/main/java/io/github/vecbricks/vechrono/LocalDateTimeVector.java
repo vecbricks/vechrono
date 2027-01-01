@@ -1005,9 +1005,12 @@ public final class LocalDateTimeVector {
 
   /**
    * {@code LocalDateTime.until(end, unit)} of each row and the same row of {@code end}, in a new
-   * array: the whole units between the two, below zero where the end is before. It takes every unit
-   * that {@code LocalDateTime} does, {@code NANOS} to {@code ERAS}. A row that is not valid in both
-   * has an unspecified value.
+   * array: the whole units between the two, below zero where the end is before. The unit is one of
+   * {@code ChronoUnit}'s, {@code NANOS} to {@code ERAS}. A row that is not valid in both has an
+   * unspecified value.
+   *
+   * <p>If a start and an end, of any two valid rows, are too far apart for a long, 292 years in
+   * {@code NANOS}, the call first runs {@code java.time} on each valid row, which may allocate.
    *
    * @throws ArithmeticException at the first row, valid in both, whose count no long holds, which
    *     {@code NANOS}, {@code MICROS} and {@code MILLIS} alone can have

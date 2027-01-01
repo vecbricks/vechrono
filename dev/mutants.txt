@@ -103,6 +103,10 @@ LocalDateTimeVector.offsetOutside BooleanTrueReturnVals | return w.least < -MOST
 LocalDateTimeVector.refuses ConditionalsBoundary | return near || w.least < 0 || w.greatest > 999_999_999;
 LocalDateTimeVector.refuses ConditionalsBoundary | return near || w.least < 0 || w.greatest > 999_999_999;
 LocalDateTimeVector.refuses BooleanTrueReturnVals | return near || w.least < 0 || w.greatest > 999_999_999;
+LocalDateTimeVector.mayPassALong BooleanTrueReturnVals | return false;
+LocalDateTimeVector.mayPassALong BooleanTrueReturnVals | return Math.max(w.greatest - least, greatest - w.least) >= Long.MAX_VALUE / perSecond;
+# The product in place of the quotient wraps to a number below 0.
+LocalDateTimeVector.mayPassALong Math | return Math.max(w.greatest - least, greatest - w.least) >= Long.MAX_VALUE / perSecond;
 InstantVector.leaves ConditionalsBoundary | return deltaSecond < MIN_SECOND - w.least || deltaSecond > MAX_SECOND - w.greatest - carry;
 InstantVector.leaves ConditionalsBoundary | return deltaSecond < MIN_SECOND - w.least || deltaSecond > MAX_SECOND - w.greatest - carry;
 InstantVector.leaves BooleanTrueReturnVals | return deltaSecond < MIN_SECOND - w.least || deltaSecond > MAX_SECOND - w.greatest - carry;

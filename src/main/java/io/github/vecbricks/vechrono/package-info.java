@@ -72,7 +72,8 @@
  * input. The values of a row that is not valid are unspecified, and such a row never makes a call
  * throw. A method that returns a {@code long[]}, such as a getter, returns no bitmap: take the
  * object's {@code validArray()}. For {@code toEpochSecond(offset, valid, result)} with an array of
- * offsets, the valid rows are those of both {@code validArray()} and the {@code valid} you passed.
+ * offsets, the valid rows are those of both {@code validArray()} and the {@code valid} you passed,
+ * and for {@code until} they are those of both objects.
  *
  * <h2 id="results">Results you can reuse</h2>
  *
