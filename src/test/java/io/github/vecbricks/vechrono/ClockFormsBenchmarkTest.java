@@ -95,11 +95,12 @@ class ClockFormsBenchmarkTest {
   }
 
   @Test
-  @DisplayName("there are 24 forms and 48 rows")
+  @DisplayName("there are 21 forms and 48 rows")
   void noneIsLeftOut() {
     assertEquals(12, forms("Micros").size());
     assertEquals(6, forms("MicroOfDay").size());
-    assertEquals(6, forms("NanoOfDay").size());
+    // Of a nanosecond of the day the fraction of a turn is the library's (ClockFieldsTest).
+    assertEquals(3, forms("NanoOfDay").size());
     assertEquals(48, rows().size());
   }
 

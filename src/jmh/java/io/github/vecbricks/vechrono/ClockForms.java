@@ -57,40 +57,13 @@ import jdk.incubator.vector.LongVector;
  * <p>Only {@code dayMicrosHalves} and {@code hourNanoOfDayHalves} need the quotient itself. Their
  * estimate is right or one more, and the sign bit of what it leaves takes the one away.
  *
- * <p><b>{@code Doubles}: a fraction of a turn.</b> The turn of an hour field is a day, of a minute
- * an hour, and of a second a minute: {@code N} units of {@code 2^s}. Take {@code u = x + 2^63}
- * apart at bit {@code b}, and let {@code c} be the units in the whole turns that {@code 2^(b - s)}
- * holds. Then {@code w = (u >>> s) - (u >>> b) c} is {@code u >>> s} less whole turns, and below
- * 2^49. Added to the bits of 2^52 it is a double, {@code 2^52 + w}. That times {@code 2^j / N}, and
- * a constant, is {@code 2^52} plus {@code w} in turns, with {@code j} bits after the point. The
- * bits above them count whole turns and are cut off, and the fraction times 24 or 60 is the field.
- * {@code j} is 32 or less, so that this product too is of halves.
+ * <p><b>{@code Doubles}</b>, a fraction of a turn, is what {@link ClockFields} has now, and the
+ * proof is there. Here are its forms for the microsecond of the day, which the library has no use
+ * for. The hour is the nearest whole number, as the day is there.
  *
- * <p>The product has one rounding, of half the last place {@code p} of a product, and the constant
- * adds {@code p / 2} or more, so no value is under its own. Neither may it reach the next field: a
- * step of {@code w} is {@code 2^j / N} of these units, and the last step before a field begins must
- * stay below it. The greatest error counts the rounding of {@code 2^j / N} too, which is rounded up
- * for a minute, as the nearest double is below it and would leave an error below 0:
- *
- * <table>
- *   <caption>The bounds of the fraction</caption>
- *   <tr><th>field of</th><th>{@code s}, {@code N}</th><th>{@code j}, constant</th>
- *       <th>error, from and to</th><th>a step</th></tr>
- *   <tr><td>hour, micros</td><td>10, 84,375,000</td><td>30, 8</td><td>3.83, 12.00</td>
- *       <td>12.72</td></tr>
- *   <tr><td>minute, micros</td><td>8, 14,062,500</td><td>26, 2</td><td>0.00, 4.24</td>
- *       <td>4.77</td></tr>
- *   <tr><td>second, micros</td><td>6, 937,500</td><td>23, 4</td><td>0.00, 8.01</td>
- *       <td>8.94</td></tr>
- *   <tr><td>minute, nanos</td><td>11, 1,757,812,500</td><td>32, 1</td><td>0.00, 2.01</td>
- *       <td>2.44</td></tr>
- *   <tr><td>second, nanos</td><td>9, 117,187,500</td><td>29, 2</td><td>0.00, 4.01</td>
- *       <td>4.58</td></tr>
- * </table>
- *
- * <p>The day, and the hour of a value within a day, are {@link ClockFields}'s nearest whole number,
- * with its bounds, and fewer steps to the double: a value that is not negative becomes one by its
- * bits alone, and the two subtractions are one.
+ * <p><b>{@code Today}</b> is the form of {@link ClockFields} before, for micros: the day, the
+ * second of the day by a second division, and the field of that. What is left of the day is divided
+ * as the day is, but the divisor is even, so half a unit less than half of it is taken away.
  *
  * <p><b>{@code HalfFirst}</b> is what Varka compiles for these fields with its option of that name:
  * a truncated division by way of the magnitude, with a divide of doubles.
@@ -108,21 +81,8 @@ final class ClockForms {
   private static final long DAYS_BEFORE = 106_751_991;
   private static final long REST_BEFORE = 1_764_499;
 
-  /** What {@code x + 2^63} lacks of whole days, hours and minutes, in 2^10, 2^8 and 2^6 micros. */
-  private static final long HOUR_AHEAD = 70_259_008;
-  private static final long MINUTE_AHEAD = 13_848_532;
-  private static final long SECOND_AHEAD = 81_628;
-
-  /** {@code 2^j / N}, as in the table. */
-  private static final double HOUR_SCALE = 0x1p30 / 84_375_000;
-  private static final double MINUTE_SCALE = Math.nextUp(0x1p26 / 14_062_500);
-  private static final double SECOND_SCALE = 0x1p23 / 937_500;
-  private static final double MINUTE_SCALE_NANOS = 0x1p32 / 1_757_812_500;
-  private static final double SECOND_SCALE_NANOS = 0x1p29 / 117_187_500;
-
-  /** 2^52, whose low bits hold a whole number that is added to them, and its bits. */
-  private static final double ONE = 0x1p52;
-  private static final long ONE_BITS = Double.doubleToRawLongBits(ONE);
+  private static final double ONE = ClockFields.ONE;
+  private static final long ONE_BITS = ClockFields.ONE_BITS;
 
   private ClockForms() {}
 
@@ -141,17 +101,17 @@ final class ClockForms {
   }
 
   static LongVector hourMicrosHalves(LongVector micro) {
-    LongVector n = lessDays(micro, 10, 84_375_000, HOUR_AHEAD);
+    LongVector n = lessDays(micro, 10, 84_375_000, ClockFields.HOUR_AHEAD);
     return rest(divide(n, 160_127_987, 49), 178_956_971, 24);
   }
 
   static LongVector minuteMicrosHalves(LongVector micro) {
-    LongVector n = lessDays(micro, 8, 337_500_000, MINUTE_AHEAD);
+    LongVector n = lessDays(micro, 8, 337_500_000, ClockFields.MINUTE_AHEAD);
     return rest(divide(n, 600_479_951, 47), 71_582_789, 60);
   }
 
   static LongVector secondMicrosHalves(LongVector micro) {
-    LongVector n = lessDays(micro, 6, 1_350_000_000, SECOND_AHEAD);
+    LongVector n = lessDays(micro, 6, 1_350_000_000, ClockFields.SECOND_AHEAD);
     return rest(divide(n, 1_125_899_907, 44), 71_582_789, 60);
   }
 
@@ -215,70 +175,42 @@ final class ClockForms {
   }
 
   // ---------------------------------------------------------------------------------------------
-  // A double of the bits, and one product
-
-  static LongVector dayMicrosDoubles(LongVector micro) {
-    // Bit 50 is the sign, so flipped it stands for 2^50 more.
-    LongVector bits = micro.lanewise(LSHR, 13).lanewise(XOR, ONE_BITS | 1L << 50);
-    return nearest(bits, 0x1p50 + 5_273_437, 1.0 / 10_546_875);
-  }
-
-  static LongVector hourMicrosDoubles(LongVector micro) {
-    return turned(lessTurns(micro, 10, 41, 2_109_375_000), HOUR_AHEAD, 30, HOUR_SCALE, 8, 24);
-  }
-
-  static LongVector minuteMicrosDoubles(LongVector micro) {
-    return turned(lessTurns(micro, 8, 36, 267_187_500), MINUTE_AHEAD, 26, MINUTE_SCALE, 2, 60);
-  }
-
-  static LongVector secondMicrosDoubles(LongVector micro) {
-    return turned(lessTurns(micro, 6, 38, 4_294_687_500L), SECOND_AHEAD, 23, SECOND_SCALE, 4, 60);
-  }
+  // The fraction of a turn, as the library has it
 
   static LongVector hourMicroOfDayDoubles(LongVector micro) {
-    return nearest(micro.lanewise(LSHR, 10).add(ONE_BITS), 1_757_812, 1.0 / 3_515_625);
+    return ClockFields.nearest(micro.lanewise(LSHR, 10).add(ONE_BITS), 1_757_812, 1.0 / 3_515_625);
   }
 
   static LongVector minuteMicroOfDayDoubles(LongVector micro) {
-    return turned(micro.lanewise(LSHR, 8), 0, 26, MINUTE_SCALE, 2, 60);
+    return ClockFields.turned(micro.lanewise(LSHR, 8), 0, 26, ClockFields.MINUTE_SCALE, 2, 60);
   }
 
   static LongVector secondMicroOfDayDoubles(LongVector micro) {
-    return turned(micro.lanewise(LSHR, 6), 0, 23, SECOND_SCALE, 4, 60);
+    return ClockFields.turned(micro.lanewise(LSHR, 6), 0, 23, ClockFields.SECOND_SCALE, 4, 60);
   }
 
-  static LongVector hourNanoOfDayDoubles(LongVector nano) {
-    return nearest(nano.lanewise(LSHR, 13).add(ONE_BITS), 219_726_562, 1.0 / 439_453_125);
+  // ---------------------------------------------------------------------------------------------
+  // The second of the day first, as the library had it
+
+  static LongVector dayMicrosToday(LongVector micro) {
+    return ClockFields.quotient(micro.lanewise(ASHR, 13), 5_273_437, 1.0 / 10_546_875);
   }
 
-  static LongVector minuteNanoOfDayDoubles(LongVector nano) {
-    return turned(nano.lanewise(LSHR, 11), 0, 32, MINUTE_SCALE_NANOS, 1, 60);
+  static LongVector hourMicrosToday(LongVector micro) {
+    return ClockFields.hour(secondOfDayMicrosToday(micro));
   }
 
-  static LongVector secondNanoOfDayDoubles(LongVector nano) {
-    return turned(nano.lanewise(LSHR, 9), 0, 29, SECOND_SCALE_NANOS, 2, 60);
+  static LongVector minuteMicrosToday(LongVector micro) {
+    return ClockFields.minute(secondOfDayMicrosToday(micro));
   }
 
-  /** {@code w} of the class comment, {@code turns} being the units in the whole turns of 2^high. */
-  private static LongVector lessTurns(LongVector micro, int shift, int high, long turns) {
-    LongVector u = micro.lanewise(XOR, Long.MIN_VALUE);
-    return u.lanewise(LSHR, shift).sub(EpochUnits.mulHalves(u.lanewise(LSHR, high), turns));
+  static LongVector secondMicrosToday(LongVector micro) {
+    return ClockFields.second(secondOfDayMicrosToday(micro));
   }
 
-  /** Which of the {@code parts} of its turn {@code w + ahead} is in. */
-  private static LongVector turned(
-      LongVector w, long ahead, int fraction, double scale, double least, long parts) {
-    // ONE * scale is exact, and so are the difference and the sum: each is a multiple of its own
-    // last place.
-    LongVector bits = w.add(ONE_BITS + ahead).reinterpretAsDoubles().mul(scale)
-        .add(ONE - ONE * scale + least).reinterpretAsLongs();
-    return EpochUnits.mulHalves(bits.and((1L << fraction) - 1), parts).lanewise(LSHR, fraction);
-  }
-
-  /** The whole number nearest to {@code (v - half) inverse}, of the bits of {@code 2^52 + v}. */
-  private static LongVector nearest(LongVector bits, double half, double inverse) {
-    return bits.reinterpretAsDoubles().sub(ONE + half).mul(inverse).add(SplitNanos.SHIFT)
-        .reinterpretAsLongs().sub(SplitNanos.SHIFT_BITS);
+  private static LongVector secondOfDayMicrosToday(LongVector micro) {
+    LongVector ofDay = micro.sub(dayMicrosToday(micro).mul(MICROS_PER_DAY));
+    return ClockFields.quotient(ofDay, 499_999.5, 1.0 / MICROS_PER_SECOND);
   }
 
   // ---------------------------------------------------------------------------------------------

@@ -40,6 +40,8 @@ class ClockFieldsTest {
         "clock.dayBiasShort", () -> dayBody(species)));
     catchers.put("clock.hourMagicShort", () -> PlantedFaultTest.assertCaught(
         "clock.hourMagicShort", () -> dayBody(species)));
+    catchers.put("clock.turnLeastLost", () -> PlantedFaultTest.assertCaught(
+        "clock.turnLeastLost", () -> dayBody(species)));
     catchers.put("clock.maskedLaneTouched", () -> PlantedFaultTest.assertCaught(
         "clock.maskedLaneTouched", () -> maskedBody(species)));
     return catchers;
@@ -108,6 +110,41 @@ class ClockFieldsTest {
               LongStream.of(least, -1, 0, 1, most),
               random.longs(2000, least, most))
           .flatMap(d -> LongStream.rangeClosed(-64, 64).map(b -> d * day + b)).toArray());
+    }
+  }
+
+  /**
+   * The forms of micros cut {@code x + 2^63} at bit 36, 38 or 41 to take whole turns away. What is
+   * left is greatest just below a multiple of that power of two and least at it, so the values are
+   * beside such multiples, and beside the seconds, minutes and hours on both sides of them.
+   */
+  @ParameterizedTest
+  @DisplayName("micros beside the places where a form cuts a long have java.time's fields")
+  @EnumSource(VectorWidth.class)
+  void cuts(VectorWidth width) {
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    for (int bit : new int[] {36, 38, 41}) {
+      check(width.species(), Shape.MICROS, random.longs(1 << 13)
+          .map(x -> x >> bit << bit)
+          // An hour on either side of it is a long.
+          .filter(x -> x > Long.MIN_VALUE && x < Long.MAX_VALUE - (1L << 41))
+          .flatMap(x -> LongStream.concat(LongStream.of(x - 1, x),
+              LongStream.of(1_000_000L, 60_000_000L, 3_600_000_000L).flatMap(unit -> {
+                long before = Math.floorDiv(x, unit) * unit;
+                return LongStream.of(before - 1, before, before + unit - 1, before + unit);
+              }))).toArray());
+    }
+  }
+
+  @ParameterizedTest
+  @DisplayName("random seconds of micros and nanos have java.time's fields at both ends")
+  @EnumSource(VectorWidth.class)
+  void randomSeconds(VectorWidth width) {
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    for (Shape shape : new Shape[] {Shape.MICROS, Shape.NANOS}) {
+      long most = Long.MAX_VALUE / shape.perSecond - 1;
+      check(width.species(), shape, random.longs(1 << 16, -most, most)
+          .map(s -> s * shape.perSecond - random.nextInt(2)).toArray());
     }
   }
 

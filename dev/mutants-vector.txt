@@ -68,6 +68,13 @@ ClockFields.minute LSHR>ASHR | .lanewise(VectorOperators.LSHR, 14);
 ClockFields.second LSHR>ASHR | IntVector minuteOfDay = of.lanewise(VectorOperators.LSHR, 2).mul(BY_15)
 ClockFields.second LSHR>ASHR | .lanewise(VectorOperators.LSHR, 19);
 
+# A nanosecond of the day is from 0 to below 2^47, for every long of nanoseconds, and a fraction
+# times 24 or 60 is below 2^38, so neither has a sign bit.
+ClockFields.hourNanoOfDay LSHR>ASHR | return nearest(nano.lanewise(LSHR, 13).add(ONE_BITS), 219_726_562, 1.0 / 439_453_125);
+ClockFields.minuteNanoOfDay LSHR>ASHR | return turned(nano.lanewise(LSHR, 11), 0, 32, MINUTE_SCALE_NANOS, 1, 60);
+ClockFields.secondNanoOfDay LSHR>ASHR | return turned(nano.lanewise(LSHR, 9), 0, 29, SECOND_SCALE_NANOS, 2, 60);
+ClockFields.turned LSHR>ASHR | return EpochUnits.mulHalves(bits.and((1L << fraction) - 1), parts).lanewise(LSHR, fraction);
+
 # The product is under 2^31, and the remainder of a year under 1461, in every lane of a day, so no
 # int that is kept has a sign bit and the two right shifts give the same. The upper int lanes are
 # dropped.
