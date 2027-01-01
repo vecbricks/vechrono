@@ -51,7 +51,7 @@ class LocalDateVectorTest {
     Map.<String, Executable>of(
         "date.endsUnchecked", () -> new LocalDateVectorTest().firstRowThatThrows(),
         "date.nanoKept", () -> new LocalDateVectorTest().everyLength(),
-        "dateOf.januaryKept", () -> new LocalDateOfTest().everyLength(),
+        "dateOf.februaryKept", () -> new LocalDateOfTest().everyLength(),
         "dateOf.leapEvery4", () -> new LocalDateOfTest().firstRowThatThrows(),
         "dateOf.unchecked", () -> new LocalDateOfTest().firstRowThatThrows())
         .forEach((fault, check) ->

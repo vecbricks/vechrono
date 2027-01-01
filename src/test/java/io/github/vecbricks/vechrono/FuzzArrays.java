@@ -493,7 +493,18 @@ final class FuzzArrays {
     long[] m = longs(valid, () -> random.nextInt(1, 13), () -> random.nextInt(8) > 0
         ? random.nextInt(1, 13) : random.nextBoolean() ? random.nextInt(0, 14) : junk());
     long[] o = longs(valid, () -> random.nextInt(1, 29), () -> random.nextInt(8) > 0
-        ? random.nextInt(28, 31) : random.nextBoolean() ? random.nextInt(0, 33) : junk());
+        ? random.nextInt(28, 32) : random.nextBoolean() ? random.nextInt(0, 33) : junk());
+    if (random.nextBoolean()) {
+      // Dates alone, so that no row throws: every day of a month is then held to its value.
+      for (int i = 0; i < length; i++) {
+        if (Rows.isValid(valid, i)) {
+          LocalDate one = LocalDate.ofEpochDay(signed(DAY_MAX));
+          y[i] = one.getYear();
+          m[i] = one.getMonthValue();
+          o[i] = one.getDayOfMonth();
+        }
+      }
+    }
     // A year is another word than a day, so the result shares no array with it.
     hold("LocalDateVector.of", valid, null, dateResult(new long[length]),
         to -> valid == null

@@ -230,7 +230,7 @@ class LocalDateOfTest {
   }
 
   @Test
-  @DisplayName("of refuses arrays, results and bitmaps of another length")
+  @DisplayName("of refuses arrays and results of another length, and a bitmap that is too short")
   void lengthsMustAgree() {
     Class<IllegalArgumentException> e = IllegalArgumentException.class;
     long[] one = {1};

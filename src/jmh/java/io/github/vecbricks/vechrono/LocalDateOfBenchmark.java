@@ -28,7 +28,8 @@ import org.openjdk.jmh.annotations.State;
 /**
  * What a program gains by making dates with {@link LocalDateVector#of}, a value. The rows are those
  * of {@link LocalDateBenchmark}: {@code javaTime*} makes an object a row, {@code scalarLongs*} is a
- * loop over the longs, with the same checks by hand, and {@code vechrono*} is the array type.
+ * loop over the longs, with the same checks by hand, and {@code vechrono*} is the array type. Run
+ * them with C2's own choice of what to inline ({@code -f inline=false} of {@code benchmark.yml}).
  */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)

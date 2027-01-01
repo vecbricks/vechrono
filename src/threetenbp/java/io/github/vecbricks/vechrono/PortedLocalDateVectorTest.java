@@ -227,7 +227,7 @@ class PortedLocalDateVectorTest {
     noDate(Integer.MIN_VALUE, 1, 1);
   }
 
-  /** The dates that the steps give from {@code date} on have the days from {@code first} on. */
+  /** The dates that the steps give from 0000-01-01 on have the days from {@code first} on. */
   private static void days(long first, int count, int sign, UnaryOperator<LocalDate> step) {
     long[] expected = new long[count];
     long[][] in = new long[3][count];

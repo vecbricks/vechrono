@@ -28,8 +28,8 @@ import jdk.incubator.vector.VectorOperators;
  * {@linkplain io.github.vecbricks.vechrono##results results} and
  * {@linkplain io.github.vecbricks.vechrono##errors errors}.
  *
- * <p><b>Use it</b> for many dates that you hold as counts of days: for their fields, or to take
- * them to local times and back.
+ * <p><b>Use it</b> for many dates that you hold as counts of days, or as years, months and days:
+ * for their fields, or to take them to local times and back.
  *
  * <p>The days are longs, since an int does not hold every {@code LocalDate}: its days end in the
  * year 5,881,580. Copy days that you hold as ints, as Spark and Arrow do, into a {@code long[]}

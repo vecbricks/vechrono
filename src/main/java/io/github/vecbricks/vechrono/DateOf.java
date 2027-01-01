@@ -41,7 +41,7 @@ import jdk.incubator.vector.VectorOperators;
  */
 final class DateOf {
 
-  private static final boolean JANUARY_KEPT = Faults.is("dateOf.januaryKept");
+  private static final boolean FEBRUARY_KEPT = Faults.is("dateOf.februaryKept");
   private static final boolean LEAP_EVERY_4 = Faults.is("dateOf.leapEvery4");
 
   private static final long LOW32 = 0xFFFF_FFFFL;
@@ -50,7 +50,7 @@ final class DateOf {
   private static final int YEARS = 1_000_000_000;
   private static final long DAYS = YEARS / 400L * CalendarFields.ERA_DAYS + 719_469;
 
-  private static final int MARCH = JANUARY_KEPT ? 2 : 3;
+  private static final int MARCH = FEBRUARY_KEPT ? 2 : 3;
 
   /** {@code 25 * BY_25} is 1 modulo 2^32. */
   private static final int BY_25 = 0xC28F_5C29;
