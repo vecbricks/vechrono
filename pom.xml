@@ -273,6 +273,7 @@
                 <exclude>**/SumsCallerTest.java</exclude>
                 <exclude>**/EpochCallerTest.java</exclude>
                 <exclude>**/ClockCallerTest.java</exclude>
+                <exclude>**/TruncatedToCallerTest.java</exclude>
                 <exclude>**/CalendarCallerTest.java</exclude>
                 <exclude>**/CalendarWeekCallerTest.java</exclude>
                 <exclude>**/LocalDateCallerTest.java</exclude>
