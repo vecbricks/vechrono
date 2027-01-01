@@ -37,11 +37,15 @@ import jdk.incubator.vector.VectorOperators;
  *
  * <p><b>For C2</b> the months are a chain of methods. It inlines no method of more than 325 bytes
  * of bytecode, and none of ours once all that it compiles together has about 50 operations on
- * vectors: see {@link CalendarFields}. The caller's other loops count too, so a method that runs
- * two of these may allocate. In a method with one, 18 may come before the call, for an end with
- * nanoseconds. So each method of the chain first calls the one before it, and is its own steps
- * after that, with {@code marchDate} written out. A call returns one vector, so {@link #eras}
- * packs three numbers in a long.
+ * vectors: see {@link CalendarFields}. In a method with one loop, 18 may come before the call, for
+ * an end with nanoseconds. So each method of the chain first calls the one before it, and is its
+ * own steps after that, with {@code marchDate} written out. A call returns one vector, so {@link
+ * #eras} packs three numbers in a long.
+ *
+ * <p>C2 may also leave a call of a method that already has large compiled code, by its limit {@code
+ * InlineSmallCode}, so what it leaves depends on the order of its compiles. A method that called
+ * three loops of days allocated so: C2 compiled one of the loops again as part of it, and left the
+ * call of {@link #days} there. With a higher limit it did not.
  *
  * <p>A C program with these operations gave the right count for every day of an era with the days
  * at every turn of a month of an era, with each day within 800 by seven pairs of times of the day,

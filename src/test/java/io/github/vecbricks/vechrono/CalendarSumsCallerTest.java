@@ -64,8 +64,9 @@ class CalendarSumsCallerTest {
   /**
    * Runs the calls in turn until they allocate nothing for long enough, or fails. Each call is to
    * run one loop. C2 inlines a method of a {@code Throwable} that the compiled method calls itself,
-   * and refuses one that an inlined method calls ({@link NotInlined}). So two loops in one call may
-   * be compiled together, and the second is then past the limit that each has to itself.
+   * and refuses one that an inlined method calls ({@link NotInlined}). So a call with several
+   * loops may take one of them into its own compile, where it may allocate: a loop of {@code
+   * CalendarUntil.days} did.
    */
   static void allocatesNothing(Runnable... calls) {
     var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
