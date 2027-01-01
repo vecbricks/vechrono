@@ -8,7 +8,8 @@ The files here are ported from the tests of
 A ported test keeps its name and its expected values. Its `@DisplayName` is ours. `PortedCases`
 holds each value to `java.time` first, and then gives every case to each form of the method: by
 steps, by table and scalar, in the three shapes, at each width, in each lane, live and not live.
-The tests of the types over arrays and of the calendar sums run their cases themselves.
+`PortedSums` does so for the sums of seconds and nanoseconds, and `PortedRows` for the types over
+arrays. The calendar fields and the calendar sums run their cases in the tests themselves.
 
 ## What the tests of `ZoneRules` become
 
@@ -116,9 +117,10 @@ From `TestInstant`:
 
 From `TestLocalDateTime`:
 
-- They expect an exception, and the forms have a domain instead: `test_plus_adjuster_null`;
-  `factory_ofInstant_instantToo*`, `factory_ofInstant_null*` and `test_atZone_nullTimeZone` are
-  ported for `LocalDateTimeVector` alone.
+- It tests a null argument, which no lane holds: `test_plus_adjuster_null`.
+- They expect an exception, and the forms have a domain instead: `factory_ofInstant_instantToo*`,
+  `factory_ofInstant_null*` and `test_atZone_nullTimeZone` are ported for `LocalDateTimeVector`
+  alone.
 - `test_get_times` is ported for `LocalDateTimeVector`, whose `getHour`, `getMinute`, `getSecond` and
   `getNano` it checks.
 - `test_get_DateTimeField` (there through `getLong`) and `test_getDayOfWeek` are ported for
@@ -172,8 +174,11 @@ From `TestZonedDateTime`, besides the same kinds of test as from `TestLocalDateT
 - The null is the object whose `atZone` would be called: `factory_ofInstant_Instant_nullInstant`,
   `factory_of_LocalDateTime_nullDateTime`.
 - The library has no such method: `factory_from_*`, a period (`test_plus_adjuster`,
-  `test_plus_adjuster_Period_days`, `test_plus_adjuster_Period_zero`), `test_plusYears*`,
-  `test_plusMonths*`, `test_plusWeeks*`, `test_plusDays`, and every `test_minus*`.
+  `test_plus_adjuster_Period_days`, `test_plus_adjuster_Period_zero`), and every `test_minus*` of a
+  clock unit or an amount of time.
+- `ZonedDateTimeVector` has no such method, and the sum on its local time and then `toInstantKept`
+  is not ported: `test_plusYears*`, `test_plusMonths*`, `test_plusWeeks*`, `test_plusDays`, and
+  `test_minus*` of these units.
 
 From `TestZoneId`:
 

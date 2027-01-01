@@ -273,7 +273,7 @@ For a lane `(s, n)`, `instantOf(s, n)` is `Instant.ofEpochSecond(s, n)` and `loc
 | `getHour`, `getMinute`, `getSecond` | `localOf(s, n).getHour()`, `.getMinute()`, `.getSecond()`; `n` is not read |
 | `epochDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear` | `localOf(s, n).toLocalDate().toEpochDay()`, and the method of `localOf(s, n)` of the same name; `n` is not read |
 | `plusDays`, `plusMonths`, `plusYears` | the method of `localOf(s, n)` of the same name, with the lane's amount; `n` stays as it is |
-| `daysUntil`, `monthsUntil` | `localOf(s, 0).until(localOf(t, 0), unit)` of that unit, for a start `s` and an end `t` |
+| `daysUntil`, `monthsUntil` | `localOf(s, 0).until(localOf(t, 0), unit)` of that unit, for a start `(s, n)` and an end `(t, m)` |
 | `secondsUntil` | `localOf(s, n).until(localOf(t, m), SECONDS)`; `microsUntil` is the same with `MICROS`, of microseconds |
 
 The later offset is that of `withLaterOffsetAtOverlap`, but for one case that no zone of the JDK

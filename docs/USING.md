@@ -79,7 +79,7 @@ javaOptions += "--add-modules=jdk.incubator.vector"
 | `plusDays(k)`, `plusWeeks(k)`, `plusMonths(k)`, `plusYears(k)`, and with `minus` | after 0.3.0 only: the same names, on local date-times, with one `long` or a `long[]` |
 | `start.until(end, unit)`, `unit.between(start, end)` | after 0.3.0 only: `starts.until(ends, unit)`, on local date-times; returns a `long[]` |
 
-**Not in 0.3.0:** `plusDays`, `plusMonths`, `plusYears`, `until`, methods that set a field, such as `withHour`, `getDayOfWeek`
+**Not in 0.3.0:** the sums of days to years in the table above, `until`, methods that set a field, such as `withHour`, `getDayOfWeek`
 and `getMonth` (they return enums: use `get(field)` or `getMonthValue`), `LocalDate`, `LocalTime`,
 `Duration`, parsing and formatting. Do not guess a name: the README's "What it has" lists every
 public method.
@@ -87,8 +87,9 @@ public method.
 **On `main` and in the next release:** `LocalDateVector`, an array of `LocalDate`s held as epoch
 days in a `long[]`. `LocalDate.ofEpochDay(d)` is `LocalDateVector.ofEpochDay(epochDay)`,
 `local.toLocalDate()` is `locals.toLocalDate()`, and `date.atStartOfDay()` and `toEpochDay()` keep
-their names. The sums of days to years are on `LocalDateTimeVector`, as the table says, and on
-`VChrono`, for one vector of local times, without the sums of weeks and `minus`.
+their names. The sums of days to years and `until` are on `LocalDateTimeVector`, as the table
+says, and on `VChrono`, for one vector of local times, without the sums of weeks and `minus`, and
+with `until` as `daysUntil`, `monthsUntil`, `secondsUntil` and `microsUntil`.
 
 ## Recipe: the local hour and the start of the day
 
