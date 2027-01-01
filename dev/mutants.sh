@@ -30,8 +30,8 @@ cd "$(dirname "$0")/.."
 PIT=1.30.0
 PLUGIN=1.2.3
 OUT=target/mutants
-SCALAR=(Form InstantVector LocalDateTimeVector LocalSteps LocalTable Rows SumNanos ToInstant
-  ToLocal TruncatedTo VChrono ZoneData ZoneInstants ZoneOffsets ZoneSteps ZoneTable
+SCALAR=(Form InstantVector LocalDateTimeVector LocalDateVector LocalSteps LocalTable Rows SumNanos
+  ToInstant ToLocal TruncatedTo VChrono ZoneData ZoneInstants ZoneOffsets ZoneSteps ZoneTable
   ZonedDateTimeVector Zones)
 VECTOR=(CalendarFields ClockFields EpochUnits PlusNanos Rows SplitNanos SumNanos TableLookup
   ToInstant ToLocal TruncatedTo VChrono)

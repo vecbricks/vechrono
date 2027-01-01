@@ -13,6 +13,12 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 ## [Unreleased]
 
+### Added
+
+- `LocalDateVector`, an array of `LocalDate`s held as epoch days: `ofEpochDay`, `toEpochDay`,
+  `atStartOfDay`, and `wrap`, `length`, `epochDayArray` and `validArray`.
+- `LocalDateTimeVector.toLocalDate`.
+
 ### Changed
 
 - `VChrono.getHourMicros`, `getMinuteMicros`, `getSecondMicros` and `epochDayMicros`, and the same
