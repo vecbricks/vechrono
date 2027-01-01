@@ -22,10 +22,8 @@ run() {  # label classes starts logs test options...
 }
 : > out/result.txt
 U=LocalDateTimeVectorUntilCallerTest
-run old old 40 12 $U
-run new new 40 12 $U
-run old-small-20000 old 15 3 $U -XX:InlineSmallCode=20000
-run old-small-1800 old 15 3 $U -XX:InlineSmallCode=1800
-run new-small-1800 new 15 3 $U -XX:InlineSmallCode=1800
-run one-vector old 20 6 CalendarUntilCallerTest
-run sums old 20 6 LocalDateTimeVectorCallerTest
+run new new 60 8 $U
+run old old 6 2 $U
+run one-vector new 30 2 CalendarUntilCallerTest
+run sums new 30 2 LocalDateTimeVectorCallerTest
+run week-fields new 20 1 CalendarWeekCallerTest

@@ -285,16 +285,17 @@ final class CalendarUntil {
     }
   }
 
+  /** The whole seconds of a vector of rows. It is not in {@link Loops}: see {@link NotInlined}. */
+  private static LongVector secondsUntil(
+      LongVector x, long[] nano, long[] end, long[] endNano, int i) {
+    return whole(LongVector.fromArray(Rows.SPECIES, end, i).sub(x),
+        LongVector.fromArray(Rows.SPECIES, endNano, i)
+            .sub(LongVector.fromArray(Rows.SPECIES, nano, i)));
+  }
+
   /** The loops over whole vectors, of {@code rows} rows. */
   @SuppressWarnings("serial")
   private static final class Loops extends NotInlined {
-
-    private static LongVector secondsUntil(
-        LongVector x, long[] nano, long[] end, long[] endNano, int i) {
-      return whole(LongVector.fromArray(Rows.SPECIES, end, i).sub(x),
-          LongVector.fromArray(Rows.SPECIES, endNano, i)
-              .sub(LongVector.fromArray(Rows.SPECIES, nano, i)));
-    }
 
     /** The whole seconds by the parts of one, and the parts of the nanoseconds that are left. */
     static void parts(long[] second, long[] nano, long[] end, long[] endNano, long[] to,
@@ -324,10 +325,8 @@ final class CalendarUntil {
         int rows) {
       for (int i = 0; i < rows; i += Rows.LANES) {
         var x = LongVector.fromArray(Rows.SPECIES, second, i);
-        LongVector seconds = secondsUntil(x, nano, end, endNano, i);
-        LongVector day = ClockFields.day(x);
-        LongVector days = ClockFields.day(x.add(seconds)).sub(day);
-        whole(days, seconds.sub(days.mul(SECONDS_PER_DAY))).intoArray(to, i);
+        LongVector y = x.add(secondsUntil(x, nano, end, endNano, i));
+        VChrono.daysUntil(x, y).intoArray(to, i);
       }
     }
 
@@ -344,10 +343,11 @@ final class CalendarUntil {
         int rows) {
       for (int i = 0; i < rows; i += Rows.LANES) {
         var x = LongVector.fromArray(Rows.SPECIES, second, i);
-        LongVector seconds = secondsUntil(x, nano, end, endNano, i);
+        LongVector y = x.add(secondsUntil(x, nano, end, endNano, i));
         LongVector day = ClockFields.day(x);
-        LongVector days = ClockFields.day(x.add(seconds)).sub(day);
-        days = whole(days, seconds.sub(days.mul(SECONDS_PER_DAY)));
+        // Not VChrono.daysUntil, which finds the day of x again, too late for C2 to inline that.
+        LongVector days = CalendarUntil.days(x, day, y,
+            7, ClockFields.SECONDS_HALF, 1.0 / 675, SECONDS_PER_DAY);
         day = day.sub(YEAR_1);
         LongVector endDay = day.add(days);
         // -1 for a day before the year 1, else 0.

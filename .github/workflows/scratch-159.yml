@@ -27,6 +27,8 @@ jobs:
             jvm-args: ""
           - name: x86 as AVX2
             jvm-args: -XX:UseAVX=2 -XX:MaxVectorSize=32
+          - name: x86 128 bits
+            jvm-args: -XX:MaxVectorSize=16
     env:
       JVM_ARGS: ${{ matrix.jvm-args }}
     steps:
