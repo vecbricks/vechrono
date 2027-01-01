@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** {@code pom.xml} runs this in a JVM of its own, as it does {@link CalendarSumsCallerTest}. */
-@DisplayName("CalendarUntilCallerTest: one method that calls the forms of until")
+@DisplayName("CalendarUntilCallerTest: the forms of until, one after the other")
 class CalendarUntilCallerTest {
 
   private static final int ROWS = 64;
@@ -27,60 +27,19 @@ class CalendarUntilCallerTest {
 
   @Test
   @Tag("alone")
-  @DisplayName("a method that calls the forms of until allocates nothing once warm")
+  @DisplayName("the forms of until, called in turn, allocate nothing once warm")
   void noCallAllocates() {
     Arrays.setAll(IN, i -> i * 1_000_003L);
     Arrays.setAll(END, i -> (40 - i) * 10_000_019L);
-    try {
-      CalendarSumsCallerTest.allocatesNothing(() -> {
-        days();
-        months();
-        bothWords();
-      });
-    } finally {
-      bytes("days", () -> Loops.days(IN, END, TO));
-      bytes("daysMicros", () -> Loops.daysMicros(IN, END, TO));
-      bytes("daysNanos", () -> Loops.daysNanos(IN, END, TO));
-      bytes("months", () -> Loops.months(IN, END, TO));
-      bytes("monthsMicros", () -> Loops.monthsMicros(IN, END, TO));
-      bytes("monthsNanos", () -> Loops.monthsNanos(IN, END, TO));
-      bytes("monthsOfBothWords", () -> Loops.monthsOfBothWords(IN, NANO, END, TO));
-      bytes("monthsOfBothWordsMicros", () -> Loops.monthsOfBothWordsMicros(IN, NANO, END, TO));
-    }
-  }
-
-  /** Scratch: what each loop alone allocates in a step, after the test above has warmed it. */
-  private static void bytes(String name, Runnable loop) {
-    var bean = (com.sun.management.ThreadMXBean)
-        java.lang.management.ManagementFactory.getThreadMXBean();
-    long id = Thread.currentThread().threadId();
-    long least = Long.MAX_VALUE;
-    for (int round = 0; round < 20; round++) {
-      long before = bean.getThreadAllocatedBytes(id);
-      for (int i = 0; i < 1000; i++) {
-        loop.run();
-      }
-      least = Math.min(least, bean.getThreadAllocatedBytes(id) - before);
-    }
-    System.out.println("PROBE " + name + ": " + least / 1000.0 / (ROWS / Rows.LANES)
-        + " bytes a step, " + Rows.LANES + " lanes");
-  }
-
-  private static void days() {
-    Loops.days(IN, END, TO);
-    Loops.daysMicros(IN, END, TO);
-    Loops.daysNanos(IN, END, TO);
-  }
-
-  private static void months() {
-    Loops.months(IN, END, TO);
-    Loops.monthsMicros(IN, END, TO);
-    Loops.monthsNanos(IN, END, TO);
-  }
-
-  private static void bothWords() {
-    Loops.monthsOfBothWords(IN, NANO, END, TO);
-    Loops.monthsOfBothWordsMicros(IN, NANO, END, TO);
+    CalendarSumsCallerTest.allocatesNothing(
+        () -> Loops.days(IN, END, TO),
+        () -> Loops.daysMicros(IN, END, TO),
+        () -> Loops.daysNanos(IN, END, TO),
+        () -> Loops.months(IN, END, TO),
+        () -> Loops.monthsMicros(IN, END, TO),
+        () -> Loops.monthsNanos(IN, END, TO),
+        () -> Loops.monthsOfBothWords(IN, NANO, END, TO),
+        () -> Loops.monthsOfBothWordsMicros(IN, NANO, END, TO));
   }
 
   @SuppressWarnings("serial")

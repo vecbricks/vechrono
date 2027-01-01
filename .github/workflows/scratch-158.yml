@@ -41,36 +41,46 @@ jobs:
           java -version
           java $JVM_ARGS -XX:+UnlockDiagnosticVMOptions -XX:+PrintFlagsFinal -version | grep -E \
             ' (LiveNodeCountInliningCutoff|MaxNodeLimit|MaxInlineLevel|MaxInlineSize|FreqInlineSize|InlineSmallCode|InlineFrequencyRatio|IncrementalInline|MaxVectorSize|UseAVX) '
-      - name: What C2 inlines in each loop
+      - name: What C2 leaves, in the test as it was and as it is, with and without the tiers
         run: |
-          java --add-modules jdk.incubator.vector $JVM_ARGS -XX:+UnlockDiagnosticVMOptions \
-            '-XX:CompileCommand=PrintInlining,*CalendarUntilCallerTest$Loops.*' \
-            '-XX:CompileCommand=PrintCompilation,*CalendarUntilCallerTest$Loops.*' \
-            -cp "target/test-classes:target/classes:$(cat out/classpath)" \
-            io.github.vecbricks.vechrono.AloneStart CalendarUntilCallerTest > out/inlining.txt 2>&1 || true
-          grep PROBE out/inlining.txt || true
-          echo "== calls of the library and every refusal, by line of the artifact"
-          grep -nE 'Loops::|io\.github\.vecbricks|failed to inline|live nodes|made not entrant' \
-            out/inlining.txt | grep -vE 'no static binding|native method' | cut -c 1-220 | tail -n 900
-      - name: Which line makes the vectors
+          alone() {
+            java --add-modules jdk.incubator.vector $JVM_ARGS "$@"
+          }
+          CP="target/test-classes:target/classes:$(cat out/classpath)"
+          for tiers in -XX:+TieredCompilation -XX:-TieredCompilation; do
+            for test in UntilThreeLoopsTest CalendarUntilCallerTest CalendarSumsCallerTest; do
+              echo "== $test $tiers"
+              rm -f out/b.jfr
+              alone $tiers "-XX:StartFlightRecording:filename=out/b.jfr,settings=none,jdk.Compilation#enabled=true,jdk.Compilation#threshold=0ms,jdk.CompilerInlining#enabled=true" \
+                -cp "$CP" io.github.vecbricks.vechrono.AloneStart $test 2>&1 | cut -c 1-260 || true
+              python3 -I dev/scratch-jfr.py out/b.jfr jdk.Compilation jdk.CompilerInlining \
+                | python3 -I dev/scratch-calls.py || true
+            done
+          done
+      - name: Without the tiers, and with the limit on compiled size moved
         if: always()
         run: |
-          java --add-modules jdk.incubator.vector $JVM_ARGS \
-            -XX:StartFlightRecording=filename=out/a.jfr,settings=profile \
-            -cp "target/test-classes:target/classes:$(cat out/classpath)" \
-            io.github.vecbricks.vechrono.AloneStart CalendarUntilCallerTest > out/jfr.txt 2>&1 || true
-          grep PROBE out/jfr.txt || true
-          jfr print --events jdk.ObjectAllocationSample --stack-depth 40 out/a.jfr \
-            | python3 dev/scratch-stacks.py
-      - name: Each limit moved by itself
+          CP="target/test-classes:target/classes:$(cat out/classpath)"
+          for size in 2500 200000; do
+            for test in CalendarUntilCallerTest CalendarSumsCallerTest CalendarCallerTest \
+                CalendarWeekCallerTest LocalDateCallerTest ClockCallerTest; do
+              echo "== $test -TieredCompilation InlineSmallCode=$size"
+              java --add-modules jdk.incubator.vector $JVM_ARGS -XX:-TieredCompilation \
+                -XX:InlineSmallCode=$size -cp "$CP" \
+                io.github.vecbricks.vechrono.AloneStart $test 2>&1 | cut -c 1-260 || true
+            done
+          done
+      - name: Twenty starts of each, by default
         if: always()
         run: |
-          for flag in -XX:LiveNodeCountInliningCutoff=200000 -XX:MaxInlineLevel=40 \
-              -XX:InlineSmallCode=20000 -XX:MaxInlineSize=325 -XX:-TieredCompilation; do
-            echo "== $flag"
-            java --add-modules jdk.incubator.vector $JVM_ARGS -XX:+UnlockDiagnosticVMOptions "$flag" \
-              -cp "target/test-classes:target/classes:$(cat out/classpath)" \
-              io.github.vecbricks.vechrono.AloneStart CalendarUntilCallerTest 2>&1 | cut -c 1-200 || true
+          CP="target/test-classes:target/classes:$(cat out/classpath)"
+          for test in UntilThreeLoopsTest CalendarUntilCallerTest CalendarSumsCallerTest; do
+            bad=0
+            for start in $(seq 20); do
+              java --add-modules jdk.incubator.vector $JVM_ARGS -cp "$CP" \
+                io.github.vecbricks.vechrono.AloneStart $test > /dev/null 2>&1 || bad=$((bad + 1))
+            done
+            echo "== $test: $bad of 20 starts allocate"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
