@@ -23,15 +23,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: x86 as drawn
+          - name: 512 bits, draw 1
             jvm-args: ""
-          - name: x86 as AVX2
-            jvm-args: -XX:UseAVX=2 -XX:MaxVectorSize=32
-          - name: x86 128 bits
-            jvm-args: -XX:MaxVectorSize=16
+          - name: 512 bits, draw 2
+            jvm-args: ""
+          - name: 512 bits, draw 3
+            jvm-args: ""
+          - name: 512 bits, draw 4
+            jvm-args: ""
     env:
       JVM_ARGS: ${{ matrix.jvm-args }}
     steps:
+      - name: Only on a machine with AVX-512
+        run: |
+          lscpu | grep 'Model name'
+          grep -q avx512dq /proc/cpuinfo
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
