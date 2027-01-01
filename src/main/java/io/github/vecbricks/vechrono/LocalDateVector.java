@@ -250,7 +250,7 @@ public final class LocalDateVector {
     return toEpochDayInt(new int[length()]);
   }
 
-  /** As {@link #toEpochDayInt()}, into {@code result}. */
+  /** As {@link #toEpochDayInt()}, into {@code result}, which is not written to if it throws. */
   public int[] toEpochDayInt(int[] result) {
     Rows.requireLength("result", result.length, length());
     Rows.Workspace w = Rows.workspace();
