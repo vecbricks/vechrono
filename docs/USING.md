@@ -84,6 +84,7 @@ public method.
 
 **On `main` and in the next release:** `LocalDateVector`, an array of `LocalDate`s held as epoch
 days in a `long[]`. `LocalDate.ofEpochDay(d)` is `LocalDateVector.ofEpochDay(epochDay)`,
+`LocalDate.of(y, m, d)` is `LocalDateVector.of(year, month, dayOfMonth)` over three `long[]`s,
 `local.toLocalDate()` is `locals.toLocalDate()`, and `date.atStartOfDay()`, `toEpochDay()`,
 `getYear()`, `getMonthValue()`, `getDayOfMonth()`, `getDayOfYear()`, `lengthOfMonth()` and
 `get(field)` keep their names. `VChrono.plusDays`, `plusMonths` and `plusYears` add to one

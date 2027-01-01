@@ -105,6 +105,15 @@ LocalDateTimeVector.refuses ConditionalsBoundary | return near || w.least < 0 ||
 LocalDateTimeVector.refuses BooleanTrueReturnVals | return near || w.least < 0 || w.greatest > 999_999_999;
 LocalDateVector.check ConditionalsBoundary | if (!ENDS_UNCHECKED && (w.least < MIN_DAY || w.greatest > MAX_DAY)) {
 LocalDateVector.check ConditionalsBoundary | if (!ENDS_UNCHECKED && (w.least < MIN_DAY || w.greatest > MAX_DAY)) {
+LocalDateVector.refuses ConditionalsBoundary | refused |= lane < 0;
+LocalDateVector.refuses BooleanTrueReturnVals | return refused;
+LocalDateVector.isNoDate ConditionalsBoundary | return year < Year.MIN_VALUE || year > Year.MAX_VALUE || month < 1 || month > 12
+LocalDateVector.isNoDate ConditionalsBoundary | return year < Year.MIN_VALUE || year > Year.MAX_VALUE || month < 1 || month > 12
+LocalDateVector.isNoDate ConditionalsBoundary | return year < Year.MIN_VALUE || year > Year.MAX_VALUE || month < 1 || month > 12
+LocalDateVector.isNoDate ConditionalsBoundary | return year < Year.MIN_VALUE || year > Year.MAX_VALUE || month < 1 || month > 12
+LocalDateVector.isNoDate ConditionalsBoundary | return year < Year.MIN_VALUE || year > Year.MAX_VALUE || month < 1 || month > 12
+LocalDateVector.isNoDate ConditionalsBoundary | || dayOfMonth < 1 || dayOfMonth > Month.of((int) month).length(Year.isLeap(year));
+LocalDateVector.isNoDate BooleanTrueReturnVals | return year < Year.MIN_VALUE || year > Year.MAX_VALUE || month < 1 || month > 12
 InstantVector.leaves ConditionalsBoundary | return deltaSecond < MIN_SECOND - w.least || deltaSecond > MAX_SECOND - w.greatest - carry;
 InstantVector.leaves ConditionalsBoundary | return deltaSecond < MIN_SECOND - w.least || deltaSecond > MAX_SECOND - w.greatest - carry;
 InstantVector.leaves BooleanTrueReturnVals | return deltaSecond < MIN_SECOND - w.least || deltaSecond > MAX_SECOND - w.greatest - carry;

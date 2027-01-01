@@ -50,7 +50,10 @@ class LocalDateVectorTest {
     var catchers = new LinkedHashMap<String, Executable>();
     Map.<String, Executable>of(
         "date.endsUnchecked", () -> new LocalDateVectorTest().firstRowThatThrows(),
-        "date.nanoKept", () -> new LocalDateVectorTest().everyLength())
+        "date.nanoKept", () -> new LocalDateVectorTest().everyLength(),
+        "dateOf.februaryKept", () -> new LocalDateOfTest().everyLength(),
+        "dateOf.leapEvery4", () -> new LocalDateOfTest().firstRowThatThrows(),
+        "dateOf.unchecked", () -> new LocalDateOfTest().firstRowThatThrows())
         .forEach((fault, check) ->
             catchers.put(fault, () -> PlantedFaultTest.assertCaught(fault, check)));
     return catchers;

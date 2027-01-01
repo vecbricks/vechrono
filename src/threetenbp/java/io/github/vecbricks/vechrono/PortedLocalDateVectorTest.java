@@ -157,6 +157,105 @@ class PortedLocalDateVectorTest {
     refused(LocalDate.MIN.toEpochDay() - 1);
   }
 
+  /** {@code of} of the rows, each a year, a month and a day of the month. */
+  private static LocalDateVector of(List<int[]> rows) {
+    long[][] in = new long[3][];
+    for (int f = 0; f < 3; f++) {
+      int field = f;
+      in[f] = rows.stream().mapToLong(row -> row[field]).toArray();
+    }
+    return LocalDateVector.of(in[0], in[1], in[2]);
+  }
+
+  @Test
+  @DisplayName("of gives the source's 15 July 2007")
+  void factory_of_ints() {
+    PortedRows.everyRow(List.of(new int[] {2007, 7, 15}, new int[] {2007, 7, 16}), rows -> {
+      var got = of(rows);
+      assertArrayEquals(rows.stream().mapToLong(row -> row[0]).toArray(), got.getYear());
+      assertArrayEquals(rows.stream().mapToLong(row -> row[1]).toArray(), got.getMonthValue());
+      assertArrayEquals(rows.stream().mapToLong(row -> row[2]).toArray(), got.getDayOfMonth());
+    });
+  }
+
+  private static void noDate(int year, int month, int dayOfMonth) {
+    assertThrows(DateTimeException.class, () -> LocalDate.of(year, month, dayOfMonth), "java.time");
+    PortedRows.everyRow(
+        List.of(new int[] {year, month, dayOfMonth}, new int[] {2007, 7, 15}),
+        rows -> assertThrows(DateTimeException.class, () -> of(rows)));
+  }
+
+  @Test
+  @DisplayName("of refuses 29 February of 2007")
+  void factory_of_ints_29febNonLeap() {
+    noDate(2007, 2, 29);
+  }
+
+  @Test
+  @DisplayName("of refuses 31 April")
+  void factory_of_ints_31apr() {
+    noDate(2007, 4, 31);
+  }
+
+  @Test
+  @DisplayName("of refuses day 0 of January")
+  void factory_of_ints_dayTooLow() {
+    noDate(2007, 1, 0);
+  }
+
+  @Test
+  @DisplayName("of refuses day 32 of January")
+  void factory_of_ints_dayTooHigh() {
+    noDate(2007, 1, 32);
+  }
+
+  @Test
+  @DisplayName("of refuses month 0")
+  void factory_of_ints_monthTooLow() {
+    noDate(2007, 0, 1);
+  }
+
+  @Test
+  @DisplayName("of refuses month 13")
+  void factory_of_ints_monthTooHigh() {
+    noDate(2007, 13, 1);
+  }
+
+  @Test
+  @DisplayName("of refuses the least int as a year")
+  void factory_of_ints_yearTooLow() {
+    noDate(Integer.MIN_VALUE, 1, 1);
+  }
+
+  /** The dates of the steps from 0000-01-01 have days from {@code first}, {@code sign} apart. */
+  private static void days(long first, int count, int sign, UnaryOperator<LocalDate> step) {
+    long[] expected = new long[count];
+    long[][] in = new long[3][count];
+    LocalDate date = LocalDate.of(0, 1, 1);
+    for (int i = 0; i < count; i++) {
+      expected[i] = first + (long) sign * i;
+      in[0][i] = date.getYear();
+      in[1][i] = date.getMonthValue();
+      in[2][i] = date.getDayOfMonth();
+      date = step.apply(date);
+    }
+    assertArrayEquals(expected, LocalDateVector.of(in[0], in[1], in[2]).toEpochDay());
+  }
+
+  @Test
+  @DisplayName("toEpochDay gives the day of each date from the year -3506 to 3886")
+  void test_toEpochDay() {
+    long date_0000_01_01 = -678941 - 40587;
+    days(date_0000_01_01, (int) (700000 - date_0000_01_01), 1, PortedLocalDateVectorTest::next);
+    days(date_0000_01_01, (int) (date_0000_01_01 + 2000000), -1,
+        PortedLocalDateVectorTest::previous);
+    int[][] dates = {{1858, 11, 17}, {1, 1, 1}, {1995, 9, 27}, {1970, 1, 1}, {-1, 12, 31}};
+    long[] expected = {-40587, -678575 - 40587, 49987 - 40587, 0, -678942 - 40587};
+    PortedRows.everyRow(List.of(0, 1, 2, 3, 4), rows -> assertArrayEquals(
+        rows.stream().mapToLong(row -> expected[row]).toArray(),
+        of(rows.stream().map(row -> dates[row]).toList()).toEpochDay()));
+  }
+
   private static List<LocalDate> sampleDates() {
     return Arrays.stream(DATES).map(d -> LocalDate.of(d[0], d[1], d[2])).toList();
   }

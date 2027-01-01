@@ -1150,6 +1150,36 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-dateOf.februaryKept</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=dateOf.februaryKept</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-dateOf.leapEvery4</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=dateOf.leapEvery4</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-dateOf.unchecked</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=dateOf.unchecked</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-offsets.nineChanges</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>
