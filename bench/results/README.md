@@ -595,7 +595,7 @@ that lie one after another in one array of bytes. The ways to do it:
 - *Plain loop* takes one text at a time, and a byte at a time.
 - *Mask* takes one text at a time, and finds its digits by one comparison of 16 bytes.
 - *Words* takes one text at a time, with the arithmetic of the lanes in plain longs.
-- *Lanes* takes as many texts at once as a vector has longs: 2 at 128 bits and 8 at 512.
+- *Lanes* takes as many texts at once as a vector has longs: 2 at 128 bits, 4 at 256 and 8 at 512.
 - *Loading* is the step of the lanes that brings the bytes into vectors, measured alone.
 
 All but `java.time` and loading make the same checks. A row that does not fit the layout, such as
@@ -606,9 +606,11 @@ call, every row in the layout:
 | text | CPU, vectors | `java.time` | plain loop | mask | words | lanes | loading |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 | a date | EPYC 7763, 128 bits | 188 | 23.0 | 17.1 | 9.51 | 7.50 | 2.02 |
+| | EPYC 7763, 256 bits | 182 | 23.0 | 16.6 | 9.57 | 4.20 | 1.96 |
 | | Neoverse N2, 128 bits | 214 | 19.2 | 12.3 | 8.33 | 8.62 | 1.80 |
 | | EPYC 9V45, 512 bits | 99.4 | 14.6 | 11.8 | 6.23 | 1.93 | 1.35 |
 | with a time | EPYC 7763, 128 bits | 668 | 40.7 | 24.1 | 12.5 | 9.42 | 2.58 |
+| | EPYC 7763, 256 bits | 675 | 40.7 | 24.2 | 12.5 | 5.36 | 2.52 |
 | | Neoverse N2, 128 bits | 609 | 30.4 | 17.5 | 11.6 | 12.3 | 2.35 |
 | | EPYC 9V45, 512 bits | 335 | 24.1 | 14.2 | 8.03 | 2.54 | 1.54 |
 
@@ -618,9 +620,11 @@ column shows what the lanes themselves give:
 | text | CPU, vectors | against `java.time` | against the plain loop | against words |
 | :--- | :--- | ---: | ---: | ---: |
 | a date | EPYC 7763, 128 bits | 25 | 3.1 | 1.27 |
+| | EPYC 7763, 256 bits | 43 | 5.5 | 2.3 |
 | | Neoverse N2, 128 bits | 25 | 2.2 | 0.97 |
 | | EPYC 9V45, 512 bits | 52 | 7.6 | 3.2 |
 | with a time | EPYC 7763, 128 bits | 71 | 4.3 | 1.33 |
+| | EPYC 7763, 256 bits | 126 | 7.6 | 2.3 |
 | | Neoverse N2, 128 bits | 49 | 2.5 | 0.94 |
 | | EPYC 9V45, 512 bits | 132 | 9.5 | 3.2 |
 
@@ -629,20 +633,23 @@ column shows what the lanes themselves give:
   date with a time. No other way allocates.
 - **Against the plain loop** the gain is of the arithmetic and the lanes together. The arithmetic
   alone, words against the plain loop, gives 2.3 to 3.3 times, with one text at a time.
-- **Against words** the lanes give 3.2 times at 512 bits, from 8 texts at once. At 128 bits they
-  give 1.27 and 1.33 times on the EPYC 7763, and nothing on the Neoverse N2, where words are as
-  fast or slightly faster. At 512 bits loading alone takes 0.6 to 0.7 of the time of the lanes.
-  The two x86 rows are of different CPUs, so the step from 1.3 to 3.2 is not of the width alone.
+- **Against words** the lanes give 3.2 times at 512 bits, from 8 texts at once, and 2.3 times at
+  256 bits, from 4. At 128 bits they give 1.27 and 1.33 times on the EPYC 7763, and nothing on the
+  Neoverse N2, where words are as fast or slightly faster. At 512 bits loading alone takes 0.6 to
+  0.7 of the time of the lanes, and at 256 bits 0.47.
+- **The width alone**, on one CPU: on the EPYC 7763 the lanes at 256 bits take 0.56 and 0.57 of
+  their time at 128. The run at 512 bits is of another CPU, so the step to it is not of the width
+  alone.
 
 Words are 1.5 to 1.9 times as fast as the mask, so they and not the mask are what the lanes have to
 beat.
 
-With 1 or 10 rows of a hundred that do not fit, the lanes take the same time within 2 percent, since
-they have no branch on a row. Words take up to 1.2 times as long, so there the lanes are 1.24
-to 1.59 times as fast on the EPYC 7763, 0.97 to 0.99 on the Neoverse N2 and 3.1 to 3.5 on the EPYC
-9V45. With 10 such rows `java.time` takes 1.3 to 2.5 times as long, since it throws an exception
+With 1 or 10 rows of a hundred that do not fit, the lanes take the same time within 2 percent, and
+in one case of 256 bits within 5, since they have no branch on a row. Words take up to 1.2 times as
+long, so there the lanes are 1.24 to 1.59 times as fast on the EPYC 7763 at 128 bits and 2.2 to 2.8
+at 256, 0.97 to 0.99 on the Neoverse N2 and 3.1 to 3.5 on the EPYC 9V45. With 10 such rows `java.time` takes 1.3 to 2.5 times as long, since it throws an exception
 for each.
 
-The files are `parse-*`, one run a CPU, each of two JVMs, so a ratio under 1.3 here is not
-confirmed. The forms are forced inline. The EPYC 7763 was held to 128 bits. **No run at 256 bits is
-here yet**, and nothing above says what the lanes give there.
+The files are `parse-*`, one run a CPU and a width, each of two JVMs, so a ratio under 1.3 here is
+not confirmed. The forms are forced inline. The EPYC 7763 was held to 128 bits in one run and had
+its own width, 256, in the other.

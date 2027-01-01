@@ -8,9 +8,9 @@
  */
 
 /**
- * The {@code java.time} API over arrays, with SIMD through the Java Vector API: instants, local
- * date-times and zoned date-times as arrays of longs, converted between them in a time zone, with
- * the results of {@code java.time}.
+ * The {@code java.time} API over arrays, with SIMD through the Java Vector API: instants, dates,
+ * local date-times and zoned date-times as arrays of longs, converted between them in a time
+ * zone, with the results of {@code java.time}.
  *
  * <h2 id="start">Where to start</h2>
  *
@@ -19,6 +19,8 @@
  *     epoch seconds, milliseconds or microseconds. {@code atZone} puts it in a zone.
  * <li>{@link io.github.vecbricks.vechrono.LocalDateTimeVector}: an array of {@code LocalDateTime}s.
  *     {@code ofInstant} and {@code atZone} convert, and it has the fields, such as {@code getYear}.
+ * <li>{@link io.github.vecbricks.vechrono.LocalDateVector}: an array of {@code LocalDate}s, made
+ *     from epoch days or by {@code toLocalDate}. {@code atStartOfDay} gives the local times.
  * <li>{@link io.github.vecbricks.vechrono.ZonedDateTimeVector}: an array of {@code ZonedDateTime}s
  * of one zone, made by {@code atZone} and {@code ofLocal}. For the instants of local times, call
  *     {@code atZone(zone).toInstant()}, or {@code toEpochSecond()} on the zoned array. As in
@@ -63,7 +65,8 @@
  * <h2 id="values">Values and nulls</h2>
  *
  * <p>A value is {@code java.time}'s: the seconds since the epoch and the nanosecond of the second,
- * in two arrays. For a local time the seconds are those it would have at UTC.
+ * in two arrays. For a local time the seconds are those it would have at UTC. A date is one array,
+ * of the days since 1970-01-01.
  *
  * <p>Nulls are a bitmap, a bit a row, the lowest bit of the first {@code long} first: row {@code i}
  * is bit {@code i % 64} of {@code bitmap[i / 64]}. A set bit is a valid row, and a null bitmap
@@ -79,7 +82,7 @@
  * <p>A method that returns values has a form that makes its result and one that writes into its
  * last argument, which must have as many rows and may be the receiver: another length throws
  * {@code IllegalArgumentException}. So do arrays of one call whose lengths differ, such as seconds
- * and nanoseconds. The three array types have no public constructor, so keep the object that a call
+ * and nanoseconds. The array types have no public constructor, so keep the object that a call
  * returned and pass it to the next one. Do not give one {@code long[]} to a call for two different
  * things, such as the seconds and the nanoseconds: the result is then unspecified.
  *

@@ -78,6 +78,8 @@ An arm equals the contract through its conversion, on every lane of its domain.
 **After 0.3.0**, the forms come as their Varka rows do: the other casts, the constructors, the
 calendar sums and the difference, under `java.time`'s names (`plusMonths`, `until`, ...), arrays of
 dates, and the forms that read the second word. Each comes in the contract's shape and both arms.
+`LocalDateVector` is the array of dates: first its conversions, then its fields and
+`lengthOfMonth`, then `of(year, month, dayOfMonth)`, and its sums after those of local times.
 
 **Never here:** no parsing, no formatting, no `java.time` object in a lane, no time-zone data of
 the library's own, no run-time dependency.
@@ -144,13 +146,16 @@ several loops of 8 steps has no such promise. `toInstantKept` takes the most of 
 
 ### The upper level
 
-`java.time`'s names over three final classes. Each holds arrays of one length, from index 0: the
-seconds, the nanoseconds of the second, and a bitmap of the valid rows. All arrays are `long[]`.
+`java.time`'s names over final classes. Three hold arrays of one length, from index 0: the
+seconds, the nanoseconds of the second, and a bitmap of the valid rows. `LocalDateVector` holds the
+epoch days and a bitmap. All arrays are `long[]`, the days too: those of `LocalDate` go 170 times as
+far as an int does.
 
 | type | its seconds count | methods |
 | :--- | :--- | :--- |
 | `InstantVector` | from the epoch | `ofEpochSecond(epochSecond, nanoAdjustment)`, `ofEpochMilli`, `ofEpochMicros`, `toEpochMilli`, `toEpochMicros`, `plusSeconds`, `plusNanos`, `truncatedTo`, `atZone`, `getEpochSecond`, `getNano` |
-| `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `truncatedTo` |
+| `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `toLocalDate`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `truncatedTo` |
+| `LocalDateVector` | none: its days count from 1970-01-01 | `ofEpochDay`, `toEpochDay`, `atStartOfDay` |
 | `ZonedDateTimeVector` | from the epoch, with an offset a row beside it, and one zone | `ofLocal(local, zone, preferredOffset)`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `getOffset`, `getZone`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `truncatedTo` |
 
 **Arguments a row.** `plusSeconds` and `plusNanos` take a `long` or a `long[]`. An offset is a
@@ -194,13 +199,12 @@ throws for, with a message that names the row and its value. After one, the word
 unspecified.
 
 **The arrays.** The getters above copy into a new array, or into one the caller gives. These names
-alone have no `java.time` counterpart: `length()`; `secondArray()`, `nanoArray()`, `offsetArray()`
-and `validArray()`, which give out the arrays themselves; and `wrap`, on the first two types, which
-makes an object over the caller's arrays with no copy. `wrap` throws `DateTimeException` for a valid
-row whose nanosecond is not from 0 to 999,999,999 or whose seconds the `java.time` type cannot
-hold. A caller who writes to the arrays keeps to that range; past it, results are unspecified.
-`ofEpochMicros` and `toEpochMicros`,
-of `InstantVector`, are two more: `java.time` names the pair of milliseconds, and the owner approved
+alone have no `java.time` counterpart: `length()`; `secondArray()`, `nanoArray()`, `offsetArray()`,
+`epochDayArray()` and `validArray()`, which give out the arrays themselves; and `wrap`, on every
+type but `ZonedDateTimeVector`, which makes an object over the caller's arrays with no copy. `wrap`
+throws `DateTimeException` for a valid row whose nanosecond is not from 0 to 999,999,999 or whose
+seconds or day the `java.time` type cannot hold. A caller who writes to the arrays keeps to that
+range; past it, results are unspecified. `ofEpochMicros` and `toEpochMicros`, of `InstantVector`, are two more: `java.time` names the pair of milliseconds, and the owner approved
 these names on 27 December 2026. `toEpochMicros` rounds down, as `toEpochMilli` does.
 There is no `wrap` of a `ZonedDateTimeVector`, since an offset must belong to its zone.
 
