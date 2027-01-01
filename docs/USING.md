@@ -87,6 +87,7 @@ public method.
 days in a `long[]`. `LocalDate.ofEpochDay(d)` is `LocalDateVector.ofEpochDay(epochDay)`, over a
 `long[]` or an `int[]`, `Math.toIntExact(date.toEpochDay())` is `dates.toEpochDayInt()`,
 `LocalDate.of(y, m, d)` is `LocalDateVector.of(year, month, dayOfMonth)` over three `long[]`s,
+`LocalDateTime.of(y, m, d, h, min, s, n)` is `LocalDateTimeVector.of` over seven `long[]`s,
 `local.toLocalDate()` is `locals.toLocalDate()`, and `date.atStartOfDay()`, `toEpochDay()`,
 `getYear()`, `getMonthValue()`, `getDayOfMonth()`, `getDayOfYear()`, `lengthOfMonth()` and
 `get(field)` keep their names. `date.plusDays(k)` is `dates.atStartOfDay().plusDays(k).toLocalDate()`.

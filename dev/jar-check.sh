@@ -314,7 +314,7 @@ public final class Consumer {
           toEpochMilli*2 truncatedTo*2 validArray wrap*2
       LocalDateTimeVector: atZone*2 get*2 getDayOfMonth*2 getDayOfYear*2 getHour*2 \
           getMinute*2 getMonthValue*2 getNano*2 getSecond*2 getYear*2 length minusDays*6 \
-          minusMonths*6 minusWeeks*6 minusYears*6 nanoArray ofEpochSecond*8 ofInstant*2 \
+          minusMonths*6 minusWeeks*6 minusYears*6 nanoArray of*4 ofEpochSecond*8 ofInstant*2 \
           plusDays*6 plusMonths*6 plusWeeks*6 plusYears*6 secondArray toEpochSecond*4 \
           toLocalDate*2 truncatedTo*2 validArray wrap*2
       LocalDateVector: atStartOfDay*2 epochDayArray get*2 getDayOfMonth*2 getDayOfYear*2 \

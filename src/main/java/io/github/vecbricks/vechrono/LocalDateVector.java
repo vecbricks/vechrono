@@ -155,24 +155,34 @@ public final class LocalDateVector {
     Rows.requireLength("dayOfMonth", dayOfMonth.length, year.length);
     Rows.requireValid(valid, year.length);
     Rows.requireLength("result", result.length(), year.length);
-    Rows.Workspace w = Rows.workspace();
-    if (refuses(year, month, dayOfMonth, valid, w.buffers[0]) && !FIELDS_UNCHECKED) {
+    if (!FIELDS_UNCHECKED
+        && refuses(year, month, dayOfMonth, valid, Rows.workspace().buffers[0])) {
       Rows.check(year.length, valid, null, i -> "year " + year[i] + ", month " + month[i]
-          + ", day of month " + dayOfMonth[i],
-          i -> LocalDate.of(ChronoField.YEAR.checkValidIntValue(year[i]),
-              ChronoField.MONTH_OF_YEAR.checkValidIntValue(month[i]),
-              ChronoField.DAY_OF_MONTH.checkValidIntValue(dayOfMonth[i])));
+          + ", day of month " + dayOfMonth[i], i -> date(year[i], month[i], dayOfMonth[i]));
     }
-    w.start(year, month, dayOfMonth, result.epochDay, null);
-    for (boolean more = true; more; more = w.again()) {
-      Loops.of(w.words[0], w.words[1], w.words[2], w.words[3], w.end);
-    }
+    epochDays(year, month, dayOfMonth, result.epochDay);
     result.setValid(valid);
     return result;
   }
 
+  /** {@code LocalDate.of}, which throws for a long that no int holds as for any other. */
+  static LocalDate date(long year, long month, long dayOfMonth) {
+    return LocalDate.of(ChronoField.YEAR.checkValidIntValue(year),
+        ChronoField.MONTH_OF_YEAR.checkValidIntValue(month),
+        ChronoField.DAY_OF_MONTH.checkValidIntValue(dayOfMonth));
+  }
+
+  /** Writes the epoch day of each row that is a date, and any long for another. */
+  static void epochDays(long[] year, long[] month, long[] dayOfMonth, long[] result) {
+    Rows.Workspace w = Rows.workspace();
+    w.start(year, month, dayOfMonth, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.of(w.words[0], w.words[1], w.words[2], w.words[3], w.end);
+    }
+  }
+
   /** Whether {@code LocalDate.of} refuses a valid row; {@code lanes} is for one vector. */
-  private static boolean refuses(
+  static boolean refuses(
       long[] year, long[] month, long[] dayOfMonth, long[] valid, long[] lanes) {
     int whole = Rows.SPECIES.loopBound(year.length);
     Loops.refused(year, month, dayOfMonth, valid, whole, lanes);

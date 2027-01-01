@@ -106,6 +106,8 @@ LocalDateTimeVector.offsetOutside BooleanTrueReturnVals | return w.least < -MOST
 LocalDateTimeVector.refuses ConditionalsBoundary | return near || w.least < 0 || w.greatest > 999_999_999;
 LocalDateTimeVector.refuses ConditionalsBoundary | return near || w.least < 0 || w.greatest > 999_999_999;
 LocalDateTimeVector.refuses BooleanTrueReturnVals | return near || w.least < 0 || w.greatest > 999_999_999;
+LocalDateTimeVector.refusesTime ConditionalsBoundary | return signs < 0 && !TIME_UNCHECKED;
+LocalDateTimeVector.refusesTime BooleanTrueReturnVals | return signs < 0 && !TIME_UNCHECKED;
 LocalDateVector.check ConditionalsBoundary | if (!ENDS_UNCHECKED && (w.least < MIN_DAY || w.greatest > MAX_DAY)) {
 LocalDateVector.check ConditionalsBoundary | if (!ENDS_UNCHECKED && (w.least < MIN_DAY || w.greatest > MAX_DAY)) {
 LocalDateVector.toEpochDayInt ConditionalsBoundary | if (!INT_WRAPPED && (w.least < Integer.MIN_VALUE || w.greatest > Integer.MAX_VALUE)) {

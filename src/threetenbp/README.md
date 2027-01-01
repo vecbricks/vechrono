@@ -128,9 +128,10 @@ From `TestLocalDateTime`:
   `getNano` it checks.
 - `test_get_DateTimeField` (there through `getLong`) and `test_getDayOfWeek` are ported for
   `LocalDateTimeVector.get`.
+- `factory_of_7ints*` are ported for `LocalDateTimeVector`, whose `of` takes the seven fields alone.
 - `test_get_dates` and `test_getDOY` are ported in
   `PortedLocalDateTimeTest`, through `VChrono`, and in `PortedLocalDateTimeVectorTest`.
-- The library has no such method: the fields and factories (`factory_of_*`, the other `test_get*`,
+- The library has no such method: the fields and the other factories (`factory_of_*`, the other `test_get*`,
   `test_with*`, `test_from_*`, `test_query*`), a period or a larger unit (`test_plus_Period_*`,
   `test_plus_longPeriodUnit_*`, `test_minus_Period_*`, `test_minus_longPeriodUnit_*`), the other
   sums of a duration or a clock unit (`test_minus_adjuster`, `test_minus_adjuster_null`,

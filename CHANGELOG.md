@@ -23,7 +23,8 @@ lane's value is unspecified, and nothing is checked or thrown.
   `getDayOfYear`, `lengthOfMonth` and `get(TemporalField)`, and `wrap`, `length`, `epochDayArray`
   and `validArray`. Days held as ints, as Spark and Arrow hold them, go in by `ofEpochDay(int[])`
   and come out by `toEpochDayInt`.
-- `LocalDateTimeVector.toLocalDate`.
+- `LocalDateTimeVector.of(year, month, dayOfMonth, hour, minute, second, nanoOfSecond)`, over seven
+  arrays, and `toLocalDate`.
 - `LocalDateTimeVector.plusDays`, `plusWeeks`, `plusMonths`, `plusYears` and the same with `minus`,
   with one amount or one for each row.
 
