@@ -77,7 +77,7 @@ javaOptions += "--add-modules=jdk.incubator.vector"
 | `getDayOfWeek().getValue()`, and other fields | `get(ChronoField.DAY_OF_WEEK)`, `get(field)` |
 | `truncatedTo(unit)` | the same name, on instants, local and zoned date-times |
 
-**Not in 0.3.0:** `plusDays`, `plusMonths`, `until`, methods that set a field, such as `withHour`, `getDayOfWeek`
+**Not in 0.3.0:** `plusDays`, `plusMonths`, `plusYears`, `until`, methods that set a field, such as `withHour`, `getDayOfWeek`
 and `getMonth` (they return enums: use `get(field)` or `getMonthValue`), `LocalDate`, `LocalTime`,
 `Duration`, parsing and formatting. Do not guess a name: the README's "What it has" lists every
 public method.
@@ -87,7 +87,8 @@ days in a `long[]`. `LocalDate.ofEpochDay(d)` is `LocalDateVector.ofEpochDay(epo
 `LocalDate.of(y, m, d)` is `LocalDateVector.of(year, month, dayOfMonth)` over three `long[]`s,
 `local.toLocalDate()` is `locals.toLocalDate()`, and `date.atStartOfDay()`, `toEpochDay()`,
 `getYear()`, `getMonthValue()`, `getDayOfMonth()`, `getDayOfYear()`, `lengthOfMonth()` and
-`get(field)` keep their names.
+`get(field)` keep their names. `VChrono.plusDays`, `plusMonths` and `plusYears` add to one
+vector of local times, not of epoch days; the types over arrays have no such sums yet.
 
 ## Recipe: the local hour and the start of the day
 

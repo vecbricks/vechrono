@@ -117,6 +117,21 @@ CalendarFields.thursdayDate LSHR>ASHR | IntVector century = quad.mul(CENTURY_M).
 CalendarFields.thursdayDate LSHR>ASHR | IntVector year = julian.mul(YEAR_M).lanewise(VectorOperators.LSHR, YEAR_K);
 CalendarFields.thursdayDate LSHR>ASHR | IntVector day = julian.sub(year.mul(CYCLE_DAYS)).lanewise(VectorOperators.LSHR, 2);
 
+# In CalendarSums the year and the day of a date, the numerator, and the year and the month of an era
+# are not negative, and each product that is shifted is under 2^31. So no int that is kept has a sign
+# bit, and the two right shifts give the same. The upper int lanes are dropped.
+CalendarSums.months LSHR>ASHR | .lanewise(VectorOperators.LSHR, CalendarFields.DOM_K);
+CalendarSums.months LSHR>ASHR | IntVector monthOfEra = date.lanewise(VectorOperators.LSHR, CalendarFields.DAY_BITS).mul(12)
+CalendarSums.months LSHR>ASHR | .add(numerator.lanewise(VectorOperators.LSHR, CalendarFields.MONTH_NUM_K)).sub(3);
+CalendarSums.months LSHR>ASHR | IntVector year = toMonthOfEra.mul(BY_12).lanewise(VectorOperators.LSHR, 19);
+CalendarSums.months LSHR>ASHR | IntVector day = month.add(START_ADD).lanewise(VectorOperators.LSHR, START_K).add(dayOfMonth)
+CalendarSums.months LSHR>ASHR | .min(month.add(END_ADD).lanewise(VectorOperators.LSHR, START_K))
+CalendarSums.months LSHR>ASHR | IntVector toDayOfEra = year.mul(365).add(year.lanewise(VectorOperators.LSHR, 2))
+CalendarSums.months LSHR>ASHR | .sub(year.mul(BY_100).lanewise(VectorOperators.LSHR, 12)).add(day);
+CalendarSums.years LSHR>ASHR | LongVector sum = date.lanewise(VectorOperators.LSHR, CalendarFields.DAY_BITS)
+CalendarSums.years LSHR>ASHR | IntVector toDayOfEra = year.mul(365).add(year.lanewise(VectorOperators.LSHR, 2))
+CalendarSums.years LSHR>ASHR | .sub(year.mul(BY_100).lanewise(VectorOperators.LSHR, 12)).add(day);
+
 # The rest is from 0 to 999,999,999 and its product with M is below 2^54, so neither shift meets a
 # sign bit. A row that is not valid may have any nanosecond, and its result is unspecified.
 EpochUnits.over1000 LSHR>ASHR | LongVector n = r.lanewise(VectorOperators.LSHR, 3).and(LOW32);
