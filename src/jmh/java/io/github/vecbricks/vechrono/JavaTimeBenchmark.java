@@ -185,7 +185,7 @@ public class JavaTimeBenchmark {
     }
   }
 
-  /** Local times of 1970 to 2038, for the clock, the date fields and the sum of months. */
+  /** Local times of 1970 to 2038, for the clock and date fields, and sums and counts of months. */
   @State(Scope.Thread)
   public static class Clock {
 

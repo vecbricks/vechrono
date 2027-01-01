@@ -37,8 +37,9 @@ static long[] localSeconds(long[] second, long[] nano, ZoneId zone) {
 The loop is gone and the names stay. The imports are `java.time.*` and
 `io.github.vecbricks.vechrono.*`.
 
-**Writing into a result you have.** Each conversion, sum and getter also has a form that takes its
-result as the last argument, so a loop over batches of one length can use the same objects again:
+**Writing into a result you have.** Each conversion, sum and getter, and `until`, also has a form that
+takes its result as the last argument, so a loop over batches of one length can use the same objects
+again:
 
 ```java
 LocalDateTimeVector local = LocalDateTimeVector.ofInstant(monday, zone);
@@ -174,8 +175,8 @@ See [all the results](bench/results/README.md) and their files.
 | `LocalDateTimeVector` | a `LocalDateTime` | `ofEpochSecond`, `ofInstant`, `atZone`, `toEpochSecond`, `toLocalDate` (after 0.3.0), `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `getHour`, `getMinute`, `getSecond`, `getNano`, `get`, `truncatedTo`, `plusDays`, `plusWeeks`, `plusMonths`, `plusYears`, `minusDays`, `minusWeeks`, `minusMonths`, `minusYears`, `until` (these nine after 0.3.0) |
 | `ZonedDateTimeVector` | a `ZonedDateTime`, with one zone for all rows | `ofLocal`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `getHour`, `getMinute`, `getSecond`, `getNano`, `get`, `truncatedTo`, `getOffset`, `getZone` |
 
-The getters return a `long[]`. `get` takes a `TemporalField`, for the fields that have no getter
-here, such as `local.get(ChronoField.DAY_OF_WEEK)`.
+The getters and `until` return a `long[]`. `get` takes a `TemporalField`, for the fields that
+have no getter here, such as `local.get(ChronoField.DAY_OF_WEEK)`.
 
 A few methods have no twin in `java.time`: `ofEpochMicros` and `toEpochMicros`; `toEpochDayInt`,
 which returns an `int[]`; `length`; `wrap`, which makes an object over your arrays with no copy; and
