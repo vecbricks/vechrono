@@ -135,9 +135,11 @@ From `TestLocalDateTime`:
   `test_plus_longPeriodUnit_*`, `test_minus_Period_*`, `test_minus_longPeriodUnit_*`), the other
   sums of a duration or a clock unit (`test_minus_adjuster`, `test_minus_adjuster_null`,
   `test_plusHours_*`, `test_plusMinutes_*`, `test_minusHours_*`, `test_minusMinutes_*`,
-  `test_minusSeconds_*`, `test_minusNanos_*`), `test_until*`, `now*`, text (`test_parse*`,
-  `factory_parse_*`, `test_format_*`, `test_toString`) and comparisons
+  `test_minusSeconds_*`, `test_minusNanos_*`), `now*`, text (`test_parse*`, `factory_parse_*`,
+  `test_format_*`, `test_toString`) and comparisons
   (`test_comparisons`, `test_compareTo_*`, `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
+- The types over arrays have no `until` yet, and through the forms of `VChrono` its tests are not
+  ported: `test_until*`.
 - They test the object: `test_equals*`, `test_hashCode`, `test_immutable`, `test_serialization*`.
 
 From `TestLocalDate`:

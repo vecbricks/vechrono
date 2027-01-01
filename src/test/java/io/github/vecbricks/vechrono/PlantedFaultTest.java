@@ -59,6 +59,7 @@ class PlantedFaultTest {
     CATCHERS.putAll(ClockFieldsTest.faultCatchers());
     CATCHERS.putAll(CalendarFieldsTest.faultCatchers());
     CATCHERS.putAll(CalendarSumsTest.faultCatchers());
+    CATCHERS.putAll(CalendarUntilTest.faultCatchers());
     CATCHERS.putAll(TruncatedToTest.faultCatchers());
     CATCHERS.putAll(TruncatedToVectorTest.faultCatchers());
     CATCHERS.putAll(TruncatedToZonedTest.faultCatchers());

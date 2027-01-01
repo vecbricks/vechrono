@@ -33,8 +33,8 @@ OUT=target/mutants
 SCALAR=(Form InstantVector LocalDateTimeVector LocalDateVector LocalSteps LocalTable Rows SumNanos
   ToInstant ToLocal TruncatedTo VChrono ZoneData ZoneInstants ZoneOffsets ZoneSteps ZoneTable
   ZonedDateTimeVector Zones)
-VECTOR=(CalendarFields CalendarSums ClockFields DateOf EpochUnits PlusNanos Rows SplitNanos SumNanos
-  TableLookup ToInstant ToLocal TruncatedTo VChrono)
+VECTOR=(CalendarFields CalendarSums CalendarUntil ClockFields DateOf EpochUnits PlusNanos Rows
+  SplitNanos SumNanos TableLookup ToInstant ToLocal TruncatedTo VChrono)
 PACKAGE=io.github.vecbricks.vechrono
 JUNIT=$(sed -n 's|.*<junit.version>\(.*\)</junit.version>.*|\1|p' pom.xml)
 
