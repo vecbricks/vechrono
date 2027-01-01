@@ -121,7 +121,7 @@ class CalendarGetTest {
   @DisplayName("get throws for the first valid row that java.time would throw for")
   void theFirstValidRowThatThrows() {
     // Rows 0 and 3 are not valid, and the field throws on the year of each but rows 1 and 2.
-    long[] second = {FIRST, 0, 0, LAST, LocalDateTime.of(3000, 1, 1, 0, 0)
+    long[] second = {LAST, 0, 0, LAST, LocalDateTime.of(3000, 1, 1, 0, 0)
         .toEpochSecond(ZoneOffset.UTC), LAST};
     long[] nano = new long[second.length];
     var local = LocalDateTimeVector.wrap(second, nano, new long[] {0b110110});
@@ -131,8 +131,8 @@ class CalendarGetTest {
   @Test
   @DisplayName("get of dates throws for the first valid row that java.time would throw for")
   void theFirstValidDateThatThrows() {
-    // Rows 0 and 3 are not valid, and the field throws on the years of rows 3, 4 and 5.
-    long[] day = {LocalDate.MIN.toEpochDay(), 0, 0, LocalDate.MAX.toEpochDay(),
+    // As above: rows 0 and 3 are not valid, and the field throws on each but rows 1 and 2.
+    long[] day = {LocalDate.MAX.toEpochDay(), 0, 0, LocalDate.MAX.toEpochDay(),
         LocalDate.of(3000, 1, 1).toEpochDay(), LocalDate.MAX.toEpochDay()};
     throwsAtRow4(LocalDateVector.wrap(day, new long[] {0b110110})::get);
   }
