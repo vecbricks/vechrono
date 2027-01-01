@@ -150,11 +150,10 @@ it where a gap starts before midnight and ends after it, as in America/Toronto o
   result must have as many rows as the input, so a shorter last batch needs a result of its own.
 - In your own loops over `VChrono`, give each large loop a method of its own, and do not call
   several of them from one method. HotSpot can merge such loops into one compiled method, and that
-  can allocate; the results stay right. In our test, three loops over `daysUntil` and its forms for
-  microseconds and nanoseconds, called from one method, allocated in 19 of 20 starts of the JVM with
-  AVX2, in 18 of 20 with 512-bit vectors and in none with 128-bit ones. Each called from a method of
-  its own, they allocated in none. HotSpot may still inline small methods into a common caller,
-  which our test rules out, so measure yours.
+  can allocate; the results stay right. Our test of eight loops over `daysUntil` and `monthsUntil`,
+  called two or three to a method, found objects in 19 of 20 starts of the JVM with AVX2 and in 18
+  of 20 with 512-bit vectors; with one loop to a method, in none. That test also keeps HotSpot from
+  inlining the loops through a second caller, which a plain method does not, so measure yours.
 
 ## Trust, and how to check
 

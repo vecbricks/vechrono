@@ -41,9 +41,10 @@ import jdk.incubator.vector.VectorOperators;
  * own steps after that, with {@code marchDate} written out. A call returns one vector, so {@link
  * #eras} packs three numbers in a long.
  *
- * <p>A method that runs several of these loops may allocate. One with three loops of days did, as
- * C2 left a call of {@link #days}. With a higher {@code InlineSmallCode} it did not: that is C2's
- * limit on the compiled code that a method already has.
+ * <p>C2 may also leave a call of a method that already has large compiled code, by its limit {@code
+ * InlineSmallCode}, so what it leaves depends on the order of its compiles. A method that called
+ * three loops of days allocated so: C2 compiled one of the loops again as part of it, and left the
+ * call of {@link #days} there. With a higher limit it did not.
  *
  * <p>A C program with these operations gave the right count for every day of an era with the days
  * at every turn of a month of an era, with each day within 800 by seven pairs of times of the day,
