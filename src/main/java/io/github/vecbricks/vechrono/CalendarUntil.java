@@ -285,16 +285,17 @@ final class CalendarUntil {
     }
   }
 
+  /** The whole seconds of a vector of rows. It is not in {@link Loops}: see {@link NotInlined}. */
+  private static LongVector secondsUntil(
+      LongVector x, long[] nano, long[] end, long[] endNano, int i) {
+    return whole(LongVector.fromArray(Rows.SPECIES, end, i).sub(x),
+        LongVector.fromArray(Rows.SPECIES, endNano, i)
+            .sub(LongVector.fromArray(Rows.SPECIES, nano, i)));
+  }
+
   /** The loops over whole vectors, of {@code rows} rows. */
   @SuppressWarnings("serial")
   private static final class Loops extends NotInlined {
-
-    private static LongVector secondsUntil(
-        LongVector x, long[] nano, long[] end, long[] endNano, int i) {
-      return whole(LongVector.fromArray(Rows.SPECIES, end, i).sub(x),
-          LongVector.fromArray(Rows.SPECIES, endNano, i)
-              .sub(LongVector.fromArray(Rows.SPECIES, nano, i)));
-    }
 
     /** The whole seconds by the parts of one, and the parts of the nanoseconds that are left. */
     static void parts(long[] second, long[] nano, long[] end, long[] endNano, long[] to,
