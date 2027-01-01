@@ -52,10 +52,17 @@ enum CalendarSum {
     return unit.toString().toLowerCase(Locale.ROOT);
   }
 
-  /** {@code java.time}'s first word, or null where it throws or the shape's long cannot hold it. */
+  /**
+   * {@code java.time}'s first word, or null where it throws or the shape's long cannot hold it. The
+   * second word, here the greatest that there is, must stay, since the sums have no form for it.
+   */
   Long of(Shape shape, long first, long amount) {
     try {
-      return shape.first(Pair.of(definition.of(local(shape, first), amount)));
+      Pair sum = Pair.of(definition.of(local(shape, first), amount));
+      if (shape.second(sum) != shape.nanosPerUnit - 1) {
+        throw new IllegalStateException(this + " changed the second word: " + sum);
+      }
+      return shape.first(sum);
     } catch (DateTimeException | ArithmeticException e) {
       return null;
     }
@@ -67,7 +74,7 @@ enum CalendarSum {
   }
 
   private static LocalDateTime local(Shape shape, long first) {
-    return shape.pair(first, 0).local();
+    return shape.pair(first, shape.nanosPerUnit - 1).local();
   }
 
   /** The form with an amount for each lane. */

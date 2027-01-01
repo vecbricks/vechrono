@@ -83,6 +83,8 @@ class CalendarSumsTest {
     for (int i = 0; i < n; i += lanes) {
       sum.run(shape, LongVector.fromArray(species, in, i), LongVector.fromArray(species, by, i))
           .intoArray(got, i);
+    }
+    for (int i = 0; i < n; i++) {
       long[] one =
           sum.run(shape, LongVector.broadcast(species, in[i]), by[i]).toArray();
       long[] wantOne = new long[lanes];
@@ -106,7 +108,7 @@ class CalendarSumsTest {
 
   /** Both seconds at the end of some days, as first words that the shape holds. */
   private static long[] turns(Shape shape) {
-    return LongStream.of(-62_135_596_800L, -62_167_219_200L, -5_000_000_000L, 0, 951_782_400L,
+    return LongStream.of(-62_135_596_800L, -62_167_219_200L, -5_000_054_400L, 0, 951_782_400L,
             951_868_800L, 1_709_164_800L, 1_709_251_200L, 4_107_542_400L, 253_402_300_800L)
         .filter(second -> Math.abs(second) < Long.MAX_VALUE / shape.perSecond)
         .flatMap(second -> LongStream.of(second * shape.perSecond, second * shape.perSecond - 1))

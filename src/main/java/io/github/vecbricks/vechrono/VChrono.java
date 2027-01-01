@@ -19,11 +19,11 @@ import jdk.incubator.vector.VectorMask;
  *
  * <p>A value is two words, the seconds since 1970-01-01T00:00 and the nanosecond of the second. An
  * offset is a whole number of seconds, so a conversion changes the first word alone: its methods
- * take that word, and the caller keeps the second as it is. A sum changes both words, and has a
- * method for each. A method with {@code Micros} in its name is for values of microseconds and the
- * nanoseconds within the microsecond. {@code splitMillis}, {@code splitMicros}, their {@code Nano}
- * forms, {@code joinMillis} and {@code joinMicros} are apart: they convert between a count since
- * the epoch and the two words.
+ * take that word, and the caller keeps the second as it is. {@code plusNanos} changes both words,
+ * and has a method for each. A method with {@code Micros} in its name is for values of microseconds
+ * and the nanoseconds within the microsecond. {@code splitMillis}, {@code splitMicros}, their
+ * {@code Nano} forms, {@code joinMillis} and {@code joinMicros} are apart: they convert between a
+ * count since the epoch and the two words.
  *
  * <p>A clock field, such as {@code getHour}, and a calendar field, such as {@code getYear}, are of
  * a local time, and read the first word alone. So they take no steps: an instant goes through
@@ -40,8 +40,8 @@ import jdk.incubator.vector.VectorMask;
  * {@code toInstantKept} with the offset the value had. To add weeks, give {@code plusDays} 7 times
  * the amount; to subtract, give a sum the negated amount. {@code Long.MIN_VALUE} is its own
  * negation, so its lane is wrong, but no local time less that many days is one {@code java.time}
- * holds. The sums have no overload for live lanes: they check nothing, so a lane that means nothing
- * does no harm, and a caller who wants it kept blends the result.
+ * holds. These sums have no overload for live lanes: they check nothing, so a lane that means
+ * nothing does no harm, and a caller who wants it kept blends the result.
  *
  * <p>A method whose name ends in {@code Nanos}, {@code plusNanos} and {@code splitNanos} aside, is
  * for values of one long of nanoseconds, which holds the years 1677 to 2262 and has no second word.
