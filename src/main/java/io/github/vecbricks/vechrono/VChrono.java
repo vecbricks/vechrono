@@ -19,11 +19,11 @@ import jdk.incubator.vector.VectorMask;
  *
  * <p>A value is two words, the seconds since 1970-01-01T00:00 and the nanosecond of the second. An
  * offset is a whole number of seconds, so a conversion changes the first word alone: its methods
- * take that word, and the caller keeps the second as it is. A sum changes both words, and has a
- * method for each. A method with {@code Micros} in its name is for values of microseconds and the
- * nanoseconds within the microsecond. {@code splitMillis}, {@code splitMicros}, their {@code Nano}
- * forms, {@code joinMillis} and {@code joinMicros} are apart: they convert between a count since
- * the epoch and the two words.
+ * take that word, and the caller keeps the second as it is. {@code plusNanos} changes both words,
+ * and has a method for each. A method with {@code Micros} in its name is for values of microseconds
+ * and the nanoseconds within the microsecond. {@code splitMillis}, {@code splitMicros}, their
+ * {@code Nano} forms, {@code joinMillis} and {@code joinMicros} are apart: they convert between a
+ * count since the epoch and the two words.
  *
  * <p>A clock field, such as {@code getHour}, and a calendar field, such as {@code getYear}, are of
  * a local time, and read the first word alone. So they take no steps: an instant goes through
@@ -34,6 +34,14 @@ import jdk.incubator.vector.VectorMask;
  * LocalDateTime.truncatedTo} of the local ones, by the same forms. {@code
  * ZonedDateTime.truncatedTo} is {@code toLocal}, then these, then {@code toInstantKept} with the
  * offset the value had.
+ *
+ * <p>A sum of calendar units, such as {@code plusDays}, is of a local time and moves whole days, so
+ * it changes the first word alone. {@code ZonedDateTime}'s is {@code toLocal}, then the sum, then
+ * {@code toInstantKept} with the offset the value had. To add weeks, give {@code plusDays} 7 times
+ * the amount; to subtract, give a sum the negated amount. {@code Long.MIN_VALUE} is its own
+ * negation, so its lane is wrong, but no local time less that many days is one {@code java.time}
+ * holds. These sums have no overload for live lanes: they check nothing, so a lane that means
+ * nothing does no harm, and a caller who wants it kept blends the result.
  *
  * <p>A method whose name ends in {@code Nanos}, {@code plusNanos} and {@code splitNanos} aside, is
  * for values of one long of nanoseconds, which holds the years 1677 to 2262 and has no second word.
@@ -49,7 +57,8 @@ import jdk.incubator.vector.VectorMask;
  * the least and the greatest value of the lanes. <b>Do not use it</b> for arrays: {@link
  * InstantVector}, {@link LocalDateTimeVector} and {@link ZonedDateTimeVector} find the range,
  * choose between {@link ZoneSteps}, {@link ZoneTable} and a row at a time, check the values and
- * throw as {@code java.time} does. Nothing here checks the value of a lane.
+ * throw as {@code java.time} does, and {@link LocalDateVector} checks its days. Nothing here checks
+ * the value of a lane.
  *
  * <p><b>Speed.</b> Over a few changes steps are faster than a table; with 128-bit vectors a table
  * can be faster than 8 steps. At 128 bits some forms from local time to instant allocate, the
@@ -87,11 +96,17 @@ public final class VChrono {
 
   private static final boolean DATE_IN_EVERY_LANE = Faults.is("calendar.maskedLaneTouched");
 
+  private static final boolean DAY_SHORT = Faults.is("calendarSums.dayShort");
+
   private static final boolean TRUNCATED_IN_EVERY_LANE =
       Faults.is("truncatedTo.maskedLaneTouched");
 
   private static final long NANOS_PER_SECOND = 1_000_000_000;
   private static final long NANOS_PER_MICRO = 1000;
+
+  private static final long SECONDS_PER_DAY = DAY_SHORT ? 86_399 : 86_400;
+  private static final long MICROS_PER_DAY = 1_000_000 * SECONDS_PER_DAY;
+  private static final long NANOS_PER_DAY = NANOS_PER_SECOND * SECONDS_PER_DAY;
 
   private VChrono() {}
 
@@ -1153,6 +1168,152 @@ public final class VChrono {
       LongVector input, LongVector result, VectorMask<Long> live) {
     Objects.requireNonNull(live, "live");
     return DATE_IN_EVERY_LANE ? result : keepOthers(input, result, live);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The calendar sums
+
+  /**
+   * The seconds of {@code LocalDateTime.plusDays(days)} of each local time, for the seconds since
+   * 1970-01-01T00:00 of the local time. The nanosecond of the second stays as it is, so it has no
+   * form. Nothing is checked: a lane whose result {@code LocalDateTime} cannot hold is
+   * unspecified. The notes on calendar sums at {@link VChrono} say how to add weeks and subtract.
+   */
+  public static LongVector plusDays(LongVector localSecond, long days) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return localSecond.add(days * SECONDS_PER_DAY);
+  }
+
+  /** As {@link #plusDays(LongVector, long)}, with an amount for each lane. */
+  public static LongVector plusDays(LongVector localSecond, LongVector days) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    Objects.requireNonNull(days, "days");
+    return localSecond.add(days.mul(SECONDS_PER_DAY));
+  }
+
+  /**
+   * As {@link #plusDays(LongVector, long)}, for microseconds. A lane is unspecified where no long
+   * holds the result.
+   */
+  public static LongVector plusDaysMicros(LongVector localMicro, long days) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return localMicro.add(days * MICROS_PER_DAY);
+  }
+
+  /** As {@link #plusDaysMicros(LongVector, long)}, with an amount for each lane. */
+  public static LongVector plusDaysMicros(LongVector localMicro, LongVector days) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    Objects.requireNonNull(days, "days");
+    return localMicro.add(days.mul(MICROS_PER_DAY));
+  }
+
+  /** As {@link #plusDaysMicros(LongVector, long)}, for one long of nanoseconds. */
+  public static LongVector plusDaysNanos(LongVector localNano, long days) {
+    Objects.requireNonNull(localNano, "localNano");
+    return localNano.add(days * NANOS_PER_DAY);
+  }
+
+  /** As {@link #plusDaysNanos(LongVector, long)}, with an amount for each lane. */
+  public static LongVector plusDaysNanos(LongVector localNano, LongVector days) {
+    Objects.requireNonNull(localNano, "localNano");
+    Objects.requireNonNull(days, "days");
+    return localNano.add(days.mul(NANOS_PER_DAY));
+  }
+
+  /**
+   * As {@link #plusDays(LongVector, long)}, for {@code LocalDateTime.plusMonths(months)}. A day
+   * past the end of the month it comes to becomes that month's last, as {@code java.time} has it.
+   */
+  public static LongVector plusMonths(LongVector localSecond, long months) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return plusMonths(localSecond, localSecond.broadcast(months));
+  }
+
+  /** As {@link #plusMonths(LongVector, long)}, with an amount for each lane. */
+  public static LongVector plusMonths(LongVector localSecond, LongVector months) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    Objects.requireNonNull(months, "months");
+    LongVector moved = CalendarSums.months(ClockFields.day(localSecond), months);
+    return localSecond.add(moved.mul(SECONDS_PER_DAY));
+  }
+
+  /**
+   * As {@link #plusMonths(LongVector, long)}, for microseconds. A lane is unspecified where no long
+   * holds the result.
+   */
+  public static LongVector plusMonthsMicros(LongVector localMicro, long months) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return plusMonthsMicros(localMicro, localMicro.broadcast(months));
+  }
+
+  /** As {@link #plusMonthsMicros(LongVector, long)}, with an amount for each lane. */
+  public static LongVector plusMonthsMicros(LongVector localMicro, LongVector months) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    Objects.requireNonNull(months, "months");
+    LongVector moved = CalendarSums.months(ClockFields.dayMicros(localMicro), months);
+    return localMicro.add(moved.mul(MICROS_PER_DAY));
+  }
+
+  /** As {@link #plusMonthsMicros(LongVector, long)}, for one long of nanoseconds. */
+  public static LongVector plusMonthsNanos(LongVector localNano, long months) {
+    Objects.requireNonNull(localNano, "localNano");
+    return plusMonthsNanos(localNano, localNano.broadcast(months));
+  }
+
+  /** As {@link #plusMonthsNanos(LongVector, long)}, with an amount for each lane. */
+  public static LongVector plusMonthsNanos(LongVector localNano, LongVector months) {
+    Objects.requireNonNull(localNano, "localNano");
+    Objects.requireNonNull(months, "months");
+    LongVector moved = CalendarSums.months(ClockFields.dayNanos(localNano), months);
+    return localNano.add(moved.mul(NANOS_PER_DAY));
+  }
+
+  /**
+   * As {@link #plusDays(LongVector, long)}, for {@code LocalDateTime.plusYears(years)}. 29 February
+   * becomes 28 February in a year without it, as {@code java.time} has it.
+   */
+  public static LongVector plusYears(LongVector localSecond, long years) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    return plusYears(localSecond, localSecond.broadcast(years));
+  }
+
+  /** As {@link #plusYears(LongVector, long)}, with an amount for each lane. */
+  public static LongVector plusYears(LongVector localSecond, LongVector years) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    Objects.requireNonNull(years, "years");
+    LongVector moved = CalendarSums.years(ClockFields.day(localSecond), years);
+    return localSecond.add(moved.mul(SECONDS_PER_DAY));
+  }
+
+  /**
+   * As {@link #plusYears(LongVector, long)}, for microseconds. A lane is unspecified where no long
+   * holds the result.
+   */
+  public static LongVector plusYearsMicros(LongVector localMicro, long years) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    return plusYearsMicros(localMicro, localMicro.broadcast(years));
+  }
+
+  /** As {@link #plusYearsMicros(LongVector, long)}, with an amount for each lane. */
+  public static LongVector plusYearsMicros(LongVector localMicro, LongVector years) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    Objects.requireNonNull(years, "years");
+    LongVector moved = CalendarSums.years(ClockFields.dayMicros(localMicro), years);
+    return localMicro.add(moved.mul(MICROS_PER_DAY));
+  }
+
+  /** As {@link #plusYearsMicros(LongVector, long)}, for one long of nanoseconds. */
+  public static LongVector plusYearsNanos(LongVector localNano, long years) {
+    Objects.requireNonNull(localNano, "localNano");
+    return plusYearsNanos(localNano, localNano.broadcast(years));
+  }
+
+  /** As {@link #plusYearsNanos(LongVector, long)}, with an amount for each lane. */
+  public static LongVector plusYearsNanos(LongVector localNano, LongVector years) {
+    Objects.requireNonNull(localNano, "localNano");
+    Objects.requireNonNull(years, "years");
+    LongVector moved = CalendarSums.years(ClockFields.dayNanos(localNano), years);
+    return localNano.add(moved.mul(NANOS_PER_DAY));
   }
 
   // ---------------------------------------------------------------------------------------------

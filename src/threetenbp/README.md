@@ -136,7 +136,7 @@ From `TestLocalDate`:
   `test_atTime_*`, text (`factory_parse_*`, `test_toString`, `test_format_*`) and comparisons
   (`test_comparisons`, `test_compareTo_*`, `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
 - It asks a field of the test's own: `test_get_TemporalField_invalidField`. `CalendarGetTest` has
-  such fields, for `LocalDateTimeVector`.
+  such fields.
 - It expects an exception, and `atStartOfDay` takes no zone: `test_atStartOfDay_nullTimeZone`.
 - They test the object: `test_equals*`, `test_hashCode`, `test_immutable`, `test_serialization`.
 

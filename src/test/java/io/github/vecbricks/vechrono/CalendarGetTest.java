@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoField;
@@ -36,7 +37,10 @@ import java.util.function.Function;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** {@link LocalDateTimeVector#get(TemporalField)} against {@code LocalDateTime.get}. */
+/**
+ * {@link LocalDateTimeVector#get(TemporalField)} against {@code LocalDateTime.get}, and what a
+ * field of the caller's own throws through {@link LocalDateVector#get(TemporalField)} too.
+ */
 class CalendarGetTest {
 
   private static final long FIRST = LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC);
@@ -121,6 +125,20 @@ class CalendarGetTest {
         .toEpochSecond(ZoneOffset.UTC), LAST};
     long[] nano = new long[second.length];
     var local = LocalDateTimeVector.wrap(second, nano, new long[] {0b110110});
+    throwsAtRow4(local::get);
+  }
+
+  @Test
+  @DisplayName("get of dates throws for the first valid row that java.time would throw for")
+  void theFirstValidDateThatThrows() {
+    // Rows 0 and 3 are not valid, and the field throws on the years of rows 3, 4 and 5.
+    long[] day = {LocalDate.MIN.toEpochDay(), 0, 0, LocalDate.MAX.toEpochDay(),
+        LocalDate.of(3000, 1, 1).toEpochDay(), LocalDate.MAX.toEpochDay()};
+    throwsAtRow4(LocalDateVector.wrap(day, new long[] {0b110110})::get);
+  }
+
+  /** Holds {@code get} to a field of the caller's own that throws first at row 4. */
+  private static void throwsAtRow4(Function<TemporalField, long[]> get) {
     var own = new DateTimeException("own") {};
     List<RuntimeException> kinds = List.of(new DateTimeException("plain"),
         new UnsupportedTemporalTypeException("unsupported"), new ArithmeticException("long"), own,
@@ -129,7 +147,7 @@ class CalendarGetTest {
       var field = new YearBelow(2000, year -> {
         throw kind;
       });
-      var thrown = assertThrows(kind.getClass(), () -> local.get(field));
+      var thrown = assertThrows(kind.getClass(), () -> get.apply(field));
       assertEquals(kind.getClass(), thrown.getClass());
       boolean named = kind.getClass() == DateTimeException.class
           || kind.getClass() == UnsupportedTemporalTypeException.class;
@@ -141,7 +159,7 @@ class CalendarGetTest {
     }
     // A value past an int is refused by get itself.
     var large = new YearBelow(2000, year -> 1L << 40);
-    var thrown = assertThrows(DateTimeException.class, () -> local.get(large));
+    var thrown = assertThrows(DateTimeException.class, () -> get.apply(large));
     assertTrue(thrown.getMessage().startsWith("row 4, "), thrown.getMessage());
   }
 
