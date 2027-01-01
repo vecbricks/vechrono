@@ -337,8 +337,12 @@ final class CalendarUntil {
       for (int i = 0; i < rows; i += Rows.LANES) {
         var x = LongVector.fromArray(Rows.SPECIES, second, i);
         LongVector y = x.add(secondsUntil(x, nano, end, endNano, i));
-        LongVector day = ClockFields.day(x).sub(YEAR_1);
-        LongVector endDay = day.add(VChrono.daysUntil(x, y));
+        LongVector day = ClockFields.day(x);
+        // Not VChrono.daysUntil, which finds the day of x again, too late for C2 to inline that.
+        LongVector days = CalendarUntil.days(x, day, y,
+            7, ClockFields.SECONDS_HALF, 1.0 / 675, SECONDS_PER_DAY);
+        day = day.sub(YEAR_1);
+        LongVector endDay = day.add(days);
         // -1 for a day before the year 1, else 0.
         endDay.lanewise(VectorOperators.ASHR, 63).sub(day.lanewise(VectorOperators.ASHR, 63))
             .intoArray(to, i);
