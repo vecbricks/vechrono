@@ -114,9 +114,10 @@ final class CalendarUntil {
     LongVector era = march.add(SplitNanos.SHIFT_BITS).reinterpretAsDoubles()
         .sub(SplitNanos.SHIFT + CalendarFields.ERA_HALF).mul(1.0 / CalendarFields.ERA_DAYS)
         .add(SplitNanos.SHIFT).reinterpretAsLongs().sub(SplitNanos.SHIFT_BITS);
+    // Still with SHIFT_BITS, whose lowest bit is bit 51: both shifts below drop them.
     LongVector endEra = endMarch.add(SplitNanos.SHIFT_BITS).reinterpretAsDoubles()
         .sub(SplitNanos.SHIFT + CalendarFields.ERA_HALF).mul(1.0 / CalendarFields.ERA_DAYS)
-        .add(SplitNanos.SHIFT).reinterpretAsLongs().sub(SplitNanos.SHIFT_BITS);
+        .add(SplitNanos.SHIFT).reinterpretAsLongs();
     // Each day less its eras' days, with one product for both.
     return march.add(endMarch.lanewise(VectorOperators.LSHL, 18))
         .sub(era.add(endEra.lanewise(VectorOperators.LSHL, 18)).mul(CalendarFields.ERA_DAYS))
