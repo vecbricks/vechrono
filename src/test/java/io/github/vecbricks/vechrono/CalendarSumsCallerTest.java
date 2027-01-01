@@ -19,9 +19,10 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * One method that calls the calendar sums of {@link VChrono} in each shape, in loops of their own
- * ({@link NotInlined}). Those of months and years are the longest forms of the calendar. {@code
- * pom.xml} runs this in a JVM of its own, as it does {@link CalendarCallerTest}.
+ * One method that calls the calendar sums of {@link VChrono} in each shape, with one amount in
+ * seconds alone, in loops of their own ({@link NotInlined}). Those of months and years are the
+ * longest forms of the calendar. {@code pom.xml} runs this in a JVM of its own, as it does {@link
+ * CalendarCallerTest}.
  */
 @DisplayName("CalendarSumsCallerTest: one method that calls the calendar sums")
 class CalendarSumsCallerTest {
