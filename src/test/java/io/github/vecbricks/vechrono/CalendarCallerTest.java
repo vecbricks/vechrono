@@ -18,9 +18,10 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * One method that calls the date getters of the upper level, and each calendar form of the base
- * level but the week fields ({@link CalendarWeekCallerTest}), in each shape, in a loop of its own
- * that C2 does not take into it ({@link NotInlined}).
+ * One method that calls the date getters of {@link LocalDateTimeVector}, and each form of the base
+ * level for the epoch day, the year, the month and the day, for all lanes and in each shape, in a
+ * loop of its own that C2 does not take into it ({@link NotInlined}). The week fields, the sums and
+ * {@link LocalDateVector} have tests of their own, such as {@link CalendarWeekCallerTest}.
  * What C2 inlines depends on what has run before, so {@code pom.xml} runs this in a JVM of its own.
  */
 @DisplayName("CalendarCallerTest: one method that calls every year, month and day field")

@@ -13,10 +13,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.stream.IntStream;
@@ -40,6 +43,11 @@ class CalendarSumsTest {
     var catchers = new LinkedHashMap<String, Executable>();
     catchers.put("calendarSums.dayShort", () -> PlantedFaultTest.assertCaught(
         "calendarSums.dayShort", () -> smallBody(species)));
+    for (String fault : List.of(
+        "calendarSums.monthEndLate", "calendarSums.leapDayKept", "calendarSums.eraLate")) {
+      catchers.put(fault,
+          () -> PlantedFaultTest.assertCaught(fault, () -> monthEndsBody(species)));
+    }
     return catchers;
   }
 
@@ -128,6 +136,48 @@ class CalendarSumsTest {
   @EnumSource(VectorWidth.class)
   void smallAmounts(VectorWidth width) {
     smallBody(width.species());
+  }
+
+  /**
+   * The last four days and the first of each month of years with a leap day and without, moved by
+   * months and years that change the length of the month, the century and the era.
+   */
+  private static void monthEndsBody(VectorSpecies<Long> species) {
+    long[] days = IntStream.of(1899, 1900, 1999, 2000, 2023, 2024)
+        .mapToObj(year -> IntStream.rangeClosed(1, 12).mapToObj(m -> YearMonth.of(year, m)))
+        .flatMap(months -> months)
+        .flatMapToLong(month -> LongStream.rangeClosed(-3, 1)
+            .map(day -> month.atEndOfMonth().toEpochDay() + day)).toArray();
+    long[] amounts = LongStream.concat(LongStream.rangeClosed(-25, 25),
+        LongStream.of(-4800, -1200, -400, -100, -48, 48, 100, 400, 1200, 4800)).toArray();
+    for (CalendarSum sum : CalendarSum.OF_VECTORS) {
+      for (Shape shape : Shape.values()) {
+        // One before the end of the day, so that the time of day is there to keep.
+        checkAll(species, sum, shape,
+            Arrays.stream(days).map(d -> (d + 1) * 86_400 * shape.perSecond - 1).toArray(),
+            amounts);
+      }
+    }
+  }
+
+  @ParameterizedTest
+  @DisplayName("a sum from the end of a month stops at the end of a shorter one as java.time's")
+  @EnumSource(VectorWidth.class)
+  void monthEnds(VectorWidth width) {
+    monthEndsBody(width.species());
+  }
+
+  @ParameterizedTest
+  @DisplayName("every day of an era moved by months and years of an era matches LocalDateTime")
+  @EnumSource(VectorWidth.class)
+  void everyDayOfAnEra(VectorWidth width) {
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    long from = LocalDate.of(1600, 3, 1).toEpochDay();
+    long[] values = LongStream.range(0, 146_097).map(d -> (from + d) * 86_400).toArray();
+    for (CalendarSum sum : List.of(CalendarSum.PLUS_MONTHS, CalendarSum.PLUS_YEARS)) {
+      check(width.species(), sum, Shape.SECONDS, values,
+          random.longs(values.length, -4800, 4800).toArray());
+    }
   }
 
   /** From each start to the last amount that a shape has a result for, at both its ends. */

@@ -264,6 +264,7 @@
               <groups>alone</groups>
               <failIfNoTests>true</failIfNoTests>
               <excludes combine.children="append">
+                <exclude>**/CalendarSumsCallerTest.java</exclude>
                 <exclude>**/ToInstantTest.java</exclude>
                 <exclude>**/GapEndPairTest.java</exclude>
                 <exclude>**/MixedBitmapsTest.java</exclude>
@@ -400,6 +401,18 @@
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/CalendarWeekCallerTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-calendarSumsCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/CalendarSumsCallerTest.java</include>
               </includes>
             </configuration>
           </execution>
@@ -1034,6 +1047,36 @@
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendarSums.dayShort</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendarSums.monthEndLate</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendarSums.monthEndLate</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendarSums.leapDayKept</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendarSums.leapDayKept</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendarSums.eraLate</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendarSums.eraLate</argLine>
             </configuration>
           </execution>
           <execution>

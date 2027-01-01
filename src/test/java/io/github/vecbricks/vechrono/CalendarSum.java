@@ -24,10 +24,12 @@ import jdk.incubator.vector.LongVector;
  * forms are found by their names, since there are six for each sum.
  */
 enum CalendarSum {
-  PLUS_DAYS("plusDays", ChronoUnit.DAYS, LocalDateTime::plusDays);
+  PLUS_DAYS("plusDays", ChronoUnit.DAYS, LocalDateTime::plusDays),
+  PLUS_MONTHS("plusMonths", ChronoUnit.MONTHS, LocalDateTime::plusMonths),
+  PLUS_YEARS("plusYears", ChronoUnit.YEARS, LocalDateTime::plusYears);
 
   /** The sums that {@link VChrono} has. */
-  static final List<CalendarSum> OF_VECTORS = List.of(PLUS_DAYS);
+  static final List<CalendarSum> OF_VECTORS = List.of(PLUS_DAYS, PLUS_MONTHS, PLUS_YEARS);
 
   /** Their forms, by the name and the type of the amount. */
   private static final Map<String, Method> FORMS = findForms();

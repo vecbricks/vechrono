@@ -110,6 +110,23 @@ CalendarFields.thursdayDate LSHR>ASHR | IntVector century = quad.mul(CENTURY_M).
 CalendarFields.thursdayDate LSHR>ASHR | IntVector year = julian.mul(YEAR_M).lanewise(VectorOperators.LSHR, YEAR_K);
 CalendarFields.thursdayDate LSHR>ASHR | IntVector day = julian.sub(year.mul(CYCLE_DAYS)).lanewise(VectorOperators.LSHR, 2);
 
+# In CalendarSums the year and the day of a date, the numerator, and the year and the month of an era
+# are not negative, and each product that is shifted is under 2^31. So no int that is kept has a sign
+# bit, and the two right shifts give the same. The upper int lanes are dropped, or are of the month
+# after, with the same bounds.
+CalendarSums.months LSHR>ASHR | LongVector sum = date.lanewise(VectorOperators.LSHR, 5).reinterpretAsLongs().and(LOW32)
+CalendarSums.months LSHR>ASHR | IntVector year = both.mul(BY_12).lanewise(VectorOperators.LSHR, 19);
+CalendarSums.months LSHR>ASHR | IntVector start = year.mul(365).add(year.lanewise(VectorOperators.LSHR, 2))
+CalendarSums.months LSHR>ASHR | .sub(year.mul(655).add(128).lanewise(VectorOperators.LSHR, 16))
+CalendarSums.months LSHR>ASHR | .add(both.sub(year.mul(12)).mul(979).add(18).lanewise(VectorOperators.LSHR, 5));
+CalendarSums.months LSHR>ASHR | .lanewise(VectorOperators.LSHR, 32).reinterpretAsInts().sub(TO_END));
+CalendarSums.marchMonth LSHR>ASHR | .lanewise(VectorOperators.LSHR, CalendarFields.DOM_K);
+CalendarSums.marchMonth LSHR>ASHR | return date.lanewise(VectorOperators.LSHR, CalendarFields.DAY_BITS).mul(12)
+CalendarSums.marchMonth LSHR>ASHR | .add(numerator.lanewise(VectorOperators.LSHR, CalendarFields.MONTH_NUM_K)).sub(3)
+CalendarSums.years LSHR>ASHR | LongVector sum = date.lanewise(VectorOperators.LSHR, CalendarFields.DAY_BITS)
+CalendarSums.years LSHR>ASHR | IntVector toDayOfEra = year.mul(365).add(year.lanewise(VectorOperators.LSHR, 2))
+CalendarSums.years LSHR>ASHR | .sub(year.mul(BY_100).lanewise(VectorOperators.LSHR, 12)).add(day);
+
 # The rest is from 0 to 999,999,999 and its product with M is below 2^54, so neither shift meets a
 # sign bit. A row that is not valid may have any nanosecond, and its result is unspecified.
 EpochUnits.over1000 LSHR>ASHR | LongVector n = r.lanewise(VectorOperators.LSHR, 3).and(LOW32);
