@@ -11,6 +11,7 @@ package io.github.vecbricks.vechrono;
 import java.math.BigInteger;
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -54,6 +55,8 @@ final class FuzzArrays {
   private static final long INSTANT_MAX = Instant.MAX.getEpochSecond();
   private static final long LOCAL_MIN = LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC);
   private static final long LOCAL_MAX = LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC);
+  private static final long DAY_MIN = LocalDate.MIN.toEpochDay();
+  private static final long DAY_MAX = LocalDate.MAX.toEpochDay();
   private static final int MOST_OFFSET = ZoneOffset.MAX.getTotalSeconds();
 
   /** The years that a table holds. */
@@ -96,8 +99,9 @@ final class FuzzArrays {
   /** The number of values that {@link #run} takes. */
   static final int METHODS = 10;
 
-  /** A further value of {@link #run}, which a case takes after its other parts. */
+  /** Further values of {@link #run}, which a case takes after its other parts. */
   static final int TRUNCATED = METHODS;
+  static final int DATES = METHODS + 1;
 
   void run(int method) {
     // The thread keeps its last zone. Another one first, so that what it leaves behind is a part of
@@ -131,7 +135,8 @@ final class FuzzArrays {
       case 7 -> toEpochSecond();
       case 8 -> ofLocal();
       case 9 -> epochCounts();
-      default -> truncated();
+      case TRUNCATED -> truncated();
+      default -> dates();
     }
   }
 
@@ -292,6 +297,14 @@ final class FuzzArrays {
     };
   }
 
+  private LocalDateVector dateResult(long[] days) {
+    return switch (random.nextInt(3)) {
+      case 0 -> null;
+      case 1 -> new LocalDateVector(days.length);
+      default -> old(v -> LocalDateVector.wrap(sharedOrOld(days), v));
+    };
+  }
+
   private ZonedDateTimeVector zonedResult() {
     if (random.nextInt(3) == 0) {
       return null;
@@ -323,7 +336,7 @@ final class FuzzArrays {
     return new long[][] {to.secondArray(), to.nanoArray(), valid};
   }
 
-  /** Seconds of a type that ends at {@code min} and {@code max}; some are past them. */
+  /** Seconds, or days, of a type that ends at {@code min} and {@code max}; some are past them. */
   private long[] seconds(long min, long max) {
     return longs(valid, () -> signed(max / 2), () -> random.nextInt(4) > 0
         ? nearEnd(min, max, true) : random.nextBoolean() ? Long.MIN_VALUE : Long.MAX_VALUE);
@@ -436,6 +449,36 @@ final class FuzzArrays {
       field("getSecond", l, locals.getSecond(), locals.getSecond(new long[length]),
           LocalDateTime::getSecond);
     }
+  }
+
+  /** Days to dates, their midnights, and local times to dates. */
+  private void dates() {
+    long[] d = seconds(DAY_MIN, DAY_MAX);
+    hold("LocalDateVector.ofEpochDay", valid, null, dateResult(d),
+        to -> valid == null
+            ? to == null ? LocalDateVector.ofEpochDay(d) : LocalDateVector.ofEpochDay(d, to)
+            : to == null ? LocalDateVector.ofEpochDay(d, valid)
+                : LocalDateVector.ofEpochDay(d, valid, to),
+        i -> new long[] {LocalDate.ofEpochDay(d[i]).toEpochDay()}, d);
+    var dates = hold(true, "LocalDateVector.wrap", valid, null, (LocalDateVector) null,
+        none -> valid == null ? LocalDateVector.wrap(d) : LocalDateVector.wrap(d, valid),
+        i -> new long[] {LocalDate.ofEpochDay(d[i]).toEpochDay()}, d);
+    if (dates != null) {
+      getter("LocalDateVector.toEpochDay", d,
+          dates.toEpochDay(), dates.toEpochDay(new long[length]));
+      hold("LocalDateVector.atStartOfDay", valid, null,
+          localResult(new long[length], new long[length]),
+          to -> to == null ? dates.atStartOfDay() : dates.atStartOfDay(to),
+          i -> words(LocalDate.ofEpochDay(d[i]).atStartOfDay()), d);
+    }
+    Lanes lanes = values(true);
+    long[] s = lanes.first();
+    long[] n = lanes.second();
+    var locals = LocalDateTimeVector.wrap(s, n, valid);
+    hold("LocalDateTimeVector.toLocalDate", valid, null, dateResult(new long[length]),
+        to -> to == null ? locals.toLocalDate() : locals.toLocalDate(to),
+        i -> new long[] {LocalDateTime.ofEpochSecond(s[i], (int) n[i], ZoneOffset.UTC)
+            .toLocalDate().toEpochDay()}, s, n);
   }
 
   private void sums() {
@@ -884,6 +927,7 @@ final class FuzzArrays {
       case LocalDateTimeVector v -> new long[][] {v.validArray(), v.secondArray(), v.nanoArray()};
       case ZonedDateTimeVector v ->
           new long[][] {v.validArray(), v.secondArray(), v.nanoArray(), v.offsetArray()};
+      case LocalDateVector v -> new long[][] {v.validArray(), v.epochDayArray()};
       case long[] word -> new long[][] {null, word};
       default -> throw new IllegalArgumentException(of.getClass().getName());
     };
@@ -1025,7 +1069,8 @@ final class FuzzArrays {
       throw new Fuzz.Mismatch(form + ": the result is not the one that was given", 0);
     }
     long[][] words = arrays(got);
-    if (wraps ? words[0] != a || words[1] != inputs[0] || words[2] != inputs[1]
+    if (wraps ? words[0] != a
+            || IntStream.range(0, inputs.length).anyMatch(k -> words[k + 1] != inputs[k])
         : Arrays.stream(words).anyMatch(w -> w != null && !isIn(w, own)
             && (w == a || w == b || isIn(w, inputs)))) {
       throw new Fuzz.Mismatch(form + (wraps ? ": the result is not over the arrays"
