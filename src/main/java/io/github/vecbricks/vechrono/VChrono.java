@@ -47,8 +47,9 @@ import jdk.incubator.vector.VectorMask;
  * words. {@code daysUntil} and {@code monthsUntil} read the first words alone. For values with
  * nanoseconds of a second, give them {@code localSecond.add(secondsUntil(...))} as the end, which
  * is the end brought toward the start by what is not a whole second; {@code microsUntil} does it
- * for microseconds. Every other unit is a quotient, toward zero, of one of these counts by a
- * constant: an hour of the seconds by 3,600, a week of the days by 7, a year of the months by 12.
+ * for microseconds, where a long holds the difference of the two. A longer unit is a quotient,
+ * toward zero, of one of these counts by a constant: an hour of the seconds by 3,600, a week of the
+ * days by 7, a year of the months by 12. A shorter one has no form, and nor has {@code ERAS}.
  * x86 has no instruction that divides longs in a vector, but in a plain loop over the counts C2
  * makes such a division a multiplication.
  *

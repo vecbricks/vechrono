@@ -203,6 +203,30 @@ class CalendarUntilTest {
     }
   }
 
+  /** From 1970-01-01T00:00 and 1 ns, with an end whose nanoseconds are fewer, as many or more. */
+  @ParameterizedTest
+  @DisplayName("whole micros match up to the largest differences that a long holds, each way")
+  @EnumSource(VectorWidth.class)
+  void endsOfALongOfMicros(VectorWidth width) {
+    LongVector x = LongVector.zero(width.species());
+    long[] s = x.toArray();
+    long[] sn = x.add(1).toArray();
+    for (long by : new long[] {Long.MIN_VALUE, Long.MIN_VALUE + 1, -3L << 61, 3L << 61,
+        Long.MAX_VALUE}) {
+      for (long nano = 0; nano < 3; nano++) {
+        LongVector y = x.add(by);
+        LongVector yn = x.add(nano);
+        LongVector whole = VChrono.microsUntil(x, x.add(1), y, yn);
+        long[] e = y.toArray();
+        long[] en = yn.toArray();
+        same(ChronoUnit.MICROS, Shape.MICROS, s, sn, e, en, 0, whole);
+        for (ChronoUnit unit : List.of(ChronoUnit.DAYS, ChronoUnit.MONTHS)) {
+          same(unit, Shape.MICROS, s, sn, e, en, 0, run(unit, Shape.MICROS, x, x.add(whole)));
+        }
+      }
+    }
+  }
+
   private static void same(ChronoUnit unit, Shape shape, long[] s, long[] sn, long[] e, long[] en,
       int from, LongVector got) {
     long[] want = IntStream.range(from, from + got.length())
@@ -229,7 +253,9 @@ class CalendarUntilTest {
     isNull("endSecond", () -> VChrono.secondsUntil(x, x, null, x));
     isNull("endNano", () -> VChrono.secondsUntil(x, x, x, null));
     isNull("localMicro", () -> VChrono.microsUntil(null, x, x, x));
+    isNull("nano", () -> VChrono.microsUntil(x, null, x, x));
     isNull("endMicro", () -> VChrono.microsUntil(x, x, null, x));
+    isNull("endNano", () -> VChrono.microsUntil(x, x, x, null));
   }
 
   private static void isNull(String name, Executable call) {

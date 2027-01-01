@@ -28,7 +28,7 @@ import jdk.incubator.vector.VectorOperators;
  * #months} is therefore the start plus the whole days.
  *
  * <p>Each day is split as in {@link CalendarFields}. The two days of an era go through the steps
- * together, one in each int lane of a long lane, so they cost what one does, and C2 has half to
+ * together, one in each int lane of a long lane, so the steps are there once, and C2 has half to
  * inline. With {@code p = 32 month + day}, where the day of the month is from 0 to 30, the whole
  * months are {@code (p2 - p1) / 32} toward zero: the days differ by less than 32, so they only
  * decide whether the last month is whole. The month is counted from March, and is 3 more than it
@@ -56,7 +56,9 @@ final class CalendarUntil {
    */
   static LongVector whole(LongVector count, LongVector rest) {
     // All ones where the count is above 0 and the rest below, and where it is the other way round.
-    LongVector past = count.neg().and(rest).lanewise(VectorOperators.ASHR, 63);
+    // The least long is its own negation, so by the sign of -count alone it would be above 0.
+    LongVector past = count.neg().and(rest).lanewise(VectorOperators.AND_NOT, count)
+        .lanewise(VectorOperators.ASHR, 63);
     LongVector ahead = count.and(rest.neg()).lanewise(VectorOperators.ASHR, 63);
     return count.add(past).sub(AHEAD_LOST ? ahead.and(0) : ahead);
   }

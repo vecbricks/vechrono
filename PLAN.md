@@ -133,8 +133,9 @@ several loops of 8 steps has no such promise. `toInstantKept` takes the most of 
   check nothing, and a blend after them does the same.
 - `VChrono.daysUntil` and `monthsUntil`, with the same two arms, for two local times of one word,
   and `secondsUntil` and `microsUntil` for two of both words: what `until` counts, toward zero. They
-  have no mask, as the sums have none. Other units have no form: each is a quotient of one of these
-  by a constant, which a plain loop over the counts makes with a multiplication.
+  have no mask, as the sums have none. Other units have no form. A longer one, but for an era, is a
+  quotient of one of these by a constant, which a plain loop over the counts makes with a
+  multiplication.
 - `VChrono.truncatedTo` and `truncatedToNano`, the arms `truncatedToMicros`,
   `truncatedToMicrosNano` and `truncatedToNanos`, each with its `VectorMask` overload: a value
   truncated to a unit from nanoseconds to days. An instant and a local time take the same forms.

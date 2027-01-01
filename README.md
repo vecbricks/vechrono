@@ -201,7 +201,8 @@ for one long of nanoseconds.
 
 - **Fields and calendar arithmetic:** no `until` on the types over arrays, and no methods that set
   a field, such as `withHour`. `LocalDateTimeVector` has sums of days, weeks, months and years, and
-  `VChrono` of days, months and years, all added after 0.3.0, but none of hours or minutes.
+  `VChrono` of days, months and years, but none of hours or minutes. These and `VChrono`'s forms of
+  `until` were all added after 0.3.0.
   `InstantVector` has sums of seconds and nanoseconds, and `ZonedDateTimeVector` has none. There is
   no `getDayOfWeek` or `getMonth`, since they return enums: use `get(field)` or `getMonthValue`.
   `PLAN.md`, "Scope, in order", has what comes later.

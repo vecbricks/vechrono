@@ -126,6 +126,8 @@ CalendarUntil.months LSHR>ASHR | .lanewise(VectorOperators.LSHR, CalendarFields.
 CalendarUntil.months LSHR>ASHR | LongVector packed = date.lanewise(VectorOperators.LSHR, CalendarFields.DAY_BITS).mul(12)
 CalendarUntil.months LSHR>ASHR | .add(numerator.lanewise(VectorOperators.LSHR, CalendarFields.MONTH_NUM_K))
 CalendarUntil.months LSHR>ASHR | .add(packed.lanewise(VectorOperators.LSHR, 32)).sub(packed.and(LOW32));
+# The months between two days, by 32, are far below 2^62, so bits 62 and 63 are equal.
+CalendarUntil.months , 63)>, 62) | return between.add(between.lanewise(VectorOperators.ASHR, 63).and(FLOORED ? 0 : 31))
 
 # The rest is from 0 to 999,999,999 and its product with M is below 2^54, so neither shift meets a
 # sign bit. A row that is not valid may have any nanosecond, and its result is unspecified.

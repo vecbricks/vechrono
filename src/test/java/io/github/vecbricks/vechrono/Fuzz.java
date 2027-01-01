@@ -51,7 +51,8 @@ import jdk.incubator.vector.VectorSpecies;
  * they do not have. Half of the zones are made up: changes at random times between random offsets,
  * with or without rules for every later year. Each is put to all the forms over a few ranges, and
  * to the types over arrays ({@link FuzzArrays}); {@code plusNanos}, {@code splitNanos}, the
- * clock fields, the calendar fields and the calendar sums get random values. By hand:
+ * clock fields, the calendar fields, the calendar sums and {@code until} get random values. By
+ * hand:
  *
  * <pre>
  *   mvn -q test-compile
@@ -338,6 +339,7 @@ final class Fuzz {
     part.run(FORMS, this::calendarSums);
     part.run(ARRAYS, own -> new FuzzArrays(own, name, rules, data, tamper, arrays)
         .run(FuzzArrays.CALENDAR_SUMS));
+    part.run(FORMS, this::untilOfBothWords);
     part.run(FORMS, this::calendarUntil);
   }
 
@@ -769,6 +771,49 @@ final class Fuzz {
           if (got[i] != want) {
             throw new Mismatch(unit + " until, " + shape + ", lane " + i % species.length()
                 + ": input " + in[i] + " to " + end[i] + " expected " + want + " got " + got[i], i);
+          }
+        }
+        lanes.add(LANES);
+      }
+    }
+  }
+
+  /** The whole seconds or micros between values of both words, and the days and months by them. */
+  private void untilOfBothWords(SplittableRandom random) {
+    for (Shape shape : List.of(Shape.SECONDS, Shape.MICROS)) {
+      boolean seconds = shape == Shape.SECONDS;
+      long[] s = new long[LANES];
+      long[] e = new long[LANES];
+      long[] sn = new long[LANES];
+      long[] en = new long[LANES];
+      for (int i = 0; i < LANES; i++) {
+        // Of half the range, so that a long holds each difference. Some are whole days.
+        s[i] = CalendarSumsTest.any(random, shape) / 2;
+        e[i] = random.nextBoolean() ? CalendarSumsTest.any(random, shape) / 2
+            : s[i] + random.nextInt(-800, 800) * DAY * shape.perSecond;
+        sn[i] = second(random, shape);
+        en[i] = second(random, shape);
+      }
+      for (ChronoUnit unit : List.of(seconds ? ChronoUnit.SECONDS : ChronoUnit.MICROS,
+          ChronoUnit.DAYS, ChronoUnit.MONTHS)) {
+        long[] got = new long[LANES];
+        for (int i = 0; i < LANES; i += species.length()) {
+          var x = LongVector.fromArray(species, s, i);
+          var y = LongVector.fromArray(species, e, i);
+          var xn = LongVector.fromArray(species, sn, i);
+          var yn = LongVector.fromArray(species, en, i);
+          LongVector whole =
+              seconds ? VChrono.secondsUntil(x, xn, y, yn) : VChrono.microsUntil(x, xn, y, yn);
+          (unit == ChronoUnit.DAYS || unit == ChronoUnit.MONTHS
+              ? CalendarUntilTest.run(unit, shape, x, x.add(whole)) : whole).intoArray(got, i);
+        }
+        tamper.accept(got);
+        for (int i = 0; i < LANES; i++) {
+          long want = shape.pair(s[i], sn[i]).local().until(shape.pair(e[i], en[i]).local(), unit);
+          if (got[i] != want) {
+            throw new Mismatch(unit + " until of both words, " + shape + ", lane "
+                + i % species.length() + ": input " + s[i] + " " + sn[i] + " to " + e[i] + " "
+                + en[i] + " expected " + want + " got " + got[i], i);
           }
         }
         lanes.add(LANES);
