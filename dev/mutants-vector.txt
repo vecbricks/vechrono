@@ -119,15 +119,17 @@ CalendarFields.thursdayDate LSHR>ASHR | IntVector day = julian.sub(year.mul(CYCL
 
 # In CalendarSums the year and the day of a date, the numerator, and the year and the month of an era
 # are not negative, and each product that is shifted is under 2^31. So no int that is kept has a sign
-# bit, and the two right shifts give the same. The upper int lanes are dropped.
-CalendarSums.months LSHR>ASHR | .lanewise(VectorOperators.LSHR, CalendarFields.DOM_K);
-CalendarSums.months LSHR>ASHR | IntVector monthOfEra = date.lanewise(VectorOperators.LSHR, CalendarFields.DAY_BITS).mul(12)
-CalendarSums.months LSHR>ASHR | .add(numerator.lanewise(VectorOperators.LSHR, CalendarFields.MONTH_NUM_K)).sub(3);
-CalendarSums.months LSHR>ASHR | IntVector year = toMonthOfEra.mul(BY_12).lanewise(VectorOperators.LSHR, 19);
-CalendarSums.months LSHR>ASHR | IntVector day = month.add(START_ADD).lanewise(VectorOperators.LSHR, START_K).add(dayOfMonth)
-CalendarSums.months LSHR>ASHR | .min(month.add(END_ADD).lanewise(VectorOperators.LSHR, START_K))
-CalendarSums.months LSHR>ASHR | IntVector toDayOfEra = year.mul(365).add(year.lanewise(VectorOperators.LSHR, 2))
-CalendarSums.months LSHR>ASHR | .sub(year.mul(BY_100).lanewise(VectorOperators.LSHR, 12)).add(day);
+# bit, and the two right shifts give the same. The upper int lanes are dropped, or are of the month
+# after, with the same bounds.
+CalendarSums.months LSHR>ASHR | LongVector sum = date.lanewise(VectorOperators.LSHR, 5).reinterpretAsLongs().and(LOW32)
+CalendarSums.months LSHR>ASHR | IntVector year = both.mul(BY_12).lanewise(VectorOperators.LSHR, 19);
+CalendarSums.months LSHR>ASHR | IntVector start = year.mul(365).add(year.lanewise(VectorOperators.LSHR, 2))
+CalendarSums.months LSHR>ASHR | .sub(year.mul(655).add(128).lanewise(VectorOperators.LSHR, 16))
+CalendarSums.months LSHR>ASHR | .add(both.sub(year.mul(12)).mul(979).add(18).lanewise(VectorOperators.LSHR, 5));
+CalendarSums.months LSHR>ASHR | .lanewise(VectorOperators.LSHR, 32).reinterpretAsInts().sub(TO_END));
+CalendarSums.marchMonth LSHR>ASHR | .lanewise(VectorOperators.LSHR, CalendarFields.DOM_K);
+CalendarSums.marchMonth LSHR>ASHR | return date.lanewise(VectorOperators.LSHR, CalendarFields.DAY_BITS).mul(12)
+CalendarSums.marchMonth LSHR>ASHR | .add(numerator.lanewise(VectorOperators.LSHR, CalendarFields.MONTH_NUM_K)).sub(3)
 CalendarSums.years LSHR>ASHR | LongVector sum = date.lanewise(VectorOperators.LSHR, CalendarFields.DAY_BITS)
 CalendarSums.years LSHR>ASHR | IntVector toDayOfEra = year.mul(365).add(year.lanewise(VectorOperators.LSHR, 2))
 CalendarSums.years LSHR>ASHR | .sub(year.mul(BY_100).lanewise(VectorOperators.LSHR, 12)).add(day);
