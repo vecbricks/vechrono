@@ -19,11 +19,11 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * One method that calls the sums of months and years of {@link VChrono} in each shape, in loops of
- * their own ({@link NotInlined}): the longest forms of the calendar. {@code pom.xml} runs this in a
- * JVM of its own, as it does {@link CalendarCallerTest}.
+ * One method that calls the calendar sums of {@link VChrono} in each shape, in loops of their own
+ * ({@link NotInlined}). Those of months and years are the longest forms of the calendar. {@code
+ * pom.xml} runs this in a JVM of its own, as it does {@link CalendarCallerTest}.
  */
-@DisplayName("CalendarSumsCallerTest: one method that calls every sum of months and years")
+@DisplayName("CalendarSumsCallerTest: one method that calls the calendar sums")
 class CalendarSumsCallerTest {
 
   private static final int ROWS = 64;
@@ -36,11 +36,8 @@ class CalendarSumsCallerTest {
 
   @Test
   @Tag("alone")
-  @DisplayName("a method that calls every sum of months and years allocates nothing once warm")
+  @DisplayName("a method that calls the calendar sums allocates nothing once warm")
   void noCallAllocates() {
-    var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-    assumeTrue(bean.isThreadAllocatedMemorySupported());
-    long id = Thread.currentThread().threadId();
     var random = new SplittableRandom(ZoneFixtures.SEED);
     for (int i = 0; i < ROWS; i++) {
       SECONDS[i] = random.nextLong(-100_000_000, 100_000_000);
@@ -48,7 +45,15 @@ class CalendarSumsCallerTest {
       NANOS[i] = random.nextLong();
       BY[i] = random.nextLong(-40, 40);
     }
-    calls();
+    allocatesNothing(CalendarSumsCallerTest::calls);
+  }
+
+  /** Runs the calls until they allocate nothing for long enough, or fails. */
+  static void allocatesNothing(Runnable calls) {
+    var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+    assumeTrue(bean.isThreadAllocatedMemorySupported());
+    long id = Thread.currentThread().threadId();
+    calls.run();
     // As in CalendarCallerTest: 300 rounds in a row with nothing allocated, before time is up.
     long until = System.nanoTime() + 20_000_000_000L;
     long allocated = 0;
@@ -56,7 +61,7 @@ class CalendarSumsCallerTest {
     while (calm < 300 && System.nanoTime() < until) {
       long before = bean.getThreadAllocatedBytes(id);
       for (int i = 0; i < 1000; i++) {
-        calls();
+        calls.run();
       }
       allocated = bean.getThreadAllocatedBytes(id) - before;
       calm = allocated > 8192 ? 0 : calm + 1;
@@ -68,8 +73,16 @@ class CalendarSumsCallerTest {
   // A loop is reached through a method: C2 inlines a method of a Throwable that the compiled method
   // calls itself, and refuses one that an inlined method calls (NotInlined).
   private static void calls() {
+    days();
     months();
     years();
+  }
+
+  private static void days() {
+    Loops.days(SECONDS, BY, TO);
+    Loops.daysMicros(MICROS, BY, TO);
+    Loops.daysNanos(NANOS, BY, TO);
+    Loops.daysOfOne(SECONDS, 7, TO);
   }
 
   private static void months() {
@@ -88,6 +101,33 @@ class CalendarSumsCallerTest {
 
   @SuppressWarnings("serial")
   private static final class Loops extends NotInlined {
+
+    static void days(long[] in, long[] by, long[] to) {
+      for (int i = 0; i < ROWS; i += Rows.LANES) {
+        VChrono.plusDays(LongVector.fromArray(Rows.SPECIES, in, i),
+            LongVector.fromArray(Rows.SPECIES, by, i)).intoArray(to, i);
+      }
+    }
+
+    static void daysMicros(long[] in, long[] by, long[] to) {
+      for (int i = 0; i < ROWS; i += Rows.LANES) {
+        VChrono.plusDaysMicros(LongVector.fromArray(Rows.SPECIES, in, i),
+            LongVector.fromArray(Rows.SPECIES, by, i)).intoArray(to, i);
+      }
+    }
+
+    static void daysNanos(long[] in, long[] by, long[] to) {
+      for (int i = 0; i < ROWS; i += Rows.LANES) {
+        VChrono.plusDaysNanos(LongVector.fromArray(Rows.SPECIES, in, i),
+            LongVector.fromArray(Rows.SPECIES, by, i)).intoArray(to, i);
+      }
+    }
+
+    static void daysOfOne(long[] in, long by, long[] to) {
+      for (int i = 0; i < ROWS; i += Rows.LANES) {
+        VChrono.plusDays(LongVector.fromArray(Rows.SPECIES, in, i), by).intoArray(to, i);
+      }
+    }
 
     static void months(long[] in, long[] by, long[] to) {
       for (int i = 0; i < ROWS; i += Rows.LANES) {
