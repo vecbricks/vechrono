@@ -27,11 +27,13 @@ import org.openjdk.jmh.annotations.State;
 
 /**
  * The hour, the minute, the second and the day by each form of {@link ClockForms}. A row is named
- * {@code <field><values><form>}. {@code Today} is the form of {@link ClockFields}, {@code Scalar} a
- * plain loop, and {@code JavaTime} makes a {@code LocalDateTime} or a {@code LocalTime} of each
- * value and reads it. The values are {@code Micros} since the epoch, a {@code MicroOfDay} or a
- * {@code NanoOfDay}, and each field is written as a long. The second of the last two has no rows:
- * it takes the steps of the minute, with other numbers.
+ * {@code <field><values><form>}. {@code Doubles} is the form of {@link ClockFields}, but for the
+ * microsecond of the day, and {@code Today} the one it had when the results of 1 January 2027 were
+ * made; the names are those of the results. {@code Scalar} is a plain loop, and {@code JavaTime}
+ * makes a {@code LocalDateTime} or a {@code LocalTime} of each value and reads it. The values are
+ * {@code Micros} since the epoch, a {@code MicroOfDay} or a {@code NanoOfDay}, and each field is
+ * written as a long. The second of the last two has no rows: it takes the steps of the minute, with
+ * other numbers.
  *
  * <p>CI runs the vector rows by {@code bench/alloc-check.py} with the library inlined: one that
  * allocates has a vector in the heap, and its time is not its form's.
@@ -76,7 +78,7 @@ public class ClockFormsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   public void dayMicrosToday() {
     for (int i = 0; i < SIZE; i += LANES) {
-      ClockFields.dayMicros(load(micros, i)).intoArray(out, i);
+      ClockForms.dayMicrosToday(load(micros, i)).intoArray(out, i);
     }
   }
 
@@ -92,7 +94,7 @@ public class ClockFormsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   public void dayMicrosDoubles() {
     for (int i = 0; i < SIZE; i += LANES) {
-      ClockForms.dayMicrosDoubles(load(micros, i)).intoArray(out, i);
+      ClockFields.dayMicros(load(micros, i)).intoArray(out, i);
     }
   }
 
@@ -124,7 +126,7 @@ public class ClockFormsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   public void hourMicrosToday() {
     for (int i = 0; i < SIZE; i += LANES) {
-      ClockFields.hour(ClockFields.secondOfDayMicros(load(micros, i))).intoArray(out, i);
+      ClockForms.hourMicrosToday(load(micros, i)).intoArray(out, i);
     }
   }
 
@@ -140,7 +142,7 @@ public class ClockFormsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   public void hourMicrosDoubles() {
     for (int i = 0; i < SIZE; i += LANES) {
-      ClockForms.hourMicrosDoubles(load(micros, i)).intoArray(out, i);
+      ClockFields.hourMicros(load(micros, i)).intoArray(out, i);
     }
   }
 
@@ -238,7 +240,7 @@ public class ClockFormsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   public void hourNanoOfDayDoubles() {
     for (int i = 0; i < SIZE; i += LANES) {
-      ClockForms.hourNanoOfDayDoubles(load(nanoOfDay, i)).intoArray(out, i);
+      ClockFields.hourNanoOfDay(load(nanoOfDay, i)).intoArray(out, i);
     }
   }
 
@@ -270,7 +272,7 @@ public class ClockFormsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   public void minuteMicrosToday() {
     for (int i = 0; i < SIZE; i += LANES) {
-      ClockFields.minute(ClockFields.secondOfDayMicros(load(micros, i))).intoArray(out, i);
+      ClockForms.minuteMicrosToday(load(micros, i)).intoArray(out, i);
     }
   }
 
@@ -286,7 +288,7 @@ public class ClockFormsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   public void minuteMicrosDoubles() {
     for (int i = 0; i < SIZE; i += LANES) {
-      ClockForms.minuteMicrosDoubles(load(micros, i)).intoArray(out, i);
+      ClockFields.minuteMicros(load(micros, i)).intoArray(out, i);
     }
   }
 
@@ -384,7 +386,7 @@ public class ClockFormsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   public void minuteNanoOfDayDoubles() {
     for (int i = 0; i < SIZE; i += LANES) {
-      ClockForms.minuteNanoOfDayDoubles(load(nanoOfDay, i)).intoArray(out, i);
+      ClockFields.minuteNanoOfDay(load(nanoOfDay, i)).intoArray(out, i);
     }
   }
 
@@ -416,7 +418,7 @@ public class ClockFormsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   public void secondMicrosToday() {
     for (int i = 0; i < SIZE; i += LANES) {
-      ClockFields.second(ClockFields.secondOfDayMicros(load(micros, i))).intoArray(out, i);
+      ClockForms.secondMicrosToday(load(micros, i)).intoArray(out, i);
     }
   }
 
@@ -432,7 +434,7 @@ public class ClockFormsBenchmark {
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   public void secondMicrosDoubles() {
     for (int i = 0; i < SIZE; i += LANES) {
-      ClockForms.secondMicrosDoubles(load(micros, i)).intoArray(out, i);
+      ClockFields.secondMicros(load(micros, i)).intoArray(out, i);
     }
   }
 

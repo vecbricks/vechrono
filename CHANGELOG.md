@@ -13,6 +13,13 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 ## [Unreleased]
 
+### Changed
+
+- `VChrono.getHourMicros`, `getMinuteMicros`, `getSecondMicros` and `epochDayMicros`, and the same
+  clock fields of one long of nanoseconds, compute each field in fewer steps. On an EPYC 7763 with
+  128-bit vectors the hour, the minute and the second of a count of microseconds take a fifth to a
+  quarter of the time they did, and the day about half. The results are the same.
+
 ## [0.3.0] - 2026-12-31
 
 No new public method: this version is faster and allocates less. A client of 0.2.0 changes only the

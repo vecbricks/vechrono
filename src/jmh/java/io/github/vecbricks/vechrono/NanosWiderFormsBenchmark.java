@@ -1024,7 +1024,7 @@ public class NanosWiderFormsBenchmark extends NanosFormsState {
       }
       // No sum wraps: the last day that the guards leave ends 14,000 seconds before a long does.
       LongVector sum = first.add(LITERAL);
-      // TruncatedTo.micro and ClockFields.dayMicros, written out.
+      // TruncatedTo.micro and ClockForms.dayMicrosToday, written out.
       LongVector sumDay = sum.lanewise(ASHR, 13).add(SHIFT_BITS).reinterpretAsDoubles().sub(SHIFT)
           .sub(5_273_437.0).mul(1.0 / 10_546_875).add(SHIFT).reinterpretAsLongs().sub(SHIFT_BITS);
       DoubleVector ofDay = sum.sub(sumDay.mul(MICROS_PER_DAY)).add(SHIFT_BITS)

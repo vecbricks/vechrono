@@ -708,7 +708,7 @@ public final class VChrono {
   /** As {@link #getHour(LongVector)}, for microseconds. Every long is taken. */
   public static LongVector getHourMicros(LongVector localMicro) {
     Objects.requireNonNull(localMicro, "localMicro");
-    return ClockFields.hour(ClockFields.secondOfDayMicros(localMicro));
+    return ClockFields.hourMicros(localMicro);
   }
 
   /** As the form for every lane, for the lanes set in {@code live}. */
@@ -719,7 +719,7 @@ public final class VChrono {
   /** As {@link #getHour(LongVector)}, for one long of nanoseconds. Every long is taken. */
   public static LongVector getHourNanos(LongVector localNano) {
     Objects.requireNonNull(localNano, "localNano");
-    return ClockFields.hour(ClockFields.secondOfDayNanos(localNano));
+    return ClockFields.hourNanoOfDay(ClockFields.nanoOfDay(localNano));
   }
 
   /** As the form for every lane, for the lanes set in {@code live}. */
@@ -745,7 +745,7 @@ public final class VChrono {
   /** As {@link #getMinute(LongVector)}, for microseconds. Every long is taken. */
   public static LongVector getMinuteMicros(LongVector localMicro) {
     Objects.requireNonNull(localMicro, "localMicro");
-    return ClockFields.minute(ClockFields.secondOfDayMicros(localMicro));
+    return ClockFields.minuteMicros(localMicro);
   }
 
   /** As the form for every lane, for the lanes set in {@code live}. */
@@ -756,7 +756,7 @@ public final class VChrono {
   /** As {@link #getMinute(LongVector)}, for one long of nanoseconds. Every long is taken. */
   public static LongVector getMinuteNanos(LongVector localNano) {
     Objects.requireNonNull(localNano, "localNano");
-    return ClockFields.minute(ClockFields.secondOfDayNanos(localNano));
+    return ClockFields.minuteNanoOfDay(ClockFields.nanoOfDay(localNano));
   }
 
   /** As the form for every lane, for the lanes set in {@code live}. */
@@ -782,7 +782,7 @@ public final class VChrono {
   /** As {@link #getSecond(LongVector)}, for microseconds. Every long is taken. */
   public static LongVector getSecondMicros(LongVector localMicro) {
     Objects.requireNonNull(localMicro, "localMicro");
-    return ClockFields.second(ClockFields.secondOfDayMicros(localMicro));
+    return ClockFields.secondMicros(localMicro);
   }
 
   /** As the form for every lane, for the lanes set in {@code live}. */
@@ -793,7 +793,7 @@ public final class VChrono {
   /** As {@link #getSecond(LongVector)}, for one long of nanoseconds. Every long is taken. */
   public static LongVector getSecondNanos(LongVector localNano) {
     Objects.requireNonNull(localNano, "localNano");
-    return ClockFields.second(ClockFields.secondOfDayNanos(localNano));
+    return ClockFields.secondNanoOfDay(ClockFields.nanoOfDay(localNano));
   }
 
   /** As the form for every lane, for the lanes set in {@code live}. */
