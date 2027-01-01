@@ -13,6 +13,11 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 ## [Unreleased]
 
+### Added
+
+- `VChrono.plusDays`, a local time plus an amount for all lanes or one for each, and its forms in
+  microseconds, `plusDaysMicros`, and in one long of nanoseconds, `plusDaysNanos`.
+
 ### Changed
 
 - `VChrono.getHourMicros`, `getMinuteMicros`, `getSecondMicros` and `epochDayMicros`, and the same
