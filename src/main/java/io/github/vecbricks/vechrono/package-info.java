@@ -19,7 +19,7 @@
  *     epoch seconds, milliseconds or microseconds. {@code atZone} puts it in a zone.
  * <li>{@link io.github.vecbricks.vechrono.LocalDateTimeVector}: an array of {@code LocalDateTime}s.
  *     {@code ofInstant} and {@code atZone} convert, and it has the fields, such as {@code getYear},
- *     and the sums of days to years, such as {@code plusMonths}.
+ *     the sums of days to years, such as {@code plusMonths}, and {@code until}.
  * <li>{@link io.github.vecbricks.vechrono.LocalDateVector}: an array of {@code LocalDate}s, made
  *     from epoch days or by {@code toLocalDate}. {@code atStartOfDay} gives the local times.
  * <li>{@link io.github.vecbricks.vechrono.ZonedDateTimeVector}: an array of {@code ZonedDateTime}s
@@ -94,7 +94,8 @@
  * <p>After warm-up the form with a result usually
  * allocates nothing. It does allocate for a bitmap that a result needs for the first time, for what
  * a zone or a thread needs at its first call, for a call in another zone than the last one, for
- * {@code get} of a field that {@code java.time} computes, and for a zone that
+ * {@code get} of a field that {@code java.time} computes, for a call that first runs {@code
+ * java.time} on each valid row, as {@code until} can in {@code NANOS}, and for a zone that
  * {@link io.github.vecbricks.vechrono.ZoneData#served} says is not served.
  *
  * <h2 id="errors">The contract and errors</h2>

@@ -202,10 +202,11 @@ have forms for microseconds, and for one long of nanoseconds.
 
 - **Fields and calendar arithmetic:** no methods that set a field, such as `withHour`.
   `LocalDateTimeVector` has sums of days, weeks, months and years, and `VChrono` of days, months
-  and years, but none of hours or minutes. The sums of days to years, and `until` of both, were
-  added after 0.3.0. `InstantVector` has sums of seconds and nanoseconds and no `until`, and the
-  other types over arrays have neither. There is no `getDayOfWeek` or `getMonth`, since they return
-  enums: use `get(field)` or `getMonthValue`. `PLAN.md`, "Scope, in order", has what comes later.
+  and years, but none of hours or minutes. The sums of days to years, `until` and `VChrono`'s
+  forms of it were added after 0.3.0. `InstantVector` has sums of seconds and nanoseconds and no
+  `until`, and the other types over arrays have neither. There is no `getDayOfWeek` or `getMonth`,
+  since they return enums: use `get(field)` or `getMonthValue`. `PLAN.md`, "Scope, in order", has
+  what comes later.
 - **Dates:** `LocalDateVector` has no fields, no `of(year, month, dayOfMonth)` and no comparison
   yet. Its `atStartOfDay()` has the fields.
 - **Other types:** no arrays of `LocalTime`, `OffsetDateTime` or `Duration`.
