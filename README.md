@@ -207,7 +207,7 @@ for one long of nanoseconds.
   sums of seconds and nanoseconds, and the other types over arrays have none. There is no
   `getDayOfWeek` or `getMonth`, since they return enums: use `get(field)` or `getMonthValue`.
   `PLAN.md`, "Scope, in order", has what comes later.
-- **Dates:** `LocalDateVector` has no sums and no comparison yet.
+- **Dates:** `LocalDateVector` has no comparison yet.
 - **Other types:** no arrays of `LocalTime`, `OffsetDateTime` or `Duration`.
 - **Parsing and formatting** are not planned.
 
