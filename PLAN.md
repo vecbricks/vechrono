@@ -108,7 +108,8 @@ of two lanes on x86. The lanes are right in every case.
 
 That is for a method with one loop, which calls one form, or `toInstantGapEnd` and `insideGap`. C2
 limits the size of all it compiles together, a caller's other loops included, so a method that runs
-several loops of 8 steps has no such promise. `toInstantKept` takes the most of that size.
+several loops of 8 steps has no such promise. `toInstantKept` takes the most of that size. Nor has a
+JVM started with `-XX:-TieredCompilation`, where `monthsUntil` allocates.
 
 - `ZoneData`: one zone's offset changes in seconds, built at run time from the running JVM's
   `ZoneRules`, on the instant line and on the local line. `Zones`: the cache of `ZoneData`.
