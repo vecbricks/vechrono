@@ -491,16 +491,23 @@ final class FuzzArrays {
     long[] w = longs(valid, () -> random.nextInt() >> random.nextInt(32),
         () -> random.nextBoolean() ? Integer.MIN_VALUE : Integer.MAX_VALUE);
     int[] e = Arrays.stream(w).mapToInt(x -> (int) x).toArray();
-    LocalDateVector ofInts = hold("LocalDateVector.ofEpochDay(int[])", valid, null,
+    hold("LocalDateVector.ofEpochDay(int[])", valid, null,
         dateResult(w.clone()),
         to -> valid == null
             ? to == null ? LocalDateVector.ofEpochDay(e) : LocalDateVector.ofEpochDay(e, to)
             : to == null ? LocalDateVector.ofEpochDay(e, valid)
                 : LocalDateVector.ofEpochDay(e, valid, to),
         i -> new long[] {LocalDate.ofEpochDay(e[i]).toEpochDay()}, w);
-    dateField("toEpochDayInt", w, Arrays.stream(ofInts.toEpochDayInt()).asLongStream().toArray(),
-        Arrays.stream(ofInts.toEpochDayInt(new int[length])).asLongStream().toArray(),
-        date -> Math.toIntExact(date.toEpochDay()));
+    // Days past the ends of an int too, for which the call throws.
+    long[] p = longs(valid, () -> random.nextInt() >> random.nextInt(32),
+        () -> random.nextBoolean() ? signed(DAY_MAX) : random.nextLong(-1, 2)
+            + (random.nextBoolean() ? Integer.MIN_VALUE : Integer.MAX_VALUE));
+    var wide = LocalDateVector.wrap(p, valid);
+    int[] given = random.nextBoolean() ? null : new int[length];
+    hold("LocalDateVector.toEpochDayInt", valid, null, (long[]) null,
+        none -> Arrays.stream(given == null ? wide.toEpochDayInt() : wide.toEpochDayInt(given))
+            .asLongStream().toArray(),
+        i -> new long[] {Math.toIntExact(LocalDate.ofEpochDay(p[i]).toEpochDay())}, p);
     long[] y = longs(valid, () -> signed(Year.MAX_VALUE), () -> random.nextInt(4) == 0 ? junk()
         : (random.nextBoolean() ? 1 : -1) * (Year.MAX_VALUE + random.nextLong(-1, 2)));
     long[] m = longs(valid, () -> random.nextInt(1, 13), () -> random.nextInt(8) > 0

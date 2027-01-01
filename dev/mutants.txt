@@ -90,6 +90,9 @@ ZoneData.cycleFailure ConditionalsBoundary | boolean inCycle = at[i] >= start &&
 # wrong side of it, and then they differ at that change or one second before it.
 ZoneData.points Math | points[changes + y] = startOf(firstYear + 1 + y);
 
+# The range says that a valid day fits no int, and the loop ends at the first such row, by throwing.
+LocalDateVector.toEpochDayInt ConditionalsBoundary | for (int i = 0; i < result.length; i++) {
+
 # These decide only whether the exact check of each row runs. Changed so, it runs more often and
 # refuses the same rows.
 LocalDateTimeVector.within ConditionalsBoundary | return !ENDS_UNCHECKED

@@ -198,8 +198,8 @@ unspecified.
 **The arrays.** The getters above copy into a new array, or into one the caller gives. These names
 alone have no `java.time` counterpart: `length()`; `secondArray()`, `nanoArray()`, `offsetArray()`,
 `epochDayArray()` and `validArray()`, which give out the arrays themselves; and `wrap`, on every
-type but `ZonedDateTimeVector`, which makes an object over the caller's arrays with no copy. `toEpochDayInt`
-is one more, for the days of Spark and Arrow. `wrap`
+type but `ZonedDateTimeVector`, which makes an object over the caller's arrays with no copy.
+`toEpochDayInt` is one more, for the days of Spark and Arrow. `wrap`
 throws `DateTimeException` for a valid row whose nanosecond is not from 0 to 999,999,999 or whose
 seconds or day the `java.time` type cannot hold. A caller who writes to the arrays keeps to that
 range; past it, results are unspecified. `ofEpochMicros` and `toEpochMicros`, of `InstantVector`, are two more: `java.time` names the pair of milliseconds, and the owner approved

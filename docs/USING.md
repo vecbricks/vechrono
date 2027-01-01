@@ -83,10 +83,10 @@ and `getMonth` (they return enums: use `get(field)` or `getMonthValue`), `LocalD
 public method.
 
 **On `main` and in the next release:** `LocalDateVector`, an array of `LocalDate`s held as epoch
-days in a `long[]`. `LocalDate.ofEpochDay(d)` is `LocalDateVector.ofEpochDay(epochDay)`,
+days in a `long[]`. `LocalDate.ofEpochDay(d)` is `LocalDateVector.ofEpochDay(epochDay)`, over a
+`long[]` or an `int[]`, `Math.toIntExact(date.toEpochDay())` is `dates.toEpochDayInt()`,
 `LocalDate.of(y, m, d)` is `LocalDateVector.of(year, month, dayOfMonth)` over three `long[]`s,
-`Math.toIntExact(date.toEpochDay())` is `dates.toEpochDayInt()`, and `ofEpochDay` takes an `int[]`
-too, `local.toLocalDate()` is `locals.toLocalDate()`, and `date.atStartOfDay()`, `toEpochDay()`,
+`local.toLocalDate()` is `locals.toLocalDate()`, and `date.atStartOfDay()`, `toEpochDay()`,
 `getYear()`, `getMonthValue()`, `getDayOfMonth()`, `getDayOfYear()`, `lengthOfMonth()` and
 `get(field)` keep their names.
 

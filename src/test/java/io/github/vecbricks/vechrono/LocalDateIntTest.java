@@ -38,7 +38,7 @@ class LocalDateIntTest {
 
   /** A row that is not valid holds any long on the way back, one past every int among them. */
   @Test
-  @DisplayName("days held as ints become java.time's dates, and come back, at every length")
+  @DisplayName("days held as ints become java.time's dates and come back, across lengths")
   void everyLength() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     for (int length : LENGTHS) {
@@ -101,6 +101,8 @@ class LocalDateIntTest {
             LocalDateVector.wrap(day), LocalDateVector.wrap(day, new long[] {-1}))) {
           for (Executable call : List.<Executable>of(
               dates::toEpochDayInt, () -> dates.toEpochDayInt(to))) {
+            // The thread keeps the last range, so the call is to find its own, not that of wrap.
+            LocalDateVector.wrap(new long[length]);
             assertEquals(message, assertThrows(ArithmeticException.class, call).getMessage());
           }
         }
@@ -117,7 +119,7 @@ class LocalDateIntTest {
   }
 
   @Test
-  @DisplayName("results and bitmaps of another length are refused")
+  @DisplayName("results of another length and a bitmap that is too short are refused")
   void lengthsMustAgree() {
     Class<IllegalArgumentException> e = IllegalArgumentException.class;
     int[] many = new int[65];
