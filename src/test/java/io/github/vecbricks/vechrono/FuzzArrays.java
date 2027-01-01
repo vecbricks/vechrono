@@ -451,7 +451,7 @@ final class FuzzArrays {
     }
   }
 
-  /** Days to dates, their midnights, and local times to dates. */
+  /** Days to dates, their fields and their midnights, and local times to dates. */
   private void dates() {
     long[] d = seconds(DAY_MIN, DAY_MAX);
     hold("LocalDateVector.ofEpochDay", valid, null, dateResult(d),
@@ -466,6 +466,22 @@ final class FuzzArrays {
     if (dates != null) {
       getter("LocalDateVector.toEpochDay", d,
           dates.toEpochDay(), dates.toEpochDay(new long[length]));
+      dateField("getYear", d, dates.getYear(), dates.getYear(new long[length]),
+          LocalDate::getYear);
+      dateField("getMonthValue", d, dates.getMonthValue(), dates.getMonthValue(new long[length]),
+          LocalDate::getMonthValue);
+      dateField("getDayOfMonth", d, dates.getDayOfMonth(), dates.getDayOfMonth(new long[length]),
+          LocalDate::getDayOfMonth);
+      dateField("getDayOfYear", d, dates.getDayOfYear(), dates.getDayOfYear(new long[length]),
+          LocalDate::getDayOfYear);
+      dateField("lengthOfMonth", d, dates.lengthOfMonth(), dates.lengthOfMonth(new long[length]),
+          LocalDate::lengthOfMonth);
+      for (TemporalField field : new TemporalField[] {ChronoField.DAY_OF_WEEK,
+          IsoFields.QUARTER_OF_YEAR, IsoFields.WEEK_OF_WEEK_BASED_YEAR, IsoFields.WEEK_BASED_YEAR,
+          ChronoField.ALIGNED_WEEK_OF_YEAR}) {
+        dateField("get(" + field + ")", d, dates.get(field), dates.get(field, new long[length]),
+            date -> date.get(field));
+      }
       hold("LocalDateVector.atStartOfDay", valid, null,
           localResult(new long[length], new long[length]),
           to -> to == null ? dates.atStartOfDay() : dates.atStartOfDay(to),
@@ -947,6 +963,20 @@ final class FuzzArrays {
         if (made[i] != want || given[i] != want) {
           throw new Fuzz.Mismatch("LocalDateTimeVector." + name + ", row " + i + ": " + second[i]
               + " s expected " + want + " got " + made[i] + " and " + given[i], 0);
+        }
+      }
+    }
+  }
+
+  /** As {@link #field}, of dates. */
+  private void dateField(String name, long[] day, long[] made, long[] given,
+      ToIntFunction<LocalDate> definition) {
+    for (int i = 0; i < day.length; i++) {
+      if (Rows.isValid(valid, i)) {
+        long want = definition.applyAsInt(LocalDate.ofEpochDay(day[i]));
+        if (made[i] != want || given[i] != want) {
+          throw new Fuzz.Mismatch("LocalDateVector." + name + ", row " + i + ": epoch day "
+              + day[i] + " expected " + want + " got " + made[i] + " and " + given[i], 0);
         }
       }
     }

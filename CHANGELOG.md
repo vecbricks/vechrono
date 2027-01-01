@@ -19,7 +19,8 @@ lane's value is unspecified, and nothing is checked or thrown.
   for each, and their forms in microseconds, such as `plusDaysMicros`, and in one long of
   nanoseconds, such as `plusDaysNanos`. A day that the new month does not have becomes its last.
 - `LocalDateVector`, an array of `LocalDate`s held as epoch days: `ofEpochDay`, `toEpochDay`,
-  `atStartOfDay`, and `wrap`, `length`, `epochDayArray` and `validArray`.
+  `atStartOfDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `lengthOfMonth` and
+  `get(TemporalField)`, and `wrap`, `length`, `epochDayArray` and `validArray`.
 - `LocalDateTimeVector.toLocalDate`.
 
 ### Changed
