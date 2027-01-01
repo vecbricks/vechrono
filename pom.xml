@@ -1422,7 +1422,7 @@
           <plugin>
             <groupId>org.codehaus.mojo</groupId>
             <artifactId>exec-maven-plugin</artifactId>
-            <version>3.7.0</version>
+            <version>3.8.0</version>
             <configuration>
               <executable>${java.home}/bin/java</executable>
               <classpathScope>test</classpathScope>
@@ -1453,7 +1453,7 @@
           <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-enforcer-plugin</artifactId>
-            <version>3.6.2</version>
+            <version>3.8.0</version>
             <executions>
               <execution>
                 <id>release-version</id>
@@ -1472,7 +1472,7 @@
           <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-source-plugin</artifactId>
-            <version>3.4.0</version>
+            <version>3.5.0</version>
             <executions>
               <execution>
                 <id>attach-sources</id>
