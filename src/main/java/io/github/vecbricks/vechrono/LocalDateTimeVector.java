@@ -37,7 +37,8 @@ import jdk.incubator.vector.LongVector;
  * {@linkplain io.github.vecbricks.vechrono##errors errors}.
  *
  * <p><b>Use it</b> for many local times, or instants to be shown in a zone, that you hold as longs:
- * for their fields, to truncate them, to convert them, or to add days, weeks, months or years.
+ * for their fields, to truncate them, to convert them, to add days, weeks, months or years, or to
+ * count the units from one to another.
  *
  * <p>For local times held as microseconds or milliseconds since 1970-01-01T00:00, {@link
  * InstantVector#ofEpochMicros(long[])} or {@code ofEpochMilli} splits them, and {@link #wrap} takes
@@ -101,6 +102,7 @@ public final class LocalDateTimeVector {
   private static final boolean OFFSET_ADDED = Faults.is("local.offsetAdded");
   private static final boolean ENDS_UNCHECKED = Faults.is("local.endsUnchecked");
   private static final boolean ROOM_SWAPPED = Faults.is("local.sumRoomSwapped");
+  private static final boolean COUNT_UNCHECKED = Faults.is("local.countUnchecked");
   private static final long DAYS_PER_WEEK = Faults.is("local.weekShort") ? 6 : 7;
 
   private static final long MIN_SECOND = LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC);
@@ -996,6 +998,72 @@ public final class LocalDateTimeVector {
     Rows.copy(nano, result.nano);
     result.valid = Rows.and(valid, amountValid, result.valid, length());
     return result;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The units until an end
+
+  /**
+   * {@code LocalDateTime.until(end, unit)} of each row and the same row of {@code end}, in a new
+   * array: the whole units between the two, below zero where the end is before. It takes every unit
+   * that {@code LocalDateTime} does, {@code NANOS} to {@code ERAS}. A row that is not valid in both
+   * has an unspecified value.
+   *
+   * @throws ArithmeticException at the first row, valid in both, whose count no long holds, which
+   *     {@code NANOS}, {@code MICROS} and {@code MILLIS} alone can have
+   * @throws java.time.temporal.UnsupportedTemporalTypeException for {@code FOREVER}, if a row is
+   *     valid in both
+   */
+  public long[] until(LocalDateTimeVector end, ChronoUnit unit) {
+    return until(end, unit, new long[length()]);
+  }
+
+  /** As {@link #until(LocalDateTimeVector, ChronoUnit)}, into {@code result}. */
+  public long[] until(LocalDateTimeVector end, ChronoUnit unit, long[] result) {
+    Objects.requireNonNull(unit, "unit");
+    Rows.requireLength("end", end.length(), length());
+    Rows.requireLength("result", result.length, length());
+    if (unit == ChronoUnit.FOREVER) {
+      refuse(end, unit);
+      return result;
+    }
+    if (mayPassALong(end, CalendarUntil.perSecond(unit)) && !COUNT_UNCHECKED) {
+      Rows.check(length(), valid, end.valid, i -> second[i] + " s and " + nano[i] + " ns, until "
+          + end.second[i] + " s and " + end.nano[i] + " ns, " + unit,
+          i -> local(i).until(end.local(i), unit));
+    }
+    CalendarUntil.until(unit, second, nano, end.second, end.nano, result);
+    return result;
+  }
+
+  /** Throws what {@code java.time} does for the unit, at the first row that both have. */
+  private void refuse(LocalDateTimeVector end, ChronoUnit unit) {
+    for (int i = 0; i < length(); i++) {
+      if (Rows.isValid(valid, i) && Rows.isValid(end.valid, i)) {
+        try {
+          local(i).until(end.local(i), unit);
+        } catch (DateTimeException e) {
+          throw named(e, "row " + i + ", " + unit + ": ");
+        }
+      }
+    }
+  }
+
+  /**
+   * Whether a start and an end, each of any row, may be too many units apart for a long. A count of
+   * whole seconds never is, so a unit of one or more asks for no range.
+   */
+  private boolean mayPassALong(LocalDateTimeVector end, long perSecond) {
+    if (perSecond == 1) {
+      return false;
+    }
+    Rows.Workspace w = Rows.workspace();
+    Rows.range(second, valid, end.valid, w);
+    long least = w.least;
+    long greatest = w.greatest;
+    Rows.range(end.second, valid, end.valid, w);
+    // Of no valid row both are 1. The nanoseconds are less than one second more.
+    return Math.max(w.greatest - least, greatest - w.least) >= Long.MAX_VALUE / perSecond;
   }
 
   // ---------------------------------------------------------------------------------------------

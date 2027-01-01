@@ -16,6 +16,7 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.zone.ZoneRules;
 import java.time.temporal.ChronoField;
+import java.time.temporal.ChronoUnit;
 import java.time.temporal.IsoFields;
 import java.util.Arrays;
 import java.util.SplittableRandom;
@@ -199,6 +200,9 @@ public class JavaTimeBenchmark {
     long[] month;
     long[][] months;
     LocalDateTimeVector[] outLocal;
+    long[] end;
+    LocalDateTime[] ends;
+    LocalDateTimeVector[] endIn;
 
     @Setup
     public void setUp() {
@@ -216,6 +220,11 @@ public class JavaTimeBenchmark {
       Arrays.setAll(months, c -> part(month, c, size));
       outLocal = new LocalDateTimeVector[calls];
       Arrays.setAll(outLocal, c -> new LocalDateTimeVector(size));
+      end = new SplittableRandom(681).longs(VALUES, 0, 1L << 31).toArray();
+      ends = new LocalDateTime[VALUES];
+      Arrays.setAll(ends, i -> LocalDateTime.ofEpochSecond(end[i], 0, ZoneOffset.UTC));
+      endIn = new LocalDateTimeVector[calls];
+      Arrays.setAll(endIn, c -> LocalDateTimeVector.wrap(part(end, c, size), new long[size]));
     }
   }
 
@@ -482,6 +491,36 @@ public class JavaTimeBenchmark {
       s.in[c].plusMonths(s.months[c], s.outLocal[c]);
     }
     return s.outLocal;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeUntilMonths(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.locals[i].until(s.ends[i], ChronoUnit.MONTHS);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsUntilMonths(Clock s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = CalendarUntilBenchmark.wholeMonths(s.local[i], s.end[i]);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoUntilMonths(Clock s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].until(s.endIn[c], ChronoUnit.MONTHS, s.out[c]);
+    }
+    return s.out;
   }
 
   @Benchmark

@@ -50,7 +50,7 @@ final class Rows {
     long least;
     long greatest;
 
-    /** Buffers of one vector: three words in, two out. */
+    /** Buffers of one vector: three words in and two out, or four in and one out. */
     private final long[][] buffers = new long[5][LANES];
 
     /** How the call finds the offsets of a zone, if it needs any. */
@@ -64,6 +64,8 @@ final class Rows {
     final long[][] words = new long[5][];
     int end;
     private int length;
+    /** Whether the last array is a fourth word in, and not a second one out. */
+    private boolean fourIn;
 
     /** A loop of whole vectors over one to three words in and one or two out, the rest null. */
     void start(long[] a, long[] b, long[] c, long[] first, long[] second) {
@@ -73,6 +75,7 @@ final class Rows {
     /** As the other, over the first {@code rows} rows of arrays that may be longer. */
     void start(long[] a, long[] b, long[] c, long[] first, long[] second, int rows) {
       length = rows;
+      fourIn = false;
       arrays[0] = a;
       arrays[1] = b;
       arrays[2] = c;
@@ -80,6 +83,12 @@ final class Rows {
       arrays[4] = second;
       System.arraycopy(arrays, 0, words, 0, 5);
       end = SPECIES.loopBound(rows);
+    }
+
+    /** A loop over four words in, of which the last is in {@code words[4]}, and one out. */
+    void startOfFour(long[] a, long[] b, long[] c, long[] d, long[] to) {
+      start(a, b, c, to, d, a.length);
+      fourIn = true;
     }
 
     /**
@@ -94,8 +103,8 @@ final class Rows {
       int from = SPECIES.loopBound(length);
       boolean first = words[0] != buffers[0];
       if (first && from < length) {
-        for (int i = 0; i < 3; i++) {
-          if (arrays[i] != null) {
+        for (int i = 0; i < 5; i++) {
+          if (arrays[i] != null && (i < 3 || i == 4 && fourIn)) {
             // The lanes past the last row keep what they hold.
             System.arraycopy(arrays[i], from, buffers[i], 0, length - from);
           }
@@ -106,7 +115,7 @@ final class Rows {
       }
       if (!first) {
         System.arraycopy(buffers[3], 0, arrays[3], from, length - from);
-        if (arrays[4] != null) {
+        if (arrays[4] != null && !fourIn) {
           System.arraycopy(buffers[4], 0, arrays[4], from, length - from);
         }
       }

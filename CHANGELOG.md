@@ -23,6 +23,7 @@ lane's value is unspecified, and nothing is checked or thrown.
   `microsUntil` for values of two words.
 - `LocalDateTimeVector.plusDays`, `plusWeeks`, `plusMonths`, `plusYears` and the same with `minus`,
   with one amount or one for each row.
+- `LocalDateTimeVector.until(end, unit)`, for every unit that `LocalDateTime.until` takes.
 
 ### Changed
 

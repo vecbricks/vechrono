@@ -68,7 +68,7 @@ public class CalendarUntilBenchmark {
   }
 
   /** The steps of {@link CalendarUntil} on one pair, with the divisions left to C2. */
-  private static long wholeMonths(long second, long end) {
+  static long wholeMonths(long second, long end) {
     long day = Math.floorDiv(second, 86_400L);
     return (packed(day + (end - second) / 86_400) - packed(day)) / 32;
   }

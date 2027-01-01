@@ -170,7 +170,7 @@ See [all the results](bench/results/README.md) and their files.
 | type | what a row is | methods |
 | :--- | :--- | :--- |
 | `InstantVector` | an `Instant` | `ofEpochSecond`, `ofEpochMilli`, `ofEpochMicros`, `toEpochMilli`, `toEpochMicros`, `plusSeconds`, `plusNanos`, `truncatedTo`, `atZone`, `getEpochSecond`, `getNano` |
-| `LocalDateTimeVector` | a `LocalDateTime` | `ofEpochSecond`, `ofInstant`, `atZone`, `toEpochSecond`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `getHour`, `getMinute`, `getSecond`, `getNano`, `get`, `truncatedTo`, `plusDays`, `plusWeeks`, `plusMonths`, `plusYears`, `minusDays`, `minusWeeks`, `minusMonths`, `minusYears` |
+| `LocalDateTimeVector` | a `LocalDateTime` | `ofEpochSecond`, `ofInstant`, `atZone`, `toEpochSecond`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `getHour`, `getMinute`, `getSecond`, `getNano`, `get`, `truncatedTo`, `plusDays`, `plusWeeks`, `plusMonths`, `plusYears`, `minusDays`, `minusWeeks`, `minusMonths`, `minusYears`, `until` |
 | `ZonedDateTimeVector` | a `ZonedDateTime`, with one zone for all rows | `ofLocal`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `getHour`, `getMinute`, `getSecond`, `getNano`, `get`, `truncatedTo`, `getOffset`, `getZone` |
 
 The getters return a `long[]`. `get` takes a `TemporalField`, for the fields that have no getter
@@ -199,13 +199,12 @@ for one long of nanoseconds.
 
 ## What it does not do yet
 
-- **Fields and calendar arithmetic:** no `until` on the types over arrays, and no methods that set
-  a field, such as `withHour`. `LocalDateTimeVector` has sums of days, weeks, months and years, and
-  `VChrono` of days, months and years, but none of hours or minutes. These and `VChrono`'s forms of
-  `until` were all added after 0.3.0.
-  `InstantVector` has sums of seconds and nanoseconds, and `ZonedDateTimeVector` has none. There is
-  no `getDayOfWeek` or `getMonth`, since they return enums: use `get(field)` or `getMonthValue`.
-  `PLAN.md`, "Scope, in order", has what comes later.
+- **Fields and calendar arithmetic:** no methods that set a field, such as `withHour`.
+  `LocalDateTimeVector` has sums of days, weeks, months and years, and `VChrono` of days, months
+  and years, but none of hours or minutes. These, and `until` of both, were added after 0.3.0. The
+  other types have no `until`. `InstantVector` has sums of seconds and nanoseconds, and
+  `ZonedDateTimeVector` has none. There is no `getDayOfWeek` or `getMonth`, since they return enums:
+  use `get(field)` or `getMonthValue`. `PLAN.md`, "Scope, in order", has what comes later.
 - **Other types:** no arrays of `LocalDate`, `LocalTime`, `OffsetDateTime` or `Duration`.
 - **Parsing and formatting** are not planned.
 

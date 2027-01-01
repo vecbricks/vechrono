@@ -156,7 +156,7 @@ seconds, the nanoseconds of the second, and a bitmap of the valid rows. All arra
 | type | its seconds count | methods |
 | :--- | :--- | :--- |
 | `InstantVector` | from the epoch | `ofEpochSecond(epochSecond, nanoAdjustment)`, `ofEpochMilli`, `ofEpochMicros`, `toEpochMilli`, `toEpochMicros`, `plusSeconds`, `plusNanos`, `truncatedTo`, `atZone`, `getEpochSecond`, `getNano` |
-| `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `truncatedTo`, `plusDays`, `plusWeeks`, `plusMonths`, `plusYears`, `minusDays`, `minusWeeks`, `minusMonths`, `minusYears` |
+| `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `truncatedTo`, `plusDays`, `plusWeeks`, `plusMonths`, `plusYears`, `minusDays`, `minusWeeks`, `minusMonths`, `minusYears`, `until(end, unit)` |
 | `ZonedDateTimeVector` | from the epoch, with an offset a row beside it, and one zone | `ofLocal(local, zone, preferredOffset)`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `getOffset`, `getZone`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `truncatedTo` |
 
 **Arguments a row.** The sums take a `long` or a `long[]`. An offset is a

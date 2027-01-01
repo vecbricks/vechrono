@@ -267,6 +267,7 @@
                 <exclude>**/CalendarSumsCallerTest.java</exclude>
                 <exclude>**/CalendarUntilCallerTest.java</exclude>
                 <exclude>**/LocalDateTimeVectorCallerTest.java</exclude>
+                <exclude>**/LocalDateTimeVectorUntilCallerTest.java</exclude>
                 <exclude>**/ToInstantTest.java</exclude>
                 <exclude>**/GapEndPairTest.java</exclude>
                 <exclude>**/MixedBitmapsTest.java</exclude>
@@ -438,6 +439,18 @@
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/LocalDateTimeVectorCallerTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-localDateTimeVectorUntilCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/LocalDateTimeVectorUntilCallerTest.java</include>
               </includes>
             </configuration>
           </execution>
@@ -1110,6 +1123,26 @@
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendarUntil.eraShort</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendarUntil.quotientFloored</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendarUntil.quotientFloored</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-local.countUnchecked</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=local.countUnchecked</argLine>
             </configuration>
           </execution>
           <execution>

@@ -8,6 +8,7 @@
  */
 package io.github.vecbricks.vechrono;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.lang.reflect.Method;
@@ -20,6 +21,21 @@ import org.openjdk.jmh.annotations.Benchmark;
 
 /** Each row of {@link CalendarUntilBenchmark} counts the unit that its name starts with. */
 class CalendarUntilBenchmarkTest {
+
+  @Test
+  @DisplayName("the rows of months until an end over the array type give the same values")
+  void theArrayTypesRowsGiveTheSameValues() {
+    var benchmark = new JavaTimeBenchmark();
+    for (int size : new int[] {64, 1024, 4096}) {
+      var clock = new JavaTimeBenchmark.Clock();
+      clock.size = size;
+      clock.setUp();
+      long[] want = benchmark.javaTimeUntilMonths(clock).clone();
+      assertArrayEquals(want, benchmark.scalarLongsUntilMonths(clock));
+      assertArrayEquals(want, Arrays.stream(benchmark.vechronoUntilMonths(clock))
+          .flatMapToLong(Arrays::stream).toArray());
+    }
+  }
 
   @Test
   @DisplayName("each benchmark row gives the days or the months of java.time")

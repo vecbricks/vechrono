@@ -87,7 +87,7 @@ class CalendarUntilTest {
   }
 
   /** Turns of months, leap years, a century, an era and the year 1, at four times of the day. */
-  private static List<LocalDateTime> turns() {
+  static List<LocalDateTime> turns() {
     var times = List.of(LocalTime.MIDNIGHT, LocalTime.of(6, 0), LocalTime.NOON,
         LocalTime.of(23, 59, 59));
     return Stream.of("2012-01-31", "2012-02-28", "2012-02-29", "2012-03-01", "2012-03-31",
