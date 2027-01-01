@@ -59,9 +59,10 @@ import jdk.incubator.vector.VectorOperators;
  * <p><b>The leap flag</b> is Huffner's hash, as {@code VarkaChrono.isLeapYear}: a year is leap when
  * {@code (y * 1,073,750,999 & 0xC001F00F) <= 126,976}, unsigned, which is exact for y from 0 to
  * 102,499. It is asked of the year of the era, 0 to 399, whose leap years are those of the year,
- * since an era is a multiple of 400. It is needed only from March to December, where the year of
- * the era is the year's. The unsigned compare has no mask: with {@code x} the hash,
- * {@code (x - 126,977) & ~x} has its sign set exactly for {@code x} from 0 to 126,976.
+ * since an era is a multiple of 400. The day of the year needs it only from March to December,
+ * where the year of the era is the year's; the length of the month, below, asks another year.
+ * The unsigned compare has no mask: with {@code x} the hash, {@code (x - 126,977) & ~x} has its
+ * sign set exactly for {@code x} from 0 to 126,976.
  *
  * <p><b>The month and the day of the month</b> are Neri and Schneider's, as {@code VarkaChrono} has
  * them: {@code n = 2141 doy + 197,913} holds in {@code n >>> 16} the month, March being 3, so that
@@ -92,7 +93,8 @@ import jdk.incubator.vector.VectorOperators;
  * past a count of nodes, and a call that it leaves puts its vectors on the heap; the Vector API's
  * own methods are inlined past it. The calendar is near that count. So a form calls {@code era},
  * {@code dayOfEra} and one of {@code marchDate} and {@code thursdayDate}, and no other helper, and
- * what forms share after that is written out in each. {@code CalendarCallerTest} holds this.
+ * what forms share after that is written out in each. {@code CalendarCallerTest},
+ * {@code CalendarWeekCallerTest} and {@code LocalDateCallerTest} hold this.
  *
  * <p>Neither a mask nor a branch is made, since C2 puts a mask of two long lanes on the heap on
  * x86.
