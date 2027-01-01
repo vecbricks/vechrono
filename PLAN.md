@@ -108,11 +108,11 @@ of two lanes on x86. The lanes are right in every case.
 
 That is for a method with one loop, which calls one form, or `toInstantGapEnd` and `insideGap`. C2
 limits the size of all it compiles together, a caller's other loops included, so a method that runs
-several loops of 8 steps has no such promise. `toInstantKept` takes the most of that size. Three
-loops of `daysUntil` in one compile allocated too, by a limit of C2 that no log has named. Nor is
-the promise for a JVM started with `-XX:-TieredCompilation`, where `monthsUntil` and some of the
-calendar sums allocate. With `-XX:InlineSmallCode=2500` as well, the default with tiers, they do
-not.
+several loops of 8 steps has no such promise. `toInstantKept` takes the most of that size. C2 also
+leaves a call of a method that already has compiled code of more than `InlineSmallCode` bytes, 2500
+by default on x86. Three loops of `daysUntil` in one compile allocated, and did not with that limit
+raised. Without tiered compilation (`-XX:-TieredCompilation`) the limit is 1000, and `monthsUntil`
+and some of the calendar sums allocate; at 2500 they do not. So the promise is for a JVM with tiers.
 
 - `ZoneData`: one zone's offset changes in seconds, built at run time from the running JVM's
   `ZoneRules`, on the instant line and on the local line. `Zones`: the cache of `ZoneData`.
