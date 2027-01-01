@@ -90,6 +90,9 @@ ZoneData.cycleFailure ConditionalsBoundary | boolean inCycle = at[i] >= start &&
 # wrong side of it, and then they differ at that change or one second before it.
 ZoneData.points Math | points[changes + y] = startOf(firstYear + 1 + y);
 
+# The range says that a valid day fits no int, and the loop ends at the first such row, by throwing.
+LocalDateVector.toEpochDayInt ConditionalsBoundary | for (int i = 0; i < result.length; i++) {
+
 # These decide only whether the exact check of each row runs. Changed so, it runs more often and
 # refuses the same rows.
 LocalDateTimeVector.within ConditionalsBoundary | return !ENDS_UNCHECKED
@@ -105,6 +108,8 @@ LocalDateTimeVector.refuses ConditionalsBoundary | return near || w.least < 0 ||
 LocalDateTimeVector.refuses BooleanTrueReturnVals | return near || w.least < 0 || w.greatest > 999_999_999;
 LocalDateVector.check ConditionalsBoundary | if (!ENDS_UNCHECKED && (w.least < MIN_DAY || w.greatest > MAX_DAY)) {
 LocalDateVector.check ConditionalsBoundary | if (!ENDS_UNCHECKED && (w.least < MIN_DAY || w.greatest > MAX_DAY)) {
+LocalDateVector.toEpochDayInt ConditionalsBoundary | if (!INT_WRAPPED && (w.least < Integer.MIN_VALUE || w.greatest > Integer.MAX_VALUE)) {
+LocalDateVector.toEpochDayInt ConditionalsBoundary | if (!INT_WRAPPED && (w.least < Integer.MIN_VALUE || w.greatest > Integer.MAX_VALUE)) {
 LocalDateVector.refuses ConditionalsBoundary | refused |= lane < 0;
 LocalDateVector.refuses BooleanTrueReturnVals | return refused;
 LocalDateVector.isNoDate ConditionalsBoundary | return year < Year.MIN_VALUE || year > Year.MAX_VALUE || month < 1 || month > 12

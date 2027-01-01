@@ -273,6 +273,7 @@
                 <exclude>**/SumsCallerTest.java</exclude>
                 <exclude>**/EpochCallerTest.java</exclude>
                 <exclude>**/ClockCallerTest.java</exclude>
+                <exclude>**/TruncatedToCallerTest.java</exclude>
                 <exclude>**/CalendarCallerTest.java</exclude>
                 <exclude>**/CalendarWeekCallerTest.java</exclude>
                 <exclude>**/LocalDateCallerTest.java</exclude>
@@ -1147,6 +1148,16 @@
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=date.nanoKept</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-date.intWrapped</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=date.intWrapped</argLine>
             </configuration>
           </execution>
           <execution>

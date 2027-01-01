@@ -34,6 +34,7 @@ class LocalDateCallerTest {
   private static final long[] YEARS = new long[ROWS];
   private static final long[] MONTHS = new long[ROWS];
   private static final long[] DAYS_OF_MONTH = new long[ROWS];
+  private static final int[] INTS = new int[ROWS];
   private static final long[] TO = new long[ROWS];
   private static final LocalDateVector DATES = new LocalDateVector(ROWS);
   private static final LocalDateVector BACK = new LocalDateVector(ROWS);
@@ -76,6 +77,8 @@ class LocalDateCallerTest {
     LocalDateVector.ofEpochDay(DAYS, VALID, DATES);
     LocalDateVector.of(YEARS, MONTHS, DAYS_OF_MONTH, VALID, BACK);
     DATES.toEpochDay(TO);
+    DATES.toEpochDayInt(INTS);
+    LocalDateVector.ofEpochDay(INTS, VALID, BACK);
     DATES.getYear(TO);
     DATES.getMonthValue(TO);
     DATES.getDayOfMonth(TO);

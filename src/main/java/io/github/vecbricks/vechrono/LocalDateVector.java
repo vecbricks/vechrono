@@ -32,8 +32,8 @@ import jdk.incubator.vector.VectorOperators;
  * for their fields, or to take them to local times and back.
  *
  * <p>The days are longs, since an int does not hold every {@code LocalDate}: its days end in the
- * year 5,881,580. Copy days that you hold as ints, as Spark and Arrow do, into a {@code long[]}
- * first.
+ * year 5,881,580. {@link #ofEpochDay(int[])} takes days that you hold as ints, as Spark and Arrow
+ * do, and {@link #toEpochDayInt()} gives them back.
  *
  * <p>The start of each day in a zone is {@code atStartOfDay().atZone(zone)}. {@code
  * LocalDate.atStartOfDay(zone)} gives another time where a gap starts before midnight and ends
@@ -50,6 +50,7 @@ public final class LocalDateVector {
 
   private static final boolean ENDS_UNCHECKED = Faults.is("date.endsUnchecked");
   private static final boolean FIELDS_UNCHECKED = Faults.is("dateOf.unchecked");
+  private static final boolean INT_WRAPPED = Faults.is("date.intWrapped");
   private static final boolean NANO_KEPT = Faults.is("date.nanoKept");
 
   private static final long MIN_DAY = LocalDate.MIN.toEpochDay();
@@ -95,6 +96,30 @@ public final class LocalDateVector {
     Rows.requireLength("result", result.length(), epochDay.length);
     check(epochDay, valid);
     Rows.copy(epochDay, result.epochDay);
+    result.setValid(valid);
+    return result;
+  }
+
+  /** As {@link #ofEpochDay(long[])}, of days held as ints, each of which is a date. */
+  public static LocalDateVector ofEpochDay(int[] epochDay) {
+    return ofEpochDay(epochDay, (long[]) null);
+  }
+
+  /** As {@link #ofEpochDay(int[])}, into {@code result}. */
+  public static LocalDateVector ofEpochDay(int[] epochDay, LocalDateVector result) {
+    return ofEpochDay(epochDay, null, result);
+  }
+
+  /** As {@link #ofEpochDay(int[])}, where {@code valid} is the bitmap of the array. */
+  public static LocalDateVector ofEpochDay(int[] epochDay, long[] valid) {
+    return ofEpochDay(epochDay, valid, new LocalDateVector(epochDay.length));
+  }
+
+  /** As {@link #ofEpochDay(int[], long[])}, into {@code result}. */
+  public static LocalDateVector ofEpochDay(int[] epochDay, long[] valid, LocalDateVector result) {
+    Rows.requireValid(valid, epochDay.length);
+    Rows.requireLength("result", result.length(), epochDay.length);
+    Loops.widen(epochDay, result.epochDay);
     result.setValid(valid);
     return result;
   }
@@ -212,6 +237,34 @@ public final class LocalDateVector {
   /** As {@link #toEpochDay()}, into {@code result}. */
   public long[] toEpochDay(long[] result) {
     return Rows.copy(epochDay, result);
+  }
+
+  /**
+   * {@code Math.toIntExact(LocalDate.toEpochDay())} of each row, in a new array, where a row that
+   * is not valid has an unspecified value.
+   *
+   * @throws ArithmeticException for the first valid row whose day no int holds: one before
+   *     -5877641-06-23 or after 5881580-07-11
+   */
+  public int[] toEpochDayInt() {
+    return toEpochDayInt(new int[length()]);
+  }
+
+  /** As {@link #toEpochDayInt()}, into {@code result}, which is not written to if it throws. */
+  public int[] toEpochDayInt(int[] result) {
+    Rows.requireLength("result", result.length, length());
+    Rows.Workspace w = Rows.workspace();
+    Rows.range(epochDay, valid, null, w);
+    if (!INT_WRAPPED && (w.least < Integer.MIN_VALUE || w.greatest > Integer.MAX_VALUE)) {
+      for (int i = 0; i < result.length; i++) {
+        if (Rows.isValid(valid, i) && epochDay[i] != (int) epochDay[i]) {
+          throw new ArithmeticException(
+              "row " + i + ", epoch day " + epochDay[i] + ": integer overflow");
+        }
+      }
+    }
+    Loops.narrow(epochDay, result);
+    return result;
   }
 
   /** {@code LocalDate.getYear()} of each row, in a new array. */
@@ -443,6 +496,21 @@ public final class LocalDateVector {
   /** A method for each field, so that no loop chooses a field a vector. */
   @SuppressWarnings("serial")
   private static final class Loops extends NotInlined {
+
+    // The next two are plain loops, which C2 may make vectors of and which can put nothing on the
+    // heap. LocalDateOfBenchmark has the same with the Vector API beside them.
+
+    static void widen(int[] epochDay, long[] result) {
+      for (int i = 0; i < epochDay.length; i++) {
+        result[i] = epochDay[i];
+      }
+    }
+
+    static void narrow(long[] epochDay, int[] result) {
+      for (int i = 0; i < epochDay.length; i++) {
+        result[i] = (int) epochDay[i];
+      }
+    }
 
     /** Leaves a negative lane where a valid row of that lane is no date. */
     static void refused(long[] year, long[] month, long[] dayOfMonth, long[] valid, int whole,

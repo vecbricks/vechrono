@@ -150,13 +150,14 @@ several loops of 8 steps has no such promise. `toInstantKept` takes the most of 
 `java.time`'s names over final classes. Three hold arrays of one length, from index 0: the
 seconds, the nanoseconds of the second, and a bitmap of the valid rows. `LocalDateVector` holds the
 epoch days and a bitmap. All arrays are `long[]`, the days too: those of `LocalDate` go 170 times as
-far as an int does.
+far as an int does. Spark and Arrow hold a day in an int, so `ofEpochDay` also takes an `int[]`, and
+`toEpochDayInt`, which is `Math.toIntExact` of `toEpochDay`, gives one back.
 
 | type | its seconds count | methods |
 | :--- | :--- | :--- |
 | `InstantVector` | from the epoch | `ofEpochSecond(epochSecond, nanoAdjustment)`, `ofEpochMilli`, `ofEpochMicros`, `toEpochMilli`, `toEpochMicros`, `plusSeconds`, `plusNanos`, `truncatedTo`, `atZone`, `getEpochSecond`, `getNano` |
 | `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `toLocalDate`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `truncatedTo` |
-| `LocalDateVector` | none: its days count from 1970-01-01 | `of(year, month, dayOfMonth)`, `ofEpochDay`, `toEpochDay`, `atStartOfDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `lengthOfMonth` |
+| `LocalDateVector` | none: its days count from 1970-01-01 | `of(year, month, dayOfMonth)`, `ofEpochDay`, of a `long[]` or an `int[]`, `toEpochDay`, `toEpochDayInt`, `atStartOfDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `lengthOfMonth` |
 | `ZonedDateTimeVector` | from the epoch, with an offset a row beside it, and one zone | `ofLocal(local, zone, preferredOffset)`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `getOffset`, `getZone`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `truncatedTo` |
 
 **Arguments a row.** `plusSeconds` and `plusNanos` take a `long` or a `long[]`. An offset is a
@@ -207,6 +208,7 @@ throws `DateTimeException` for a valid row whose nanosecond is not from 0 to 999
 seconds or day the `java.time` type cannot hold. A caller who writes to the arrays keeps to that
 range; past it, results are unspecified. `ofEpochMicros` and `toEpochMicros`, of `InstantVector`, are two more: `java.time` names the pair of milliseconds, and the owner approved
 these names on 27 December 2026. `toEpochMicros` rounds down, as `toEpochMilli` does.
+`toEpochDayInt`, of `LocalDateVector`, is one more, for the days of Spark and Arrow.
 There is no `wrap` of a `ZonedDateTimeVector`, since an offset must belong to its zone.
 
 **From an instant to a local time,** a method takes the least and the greatest valid value and then
