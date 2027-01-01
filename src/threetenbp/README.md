@@ -8,6 +8,9 @@ The files here are ported from the tests of
 A ported test keeps its name and its expected values. Its `@DisplayName` is ours. `PortedCases`
 holds each value to `java.time` first, and then gives every case to each form of the method: by
 steps, by table and scalar, in the three shapes, at each width, in each lane, live and not live.
+`PortedSums` does so for the sums of seconds and nanoseconds. `PortedRows` only brings each case to
+every row of the types over arrays. The calendar fields of `VChrono` and the calendar sums run their
+cases in the tests themselves.
 
 ## What the tests of `ZoneRules` become
 
@@ -51,6 +54,11 @@ themselves, so the cases of `factory_seconds_*`, of the two sums, of `factory_mi
   row after it. A case in a zone comes with rows on both sides of the changes next to it, since a
   call whose rows are all one value takes no step. `java.time` alone says what those rows give. A
   loop of the source is one call, whose rows are the steps of the loop.
+- `LocalDateTimeVector` has `plusYears`, `plusMonths`, `plusWeeks`, `plusDays` and the same with
+  `minus` themselves. `VChrono` has no `plusWeeks` and no `minus`, so there a week is 7 days and the
+  amount of a `minus` is negated. The cases run through both in `PortedLocalDateTimeSumsTest`, but
+  the ones that expect an exception and the four `test_*_symmetry` through `LocalDateTimeVector`
+  alone.
 - A `ZonedDateTime` is a local time with an offset kept, so each test that ends in one becomes a
   case of `toInstantKept`: `ofStrict` with a valid offset, `with*OffsetAtOverlap`,
   `withZoneSameLocal` and `with(TemporalAdjuster)`, whose adjusted local time is the input.
@@ -62,7 +70,8 @@ themselves, so the cases of `factory_seconds_*`, of the two sums, of `factory_mi
   instant is the one that the source expects.
 - `ZonedDateTimeVector` has `withEarlierOffsetAtOverlap` and `withLaterOffsetAtOverlap` themselves,
   so their six tests run through it too.
-- A sum on a `ZonedDateTime` is three steps: to the instant, `plusNanos`, and back.
+- A sum of a duration or of a clock unit on a `ZonedDateTime` is three steps: to the instant,
+  `plusNanos`, and back.
 
 ## What is left out
 
@@ -111,9 +120,10 @@ From `TestInstant`:
 
 From `TestLocalDateTime`:
 
-- They expect an exception, and the forms have a domain instead: `test_plus_adjuster_null`;
-  `factory_ofInstant_instantToo*`, `factory_ofInstant_null*` and `test_atZone_nullTimeZone` are
-  ported for `LocalDateTimeVector` alone.
+- It tests a null argument, which no lane holds: `test_plus_adjuster_null`.
+- They expect an exception, and the forms have a domain instead: `factory_ofInstant_instantToo*`,
+  `factory_ofInstant_null*` and `test_atZone_nullTimeZone` are ported for `LocalDateTimeVector`
+  alone.
 - `test_get_times` is ported for `LocalDateTimeVector`, whose `getHour`, `getMinute`, `getSecond` and
   `getNano` it checks.
 - `test_get_DateTimeField` (there through `getLong`) and `test_getDayOfWeek` are ported for
@@ -122,9 +132,11 @@ From `TestLocalDateTime`:
   `PortedLocalDateTimeTest`, through `VChrono`, and in `PortedLocalDateTimeVectorTest`.
 - The library has no such method: the fields and factories (`factory_of_*`, the other `test_get*`,
   `test_with*`, `test_from_*`, `test_query*`), a period or a larger unit (`test_plus_Period_*`,
-  `test_plus_longPeriodUnit_*`, `test_plusYears_*`, `test_plusMonths_*`, `test_plusWeeks_*`,
-  `test_plusDays_*`, `test_plusHours_*`, `test_plusMinutes_*`), `test_minus*`, `test_until*`,
-  `now*`, text (`test_parse*`, `factory_parse_*`, `test_format_*`, `test_toString`) and comparisons
+  `test_plus_longPeriodUnit_*`, `test_minus_Period_*`, `test_minus_longPeriodUnit_*`), the other
+  sums of a duration or a clock unit (`test_minus_adjuster`, `test_minus_adjuster_null`,
+  `test_plusHours_*`, `test_plusMinutes_*`, `test_minusHours_*`, `test_minusMinutes_*`,
+  `test_minusSeconds_*`, `test_minusNanos_*`), `test_until*`, `now*`, text (`test_parse*`,
+  `factory_parse_*`, `test_format_*`, `test_toString`) and comparisons
   (`test_comparisons`, `test_compareTo_*`, `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
 - They test the object: `test_equals*`, `test_hashCode`, `test_immutable`, `test_serialization*`.
 
@@ -132,9 +144,11 @@ From `TestLocalDate`:
 
 - The library has no such method: `now*`, the other factories (`factory_of_intsMonth*`,
   `factory_ofYearDay_*`, `test_factory_CalendricalObject*`), `test_getLong_*`, `test_query*`,
-  `test_isLeapYear`, `test_lengthOfYear`, `test_with*`, `test_plus*`, `test_minus*`, `test_until`,
-  `test_atTime_*`, text (`factory_parse_*`, `test_toString`, `test_format_*`) and comparisons
-  (`test_comparisons`, `test_compareTo_*`, `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
+  `test_isLeapYear`, `test_lengthOfYear`, `test_with*`, `test_until`, `test_atTime_*`, text
+  (`factory_parse_*`, `test_toString`, `test_format_*`) and comparisons (`test_comparisons`,
+  `test_compareTo_*`, `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
+- `LocalDateVector` has no such method, and the sum from its midnights is not ported: `test_plus*`
+  and `test_minus*`.
 - It asks a field of the test's own: `test_get_TemporalField_invalidField`. `CalendarGetTest` has
   such fields.
 - It expects an exception, and `atStartOfDay` takes no zone: `test_atStartOfDay_nullTimeZone`.
@@ -152,7 +166,7 @@ From `TestZonedDateTime`, besides the same kinds of test as from `TestLocalDateT
 - `test_get`, `test_get_DateTimeField` and `test_get_DateTimeField_long` are ported for
   `ZonedDateTimeVector`, in `PortedZonedDateTimeVectorTest`. Of `test_get`, `getMonth`,
   `getDayOfWeek`, `toLocalDate`, `toLocalTime` and `toString` are not: the first two are read
-  through `get`, and the types over arrays have no date, time or text.
+  through `get`, and `ZonedDateTimeVector` has no date, time or text of its own.
 - Their case is among the others here, at a fixed offset or away from a change:
   `test_withZoneLocked`, `test_with_WithAdjuster_Year`,
   `test_plusMinutes_minutes`, `test_plusSeconds_seconds`, `test_plusNanos_nanos`.
@@ -165,8 +179,11 @@ From `TestZonedDateTime`, besides the same kinds of test as from `TestLocalDateT
 - The null is the object whose `atZone` would be called: `factory_ofInstant_Instant_nullInstant`,
   `factory_of_LocalDateTime_nullDateTime`.
 - The library has no such method: `factory_from_*`, a period (`test_plus_adjuster`,
-  `test_plus_adjuster_Period_days`, `test_plus_adjuster_Period_zero`), `test_plusYears*`,
-  `test_plusMonths*`, `test_plusWeeks*`, `test_plusDays`.
+  `test_plus_adjuster_Period_days`, `test_plus_adjuster_Period_zero`), and every `test_minus*` of a
+  clock unit or an amount of time.
+- `ZonedDateTimeVector` has no such method, and the sum on its local time and then `toInstantKept`
+  is not ported: `test_plusYears*`, `test_plusMonths*`, `test_plusWeeks*`, `test_plusDays`, and
+  `test_minus*` of these units.
 
 From `TestZoneId`:
 

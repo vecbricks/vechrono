@@ -12,8 +12,9 @@ vector, for your own loop).
 Use it for many values in one time zone, held as longs.
 
 Do not use it for a few values, for rows that each have their own zone, for parsing or formatting,
-or for plusDays, plusMonths or until. Short arrays gain less. Reading fields from LocalDateTime or
-ZonedDateTime objects that you hold already may be faster from the objects.
+or for what 0.3.0 does not have, such as until, plus and minus of days, weeks, months and years, and
+of hours and minutes. Short arrays gain less. Reading fields from LocalDateTime or ZonedDateTime
+objects that you hold already may be faster from the objects.
 
 ## Docs
 
