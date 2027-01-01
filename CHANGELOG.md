@@ -15,6 +15,8 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 ### Added
 
+- `VChrono.plusDays`, a local time plus an amount for all lanes or one for each, and its forms in
+  microseconds, `plusDaysMicros`, and in one long of nanoseconds, `plusDaysNanos`.
 - `LocalDateVector`, an array of `LocalDate`s held as epoch days: `ofEpochDay`, `toEpochDay`,
   `atStartOfDay`, and `wrap`, `length`, `epochDayArray` and `validArray`.
 - `LocalDateTimeVector.toLocalDate`.

@@ -325,7 +325,7 @@ public final class Consumer {
           getHourNanos*2 getMinute*2 getMinuteMicros*2 getMinuteNanos*2 getMonthValue*2 \
           getMonthValueMicros*2 getMonthValueNanos*2 getSecond*2 getSecondMicros*2 \
           getSecondNanos*2 getYear*2 getYearMicros*2 getYearNanos*2 insideGap joinMicros*2 \
-          joinMillis*2 plusNanos*2 \
+          joinMillis*2 plusDays*2 plusDaysMicros*2 plusDaysNanos*2 plusNanos*2 \
           plusNanosMicros*2 plusNanosMicrosNano*2 plusNanosNano*2 plusNanosOneLong*2 \
           quarterOfYear*2 quarterOfYearMicros*2 quarterOfYearNanos*2 splitMicros*2 \
           splitMicrosNano*2 splitMillis*2 splitMillisNano*2 splitNanos splitNanosNano \

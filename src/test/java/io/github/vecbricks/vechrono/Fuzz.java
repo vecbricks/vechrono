@@ -51,7 +51,7 @@ import jdk.incubator.vector.VectorSpecies;
  * they do not have. Half of the zones are made up: changes at random times between random offsets,
  * with or without rules for every later year. Each is put to all the forms over a few ranges, and
  * to the types over arrays ({@link FuzzArrays}); {@code plusNanos}, {@code splitNanos}, the
- * clock fields and the calendar fields get random values. By hand:
+ * clock fields, the calendar fields and the calendar sums get random values. By hand:
  *
  * <pre>
  *   mvn -q test-compile
@@ -337,6 +337,7 @@ final class Fuzz {
     part.run(FORMS, this::epochCounts);
     part.run(ARRAYS, own -> new FuzzArrays(own, name, rules, data, tamper, arrays)
         .run(FuzzArrays.DATES));
+    part.run(FORMS, this::calendarSums);
   }
 
   /** Runs what it is given with a split of the case's random. */
@@ -743,6 +744,46 @@ final class Fuzz {
           i -> Pair.of(in.pair(i).instant().truncatedTo(unit)),
           (x, i, live) -> Truncated.first(shape, x, unit, live));
     }
+  }
+
+  /** A calendar sum in each shape, with an amount for each lane and with one for a vector. */
+  private void calendarSums(SplittableRandom random) {
+    CalendarSum sum =
+        CalendarSum.OF_VECTORS.get(random.nextInt(CalendarSum.OF_VECTORS.size()));
+    for (Shape shape : Shape.values()) {
+      long[] in = new long[LANES];
+      long[] amount = new long[LANES];
+      for (int i = 0; i < LANES; i++) {
+        in[i] = CalendarSumsTest.any(random, shape);
+        // To a value of the shape, so that the sum is one too.
+        amount[i] = random.nextInt(8) == 0 ? random.nextInt(-50, 50)
+            : sum.between(shape, in[i], CalendarSumsTest.any(random, shape));
+      }
+      calendarSum(sum, shape, in, amount, false);
+      calendarSum(sum, shape, in, amount, true);
+    }
+  }
+
+  private void calendarSum(
+      CalendarSum sum, Shape shape, long[] in, long[] amount, boolean one) {
+    long[] got = new long[LANES];
+    for (int i = 0; i < LANES; i += species.length()) {
+      var x = LongVector.fromArray(species, in, i);
+      (one ? sum.run(shape, x, amount[i])
+          : sum.run(shape, x, LongVector.fromArray(species, amount, i))).intoArray(got, i);
+    }
+    tamper.accept(got);
+    for (int i = 0; i < LANES; i++) {
+      long by = amount[one ? i - i % species.length() : i];
+      Long want = sum.of(shape, in[i], by);
+      // Null where the result is past the range, and then the lane is unspecified.
+      if (want != null && got[i] != want) {
+        throw new Mismatch(sum + (one ? ", one amount, " : ", ") + shape + ", lane "
+            + i % species.length() + ": input " + in[i] + " by " + by + " expected " + want
+            + " got " + got[i], i);
+      }
+    }
+    lanes.add(LANES);
   }
 
   /** The forms of epoch milliseconds and microseconds, for every lane and for some. */
