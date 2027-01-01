@@ -228,7 +228,7 @@ public class JavaTimeBenchmark {
   }
 
   /** The day of a 400-year era as a count in which every fourth year is leap. */
-  private static int julian(long marchDay) {
+  static int julian(long marchDay) {
     int quad = 4 * (int) Math.floorMod(marchDay, 146_097L) + 3;
     return quad + 4 * (quad / 146_097);
   }

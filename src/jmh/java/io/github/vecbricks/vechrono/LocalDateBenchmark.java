@@ -10,6 +10,7 @@ package io.github.vecbricks.vechrono;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Year;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.SplittableRandom;
@@ -27,9 +28,10 @@ import org.openjdk.jmh.annotations.State;
 
 /**
  * What a program gains by calling {@link LocalDateVector} and not {@code java.time}, a value. The
- * rows are those of {@link JavaTimeBenchmark}, over dates: {@code javaTimeAtStartOfDay} starts from
- * objects that are there, {@code scalarLongs*} is a loop over the longs, and {@code vechrono*} is
- * the array type, into a result that is there. A {@code LocalDateTime} holds its date, so {@code
+ * rows are those of {@link JavaTimeBenchmark}, over dates: {@code javaTimeGetYear} reads objects
+ * that are there, {@code javaTimeGetYearOfDays} makes each from its epoch day first, {@code
+ * scalarLongs*} is a loop over the longs that computes the calendar by hand, and {@code vechrono*}
+ * is the array type, into a result that is there. A {@code LocalDateTime} holds its date, so {@code
  * toLocalDate} starts from seconds. Run them with C2's own choice of what to inline ({@code -f
  * inline=false} of {@code benchmark.yml}).
  */
@@ -53,6 +55,7 @@ public class LocalDateBenchmark {
     LocalDate[] dates;
     LocalDateVector[] in;
     LocalDateTimeVector[] inLocal;
+    long[][] out;
     LocalDateVector[] outDate;
     LocalDateTimeVector[] outLocal;
 
@@ -72,11 +75,151 @@ public class LocalDateBenchmark {
       inLocal = new LocalDateTimeVector[calls];
       Arrays.setAll(inLocal, c -> LocalDateTimeVector.wrap(
           JavaTimeBenchmark.part(second, c, size), new long[size]));
+      out = new long[calls][size];
       outDate = new LocalDateVector[calls];
       Arrays.setAll(outDate, c -> new LocalDateVector(size));
       outLocal = new LocalDateTimeVector[calls];
       Arrays.setAll(outLocal, c -> new LocalDateTimeVector(size));
     }
+  }
+
+  private static long year(long day) {
+    long march = day + 719_468;
+    int julian = JavaTimeBenchmark.julian(march);
+    return Math.floorDiv(march, 146_097L) * 400 + julian / 1461
+        + (julian % 1461 / 4 >= 306 ? 1 : 0);
+  }
+
+  private static long dayOfMonth(long day) {
+    int numerator = 2141 * (JavaTimeBenchmark.julian(day + 719_468) % 1461 / 4) + 197_913;
+    return (numerator & 0xFFFF) / 2141 + 1;
+  }
+
+  private static long lengthOfMonth(long day) {
+    int julian = JavaTimeBenchmark.julian(day + 719_468);
+    int month = 2141 * (julian % 1461 / 4) + 197_913 >>> 16;
+    return month == 14 ? Year.isLeap(julian / 1461 + 1) ? 29 : 28
+        : month == 4 || month == 6 || month == 9 || month == 11 ? 30 : 31;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetYear(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.dates[i].getYear();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetYearOfDays(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDate.ofEpochDay(s.day[i]).getYear();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetYear(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = year(s.day[i]);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetYear(Dates s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].getYear(s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetDayOfMonth(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.dates[i].getDayOfMonth();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeGetDayOfMonthOfDays(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDate.ofEpochDay(s.day[i]).getDayOfMonth();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsGetDayOfMonth(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = dayOfMonth(s.day[i]);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoGetDayOfMonth(Dates s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].getDayOfMonth(s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeLengthOfMonth(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.dates[i].lengthOfMonth();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeLengthOfMonthOfDays(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = LocalDate.ofEpochDay(s.day[i]).lengthOfMonth();
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsLengthOfMonth(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = lengthOfMonth(s.day[i]);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoLengthOfMonth(Dates s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].lengthOfMonth(s.out[c]);
+    }
+    return s.out;
   }
 
   @Benchmark
