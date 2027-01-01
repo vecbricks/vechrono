@@ -31,11 +31,39 @@ class CalendarUntilCallerTest {
   void noCallAllocates() {
     Arrays.setAll(IN, i -> i * 1_000_003L);
     Arrays.setAll(END, i -> (40 - i) * 10_000_019L);
-    CalendarSumsCallerTest.allocatesNothing(() -> {
-      days();
-      months();
-      bothWords();
-    });
+    try {
+      CalendarSumsCallerTest.allocatesNothing(() -> {
+        days();
+        months();
+        bothWords();
+      });
+    } finally {
+      bytes("days", () -> Loops.days(IN, END, TO));
+      bytes("daysMicros", () -> Loops.daysMicros(IN, END, TO));
+      bytes("daysNanos", () -> Loops.daysNanos(IN, END, TO));
+      bytes("months", () -> Loops.months(IN, END, TO));
+      bytes("monthsMicros", () -> Loops.monthsMicros(IN, END, TO));
+      bytes("monthsNanos", () -> Loops.monthsNanos(IN, END, TO));
+      bytes("monthsOfBothWords", () -> Loops.monthsOfBothWords(IN, NANO, END, TO));
+      bytes("monthsOfBothWordsMicros", () -> Loops.monthsOfBothWordsMicros(IN, NANO, END, TO));
+    }
+  }
+
+  /** Scratch: what each loop alone allocates in a step, after the test above has warmed it. */
+  private static void bytes(String name, Runnable loop) {
+    var bean = (com.sun.management.ThreadMXBean)
+        java.lang.management.ManagementFactory.getThreadMXBean();
+    long id = Thread.currentThread().threadId();
+    long least = Long.MAX_VALUE;
+    for (int round = 0; round < 20; round++) {
+      long before = bean.getThreadAllocatedBytes(id);
+      for (int i = 0; i < 1000; i++) {
+        loop.run();
+      }
+      least = Math.min(least, bean.getThreadAllocatedBytes(id) - before);
+    }
+    System.out.println("PROBE " + name + ": " + least / 1000.0 / (ROWS / Rows.LANES)
+        + " bytes a step, " + Rows.LANES + " lanes");
   }
 
   private static void days() {

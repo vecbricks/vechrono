@@ -1,0 +1,81 @@
+name: Scratch 158
+
+# Never to be merged: finds which call of the forms of until C2 leaves, and why.
+on:
+  push:
+    branches: [scratch-158-inlining]
+
+permissions:
+  contents: read
+
+jobs:
+  inlining:
+    name: inlining (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: x86 as drawn
+            jvm-args: ""
+          - name: x86 as AVX2
+            jvm-args: -XX:UseAVX=2 -XX:MaxVectorSize=32
+          - name: x86 128 bits
+            jvm-args: -XX:MaxVectorSize=16
+    env:
+      JVM_ARGS: ${{ matrix.jvm-args }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: zulu
+          java-version: 25
+      - name: Compile
+        run: |
+          mkdir -p out
+          mvn -B -q --no-transfer-progress test-compile \
+            org.apache.maven.plugins:maven-dependency-plugin:3.9.0:build-classpath \
+            -DincludeScope=test -Dmdep.outputFile=out/classpath
+          lscpu | grep 'Model name'
+          java -version
+          java $JVM_ARGS -XX:+UnlockDiagnosticVMOptions -XX:+PrintFlagsFinal -version | grep -E \
+            ' (LiveNodeCountInliningCutoff|MaxNodeLimit|MaxInlineLevel|MaxInlineSize|FreqInlineSize|InlineSmallCode|InlineFrequencyRatio|IncrementalInline|MaxVectorSize|UseAVX) '
+      - name: What C2 inlines in each loop
+        run: |
+          java --add-modules jdk.incubator.vector $JVM_ARGS -XX:+UnlockDiagnosticVMOptions \
+            '-XX:CompileCommand=PrintInlining,*CalendarUntilCallerTest$Loops.*' \
+            '-XX:CompileCommand=PrintCompilation,*CalendarUntilCallerTest$Loops.*' \
+            -cp "target/test-classes:target/classes:$(cat out/classpath)" \
+            io.github.vecbricks.vechrono.AloneStart CalendarUntilCallerTest > out/inlining.txt 2>&1 || true
+          grep PROBE out/inlining.txt || true
+          echo "== calls of the library and every refusal, by line of the artifact"
+          grep -nE 'Loops::|io\.github\.vecbricks|failed to inline|live nodes|made not entrant' \
+            out/inlining.txt | grep -vE 'no static binding|native method' | cut -c 1-220 | tail -n 900
+      - name: Which line makes the vectors
+        if: always()
+        run: |
+          java --add-modules jdk.incubator.vector $JVM_ARGS \
+            -XX:StartFlightRecording=filename=out/a.jfr,settings=profile \
+            -cp "target/test-classes:target/classes:$(cat out/classpath)" \
+            io.github.vecbricks.vechrono.AloneStart CalendarUntilCallerTest > out/jfr.txt 2>&1 || true
+          grep PROBE out/jfr.txt || true
+          jfr print --events jdk.ObjectAllocationSample --stack-depth 40 out/a.jfr \
+            | python3 dev/scratch-stacks.py
+      - name: Each limit moved by itself
+        if: always()
+        run: |
+          for flag in -XX:LiveNodeCountInliningCutoff=200000 -XX:MaxInlineLevel=40 \
+              -XX:InlineSmallCode=20000 -XX:MaxInlineSize=325 -XX:-TieredCompilation; do
+            echo "== $flag"
+            java --add-modules jdk.incubator.vector $JVM_ARGS -XX:+UnlockDiagnosticVMOptions "$flag" \
+              -cp "target/test-classes:target/classes:$(cat out/classpath)" \
+              io.github.vecbricks.vechrono.AloneStart CalendarUntilCallerTest 2>&1 | cut -c 1-200 || true
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: inlining ${{ matrix.name }}
+          path: |
+            out/*.txt
+            out/*.jfr
