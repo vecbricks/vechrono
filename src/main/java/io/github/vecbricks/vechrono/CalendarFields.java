@@ -87,7 +87,8 @@ import jdk.incubator.vector.VectorOperators;
  * past a count of nodes, and a call that it leaves puts its vectors on the heap; the Vector API's
  * own methods are inlined past it. The calendar is near that count. So a form calls {@code era},
  * {@code dayOfEra} and one of {@code marchDate} and {@code thursdayDate}, and no other helper, and
- * what forms share after that is written out in each. {@code CalendarCallerTest} holds this.
+ * what forms share after that is written out in each. {@code CalendarCallerTest} holds
+ * this, and {@code CalendarSumsCallerTest} for the sums.
  *
  * <p>Neither a mask nor a branch is made, since C2 puts a mask of two long lanes on the heap on
  * x86.

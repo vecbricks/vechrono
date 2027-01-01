@@ -271,7 +271,7 @@ public class JavaTimeBenchmark {
     return second + (4 - dayOfWeek(second)) * 86_400L;
   }
 
-  private static long[] part(long[] all, int call, int size) {
+  static long[] part(long[] all, int call, int size) {
     return Arrays.copyOfRange(all, call * size, (call + 1) * size);
   }
 
