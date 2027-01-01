@@ -1,0 +1,4074 @@
+# What and why: several ways to parse a date, and a date with a time, at once in lanes and one at a time, against java.time (issue #124); at the CPU's own 512 bits
+# Date: 2027-01-01 07:08 UTC
+# Host: epyc9v45
+# CPU: AMD EPYC 9V45 96-Core Processor, 4 threads
+# CPU flags: avx avx2 avx512f avx512dq avx512ifma avx512cd avx512bw avx512vl avx_vnni avx512_bf16 avx512vbmi avx512_vbmi2 avx512_vnni avx512_bitalg avx512_vpopcntdq avx512_vp2intersect
+# Vectors: MaxVectorSize=64 UseAVX=3
+# Commit: 1565f0ec58dc96201fad0b0f74718676b4582988 (main)
+# Run: https://github.com/vecbricks/vechrono/actions/runs/53104039113
+# JDK: OpenJDK 64-Bit Server VM Zulu25.38+201-CA (build 25.0.5.1+2-LTS, mixed mode, sharing)
+# tzdb: 2026f
+# Kernel: 7.0.0-1024-azure
+# Load at start: 0.58 0.13 0.04
+# Command: mvn -Pjmh test-compile exec:exec -Djmh.args='ParseBenchmark -f 2 -wi 3 -w 2s -i 5 -r 2s -prof gc -foe true -jvmArgsAppend "-XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*"'
+#
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate
+# Parameters: (odd = 0)
+
+# Run progress: 0.00% complete, ETA 00:19:12
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 114.333 ns/op
+# Warmup Iteration   2: 99.929 ns/op
+# Warmup Iteration   3: 99.249 ns/op
+Iteration   1: 97.192 ns/op
+                 gc.alloc.rate:      4996.076 MB/sec
+                 gc.alloc.rate.norm: 512.000 B/op
+                 gc.count:           35.000 counts
+                 gc.time:            18.000 ms
+
+Iteration   2: 101.074 ns/op
+                 gc.alloc.rate:      4804.126 MB/sec
+                 gc.alloc.rate.norm: 512.000 B/op
+                 gc.count:           33.000 counts
+                 gc.time:            17.000 ms
+
+Iteration   3: 99.215 ns/op
+                 gc.alloc.rate:      4894.297 MB/sec
+                 gc.alloc.rate.norm: 512.000 B/op
+                 gc.count:           34.000 counts
+                 gc.time:            16.000 ms
+
+Iteration   4: 98.657 ns/op
+                 gc.alloc.rate:      4922.309 MB/sec
+                 gc.alloc.rate.norm: 512.000 B/op
+                 gc.count:           35.000 counts
+                 gc.time:            18.000 ms
+
+Iteration   5: 98.803 ns/op
+                 gc.alloc.rate:      4914.375 MB/sec
+                 gc.alloc.rate.norm: 512.000 B/op
+                 gc.count:           34.000 counts
+                 gc.time:            16.000 ms
+
+
+# Run progress: 1.39% complete, ETA 00:19:25
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 112.600 ns/op
+# Warmup Iteration   2: 99.510 ns/op
+# Warmup Iteration   3: 100.143 ns/op
+Iteration   1: 99.375 ns/op
+                 gc.alloc.rate:      4886.716 MB/sec
+                 gc.alloc.rate.norm: 512.000 B/op
+                 gc.count:           34.000 counts
+                 gc.time:            16.000 ms
+
+Iteration   2: 100.618 ns/op
+                 gc.alloc.rate:      4826.050 MB/sec
+                 gc.alloc.rate.norm: 512.000 B/op
+                 gc.count:           33.000 counts
+                 gc.time:            17.000 ms
+
+Iteration   3: 99.742 ns/op
+                 gc.alloc.rate:      4868.310 MB/sec
+                 gc.alloc.rate.norm: 512.000 B/op
+                 gc.count:           34.000 counts
+                 gc.time:            16.000 ms
+
+Iteration   4: 98.696 ns/op
+                 gc.alloc.rate:      4918.349 MB/sec
+                 gc.alloc.rate.norm: 512.000 B/op
+                 gc.count:           33.000 counts
+                 gc.time:            16.000 ms
+
+Iteration   5: 100.862 ns/op
+                 gc.alloc.rate:      4812.571 MB/sec
+                 gc.alloc.rate.norm: 512.000 B/op
+                 gc.count:           34.000 counts
+                 gc.time:            17.000 ms
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate":
+  99.423 ±(99.9%) 1.806 ns/op [Average]
+  (min, avg, max) = (97.192, 99.423, 101.074), stdev = 1.195
+  CI (99.9%): [97.617, 101.230] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate:gc.alloc.rate":
+  4884.318 ±(99.9%) 89.201 MB/sec [Average]
+  (min, avg, max) = (4804.126, 4884.318, 4996.076), stdev = 59.001
+  CI (99.9%): [4795.117, 4973.519] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate:gc.alloc.rate.norm":
+  512.000 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (512.000, 512.000, 512.000), stdev = 0.001
+  CI (99.9%): [512.000, 512.000] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate:gc.count":
+  339.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (33.000, 33.900, 35.000), stdev = 0.738
+  CI (99.9%): [339.000, 339.000] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate:gc.time":
+  167.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (16.000, 16.700, 18.000), stdev = 0.823
+  CI (99.9%): [167.000, 167.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate
+# Parameters: (odd = 1)
+
+# Run progress: 2.78% complete, ETA 00:19:07
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 130.948 ns/op
+# Warmup Iteration   2: 116.415 ns/op
+# Warmup Iteration   3: 116.446 ns/op
+Iteration   1: 116.425 ns/op
+                 gc.alloc.rate:      4272.641 MB/sec
+                 gc.alloc.rate.norm: 524.146 B/op
+                 gc.count:           32.000 counts
+                 gc.time:            14.000 ms
+
+Iteration   2: 118.041 ns/op
+                 gc.alloc.rate:      4214.279 MB/sec
+                 gc.alloc.rate.norm: 524.153 B/op
+                 gc.count:           31.000 counts
+                 gc.time:            15.000 ms
+
+Iteration   3: 117.139 ns/op
+                 gc.alloc.rate:      4246.524 MB/sec
+                 gc.alloc.rate.norm: 524.154 B/op
+                 gc.count:           32.000 counts
+                 gc.time:            16.000 ms
+
+Iteration   4: 118.657 ns/op
+                 gc.alloc.rate:      4193.260 MB/sec
+                 gc.alloc.rate.norm: 524.154 B/op
+                 gc.count:           31.000 counts
+                 gc.time:            15.000 ms
+
+Iteration   5: 118.794 ns/op
+                 gc.alloc.rate:      4187.709 MB/sec
+                 gc.alloc.rate.norm: 524.153 B/op
+                 gc.count:           31.000 counts
+                 gc.time:            15.000 ms
+
+
+# Run progress: 4.17% complete, ETA 00:18:52
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 137.033 ns/op
+# Warmup Iteration   2: 118.952 ns/op
+# Warmup Iteration   3: 120.009 ns/op
+Iteration   1: 116.706 ns/op
+                 gc.alloc.rate:      4261.768 MB/sec
+                 gc.alloc.rate.norm: 524.155 B/op
+                 gc.count:           28.000 counts
+                 gc.time:            14.000 ms
+
+Iteration   2: 117.346 ns/op
+                 gc.alloc.rate:      4239.458 MB/sec
+                 gc.alloc.rate.norm: 524.155 B/op
+                 gc.count:           28.000 counts
+                 gc.time:            15.000 ms
+
+Iteration   3: 117.900 ns/op
+                 gc.alloc.rate:      4218.690 MB/sec
+                 gc.alloc.rate.norm: 524.149 B/op
+                 gc.count:           28.000 counts
+                 gc.time:            13.000 ms
+
+Iteration   4: 117.419 ns/op
+                 gc.alloc.rate:      4236.513 MB/sec
+                 gc.alloc.rate.norm: 524.153 B/op
+                 gc.count:           28.000 counts
+                 gc.time:            14.000 ms
+
+Iteration   5: 118.866 ns/op
+                 gc.alloc.rate:      4185.124 MB/sec
+                 gc.alloc.rate.norm: 524.154 B/op
+                 gc.count:           28.000 counts
+                 gc.time:            15.000 ms
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate":
+  117.729 ±(99.9%) 1.310 ns/op [Average]
+  (min, avg, max) = (116.425, 117.729, 118.866), stdev = 0.866
+  CI (99.9%): [116.420, 119.039] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate:gc.alloc.rate":
+  4225.596 ±(99.9%) 46.641 MB/sec [Average]
+  (min, avg, max) = (4185.124, 4225.596, 4272.641), stdev = 30.850
+  CI (99.9%): [4178.955, 4272.238] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate:gc.alloc.rate.norm":
+  524.153 ±(99.9%) 0.004 B/op [Average]
+  (min, avg, max) = (524.146, 524.153, 524.155), stdev = 0.003
+  CI (99.9%): [524.148, 524.157] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate:gc.count":
+  297.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (28.000, 29.700, 32.000), stdev = 1.829
+  CI (99.9%): [297.000, 297.000] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate:gc.time":
+  146.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (13.000, 14.600, 16.000), stdev = 0.843
+  CI (99.9%): [146.000, 146.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate
+# Parameters: (odd = 10)
+
+# Run progress: 5.56% complete, ETA 00:18:35
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 264.772 ns/op
+# Warmup Iteration   2: 242.423 ns/op
+# Warmup Iteration   3: 242.351 ns/op
+Iteration   1: 244.989 ns/op
+                 gc.alloc.rate:      2460.909 MB/sec
+                 gc.alloc.rate.norm: 633.729 B/op
+                 gc.count:           22.000 counts
+                 gc.time:            13.000 ms
+
+Iteration   2: 239.070 ns/op
+                 gc.alloc.rate:      2521.907 MB/sec
+                 gc.alloc.rate.norm: 633.761 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   3: 248.809 ns/op
+                 gc.alloc.rate:      2423.158 MB/sec
+                 gc.alloc.rate.norm: 633.732 B/op
+                 gc.count:           22.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   4: 247.771 ns/op
+                 gc.alloc.rate:      2433.446 MB/sec
+                 gc.alloc.rate.norm: 633.763 B/op
+                 gc.count:           23.000 counts
+                 gc.time:            13.000 ms
+
+Iteration   5: 242.640 ns/op
+                 gc.alloc.rate:      2484.642 MB/sec
+                 gc.alloc.rate.norm: 633.717 B/op
+                 gc.count:           23.000 counts
+                 gc.time:            11.000 ms
+
+
+# Run progress: 6.94% complete, ETA 00:18:18
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 274.023 ns/op
+# Warmup Iteration   2: 247.813 ns/op
+# Warmup Iteration   3: 253.675 ns/op
+Iteration   1: 247.374 ns/op
+                 gc.alloc.rate:      2437.393 MB/sec
+                 gc.alloc.rate.norm: 633.730 B/op
+                 gc.count:           23.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   2: 249.939 ns/op
+                 gc.alloc.rate:      2412.346 MB/sec
+                 gc.alloc.rate.norm: 633.764 B/op
+                 gc.count:           22.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   3: 249.230 ns/op
+                 gc.alloc.rate:      2419.282 MB/sec
+                 gc.alloc.rate.norm: 633.737 B/op
+                 gc.count:           23.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   4: 256.532 ns/op
+                 gc.alloc.rate:      2350.057 MB/sec
+                 gc.alloc.rate.norm: 633.743 B/op
+                 gc.count:           21.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   5: 250.507 ns/op
+                 gc.alloc.rate:      2406.717 MB/sec
+                 gc.alloc.rate.norm: 633.745 B/op
+                 gc.count:           23.000 counts
+                 gc.time:            12.000 ms
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate":
+  247.686 ±(99.9%) 7.163 ns/op [Average]
+  (min, avg, max) = (239.070, 247.686, 256.532), stdev = 4.738
+  CI (99.9%): [240.523, 254.849] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate:gc.alloc.rate":
+  2434.986 ±(99.9%) 70.576 MB/sec [Average]
+  (min, avg, max) = (2350.057, 2434.986, 2521.907), stdev = 46.681
+  CI (99.9%): [2364.410, 2505.562] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate:gc.alloc.rate.norm":
+  633.742 ±(99.9%) 0.025 B/op [Average]
+  (min, avg, max) = (633.717, 633.742, 633.764), stdev = 0.016
+  CI (99.9%): [633.718, 633.767] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate:gc.count":
+  226.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (21.000, 22.600, 24.000), stdev = 0.843
+  CI (99.9%): [226.000, 226.000] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDate:gc.time":
+  118.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (11.000, 11.800, 13.000), stdev = 0.789
+  CI (99.9%): [118.000, 118.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime
+# Parameters: (odd = 0)
+
+# Run progress: 8.33% complete, ETA 00:18:01
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 357.470 ns/op
+# Warmup Iteration   2: 323.929 ns/op
+# Warmup Iteration   3: 326.874 ns/op
+Iteration   1: 328.117 ns/op
+                 gc.alloc.rate:      3918.232 MB/sec
+                 gc.alloc.rate.norm: 1351.994 B/op
+                 gc.count:           28.000 counts
+                 gc.time:            14.000 ms
+
+Iteration   2: 323.843 ns/op
+                 gc.alloc.rate:      3970.444 MB/sec
+                 gc.alloc.rate.norm: 1351.994 B/op
+                 gc.count:           29.000 counts
+                 gc.time:            14.000 ms
+
+Iteration   3: 323.899 ns/op
+                 gc.alloc.rate:      3970.114 MB/sec
+                 gc.alloc.rate.norm: 1351.994 B/op
+                 gc.count:           29.000 counts
+                 gc.time:            14.000 ms
+
+Iteration   4: 322.336 ns/op
+                 gc.alloc.rate:      3988.748 MB/sec
+                 gc.alloc.rate.norm: 1351.994 B/op
+                 gc.count:           29.000 counts
+                 gc.time:            14.000 ms
+
+Iteration   5: 325.370 ns/op
+                 gc.alloc.rate:      3951.193 MB/sec
+                 gc.alloc.rate.norm: 1351.994 B/op
+                 gc.count:           29.000 counts
+                 gc.time:            13.000 ms
+
+
+# Run progress: 9.72% complete, ETA 00:17:48
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 394.003 ns/op
+# Warmup Iteration   2: 364.737 ns/op
+# Warmup Iteration   3: 346.128 ns/op
+Iteration   1: 335.593 ns/op
+                 gc.alloc.rate:      3832.009 MB/sec
+                 gc.alloc.rate.norm: 1351.994 B/op
+                 gc.count:           26.000 counts
+                 gc.time:            13.000 ms
+
+Iteration   2: 345.009 ns/op
+                 gc.alloc.rate:      3727.733 MB/sec
+                 gc.alloc.rate.norm: 1351.994 B/op
+                 gc.count:           25.000 counts
+                 gc.time:            13.000 ms
+
+Iteration   3: 349.346 ns/op
+                 gc.alloc.rate:      3681.061 MB/sec
+                 gc.alloc.rate.norm: 1351.994 B/op
+                 gc.count:           25.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   4: 348.799 ns/op
+                 gc.alloc.rate:      3684.264 MB/sec
+                 gc.alloc.rate.norm: 1351.994 B/op
+                 gc.count:           25.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   5: 346.516 ns/op
+                 gc.alloc.rate:      3711.252 MB/sec
+                 gc.alloc.rate.norm: 1351.994 B/op
+                 gc.count:           26.000 counts
+                 gc.time:            13.000 ms
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime":
+  334.883 ±(99.9%) 17.293 ns/op [Average]
+  (min, avg, max) = (322.336, 334.883, 349.346), stdev = 11.438
+  CI (99.9%): [317.590, 352.175] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime:gc.alloc.rate":
+  3843.505 ±(99.9%) 197.246 MB/sec [Average]
+  (min, avg, max) = (3681.061, 3843.505, 3988.748), stdev = 130.466
+  CI (99.9%): [3646.259, 4040.751] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime:gc.alloc.rate.norm":
+  1351.994 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (1351.994, 1351.994, 1351.994), stdev = 0.001
+  CI (99.9%): [1351.994, 1351.994] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime:gc.count":
+  271.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (25.000, 27.100, 29.000), stdev = 1.853
+  CI (99.9%): [271.000, 271.000] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime:gc.time":
+  132.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (12.000, 13.200, 14.000), stdev = 0.789
+  CI (99.9%): [132.000, 132.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime
+# Parameters: (odd = 1)
+
+# Run progress: 11.11% complete, ETA 00:17:34
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 385.826 ns/op
+# Warmup Iteration   2: 340.206 ns/op
+# Warmup Iteration   3: 343.949 ns/op
+Iteration   1: 340.252 ns/op
+                 gc.alloc.rate:      3801.611 MB/sec
+                 gc.alloc.rate.norm: 1359.807 B/op
+                 gc.count:           25.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   2: 341.754 ns/op
+                 gc.alloc.rate:      3783.598 MB/sec
+                 gc.alloc.rate.norm: 1359.805 B/op
+                 gc.count:           25.000 counts
+                 gc.time:            13.000 ms
+
+Iteration   3: 340.590 ns/op
+                 gc.alloc.rate:      3797.692 MB/sec
+                 gc.alloc.rate.norm: 1359.814 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   4: 338.767 ns/op
+                 gc.alloc.rate:      3817.423 MB/sec
+                 gc.alloc.rate.norm: 1359.800 B/op
+                 gc.count:           25.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   5: 339.769 ns/op
+                 gc.alloc.rate:      3806.224 MB/sec
+                 gc.alloc.rate.norm: 1359.806 B/op
+                 gc.count:           25.000 counts
+                 gc.time:            13.000 ms
+
+
+# Run progress: 12.50% complete, ETA 00:17:19
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 404.376 ns/op
+# Warmup Iteration   2: 368.672 ns/op
+# Warmup Iteration   3: 364.768 ns/op
+Iteration   1: 362.678 ns/op
+                 gc.alloc.rate:      3566.762 MB/sec
+                 gc.alloc.rate.norm: 1359.813 B/op
+                 gc.count:           23.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   2: 364.272 ns/op
+                 gc.alloc.rate:      3551.036 MB/sec
+                 gc.alloc.rate.norm: 1359.796 B/op
+                 gc.count:           23.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   3: 365.180 ns/op
+                 gc.alloc.rate:      3540.288 MB/sec
+                 gc.alloc.rate.norm: 1359.815 B/op
+                 gc.count:           24.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   4: 372.336 ns/op
+                 gc.alloc.rate:      3474.107 MB/sec
+                 gc.alloc.rate.norm: 1359.804 B/op
+                 gc.count:           22.000 counts
+                 gc.time:            13.000 ms
+
+Iteration   5: 365.752 ns/op
+                 gc.alloc.rate:      3536.596 MB/sec
+                 gc.alloc.rate.norm: 1359.799 B/op
+                 gc.count:           23.000 counts
+                 gc.time:            11.000 ms
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime":
+  353.135 ±(99.9%) 20.937 ns/op [Average]
+  (min, avg, max) = (338.767, 353.135, 372.336), stdev = 13.849
+  CI (99.9%): [332.198, 374.072] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime:gc.alloc.rate":
+  3667.534 ±(99.9%) 216.505 MB/sec [Average]
+  (min, avg, max) = (3474.107, 3667.534, 3817.423), stdev = 143.204
+  CI (99.9%): [3451.029, 3884.038] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime:gc.alloc.rate.norm":
+  1359.806 ±(99.9%) 0.010 B/op [Average]
+  (min, avg, max) = (1359.796, 1359.806, 1359.815), stdev = 0.007
+  CI (99.9%): [1359.796, 1359.816] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime:gc.count":
+  239.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (22.000, 23.900, 25.000), stdev = 1.101
+  CI (99.9%): [239.000, 239.000] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime:gc.time":
+  120.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (11.000, 12.000, 13.000), stdev = 0.816
+  CI (99.9%): [120.000, 120.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime
+# Parameters: (odd = 10)
+
+# Run progress: 13.89% complete, ETA 00:17:03
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 526.869 ns/op
+# Warmup Iteration   2: 484.200 ns/op
+# Warmup Iteration   3: 476.502 ns/op
+Iteration   1: 479.591 ns/op
+                 gc.alloc.rate:      2838.139 MB/sec
+                 gc.alloc.rate.norm: 1430.258 B/op
+                 gc.count:           22.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   2: 479.758 ns/op
+                 gc.alloc.rate:      2837.288 MB/sec
+                 gc.alloc.rate.norm: 1430.262 B/op
+                 gc.count:           23.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   3: 475.733 ns/op
+                 gc.alloc.rate:      2861.109 MB/sec
+                 gc.alloc.rate.norm: 1430.231 B/op
+                 gc.count:           23.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   4: 482.702 ns/op
+                 gc.alloc.rate:      2819.325 MB/sec
+                 gc.alloc.rate.norm: 1430.263 B/op
+                 gc.count:           23.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   5: 475.923 ns/op
+                 gc.alloc.rate:      2860.189 MB/sec
+                 gc.alloc.rate.norm: 1430.265 B/op
+                 gc.count:           23.000 counts
+                 gc.time:            11.000 ms
+
+
+# Run progress: 15.28% complete, ETA 00:16:48
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 526.577 ns/op
+# Warmup Iteration   2: 462.283 ns/op
+# Warmup Iteration   3: 462.799 ns/op
+Iteration   1: 462.045 ns/op
+                 gc.alloc.rate:      2945.919 MB/sec
+                 gc.alloc.rate.norm: 1430.242 B/op
+                 gc.count:           22.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   2: 467.098 ns/op
+                 gc.alloc.rate:      2913.696 MB/sec
+                 gc.alloc.rate.norm: 1430.261 B/op
+                 gc.count:           22.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   3: 465.757 ns/op
+                 gc.alloc.rate:      2922.411 MB/sec
+                 gc.alloc.rate.norm: 1430.232 B/op
+                 gc.count:           22.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   4: 463.786 ns/op
+                 gc.alloc.rate:      2934.735 MB/sec
+                 gc.alloc.rate.norm: 1430.254 B/op
+                 gc.count:           22.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   5: 465.807 ns/op
+                 gc.alloc.rate:      2922.116 MB/sec
+                 gc.alloc.rate.norm: 1430.257 B/op
+                 gc.count:           22.000 counts
+                 gc.time:            11.000 ms
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime":
+  471.820 ±(99.9%) 11.594 ns/op [Average]
+  (min, avg, max) = (462.045, 471.820, 482.702), stdev = 7.669
+  CI (99.9%): [460.226, 483.414] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime:gc.alloc.rate":
+  2885.493 ±(99.9%) 70.831 MB/sec [Average]
+  (min, avg, max) = (2819.325, 2885.493, 2945.919), stdev = 46.851
+  CI (99.9%): [2814.661, 2956.324] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime:gc.alloc.rate.norm":
+  1430.253 ±(99.9%) 0.019 B/op [Average]
+  (min, avg, max) = (1430.231, 1430.253, 1430.265), stdev = 0.013
+  CI (99.9%): [1430.233, 1430.272] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime:gc.count":
+  224.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (22.000, 22.400, 23.000), stdev = 0.516
+  CI (99.9%): [224.000, 224.000] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.javaTimeDateTime:gc.time":
+  110.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (11.000, 11.000, 11.000), stdev = 0.001
+  CI (99.9%): [110.000, 110.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.lanesDatePreferred
+# Parameters: (odd = 0)
+
+# Run progress: 16.67% complete, ETA 00:16:32
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 2.405 ns/op
+# Warmup Iteration   2: 1.926 ns/op
+# Warmup Iteration   3: 1.934 ns/op
+Iteration   1: 1.923 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.936 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.921 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.930 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.932 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 18.06% complete, ETA 00:16:15
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 2.408 ns/op
+# Warmup Iteration   2: 1.922 ns/op
+# Warmup Iteration   3: 1.914 ns/op
+Iteration   1: 1.946 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.917 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.907 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.917 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.919 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDatePreferred":
+  1.925 ±(99.9%) 0.017 ns/op [Average]
+  (min, avg, max) = (1.907, 1.925, 1.946), stdev = 0.011
+  CI (99.9%): [1.908, 1.942] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDatePreferred:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDatePreferred:gc.alloc.rate.norm":
+  ≈ 10⁻⁵ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDatePreferred:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.lanesDatePreferred
+# Parameters: (odd = 1)
+
+# Run progress: 19.44% complete, ETA 00:15:57
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 2.461 ns/op
+# Warmup Iteration   2: 1.943 ns/op
+# Warmup Iteration   3: 1.937 ns/op
+Iteration   1: 1.980 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.944 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.949 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.928 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.940 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 20.83% complete, ETA 00:15:40
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 2.388 ns/op
+# Warmup Iteration   2: 1.928 ns/op
+# Warmup Iteration   3: 1.933 ns/op
+Iteration   1: 1.950 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.944 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.939 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.937 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.967 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDatePreferred":
+  1.948 ±(99.9%) 0.023 ns/op [Average]
+  (min, avg, max) = (1.928, 1.948, 1.980), stdev = 0.015
+  CI (99.9%): [1.925, 1.971] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDatePreferred:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDatePreferred:gc.alloc.rate.norm":
+  ≈ 10⁻⁵ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDatePreferred:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.lanesDatePreferred
+# Parameters: (odd = 10)
+
+# Run progress: 22.22% complete, ETA 00:15:23
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 2.415 ns/op
+# Warmup Iteration   2: 1.940 ns/op
+# Warmup Iteration   3: 1.959 ns/op
+Iteration   1: 1.945 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.929 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.937 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.939 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.930 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 23.61% complete, ETA 00:15:06
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 2.410 ns/op
+# Warmup Iteration   2: 1.939 ns/op
+# Warmup Iteration   3: 1.950 ns/op
+Iteration   1: 1.925 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.928 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.905 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.884 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.906 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDatePreferred":
+  1.923 ±(99.9%) 0.029 ns/op [Average]
+  (min, avg, max) = (1.884, 1.923, 1.945), stdev = 0.019
+  CI (99.9%): [1.894, 1.951] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDatePreferred:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDatePreferred:gc.alloc.rate.norm":
+  ≈ 10⁻⁵ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDatePreferred:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.lanesDateTimePreferred
+# Parameters: (odd = 0)
+
+# Run progress: 25.00% complete, ETA 00:14:49
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 3.376 ns/op
+# Warmup Iteration   2: 2.522 ns/op
+# Warmup Iteration   3: 2.544 ns/op
+Iteration   1: 2.596 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 2.561 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 2.554 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 2.568 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 2.530 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 26.39% complete, ETA 00:14:33
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 3.143 ns/op
+# Warmup Iteration   2: 2.513 ns/op
+# Warmup Iteration   3: 2.510 ns/op
+Iteration   1: 2.474 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 2.506 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 2.568 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 2.529 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 2.531 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDateTimePreferred":
+  2.542 ±(99.9%) 0.053 ns/op [Average]
+  (min, avg, max) = (2.474, 2.542, 2.596), stdev = 0.035
+  CI (99.9%): [2.488, 2.595] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDateTimePreferred:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDateTimePreferred:gc.alloc.rate.norm":
+  ≈ 10⁻⁵ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDateTimePreferred:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.lanesDateTimePreferred
+# Parameters: (odd = 1)
+
+# Run progress: 27.78% complete, ETA 00:14:17
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 3.317 ns/op
+# Warmup Iteration   2: 2.513 ns/op
+# Warmup Iteration   3: 2.587 ns/op
+Iteration   1: 2.523 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 2.491 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 2.514 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 2.562 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 2.590 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 29.17% complete, ETA 00:14:01
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 3.386 ns/op
+# Warmup Iteration   2: 2.590 ns/op
+# Warmup Iteration   3: 2.599 ns/op
+Iteration   1: 2.542 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 2.533 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 2.618 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 2.608 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 2.598 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDateTimePreferred":
+  2.558 ±(99.9%) 0.066 ns/op [Average]
+  (min, avg, max) = (2.491, 2.558, 2.618), stdev = 0.044
+  CI (99.9%): [2.492, 2.624] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDateTimePreferred:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDateTimePreferred:gc.alloc.rate.norm":
+  ≈ 10⁻⁵ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDateTimePreferred:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.lanesDateTimePreferred
+# Parameters: (odd = 10)
+
+# Run progress: 30.56% complete, ETA 00:13:45
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 3.473 ns/op
+# Warmup Iteration   2: 2.605 ns/op
+# Warmup Iteration   3: 2.590 ns/op
+Iteration   1: 2.584 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 2.583 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 2.580 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 2.590 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 2.571 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 31.94% complete, ETA 00:13:29
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 3.394 ns/op
+# Warmup Iteration   2: 2.565 ns/op
+# Warmup Iteration   3: 2.574 ns/op
+Iteration   1: 2.568 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 2.586 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 2.588 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 2.575 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 2.533 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDateTimePreferred":
+  2.576 ±(99.9%) 0.025 ns/op [Average]
+  (min, avg, max) = (2.533, 2.576, 2.590), stdev = 0.017
+  CI (99.9%): [2.551, 2.601] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDateTimePreferred:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDateTimePreferred:gc.alloc.rate.norm":
+  ≈ 10⁻⁵ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.lanesDateTimePreferred:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.loadsDatePreferred
+# Parameters: (odd = 0)
+
+# Run progress: 33.33% complete, ETA 00:13:13
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1.408 ns/op
+# Warmup Iteration   2: 1.354 ns/op
+# Warmup Iteration   3: 1.351 ns/op
+Iteration   1: 1.347 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.329 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.316 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.390 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.344 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 34.72% complete, ETA 00:12:56
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1.413 ns/op
+# Warmup Iteration   2: 1.352 ns/op
+# Warmup Iteration   3: 1.367 ns/op
+Iteration   1: 1.365 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.349 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.348 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.370 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.350 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDatePreferred":
+  1.351 ±(99.9%) 0.031 ns/op [Average]
+  (min, avg, max) = (1.316, 1.351, 1.390), stdev = 0.021
+  CI (99.9%): [1.319, 1.382] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDatePreferred:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDatePreferred:gc.alloc.rate.norm":
+  ≈ 10⁻⁵ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDatePreferred:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.loadsDatePreferred
+# Parameters: (odd = 1)
+
+# Run progress: 36.11% complete, ETA 00:12:39
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1.401 ns/op
+# Warmup Iteration   2: 1.367 ns/op
+# Warmup Iteration   3: 1.363 ns/op
+Iteration   1: 1.361 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.335 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.355 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.356 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.385 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 37.50% complete, ETA 00:12:22
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1.403 ns/op
+# Warmup Iteration   2: 1.352 ns/op
+# Warmup Iteration   3: 1.362 ns/op
+Iteration   1: 1.353 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.333 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.341 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.348 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.358 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDatePreferred":
+  1.352 ±(99.9%) 0.022 ns/op [Average]
+  (min, avg, max) = (1.333, 1.352, 1.385), stdev = 0.015
+  CI (99.9%): [1.330, 1.375] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDatePreferred:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDatePreferred:gc.alloc.rate.norm":
+  ≈ 10⁻⁵ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDatePreferred:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.loadsDatePreferred
+# Parameters: (odd = 10)
+
+# Run progress: 38.89% complete, ETA 00:12:05
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1.438 ns/op
+# Warmup Iteration   2: 1.376 ns/op
+# Warmup Iteration   3: 1.384 ns/op
+Iteration   1: 1.332 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.336 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.368 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.364 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.375 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 40.28% complete, ETA 00:11:49
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1.464 ns/op
+# Warmup Iteration   2: 1.350 ns/op
+# Warmup Iteration   3: 1.364 ns/op
+Iteration   1: 1.349 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.347 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.368 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.348 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.370 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDatePreferred":
+  1.356 ±(99.9%) 0.023 ns/op [Average]
+  (min, avg, max) = (1.332, 1.356, 1.375), stdev = 0.015
+  CI (99.9%): [1.333, 1.379] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDatePreferred:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDatePreferred:gc.alloc.rate.norm":
+  ≈ 10⁻⁵ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDatePreferred:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.loadsDateTimePreferred
+# Parameters: (odd = 0)
+
+# Run progress: 41.67% complete, ETA 00:11:32
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1.611 ns/op
+# Warmup Iteration   2: 1.561 ns/op
+# Warmup Iteration   3: 1.551 ns/op
+Iteration   1: 1.561 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.560 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.528 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.518 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.545 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 43.06% complete, ETA 00:11:16
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1.632 ns/op
+# Warmup Iteration   2: 1.508 ns/op
+# Warmup Iteration   3: 1.526 ns/op
+Iteration   1: 1.529 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.520 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.514 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.568 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.558 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDateTimePreferred":
+  1.540 ±(99.9%) 0.031 ns/op [Average]
+  (min, avg, max) = (1.514, 1.540, 1.568), stdev = 0.021
+  CI (99.9%): [1.509, 1.571] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDateTimePreferred:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDateTimePreferred:gc.alloc.rate.norm":
+  ≈ 10⁻⁵ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDateTimePreferred:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.loadsDateTimePreferred
+# Parameters: (odd = 1)
+
+# Run progress: 44.44% complete, ETA 00:10:59
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1.680 ns/op
+# Warmup Iteration   2: 1.527 ns/op
+# Warmup Iteration   3: 1.571 ns/op
+Iteration   1: 1.540 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.541 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.572 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.553 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.550 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 45.83% complete, ETA 00:10:43
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1.631 ns/op
+# Warmup Iteration   2: 1.544 ns/op
+# Warmup Iteration   3: 1.565 ns/op
+Iteration   1: 1.562 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.555 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.544 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.514 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.524 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDateTimePreferred":
+  1.545 ±(99.9%) 0.026 ns/op [Average]
+  (min, avg, max) = (1.514, 1.545, 1.572), stdev = 0.017
+  CI (99.9%): [1.520, 1.571] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDateTimePreferred:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDateTimePreferred:gc.alloc.rate.norm":
+  ≈ 10⁻⁵ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDateTimePreferred:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.loadsDateTimePreferred
+# Parameters: (odd = 10)
+
+# Run progress: 47.22% complete, ETA 00:10:27
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1.653 ns/op
+# Warmup Iteration   2: 1.572 ns/op
+# Warmup Iteration   3: 1.570 ns/op
+Iteration   1: 1.552 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.589 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.515 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.549 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.563 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 48.61% complete, ETA 00:10:10
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1.640 ns/op
+# Warmup Iteration   2: 1.523 ns/op
+# Warmup Iteration   3: 1.525 ns/op
+Iteration   1: 1.545 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 1.543 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 1.557 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 1.540 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 1.550 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDateTimePreferred":
+  1.550 ±(99.9%) 0.028 ns/op [Average]
+  (min, avg, max) = (1.515, 1.550, 1.589), stdev = 0.019
+  CI (99.9%): [1.522, 1.578] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDateTimePreferred:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDateTimePreferred:gc.alloc.rate.norm":
+  ≈ 10⁻⁵ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.loadsDateTimePreferred:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.maskDate
+# Parameters: (odd = 0)
+
+# Run progress: 50.00% complete, ETA 00:09:54
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 12.157 ns/op
+# Warmup Iteration   2: 11.763 ns/op
+# Warmup Iteration   3: 11.852 ns/op
+Iteration   1: 11.555 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 11.620 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 11.646 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 12.237 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 11.604 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 51.39% complete, ETA 00:09:37
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 11.936 ns/op
+# Warmup Iteration   2: 11.377 ns/op
+# Warmup Iteration   3: 11.533 ns/op
+Iteration   1: 11.764 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 12.045 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 12.022 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 11.714 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 11.810 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.maskDate":
+  11.802 ±(99.9%) 0.343 ns/op [Average]
+  (min, avg, max) = (11.555, 11.802, 12.237), stdev = 0.227
+  CI (99.9%): [11.459, 12.145] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDate:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDate:gc.alloc.rate.norm":
+  ≈ 10⁻⁴ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDate:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.maskDate
+# Parameters: (odd = 1)
+
+# Run progress: 52.78% complete, ETA 00:09:21
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 11.539 ns/op
+# Warmup Iteration   2: 10.887 ns/op
+# Warmup Iteration   3: 10.870 ns/op
+Iteration   1: 10.666 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 10.673 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 10.675 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 10.728 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 10.700 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 54.17% complete, ETA 00:09:04
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 11.026 ns/op
+# Warmup Iteration   2: 10.486 ns/op
+# Warmup Iteration   3: 10.606 ns/op
+Iteration   1: 11.154 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 10.663 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 10.547 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 10.481 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 10.524 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.maskDate":
+  10.681 ±(99.9%) 0.281 ns/op [Average]
+  (min, avg, max) = (10.481, 10.681, 11.154), stdev = 0.186
+  CI (99.9%): [10.401, 10.962] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDate:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDate:gc.alloc.rate.norm":
+  ≈ 10⁻⁴ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDate:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.maskDate
+# Parameters: (odd = 10)
+
+# Run progress: 55.56% complete, ETA 00:08:47
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 11.987 ns/op
+# Warmup Iteration   2: 11.130 ns/op
+# Warmup Iteration   3: 11.171 ns/op
+Iteration   1: 11.232 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 11.102 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 11.154 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 11.011 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 10.932 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 56.94% complete, ETA 00:08:31
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 11.726 ns/op
+# Warmup Iteration   2: 11.224 ns/op
+# Warmup Iteration   3: 11.262 ns/op
+Iteration   1: 11.233 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 11.314 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 11.134 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 11.200 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 11.484 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.maskDate":
+  11.180 ±(99.9%) 0.234 ns/op [Average]
+  (min, avg, max) = (10.932, 11.180, 11.484), stdev = 0.155
+  CI (99.9%): [10.946, 11.414] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDate:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDate:gc.alloc.rate.norm":
+  ≈ 10⁻⁴ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDate:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.maskDateTime
+# Parameters: (odd = 0)
+
+# Run progress: 58.33% complete, ETA 00:08:14
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 14.913 ns/op
+# Warmup Iteration   2: 14.204 ns/op
+# Warmup Iteration   3: 14.134 ns/op
+Iteration   1: 14.073 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 14.206 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 14.171 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 14.635 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 14.045 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 59.72% complete, ETA 00:07:58
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 15.005 ns/op
+# Warmup Iteration   2: 14.106 ns/op
+# Warmup Iteration   3: 14.116 ns/op
+Iteration   1: 14.112 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 14.299 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 14.061 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 14.102 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 14.145 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.maskDateTime":
+  14.185 ±(99.9%) 0.266 ns/op [Average]
+  (min, avg, max) = (14.045, 14.185, 14.635), stdev = 0.176
+  CI (99.9%): [13.919, 14.451] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDateTime:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDateTime:gc.alloc.rate.norm":
+  ≈ 10⁻⁴ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDateTime:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.maskDateTime
+# Parameters: (odd = 1)
+
+# Run progress: 61.11% complete, ETA 00:07:41
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 15.175 ns/op
+# Warmup Iteration   2: 13.570 ns/op
+# Warmup Iteration   3: 13.727 ns/op
+Iteration   1: 13.600 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 13.882 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 13.545 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 13.462 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 13.575 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 62.50% complete, ETA 00:07:25
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 14.534 ns/op
+# Warmup Iteration   2: 14.227 ns/op
+# Warmup Iteration   3: 14.412 ns/op
+Iteration   1: 14.053 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 13.778 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 13.800 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 13.776 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 13.953 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.maskDateTime":
+  13.742 ±(99.9%) 0.290 ns/op [Average]
+  (min, avg, max) = (13.462, 13.742, 14.053), stdev = 0.192
+  CI (99.9%): [13.452, 14.033] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDateTime:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDateTime:gc.alloc.rate.norm":
+  ≈ 10⁻⁴ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDateTime:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.maskDateTime
+# Parameters: (odd = 10)
+
+# Run progress: 63.89% complete, ETA 00:07:09
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 14.589 ns/op
+# Warmup Iteration   2: 13.835 ns/op
+# Warmup Iteration   3: 13.565 ns/op
+Iteration   1: 13.952 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 13.642 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 13.540 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 13.407 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 13.353 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 65.28% complete, ETA 00:06:52
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 14.578 ns/op
+# Warmup Iteration   2: 13.867 ns/op
+# Warmup Iteration   3: 13.751 ns/op
+Iteration   1: 13.863 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 13.925 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 14.195 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 13.653 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 13.824 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.maskDateTime":
+  13.735 ±(99.9%) 0.399 ns/op [Average]
+  (min, avg, max) = (13.353, 13.735, 14.195), stdev = 0.264
+  CI (99.9%): [13.337, 14.134] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDateTime:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDateTime:gc.alloc.rate.norm":
+  ≈ 10⁻⁴ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.maskDateTime:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.plainDate
+# Parameters: (odd = 0)
+
+# Run progress: 66.67% complete, ETA 00:06:36
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 14.857 ns/op
+# Warmup Iteration   2: 14.718 ns/op
+# Warmup Iteration   3: 14.643 ns/op
+Iteration   1: 14.341 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 14.433 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 14.314 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 14.350 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 14.773 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 68.06% complete, ETA 00:06:19
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 14.870 ns/op
+# Warmup Iteration   2: 14.480 ns/op
+# Warmup Iteration   3: 14.600 ns/op
+Iteration   1: 14.908 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 14.927 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 14.639 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 14.494 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 14.992 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.plainDate":
+  14.617 ±(99.9%) 0.401 ns/op [Average]
+  (min, avg, max) = (14.314, 14.617, 14.992), stdev = 0.266
+  CI (99.9%): [14.216, 15.019] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDate:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDate:gc.alloc.rate.norm":
+  ≈ 10⁻⁴ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDate:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.plainDate
+# Parameters: (odd = 1)
+
+# Run progress: 69.44% complete, ETA 00:06:03
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 15.198 ns/op
+# Warmup Iteration   2: 14.812 ns/op
+# Warmup Iteration   3: 14.405 ns/op
+Iteration   1: 14.389 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 14.154 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 14.577 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 14.585 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 14.481 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 70.83% complete, ETA 00:05:46
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 15.005 ns/op
+# Warmup Iteration   2: 14.306 ns/op
+# Warmup Iteration   3: 14.638 ns/op
+Iteration   1: 14.830 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 14.339 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 14.473 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 14.519 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 14.830 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.plainDate":
+  14.518 ±(99.9%) 0.314 ns/op [Average]
+  (min, avg, max) = (14.154, 14.518, 14.830), stdev = 0.208
+  CI (99.9%): [14.204, 14.832] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDate:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDate:gc.alloc.rate.norm":
+  ≈ 10⁻⁴ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDate:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.plainDate
+# Parameters: (odd = 10)
+
+# Run progress: 72.22% complete, ETA 00:05:30
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 14.847 ns/op
+# Warmup Iteration   2: 14.957 ns/op
+# Warmup Iteration   3: 14.356 ns/op
+Iteration   1: 14.277 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 14.741 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 14.688 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 14.920 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 14.963 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 73.61% complete, ETA 00:05:13
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 14.916 ns/op
+# Warmup Iteration   2: 14.414 ns/op
+# Warmup Iteration   3: 14.764 ns/op
+Iteration   1: 14.261 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 14.604 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 14.612 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 14.538 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 14.581 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.plainDate":
+  14.618 ±(99.9%) 0.350 ns/op [Average]
+  (min, avg, max) = (14.261, 14.618, 14.963), stdev = 0.232
+  CI (99.9%): [14.268, 14.968] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDate:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDate:gc.alloc.rate.norm":
+  ≈ 10⁻⁴ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDate:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.plainDateTime
+# Parameters: (odd = 0)
+
+# Run progress: 75.00% complete, ETA 00:04:56
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 23.753 ns/op
+# Warmup Iteration   2: 23.656 ns/op
+# Warmup Iteration   3: 23.609 ns/op
+Iteration   1: 23.378 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 23.718 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 24.311 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 23.735 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 23.765 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 76.39% complete, ETA 00:04:40
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 23.975 ns/op
+# Warmup Iteration   2: 24.213 ns/op
+# Warmup Iteration   3: 24.254 ns/op
+Iteration   1: 24.312 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 24.483 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 24.223 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 24.485 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 24.512 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.plainDateTime":
+  24.092 ±(99.9%) 0.613 ns/op [Average]
+  (min, avg, max) = (23.378, 24.092, 24.512), stdev = 0.406
+  CI (99.9%): [23.479, 24.705] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDateTime:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDateTime:gc.alloc.rate.norm":
+  ≈ 10⁻⁴ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDateTime:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.plainDateTime
+# Parameters: (odd = 1)
+
+# Run progress: 77.78% complete, ETA 00:04:24
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 23.949 ns/op
+# Warmup Iteration   2: 23.577 ns/op
+# Warmup Iteration   3: 23.356 ns/op
+Iteration   1: 23.400 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 23.378 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 22.963 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 22.971 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 23.088 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 79.17% complete, ETA 00:04:07
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 23.685 ns/op
+# Warmup Iteration   2: 23.080 ns/op
+# Warmup Iteration   3: 22.739 ns/op
+Iteration   1: 22.937 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 22.838 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 23.102 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 22.958 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 22.930 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.plainDateTime":
+  23.057 ±(99.9%) 0.289 ns/op [Average]
+  (min, avg, max) = (22.838, 23.057, 23.400), stdev = 0.191
+  CI (99.9%): [22.768, 23.345] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDateTime:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDateTime:gc.alloc.rate.norm":
+  ≈ 10⁻⁴ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDateTime:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.plainDateTime
+# Parameters: (odd = 10)
+
+# Run progress: 80.56% complete, ETA 00:03:51
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 23.239 ns/op
+# Warmup Iteration   2: 22.201 ns/op
+# Warmup Iteration   3: 22.385 ns/op
+Iteration   1: 22.690 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 22.447 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 22.643 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 22.332 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 22.231 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 81.94% complete, ETA 00:03:34
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 22.785 ns/op
+# Warmup Iteration   2: 22.332 ns/op
+# Warmup Iteration   3: 23.035 ns/op
+Iteration   1: 22.386 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 22.197 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 22.853 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 22.155 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 22.888 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.plainDateTime":
+  22.482 ±(99.9%) 0.408 ns/op [Average]
+  (min, avg, max) = (22.155, 22.482, 22.888), stdev = 0.270
+  CI (99.9%): [22.074, 22.890] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDateTime:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDateTime:gc.alloc.rate.norm":
+  ≈ 10⁻⁴ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.plainDateTime:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.wordsDate
+# Parameters: (odd = 0)
+
+# Run progress: 83.33% complete, ETA 00:03:18
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 6.290 ns/op
+# Warmup Iteration   2: 6.148 ns/op
+# Warmup Iteration   3: 6.131 ns/op
+Iteration   1: 6.151 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 6.362 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 6.205 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 6.241 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 6.245 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 84.72% complete, ETA 00:03:01
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 6.204 ns/op
+# Warmup Iteration   2: 6.144 ns/op
+# Warmup Iteration   3: 6.220 ns/op
+Iteration   1: 6.253 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 6.306 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 6.303 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 6.170 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 6.104 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDate":
+  6.234 ±(99.9%) 0.119 ns/op [Average]
+  (min, avg, max) = (6.104, 6.234, 6.362), stdev = 0.079
+  CI (99.9%): [6.115, 6.353] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDate:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDate:gc.alloc.rate.norm":
+  ≈ 10⁻⁵ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDate:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.wordsDate
+# Parameters: (odd = 1)
+
+# Run progress: 86.11% complete, ETA 00:02:45
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 6.068 ns/op
+# Warmup Iteration   2: 6.003 ns/op
+# Warmup Iteration   3: 5.915 ns/op
+Iteration   1: 6.052 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 5.912 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 6.032 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 6.027 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 5.976 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 87.50% complete, ETA 00:02:28
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 6.179 ns/op
+# Warmup Iteration   2: 6.199 ns/op
+# Warmup Iteration   3: 6.044 ns/op
+Iteration   1: 5.999 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 5.886 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 6.020 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 6.035 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 5.981 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDate":
+  5.992 ±(99.9%) 0.083 ns/op [Average]
+  (min, avg, max) = (5.886, 5.992, 6.052), stdev = 0.055
+  CI (99.9%): [5.909, 6.075] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDate:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDate:gc.alloc.rate.norm":
+  ≈ 10⁻⁵ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDate:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.wordsDate
+# Parameters: (odd = 10)
+
+# Run progress: 88.89% complete, ETA 00:02:12
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 6.769 ns/op
+# Warmup Iteration   2: 6.845 ns/op
+# Warmup Iteration   3: 6.837 ns/op
+Iteration   1: 6.789 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 6.767 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 6.683 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 6.744 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 6.636 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 90.28% complete, ETA 00:01:55
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 6.866 ns/op
+# Warmup Iteration   2: 6.732 ns/op
+# Warmup Iteration   3: 6.729 ns/op
+Iteration   1: 6.557 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 6.610 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 6.602 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 6.644 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 6.857 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDate":
+  6.689 ±(99.9%) 0.145 ns/op [Average]
+  (min, avg, max) = (6.557, 6.689, 6.857), stdev = 0.096
+  CI (99.9%): [6.543, 6.834] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDate:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDate:gc.alloc.rate.norm":
+  ≈ 10⁻⁵ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDate:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.wordsDateTime
+# Parameters: (odd = 0)
+
+# Run progress: 91.67% complete, ETA 00:01:38
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 8.405 ns/op
+# Warmup Iteration   2: 8.147 ns/op
+# Warmup Iteration   3: 8.210 ns/op
+Iteration   1: 8.190 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 8.145 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 8.086 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 8.043 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 8.011 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 93.06% complete, ETA 00:01:22
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 8.156 ns/op
+# Warmup Iteration   2: 7.939 ns/op
+# Warmup Iteration   3: 7.958 ns/op
+Iteration   1: 7.996 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 7.970 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 7.993 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 7.923 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 7.975 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDateTime":
+  8.033 ±(99.9%) 0.126 ns/op [Average]
+  (min, avg, max) = (7.923, 8.033, 8.190), stdev = 0.084
+  CI (99.9%): [7.907, 8.160] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDateTime:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDateTime:gc.alloc.rate.norm":
+  ≈ 10⁻⁵ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDateTime:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.wordsDateTime
+# Parameters: (odd = 1)
+
+# Run progress: 94.44% complete, ETA 00:01:06
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 8.280 ns/op
+# Warmup Iteration   2: 8.315 ns/op
+# Warmup Iteration   3: 8.193 ns/op
+Iteration   1: 8.268 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 8.486 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 8.204 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 8.518 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 8.193 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 95.83% complete, ETA 00:00:49
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 8.375 ns/op
+# Warmup Iteration   2: 8.215 ns/op
+# Warmup Iteration   3: 8.320 ns/op
+Iteration   1: 8.268 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 8.304 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 8.386 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 8.671 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 8.195 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁵ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDateTime":
+  8.349 ±(99.9%) 0.245 ns/op [Average]
+  (min, avg, max) = (8.193, 8.349, 8.671), stdev = 0.162
+  CI (99.9%): [8.104, 8.594] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDateTime:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDateTime:gc.alloc.rate.norm":
+  ≈ 10⁻⁴ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDateTime:gc.count":
+  ≈ 0 counts
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: /opt/hostedtoolcache/Java_Zulu_jdk/25.0.5-1.2/x64/bin/java
+# VM options: --add-modules=jdk.incubator.vector -XX:CompileCommand=inline,io.github.vecbricks.vechrono.*::*
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.vecbricks.vechrono.ParseBenchmark.wordsDateTime
+# Parameters: (odd = 10)
+
+# Run progress: 97.22% complete, ETA 00:00:33
+# Fork: 1 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 9.185 ns/op
+# Warmup Iteration   2: 9.591 ns/op
+# Warmup Iteration   3: 8.850 ns/op
+Iteration   1: 8.703 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 8.778 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 8.953 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 8.744 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 8.780 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+# Run progress: 98.61% complete, ETA 00:00:16
+# Fork: 2 of 2
+CompileCommand: inline io/github/vecbricks/vechrono/*.* bool inline = true
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/home/runner/.m2/repository/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 8.902 ns/op
+# Warmup Iteration   2: 8.589 ns/op
+# Warmup Iteration   3: 8.582 ns/op
+Iteration   1: 8.858 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   2: 8.818 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   3: 8.591 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   4: 8.597 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+Iteration   5: 8.672 ns/op
+                 gc.alloc.rate:      0.003 MB/sec
+                 gc.alloc.rate.norm: ≈ 10⁻⁴ B/op
+                 gc.count:           ≈ 0 counts
+
+
+
+Result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDateTime":
+  8.749 ±(99.9%) 0.172 ns/op [Average]
+  (min, avg, max) = (8.591, 8.749, 8.953), stdev = 0.114
+  CI (99.9%): [8.578, 8.921] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDateTime:gc.alloc.rate":
+  0.003 ±(99.9%) 0.001 MB/sec [Average]
+  (min, avg, max) = (0.003, 0.003, 0.003), stdev = 0.001
+  CI (99.9%): [0.003, 0.003] (assumes normal distribution)
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDateTime:gc.alloc.rate.norm":
+  ≈ 10⁻⁴ B/op
+
+Secondary result "io.github.vecbricks.vechrono.ParseBenchmark.wordsDateTime:gc.count":
+  ≈ 0 counts
+
+
+# Run complete. Total time: 00:19:48
+
+REMEMBER: The numbers below are just data. To gain reusable insights, you need to follow up on
+why the numbers are the way they are. Use profilers (see -prof, -lprof), design factorial
+experiments, perform baseline and negative tests that provide experimental control, make sure
+the benchmarking environment is safe on JVM/OS/HW level, ask for reviews from the domain experts.
+Do not assume the numbers tell you what you want them to tell.
+
+NOTE: Current JVM experimentally supports Compiler Blackholes, and they are in use. Please exercise
+extra caution when trusting the results, look into the generated code to check the benchmark still
+works, and factor in a small probability of new VM bugs. Additionally, while comparisons between
+different JVMs are already problematic, the performance difference caused by different Blackhole
+modes can be very significant. Please make sure you use the consistent Blackhole mode for comparisons.
+
+Benchmark                                                 (odd)  Mode  Cnt     Score     Error   Units
+ParseBenchmark.javaTimeDate                                   0  avgt   10    99.423 ±   1.806   ns/op
+ParseBenchmark.javaTimeDate:gc.alloc.rate                     0  avgt   10  4884.318 ±  89.201  MB/sec
+ParseBenchmark.javaTimeDate:gc.alloc.rate.norm                0  avgt   10   512.000 ±   0.001    B/op
+ParseBenchmark.javaTimeDate:gc.count                          0  avgt   10   339.000            counts
+ParseBenchmark.javaTimeDate:gc.time                           0  avgt   10   167.000                ms
+ParseBenchmark.javaTimeDate                                   1  avgt   10   117.729 ±   1.310   ns/op
+ParseBenchmark.javaTimeDate:gc.alloc.rate                     1  avgt   10  4225.596 ±  46.641  MB/sec
+ParseBenchmark.javaTimeDate:gc.alloc.rate.norm                1  avgt   10   524.153 ±   0.004    B/op
+ParseBenchmark.javaTimeDate:gc.count                          1  avgt   10   297.000            counts
+ParseBenchmark.javaTimeDate:gc.time                           1  avgt   10   146.000                ms
+ParseBenchmark.javaTimeDate                                  10  avgt   10   247.686 ±   7.163   ns/op
+ParseBenchmark.javaTimeDate:gc.alloc.rate                    10  avgt   10  2434.986 ±  70.576  MB/sec
+ParseBenchmark.javaTimeDate:gc.alloc.rate.norm               10  avgt   10   633.742 ±   0.025    B/op
+ParseBenchmark.javaTimeDate:gc.count                         10  avgt   10   226.000            counts
+ParseBenchmark.javaTimeDate:gc.time                          10  avgt   10   118.000                ms
+ParseBenchmark.javaTimeDateTime                               0  avgt   10   334.883 ±  17.293   ns/op
+ParseBenchmark.javaTimeDateTime:gc.alloc.rate                 0  avgt   10  3843.505 ± 197.246  MB/sec
+ParseBenchmark.javaTimeDateTime:gc.alloc.rate.norm            0  avgt   10  1351.994 ±   0.001    B/op
+ParseBenchmark.javaTimeDateTime:gc.count                      0  avgt   10   271.000            counts
+ParseBenchmark.javaTimeDateTime:gc.time                       0  avgt   10   132.000                ms
+ParseBenchmark.javaTimeDateTime                               1  avgt   10   353.135 ±  20.937   ns/op
+ParseBenchmark.javaTimeDateTime:gc.alloc.rate                 1  avgt   10  3667.534 ± 216.505  MB/sec
+ParseBenchmark.javaTimeDateTime:gc.alloc.rate.norm            1  avgt   10  1359.806 ±   0.010    B/op
+ParseBenchmark.javaTimeDateTime:gc.count                      1  avgt   10   239.000            counts
+ParseBenchmark.javaTimeDateTime:gc.time                       1  avgt   10   120.000                ms
+ParseBenchmark.javaTimeDateTime                              10  avgt   10   471.820 ±  11.594   ns/op
+ParseBenchmark.javaTimeDateTime:gc.alloc.rate                10  avgt   10  2885.493 ±  70.831  MB/sec
+ParseBenchmark.javaTimeDateTime:gc.alloc.rate.norm           10  avgt   10  1430.253 ±   0.019    B/op
+ParseBenchmark.javaTimeDateTime:gc.count                     10  avgt   10   224.000            counts
+ParseBenchmark.javaTimeDateTime:gc.time                      10  avgt   10   110.000                ms
+ParseBenchmark.lanesDatePreferred                             0  avgt   10     1.925 ±   0.017   ns/op
+ParseBenchmark.lanesDatePreferred:gc.alloc.rate               0  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.lanesDatePreferred:gc.alloc.rate.norm          0  avgt   10    ≈ 10⁻⁵              B/op
+ParseBenchmark.lanesDatePreferred:gc.count                    0  avgt   10       ≈ 0            counts
+ParseBenchmark.lanesDatePreferred                             1  avgt   10     1.948 ±   0.023   ns/op
+ParseBenchmark.lanesDatePreferred:gc.alloc.rate               1  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.lanesDatePreferred:gc.alloc.rate.norm          1  avgt   10    ≈ 10⁻⁵              B/op
+ParseBenchmark.lanesDatePreferred:gc.count                    1  avgt   10       ≈ 0            counts
+ParseBenchmark.lanesDatePreferred                            10  avgt   10     1.923 ±   0.029   ns/op
+ParseBenchmark.lanesDatePreferred:gc.alloc.rate              10  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.lanesDatePreferred:gc.alloc.rate.norm         10  avgt   10    ≈ 10⁻⁵              B/op
+ParseBenchmark.lanesDatePreferred:gc.count                   10  avgt   10       ≈ 0            counts
+ParseBenchmark.lanesDateTimePreferred                         0  avgt   10     2.542 ±   0.053   ns/op
+ParseBenchmark.lanesDateTimePreferred:gc.alloc.rate           0  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.lanesDateTimePreferred:gc.alloc.rate.norm      0  avgt   10    ≈ 10⁻⁵              B/op
+ParseBenchmark.lanesDateTimePreferred:gc.count                0  avgt   10       ≈ 0            counts
+ParseBenchmark.lanesDateTimePreferred                         1  avgt   10     2.558 ±   0.066   ns/op
+ParseBenchmark.lanesDateTimePreferred:gc.alloc.rate           1  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.lanesDateTimePreferred:gc.alloc.rate.norm      1  avgt   10    ≈ 10⁻⁵              B/op
+ParseBenchmark.lanesDateTimePreferred:gc.count                1  avgt   10       ≈ 0            counts
+ParseBenchmark.lanesDateTimePreferred                        10  avgt   10     2.576 ±   0.025   ns/op
+ParseBenchmark.lanesDateTimePreferred:gc.alloc.rate          10  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.lanesDateTimePreferred:gc.alloc.rate.norm     10  avgt   10    ≈ 10⁻⁵              B/op
+ParseBenchmark.lanesDateTimePreferred:gc.count               10  avgt   10       ≈ 0            counts
+ParseBenchmark.loadsDatePreferred                             0  avgt   10     1.351 ±   0.031   ns/op
+ParseBenchmark.loadsDatePreferred:gc.alloc.rate               0  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.loadsDatePreferred:gc.alloc.rate.norm          0  avgt   10    ≈ 10⁻⁵              B/op
+ParseBenchmark.loadsDatePreferred:gc.count                    0  avgt   10       ≈ 0            counts
+ParseBenchmark.loadsDatePreferred                             1  avgt   10     1.352 ±   0.022   ns/op
+ParseBenchmark.loadsDatePreferred:gc.alloc.rate               1  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.loadsDatePreferred:gc.alloc.rate.norm          1  avgt   10    ≈ 10⁻⁵              B/op
+ParseBenchmark.loadsDatePreferred:gc.count                    1  avgt   10       ≈ 0            counts
+ParseBenchmark.loadsDatePreferred                            10  avgt   10     1.356 ±   0.023   ns/op
+ParseBenchmark.loadsDatePreferred:gc.alloc.rate              10  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.loadsDatePreferred:gc.alloc.rate.norm         10  avgt   10    ≈ 10⁻⁵              B/op
+ParseBenchmark.loadsDatePreferred:gc.count                   10  avgt   10       ≈ 0            counts
+ParseBenchmark.loadsDateTimePreferred                         0  avgt   10     1.540 ±   0.031   ns/op
+ParseBenchmark.loadsDateTimePreferred:gc.alloc.rate           0  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.loadsDateTimePreferred:gc.alloc.rate.norm      0  avgt   10    ≈ 10⁻⁵              B/op
+ParseBenchmark.loadsDateTimePreferred:gc.count                0  avgt   10       ≈ 0            counts
+ParseBenchmark.loadsDateTimePreferred                         1  avgt   10     1.545 ±   0.026   ns/op
+ParseBenchmark.loadsDateTimePreferred:gc.alloc.rate           1  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.loadsDateTimePreferred:gc.alloc.rate.norm      1  avgt   10    ≈ 10⁻⁵              B/op
+ParseBenchmark.loadsDateTimePreferred:gc.count                1  avgt   10       ≈ 0            counts
+ParseBenchmark.loadsDateTimePreferred                        10  avgt   10     1.550 ±   0.028   ns/op
+ParseBenchmark.loadsDateTimePreferred:gc.alloc.rate          10  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.loadsDateTimePreferred:gc.alloc.rate.norm     10  avgt   10    ≈ 10⁻⁵              B/op
+ParseBenchmark.loadsDateTimePreferred:gc.count               10  avgt   10       ≈ 0            counts
+ParseBenchmark.maskDate                                       0  avgt   10    11.802 ±   0.343   ns/op
+ParseBenchmark.maskDate:gc.alloc.rate                         0  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.maskDate:gc.alloc.rate.norm                    0  avgt   10    ≈ 10⁻⁴              B/op
+ParseBenchmark.maskDate:gc.count                              0  avgt   10       ≈ 0            counts
+ParseBenchmark.maskDate                                       1  avgt   10    10.681 ±   0.281   ns/op
+ParseBenchmark.maskDate:gc.alloc.rate                         1  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.maskDate:gc.alloc.rate.norm                    1  avgt   10    ≈ 10⁻⁴              B/op
+ParseBenchmark.maskDate:gc.count                              1  avgt   10       ≈ 0            counts
+ParseBenchmark.maskDate                                      10  avgt   10    11.180 ±   0.234   ns/op
+ParseBenchmark.maskDate:gc.alloc.rate                        10  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.maskDate:gc.alloc.rate.norm                   10  avgt   10    ≈ 10⁻⁴              B/op
+ParseBenchmark.maskDate:gc.count                             10  avgt   10       ≈ 0            counts
+ParseBenchmark.maskDateTime                                   0  avgt   10    14.185 ±   0.266   ns/op
+ParseBenchmark.maskDateTime:gc.alloc.rate                     0  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.maskDateTime:gc.alloc.rate.norm                0  avgt   10    ≈ 10⁻⁴              B/op
+ParseBenchmark.maskDateTime:gc.count                          0  avgt   10       ≈ 0            counts
+ParseBenchmark.maskDateTime                                   1  avgt   10    13.742 ±   0.290   ns/op
+ParseBenchmark.maskDateTime:gc.alloc.rate                     1  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.maskDateTime:gc.alloc.rate.norm                1  avgt   10    ≈ 10⁻⁴              B/op
+ParseBenchmark.maskDateTime:gc.count                          1  avgt   10       ≈ 0            counts
+ParseBenchmark.maskDateTime                                  10  avgt   10    13.735 ±   0.399   ns/op
+ParseBenchmark.maskDateTime:gc.alloc.rate                    10  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.maskDateTime:gc.alloc.rate.norm               10  avgt   10    ≈ 10⁻⁴              B/op
+ParseBenchmark.maskDateTime:gc.count                         10  avgt   10       ≈ 0            counts
+ParseBenchmark.plainDate                                      0  avgt   10    14.617 ±   0.401   ns/op
+ParseBenchmark.plainDate:gc.alloc.rate                        0  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.plainDate:gc.alloc.rate.norm                   0  avgt   10    ≈ 10⁻⁴              B/op
+ParseBenchmark.plainDate:gc.count                             0  avgt   10       ≈ 0            counts
+ParseBenchmark.plainDate                                      1  avgt   10    14.518 ±   0.314   ns/op
+ParseBenchmark.plainDate:gc.alloc.rate                        1  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.plainDate:gc.alloc.rate.norm                   1  avgt   10    ≈ 10⁻⁴              B/op
+ParseBenchmark.plainDate:gc.count                             1  avgt   10       ≈ 0            counts
+ParseBenchmark.plainDate                                     10  avgt   10    14.618 ±   0.350   ns/op
+ParseBenchmark.plainDate:gc.alloc.rate                       10  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.plainDate:gc.alloc.rate.norm                  10  avgt   10    ≈ 10⁻⁴              B/op
+ParseBenchmark.plainDate:gc.count                            10  avgt   10       ≈ 0            counts
+ParseBenchmark.plainDateTime                                  0  avgt   10    24.092 ±   0.613   ns/op
+ParseBenchmark.plainDateTime:gc.alloc.rate                    0  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.plainDateTime:gc.alloc.rate.norm               0  avgt   10    ≈ 10⁻⁴              B/op
+ParseBenchmark.plainDateTime:gc.count                         0  avgt   10       ≈ 0            counts
+ParseBenchmark.plainDateTime                                  1  avgt   10    23.057 ±   0.289   ns/op
+ParseBenchmark.plainDateTime:gc.alloc.rate                    1  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.plainDateTime:gc.alloc.rate.norm               1  avgt   10    ≈ 10⁻⁴              B/op
+ParseBenchmark.plainDateTime:gc.count                         1  avgt   10       ≈ 0            counts
+ParseBenchmark.plainDateTime                                 10  avgt   10    22.482 ±   0.408   ns/op
+ParseBenchmark.plainDateTime:gc.alloc.rate                   10  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.plainDateTime:gc.alloc.rate.norm              10  avgt   10    ≈ 10⁻⁴              B/op
+ParseBenchmark.plainDateTime:gc.count                        10  avgt   10       ≈ 0            counts
+ParseBenchmark.wordsDate                                      0  avgt   10     6.234 ±   0.119   ns/op
+ParseBenchmark.wordsDate:gc.alloc.rate                        0  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.wordsDate:gc.alloc.rate.norm                   0  avgt   10    ≈ 10⁻⁵              B/op
+ParseBenchmark.wordsDate:gc.count                             0  avgt   10       ≈ 0            counts
+ParseBenchmark.wordsDate                                      1  avgt   10     5.992 ±   0.083   ns/op
+ParseBenchmark.wordsDate:gc.alloc.rate                        1  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.wordsDate:gc.alloc.rate.norm                   1  avgt   10    ≈ 10⁻⁵              B/op
+ParseBenchmark.wordsDate:gc.count                             1  avgt   10       ≈ 0            counts
+ParseBenchmark.wordsDate                                     10  avgt   10     6.689 ±   0.145   ns/op
+ParseBenchmark.wordsDate:gc.alloc.rate                       10  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.wordsDate:gc.alloc.rate.norm                  10  avgt   10    ≈ 10⁻⁵              B/op
+ParseBenchmark.wordsDate:gc.count                            10  avgt   10       ≈ 0            counts
+ParseBenchmark.wordsDateTime                                  0  avgt   10     8.033 ±   0.126   ns/op
+ParseBenchmark.wordsDateTime:gc.alloc.rate                    0  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.wordsDateTime:gc.alloc.rate.norm               0  avgt   10    ≈ 10⁻⁵              B/op
+ParseBenchmark.wordsDateTime:gc.count                         0  avgt   10       ≈ 0            counts
+ParseBenchmark.wordsDateTime                                  1  avgt   10     8.349 ±   0.245   ns/op
+ParseBenchmark.wordsDateTime:gc.alloc.rate                    1  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.wordsDateTime:gc.alloc.rate.norm               1  avgt   10    ≈ 10⁻⁴              B/op
+ParseBenchmark.wordsDateTime:gc.count                         1  avgt   10       ≈ 0            counts
+ParseBenchmark.wordsDateTime                                 10  avgt   10     8.749 ±   0.172   ns/op
+ParseBenchmark.wordsDateTime:gc.alloc.rate                   10  avgt   10     0.003 ±   0.001  MB/sec
+ParseBenchmark.wordsDateTime:gc.alloc.rate.norm              10  avgt   10    ≈ 10⁻⁴              B/op
+ParseBenchmark.wordsDateTime:gc.count                        10  avgt   10       ≈ 0            counts
+# Load at end: 1.14 1.16 0.91
