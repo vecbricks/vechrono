@@ -265,6 +265,7 @@
               <failIfNoTests>true</failIfNoTests>
               <excludes combine.children="append">
                 <exclude>**/CalendarSumsCallerTest.java</exclude>
+                <exclude>**/CalendarUntilCallerTest.java</exclude>
                 <exclude>**/LocalDateTimeVectorCallerTest.java</exclude>
                 <exclude>**/ToInstantTest.java</exclude>
                 <exclude>**/GapEndPairTest.java</exclude>
@@ -413,6 +414,18 @@
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/CalendarSumsCallerTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-calendarUntilCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/CalendarUntilCallerTest.java</include>
               </includes>
             </configuration>
           </execution>
@@ -1067,6 +1080,36 @@
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendarSums.eraLate</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendarUntil.aheadLost</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendarUntil.aheadLost</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendarUntil.monthsFloored</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendarUntil.monthsFloored</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-calendarUntil.eraShort</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendarUntil.eraShort</argLine>
             </configuration>
           </execution>
           <execution>

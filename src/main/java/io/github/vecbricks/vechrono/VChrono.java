@@ -43,6 +43,15 @@ import jdk.incubator.vector.VectorMask;
  * holds. These sums have no overload for live lanes: they check nothing, so a lane that means
  * nothing does no harm, and a caller who wants it kept blends the result.
  *
+ * <p>{@code until} of two local times has a form for the units that need the calendar or both
+ * words. {@code daysUntil} and {@code monthsUntil} read the first words alone. For values with
+ * nanoseconds of a second, give them {@code localSecond.add(secondsUntil(...))} as the end, which
+ * is the end brought toward the start by what is not a whole second; {@code microsUntil} does it
+ * for microseconds. Every other unit is a quotient, toward zero, of one of these counts by a
+ * constant: an hour of the seconds by 3,600, a week of the days by 7, a year of the months by 12.
+ * x86 has no instruction that divides longs in a vector, but in a plain loop over the counts C2
+ * makes such a division a multiplication.
+ *
  * <p>A method whose name ends in {@code Nanos}, {@code plusNanos} and {@code splitNanos} aside, is
  * for values of one long of nanoseconds, which holds the years 1677 to 2262 and has no second word.
  *
@@ -1313,6 +1322,108 @@ public final class VChrono {
     Objects.requireNonNull(years, "years");
     LongVector moved = CalendarSums.years(ClockFields.dayNanos(localNano), years);
     return localNano.add(moved.mul(NANOS_PER_DAY));
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // The whole units between two local times
+
+  /**
+   * {@code start.until(end, SECONDS)} of local times in seconds since 1970-01-01T00:00 and
+   * nanoseconds of the second, from 0 to 999,999,999: the whole seconds, toward zero. The notes on
+   * {@code until} at {@link VChrono} say how the other units follow. Nothing is checked.
+   */
+  public static LongVector secondsUntil(
+      LongVector localSecond, LongVector nano, LongVector endSecond, LongVector endNano) {
+    return firstsUntil(localSecond, nano, endSecond, endNano, "localSecond", "endSecond");
+  }
+
+  /**
+   * {@code start.until(end, MICROS)} of local times in microseconds and nanoseconds of the
+   * microsecond, from 0 to 999. A lane is unspecified where no long holds the difference of the
+   * microseconds.
+   */
+  public static LongVector microsUntil(
+      LongVector localMicro, LongVector nano, LongVector endMicro, LongVector endNano) {
+    return firstsUntil(localMicro, nano, endMicro, endNano, "localMicro", "endMicro");
+  }
+
+  private static LongVector firstsUntil(LongVector first, LongVector nano, LongVector end,
+      LongVector endNano, String firstName, String endName) {
+    Objects.requireNonNull(first, firstName);
+    Objects.requireNonNull(nano, "nano");
+    Objects.requireNonNull(end, endName);
+    Objects.requireNonNull(endNano, "endNano");
+    return CalendarUntil.whole(end.sub(first), endNano.sub(nano));
+  }
+
+  /**
+   * {@code start.until(end, DAYS)} of local times in whole seconds since 1970-01-01T00:00: the
+   * whole days, toward zero. The notes on {@code until} at {@link VChrono} say what to give for
+   * values with nanoseconds. Nothing is checked: a lane with a second outside {@code
+   * LocalDateTime}'s is unspecified.
+   */
+  public static LongVector daysUntil(LongVector localSecond, LongVector endSecond) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    Objects.requireNonNull(endSecond, "endSecond");
+    LongVector day = ClockFields.day(localSecond);
+    LongVector days = ClockFields.day(endSecond).sub(day);
+    LongVector rest = endSecond.sub(localSecond).sub(days.mul(SECONDS_PER_DAY));
+    return CalendarUntil.whole(days, rest);
+  }
+
+  /** As {@link #daysUntil}, for whole microseconds, of any two longs. */
+  public static LongVector daysUntilMicros(LongVector localMicro, LongVector endMicro) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    Objects.requireNonNull(endMicro, "endMicro");
+    LongVector day = ClockFields.dayMicros(localMicro);
+    LongVector days = ClockFields.dayMicros(endMicro).sub(day);
+    // The difference may pass the ends of a long; less its days it is under a day again.
+    LongVector rest = endMicro.sub(localMicro).sub(days.mul(MICROS_PER_DAY));
+    return CalendarUntil.whole(days, rest);
+  }
+
+  /** As {@link #daysUntil}, for one long of nanoseconds, of any two longs. */
+  public static LongVector daysUntilNanos(LongVector localNano, LongVector endNano) {
+    Objects.requireNonNull(localNano, "localNano");
+    Objects.requireNonNull(endNano, "endNano");
+    LongVector day = ClockFields.dayNanos(localNano);
+    LongVector days = ClockFields.dayNanos(endNano).sub(day);
+    LongVector rest = endNano.sub(localNano).sub(days.mul(NANOS_PER_DAY));
+    return CalendarUntil.whole(days, rest);
+  }
+
+  /**
+   * As {@link #daysUntil}, for {@code start.until(end, MONTHS)}. As in {@code java.time}, a month
+   * is whole by the day of the month, after the day of the end is moved toward the start where its
+   * time of the day falls short.
+   */
+  public static LongVector monthsUntil(LongVector localSecond, LongVector endSecond) {
+    Objects.requireNonNull(localSecond, "localSecond");
+    Objects.requireNonNull(endSecond, "endSecond");
+    LongVector day = ClockFields.day(localSecond);
+    LongVector days = ClockFields.day(endSecond).sub(day);
+    LongVector rest = endSecond.sub(localSecond).sub(days.mul(SECONDS_PER_DAY));
+    return CalendarUntil.months(day, day.add(CalendarUntil.whole(days, rest)));
+  }
+
+  /** As {@link #monthsUntil}, for whole microseconds, of any two longs. */
+  public static LongVector monthsUntilMicros(LongVector localMicro, LongVector endMicro) {
+    Objects.requireNonNull(localMicro, "localMicro");
+    Objects.requireNonNull(endMicro, "endMicro");
+    LongVector day = ClockFields.dayMicros(localMicro);
+    LongVector days = ClockFields.dayMicros(endMicro).sub(day);
+    LongVector rest = endMicro.sub(localMicro).sub(days.mul(MICROS_PER_DAY));
+    return CalendarUntil.months(day, day.add(CalendarUntil.whole(days, rest)));
+  }
+
+  /** As {@link #monthsUntil}, for one long of nanoseconds, of any two longs. */
+  public static LongVector monthsUntilNanos(LongVector localNano, LongVector endNano) {
+    Objects.requireNonNull(localNano, "localNano");
+    Objects.requireNonNull(endNano, "endNano");
+    LongVector day = ClockFields.dayNanos(localNano);
+    LongVector days = ClockFields.dayNanos(endNano).sub(day);
+    LongVector rest = endNano.sub(localNano).sub(days.mul(NANOS_PER_DAY));
+    return CalendarUntil.months(day, day.add(CalendarUntil.whole(days, rest)));
   }
 
   // ---------------------------------------------------------------------------------------------

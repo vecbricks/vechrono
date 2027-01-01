@@ -120,6 +120,13 @@ CalendarSums.years LSHR>ASHR | LongVector sum = date.lanewise(VectorOperators.LS
 CalendarSums.years LSHR>ASHR | IntVector toDayOfEra = year.mul(365).add(year.lanewise(VectorOperators.LSHR, 2))
 CalendarSums.years LSHR>ASHR | .sub(year.mul(BY_100).lanewise(VectorOperators.LSHR, 12)).add(day);
 
+# So it is in CalendarUntil, where the upper int lanes are those of the end and have the same bounds.
+# The month and the day packed of the end are positive too, so its long has no sign bit.
+CalendarUntil.months LSHR>ASHR | .lanewise(VectorOperators.LSHR, CalendarFields.DOM_K);
+CalendarUntil.months LSHR>ASHR | LongVector packed = date.lanewise(VectorOperators.LSHR, CalendarFields.DAY_BITS).mul(12)
+CalendarUntil.months LSHR>ASHR | .add(numerator.lanewise(VectorOperators.LSHR, CalendarFields.MONTH_NUM_K))
+CalendarUntil.months LSHR>ASHR | .add(packed.lanewise(VectorOperators.LSHR, 32)).sub(packed.and(LOW32));
+
 # The rest is from 0 to 999,999,999 and its product with M is below 2^54, so neither shift meets a
 # sign bit. A row that is not valid may have any nanosecond, and its result is unspecified.
 EpochUnits.over1000 LSHR>ASHR | LongVector n = r.lanewise(VectorOperators.LSHR, 3).and(LOW32);

@@ -338,6 +338,7 @@ final class Fuzz {
     part.run(FORMS, this::calendarSums);
     part.run(ARRAYS, own -> new FuzzArrays(own, name, rules, data, tamper, arrays)
         .run(FuzzArrays.CALENDAR_SUMS));
+    part.run(FORMS, this::calendarUntil);
   }
 
   /** Runs what it is given with a split of the case's random. */
@@ -743,6 +744,35 @@ final class Fuzz {
               shape, LongVector.fromArray(species, in.second(), i), unit, live),
           i -> Pair.of(in.pair(i).instant().truncatedTo(unit)),
           (x, i, live) -> Truncated.first(shape, x, unit, live));
+    }
+  }
+
+  /** The days and the months between two values of each shape, near each other or not. */
+  private void calendarUntil(SplittableRandom random) {
+    for (Shape shape : Shape.values()) {
+      long[] in = new long[LANES];
+      long[] end = new long[LANES];
+      for (int i = 0; i < LANES; i++) {
+        in[i] = CalendarSumsTest.any(random, shape) / 2;
+        end[i] = random.nextBoolean() ? CalendarSumsTest.any(random, shape)
+            : in[i] + random.nextLong(-100_000_000, 100_000_000) * shape.perSecond;
+      }
+      for (ChronoUnit unit : List.of(ChronoUnit.DAYS, ChronoUnit.MONTHS)) {
+        long[] got = new long[LANES];
+        for (int i = 0; i < LANES; i += species.length()) {
+          CalendarUntilTest.run(unit, shape, LongVector.fromArray(species, in, i),
+              LongVector.fromArray(species, end, i)).intoArray(got, i);
+        }
+        tamper.accept(got);
+        for (int i = 0; i < LANES; i++) {
+          long want = CalendarUntilTest.want(unit, shape, in[i], end[i]);
+          if (got[i] != want) {
+            throw new Mismatch(unit + " until, " + shape + ", lane " + i % species.length()
+                + ": input " + in[i] + " to " + end[i] + " expected " + want + " got " + got[i], i);
+          }
+        }
+        lanes.add(LANES);
+      }
     }
   }
 
