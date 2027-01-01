@@ -24,15 +24,14 @@ import jdk.incubator.vector.VectorOperators;
  *
  * <p><b>Months.</b> With {@code m} the month of the era, {@code 12 year + month}, from 0 to 4,799,
  * {@code m + months} is split by {@code floorDiv} and {@code floorMod} by 4,800: whole eras, each
- * of 146,097 days, and a month of an era again. The day is then
+ * of 146,097 days, and a month of an era again. The day of the new era is then
  *
- * <pre>min(min(start(month) + d, start(month + 1) - 1), 364 + leap)</pre>
+ * <pre>min(start(m) + d, start(m + 1) - 1)</pre>
  *
- * <p>of the new March-based year, where {@code d} is the day of the month less 1 and
- * {@code start(month) = (979 month + 18) >>> 5} is the day of the year on which a month starts. The
- * first {@code min} keeps the day in its month. The {@code start} of a thirteenth month is 367, so
- * it does not limit February; the second {@code min} does, by the last day of the year, and no
- * other month reaches that day.
+ * <p>where {@code d} is the day of the month less 1 and {@code start(m)} is the day of the era on
+ * which a month starts: the start of its year, and {@code (979 month + 18) >>> 5} for the month of
+ * that year. February is the last month, so the month after it starts a year, and the {@code min}
+ * asks for no leap year. Both starts are made by the same steps, one in each int lane of a long.
  *
  * <p><b>Years.</b> A date has the same day number in every March-based year, and only 29 February,
  * the last, is not in every year. So the month is not needed: the year of the era plus
@@ -42,9 +41,13 @@ import jdk.incubator.vector.VectorOperators;
  * March-based one, from 1 to 400, which has its February. The day of the era on which year {@code
  * y} starts is {@code 365 y + y / 4 - y / 100}. {@code y / 100} is {@code 41 y >>> 12}, right for
  * {@code y} under 1,099, and {@code m / 12} is {@code 43,691 m >>> 19}, right for every {@code m}
- * here. The products that a right shift follows are under 2^31. Those of the hash and of the eras
- * are taken modulo 2^32, which is enough, since what is left of each is an int. The tests compare
- * every day of an era, each with a random amount, with {@code java.time}.
+ * here. The month after the last of an era is the first of year 400. That year starts after 146,097
+ * days, for which {@code y / 100} has to be 3 and not 4, since the last century year is a leap
+ * year. So the months take {@code (655 y + 128) >>> 16}, which is 3 there and {@code y / 100} for
+ * each year before. The products that a right shift follows are under 2^31. Those of the hash and
+ * of the eras are taken modulo 2^32 where they are ints, which is enough, since what is left of
+ * each is an int. The tests compare every day of an era, each with a random amount, with {@code
+ * java.time}.
  *
  * <p><b>The eras</b> of a sum {@code x} are found as the era of a day is, in doubles ({@link
  * ClockFields#quotient}, written out). {@code (x - (D - 1) / 2) / D} is at most {@code 1/2 - 1/(2
@@ -54,7 +57,7 @@ import jdk.incubator.vector.VectorOperators;
  * number is {@code q}.
  *
  * <p>A form calls no helper after {@code marchDate}, and neither a mask nor a branch is made: see
- * "What C2 inlines" in {@link CalendarFields}.
+ * "What C2 inlines" in {@link CalendarFields}, also for the size that {@code months} has to keep.
  */
 final class CalendarSums {
 
@@ -74,12 +77,10 @@ final class CalendarSums {
   /** {@code y * 41 >>> 12} is {@code y / 100} for a year of an era. */
   private static final int BY_100 = 41;
 
-  /** {@code month * 979 + 18 >>> 5} is the day of the March-based year on which a month starts. */
-  private static final int START_M = 979;
-  private static final int START_ADD = 18;
-  private static final int START_K = 5;
-  /** With this it is the month's last day: the start of the next month, less 1. */
-  private static final int END_ADD = START_M + START_ADD - (MONTH_END_LATE ? 0 : 1 << START_K);
+  /** {@code m + NEXT_MONTH} is {@code m + 1} in the upper int lane, where that is {@code m}. */
+  private static final long NEXT_MONTH = 1L << 32;
+  /** From the start of a month to the last day of the one before. */
+  private static final int TO_END = MONTH_END_LATE ? 0 : 1;
 
   /** The last day of a March-based year with no leap day. */
   private static final int LAST_DAY = LEAP_DAY_KEPT ? 365 : 364;
@@ -90,34 +91,44 @@ final class CalendarSums {
   static LongVector months(LongVector epochDay, LongVector months) {
     LongVector march = epochDay.add(CalendarFields.MARCH_EPOCH_SHIFT);
     IntVector dayOfEra = CalendarFields.dayOfEra(march, CalendarFields.era(march));
-    IntVector date = CalendarFields.marchDate(dayOfEra);
-    // No helper from here on. The month, 3 to 14, and the day of the month less 1.
-    IntVector numerator = date.and(CalendarFields.DAY_MASK)
-        .mul(CalendarFields.MONTH_NUM_M).add(CalendarFields.MONTH_NUM_ADD);
-    IntVector dayOfMonth = numerator.and(0xFFFF).mul(CalendarFields.DOM_M)
-        .lanewise(VectorOperators.LSHR, CalendarFields.DOM_K);
-    IntVector monthOfEra = date.lanewise(VectorOperators.LSHR, CalendarFields.DAY_BITS).mul(12)
-        .add(numerator.lanewise(VectorOperators.LSHR, CalendarFields.MONTH_NUM_K)).sub(3);
-    LongVector sum = monthOfEra.reinterpretAsLongs().and(LOW32).add(months);
+    IntVector date = marchMonth(dayOfEra);
+    // No helper from here on.
+    LongVector sum = date.lanewise(VectorOperators.LSHR, 5).reinterpretAsLongs().and(LOW32)
+        .add(months);
     DoubleVector sumDouble =
         sum.add(SplitNanos.SHIFT_BITS).reinterpretAsDoubles().sub(SplitNanos.SHIFT);
     LongVector eras = sumDouble.sub(ERA_MONTHS_HALF).mul(1.0 / ERA_MONTHS)
         .add(SplitNanos.SHIFT).reinterpretAsLongs().sub(SplitNanos.SHIFT_BITS);
-    IntVector toMonthOfEra =
-        sum.reinterpretAsInts().sub(eras.reinterpretAsInts().mul(ERA_MONTHS));
-    IntVector year = toMonthOfEra.mul(BY_12).lanewise(VectorOperators.LSHR, 19);
-    IntVector month = toMonthOfEra.sub(year.mul(12)).mul(START_M);
-    IntVector hash = year.add(1).mul(CalendarFields.LEAP_M).and(CalendarFields.LEAP_MASK);
-    IntVector leap = hash.sub(CalendarFields.LEAP_MAX + 1).and(hash.not())
-        .lanewise(VectorOperators.LSHR, 31);
-    IntVector day = month.add(START_ADD).lanewise(VectorOperators.LSHR, START_K).add(dayOfMonth)
-        .min(month.add(END_ADD).lanewise(VectorOperators.LSHR, START_K))
-        .min(leap.add(LAST_DAY));
-    IntVector toDayOfEra = year.mul(365).add(year.lanewise(VectorOperators.LSHR, 2))
-        .sub(year.mul(BY_100).lanewise(VectorOperators.LSHR, 12)).add(day);
+    LongVector toMonth = sum.sub(eras.mul(ERA_MONTHS));
+    // The month of the era in the lower int lane, and the one after it in the upper.
+    IntVector both = toMonth.add(toMonth.lanewise(VectorOperators.LSHL, 32)).add(NEXT_MONTH)
+        .reinterpretAsInts();
+    IntVector year = both.mul(BY_12).lanewise(VectorOperators.LSHR, 19);
+    IntVector start = year.mul(365).add(year.lanewise(VectorOperators.LSHR, 2))
+        .sub(year.mul(655).add(128).lanewise(VectorOperators.LSHR, 16))
+        .add(both.sub(year.mul(12)).mul(979).add(18).lanewise(VectorOperators.LSHR, 5));
+    IntVector toDayOfEra = start.add(date.and(31)).min(start.reinterpretAsLongs()
+        .lanewise(VectorOperators.LSHR, 32).reinterpretAsInts().sub(TO_END));
     return eras.mul(CalendarFields.ERA_DAYS)
         .add(toDayOfEra.reinterpretAsLongs().and(LOW32))
         .sub(dayOfEra.reinterpretAsLongs().and(LOW32));
+  }
+
+  /**
+   * The month of the era, 0 to 4,799, and the day of the month less 1, of each day of an era:
+   * {@code monthOfEra << 5 | day}. It is a method of its own for the size of {@link #months}, which
+   * calls it where the other forms call {@code marchDate}.
+   */
+  private static IntVector marchMonth(IntVector dayOfEra) {
+    IntVector date = CalendarFields.marchDate(dayOfEra);
+    // The month, 3 to 14, and the day of the month less 1.
+    IntVector numerator = date.and(CalendarFields.DAY_MASK)
+        .mul(CalendarFields.MONTH_NUM_M).add(CalendarFields.MONTH_NUM_ADD);
+    IntVector dayOfMonth = numerator.and(0xFFFF).mul(CalendarFields.DOM_M)
+        .lanewise(VectorOperators.LSHR, CalendarFields.DOM_K);
+    return date.lanewise(VectorOperators.LSHR, CalendarFields.DAY_BITS).mul(12)
+        .add(numerator.lanewise(VectorOperators.LSHR, CalendarFields.MONTH_NUM_K)).sub(3)
+        .mul(32).add(dayOfMonth);
   }
 
   /** The days from each day to {@code LocalDate.plusYears(years)} of it. */
