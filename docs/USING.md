@@ -78,7 +78,7 @@ javaOptions += "--add-modules=jdk.incubator.vector"
 | `truncatedTo(unit)` | the same name, on instants, local and zoned date-times |
 | `plusDays(k)`, `plusWeeks(k)`, `plusMonths(k)`, `plusYears(k)`, and with `minus` | after 0.3.0 only: the same names, on local date-times, with one `long` or a `long[]` |
 
-**Not in 0.3.0:** `plusDays`, `plusMonths`, `plusYears`, `until`, methods that set a field, such as `withHour`, `getDayOfWeek`
+**Not in 0.3.0:** the sums of days to years in the table above, `until`, methods that set a field, such as `withHour`, `getDayOfWeek`
 and `getMonth` (they return enums: use `get(field)` or `getMonthValue`), `LocalDate`, `LocalTime`,
 `Duration`, parsing and formatting. Do not guess a name: the README's "What it has" lists every
 public method.
