@@ -46,8 +46,8 @@ jobs:
           cp scratch/CalendarUntil.old src/main/java/io/github/vecbricks/vechrono/CalendarUntil.java
           mvn -B -q --no-transfer-progress clean test-compile
           cp -r target old
-          cmp new/classes/io/github/vecbricks/vechrono/CalendarUntil.class \
-            old/classes/io/github/vecbricks/vechrono/CalendarUntil.class && exit 1 || true
+          cmp 'new/classes/io/github/vecbricks/vechrono/CalendarUntil$Loops.class' \
+            'old/classes/io/github/vecbricks/vechrono/CalendarUntil$Loops.class' && exit 1 || true
       - name: Starts of each form
         run: bash scratch/starts.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
