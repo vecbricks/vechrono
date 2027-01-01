@@ -17,8 +17,8 @@ import jdk.incubator.vector.VectorOperators;
  * them.
  *
  * <p><b>The day.</b> January and February are months 13 and 14 of the year before, so a leap day is
- * the last day of its year. 10^9 is added to the year, which is a multiple of 400 and makes every
- * year positive. With {@code y} that year, {@code c = y / 100} and {@code m} the month from 3 to
+ * the last day of its year. 10^9 is added to the year, which is a multiple of 400 and leaves no
+ * year below 0. With {@code y} that year, {@code c = y / 100} and {@code m} the month from 3 to
  * 14, the day is
  *
  * <pre>1461 y / 4 - c + c / 4 + (979 m - 2919) / 32 + dayOfMonth</pre>
