@@ -13,6 +13,7 @@ import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Year;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -453,7 +454,7 @@ final class FuzzArrays {
     }
   }
 
-  /** Days to dates, their midnights, and local times to dates. */
+  /** Days and fields to dates, their fields and their midnights, and local times to dates. */
   private void dates() {
     long[] d = seconds(DAY_MIN, DAY_MAX);
     hold("LocalDateVector.ofEpochDay", valid, null, dateResult(d),
@@ -468,11 +469,71 @@ final class FuzzArrays {
     if (dates != null) {
       getter("LocalDateVector.toEpochDay", d,
           dates.toEpochDay(), dates.toEpochDay(new long[length]));
+      dateField("getYear", d, dates.getYear(), dates.getYear(new long[length]),
+          LocalDate::getYear);
+      dateField("getMonthValue", d, dates.getMonthValue(), dates.getMonthValue(new long[length]),
+          LocalDate::getMonthValue);
+      dateField("getDayOfMonth", d, dates.getDayOfMonth(), dates.getDayOfMonth(new long[length]),
+          LocalDate::getDayOfMonth);
+      dateField("getDayOfYear", d, dates.getDayOfYear(), dates.getDayOfYear(new long[length]),
+          LocalDate::getDayOfYear);
+      dateField("lengthOfMonth", d, dates.lengthOfMonth(), dates.lengthOfMonth(new long[length]),
+          LocalDate::lengthOfMonth);
+      for (TemporalField field : new TemporalField[] {ChronoField.DAY_OF_WEEK,
+          IsoFields.QUARTER_OF_YEAR, IsoFields.WEEK_OF_WEEK_BASED_YEAR, IsoFields.WEEK_BASED_YEAR,
+          ChronoField.ALIGNED_WEEK_OF_YEAR}) {
+        dateField("get(" + field + ")", d, dates.get(field), dates.get(field, new long[length]),
+            date -> date.get(field));
+      }
       hold("LocalDateVector.atStartOfDay", valid, null,
           localResult(new long[length], new long[length]),
           to -> to == null ? dates.atStartOfDay() : dates.atStartOfDay(to),
           i -> words(LocalDate.ofEpochDay(d[i]).atStartOfDay()), d);
     }
+    long[] w = longs(valid, () -> random.nextInt() >> random.nextInt(32),
+        () -> random.nextBoolean() ? Integer.MIN_VALUE : Integer.MAX_VALUE);
+    int[] e = Arrays.stream(w).mapToInt(x -> (int) x).toArray();
+    hold("LocalDateVector.ofEpochDay(int[])", valid, null,
+        dateResult(w.clone()),
+        to -> valid == null
+            ? to == null ? LocalDateVector.ofEpochDay(e) : LocalDateVector.ofEpochDay(e, to)
+            : to == null ? LocalDateVector.ofEpochDay(e, valid)
+                : LocalDateVector.ofEpochDay(e, valid, to),
+        i -> new long[] {LocalDate.ofEpochDay(e[i]).toEpochDay()}, w);
+    // Days past the ends of an int too, for which the call throws.
+    long[] p = longs(valid, () -> random.nextInt() >> random.nextInt(32),
+        () -> random.nextBoolean() ? signed(DAY_MAX) : random.nextLong(-1, 2)
+            + (random.nextBoolean() ? Integer.MIN_VALUE : Integer.MAX_VALUE));
+    var wide = LocalDateVector.wrap(p, valid);
+    int[] given = random.nextBoolean() ? null : new int[length];
+    hold("LocalDateVector.toEpochDayInt", valid, null, (long[]) null,
+        none -> Arrays.stream(given == null ? wide.toEpochDayInt() : wide.toEpochDayInt(given))
+            .asLongStream().toArray(),
+        i -> new long[] {Math.toIntExact(LocalDate.ofEpochDay(p[i]).toEpochDay())}, p);
+    long[] y = longs(valid, () -> signed(Year.MAX_VALUE), () -> random.nextInt(4) == 0 ? junk()
+        : (random.nextBoolean() ? 1 : -1) * (Year.MAX_VALUE + random.nextLong(-1, 2)));
+    long[] m = longs(valid, () -> random.nextInt(1, 13), () -> random.nextInt(8) > 0
+        ? random.nextInt(1, 13) : random.nextBoolean() ? random.nextInt(0, 14) : junk());
+    long[] o = longs(valid, () -> random.nextInt(1, 29), () -> random.nextInt(8) > 0
+        ? random.nextInt(28, 32) : random.nextBoolean() ? random.nextInt(0, 33) : junk());
+    if (random.nextBoolean()) {
+      // Dates alone, so that no row throws: every day of a month is then held to its value.
+      for (int i = 0; i < length; i++) {
+        if (Rows.isValid(valid, i)) {
+          LocalDate one = LocalDate.ofEpochDay(signed(DAY_MAX));
+          y[i] = one.getYear();
+          m[i] = one.getMonthValue();
+          o[i] = one.getDayOfMonth();
+        }
+      }
+    }
+    // A year is another word than a day, so the result shares no array with it.
+    hold("LocalDateVector.of", valid, null, dateResult(new long[length]),
+        to -> valid == null
+            ? to == null ? LocalDateVector.of(y, m, o) : LocalDateVector.of(y, m, o, to)
+            : to == null ? LocalDateVector.of(y, m, o, valid)
+                : LocalDateVector.of(y, m, o, valid, to),
+        i -> new long[] {LocalDateOfTest.date(y[i], m[i], o[i]).toEpochDay()}, y, m, o);
     Lanes lanes = values(true);
     long[] s = lanes.first();
     long[] n = lanes.second();
@@ -976,6 +1037,20 @@ final class FuzzArrays {
         if (made[i] != want || given[i] != want) {
           throw new Fuzz.Mismatch("LocalDateTimeVector." + name + ", row " + i + ": " + second[i]
               + " s expected " + want + " got " + made[i] + " and " + given[i], 0);
+        }
+      }
+    }
+  }
+
+  /** As {@link #field}, of dates. */
+  private void dateField(String name, long[] day, long[] made, long[] given,
+      ToIntFunction<LocalDate> definition) {
+    for (int i = 0; i < day.length; i++) {
+      if (Rows.isValid(valid, i)) {
+        long want = definition.applyAsInt(LocalDate.ofEpochDay(day[i]));
+        if (made[i] != want || given[i] != want) {
+          throw new Fuzz.Mismatch("LocalDateVector." + name + ", row " + i + ": epoch day "
+              + day[i] + " expected " + want + " got " + made[i] + " and " + given[i], 0);
         }
       }
     }

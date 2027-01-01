@@ -18,8 +18,11 @@ lane's value is unspecified, and nothing is checked or thrown.
 - `VChrono.plusDays`, `plusMonths` and `plusYears`, a local time plus an amount for all lanes or one
   for each, and their forms in microseconds, such as `plusDaysMicros`, and in one long of
   nanoseconds, such as `plusDaysNanos`. A day that the new month does not have becomes its last.
-- `LocalDateVector`, an array of `LocalDate`s held as epoch days: `ofEpochDay`, `toEpochDay`,
-  `atStartOfDay`, and `wrap`, `length`, `epochDayArray` and `validArray`.
+- `LocalDateVector`, an array of `LocalDate`s held as epoch days: `of(year, month, dayOfMonth)`,
+  `ofEpochDay`, `toEpochDay`, `atStartOfDay`, `getYear`, `getMonthValue`, `getDayOfMonth`,
+  `getDayOfYear`, `lengthOfMonth` and `get(TemporalField)`, and `wrap`, `length`, `epochDayArray`
+  and `validArray`. Days held as ints, as Spark and Arrow hold them, go in by `ofEpochDay(int[])`
+  and come out by `toEpochDayInt`.
 - `LocalDateTimeVector.toLocalDate`.
 - `LocalDateTimeVector.plusDays`, `plusWeeks`, `plusMonths`, `plusYears` and the same with `minus`,
   with one amount or one for each row.
