@@ -437,54 +437,66 @@ and 0.92 and 0.89 at 128 bits, where the plain loop is then faster. The files ar
 Issue #125: what each operation takes over four forms of one value. *Parts* are Spark's, the epoch
 microseconds in a long and the nanoseconds within one in a short; *one long* is epoch nanoseconds,
 the years 1677 to 2262 alone; *seconds* are epoch seconds and the nanosecond of the second; *days*
-are epoch days and the nanosecond of the day. The values arrive as parts and a result leaves as
-parts, so the other forms pay for two conversions. *Plain* is a loop over parts with no vectors
-written in it. Nanoseconds a value, 512 values, the lesser of two runs:
+are epoch days and the nanosecond of the day. The values arrive as parts, so another form converts
+each operand first, and converts a result back if it is a timestamp. *Plain* is a loop over parts
+with no vectors written in it. An empty cell was not measured. The values lie in 2025, where the zone
+changes its offset twice. The library is forced inline (`-XX:CompileCommand=inline`), as a code
+generator would have it; a caller without that option may see other times and allocation.
+Nanoseconds a value, 512 values, the lesser of two runs:
 
 | EPYC 7763, 128 bits | parts | plain | one long | seconds | days |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | compare two | 1.50 | 0.58 | 2.46 | 5.54 | 6.24 |
-| the later of two | 1.84 | 1.12 | 4.95 | 8.34 | 9.58 |
+| the earlier of two | 1.84 | 1.12 | 4.95 | 8.34 | 9.58 |
 | add an interval | 0.36 | 0.80 | 3.92 | 6.76 | 8.22 |
 | the hour | 1.86 | 1.76 |  | 3.38 | 2.87 |
 | the second and its fraction | 3.19 | 1.89 |  | 4.67 | 3.88 |
 | the year | 6.83 | 6.21 |  | 9.44 | 6.82 |
-| truncate | 2.90 | 1.73 |  | 6.31 | 4.19 |
+| truncate to the hour | 2.90 | 1.73 |  | 6.31 | 4.19 |
 | UTC to local time | 0.95 | 1.01 |  | 5.72 | 9.77 |
 | the microseconds alone | 0.17 | 0.15 |  | 3.25 | 3.28 |
-| the later, add, truncate | 5.45 | 2.53 | 9.91 | 12.81 | 10.39 |
+| the earlier, add, truncate | 5.45 | 2.53 | 9.91 | 12.81 | 10.39 |
 
 | EPYC 7763, 256 bits | parts | plain | one long | seconds | days |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | compare two | 0.33 | 0.59 | 0.71 | 2.17 | 2.33 |
-| the later of two | 0.49 | 1.13 | 2.16 | 3.52 | 4.06 |
+| the earlier of two | 0.49 | 1.13 | 2.16 | 3.52 | 4.06 |
 | add an interval | 0.20 | 0.24 | 2.07 | 3.63 | 4.27 |
 | the hour | 0.95 | 1.76 |  | 1.69 | 1.45 |
 | the second and its fraction | 1.67 | 1.88 |  | 2.36 | 1.97 |
 | the year | 3.42 | 6.20 |  | 4.74 | 3.42 |
-| truncate | 1.46 | 1.73 |  | 3.21 | 2.38 |
+| truncate to the hour | 1.46 | 1.73 |  | 3.21 | 2.38 |
 | UTC to local time | 0.22 | 1.01 |  | 2.64 | 3.75 |
 | the microseconds alone | 0.10 | 0.08 |  | 1.78 | 1.85 |
-| the later, add, truncate | 1.95 | 2.53 | 4.11 | 5.85 | 4.46 |
+| the earlier, add, truncate | 1.95 | 2.53 | 4.11 | 5.85 | 4.46 |
 
 | EPYC 9V74, 512 bits | parts | plain | one long | seconds | days |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | compare two | 0.20 | 0.46 | 0.27 | 1.16 | 0.60 |
-| the later of two | 0.23 | 0.83 | 0.85 | 1.79 | 1.17 |
+| the earlier of two | 0.23 | 0.83 | 0.85 | 1.79 | 1.17 |
 | add an interval | 0.15 | 0.14 | 0.78 | 1.72 | 1.16 |
 | the hour | 0.34 | 1.55 |  | 0.71 | 0.41 |
 | the second and its fraction | 0.64 | 1.65 |  | 1.07 | 0.47 |
 | the year | 1.62 | 5.45 |  | 2.33 | 1.62 |
-| truncate | 0.53 | 1.48 |  | 1.19 | 0.55 |
+| truncate to the hour | 0.53 | 1.48 |  | 1.19 | 0.55 |
 | UTC to local time | 0.12 | 0.74 |  | 1.19 | 1.47 |
 | the microseconds alone | 0.09 | 0.07 |  | 0.79 | 0.52 |
-| the later, add, truncate | 0.82 | 2.19 | 1.51 | 2.42 | 1.31 |
+| the earlier, add, truncate | 0.82 | 2.19 | 1.51 | 2.42 | 1.31 |
 
-Parts, in the faster of their two loops, are the fastest form or within a hundredth of it in every
-line but one: with 512 bits, days give the second and its fraction 1.4 times as fast. At 128 bits
-the plain loop is 1.6 to 2.6 times as fast as the vectors for a comparison, a choice, the second, a
-truncation and the last line. Where the values already arrive in another form, a comparison and the
-last line in that form are 2.1 to 9.9 times as fast as in parts, which have to be made first. No
-loop allocates. The files are `nanos-forms-*`, two runs of one commit for each CPU and width. Three
-of the 74 loops differ by 1.3 times or more between the two runs at 512 bits, none in the tables
-above. Varka's row 662 reads its choice of a form from them.
+Parts, in the faster of their two loops, are the fastest form measured or within a hundredth of it
+in every line but one: with 512 bits, days give the second and its fraction 1.4 times as fast. At
+128 bits the plain loop over parts is 1.6 to 2.6 times as fast as the vectors for a comparison, a
+choice, the second, a truncation and the last line. So it is over one long: a plain loop there
+takes 3.37 for the choice, 3.16 for the interval and 5.20 for the last line, still slower than
+parts.
+
+Where the values already arrive in another form, a comparison and the last line in that form are
+2.1 to 9.9 times as fast as vectors over parts, which have to be made first. No plain loop was run
+for such values, and at 128 bits it would narrow that gap.
+
+No loop allocates. The files are `nanos-forms-*`, two runs of one commit for each CPU and width,
+and each run starts two JVMs. A few loops keep another speed in each start, and a run's figure is
+the mean of its two: at 512 bits `convertDaysToOneLong` took 0.99, 0.12, 0.65 and 0.14 in the four
+starts, and `chainSecondsFromSeconds`, `chainPartsFromDays` and `copyParts` had one start apart
+from the rest. In the tables above only the choice over parts at 256 bits differed by 1.3 times,
+0.64 once and 0.49 three times. Varka's row 662 reads its choice of a form from these files.
