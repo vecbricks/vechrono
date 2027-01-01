@@ -8,8 +8,9 @@ The files here are ported from the tests of
 A ported test keeps its name and its expected values. Its `@DisplayName` is ours. `PortedCases`
 holds each value to `java.time` first, and then gives every case to each form of the method: by
 steps, by table and scalar, in the three shapes, at each width, in each lane, live and not live.
-`PortedSums` does so for the sums of seconds and nanoseconds, and `PortedRows` for the types over
-arrays. The calendar fields and the calendar sums run their cases in the tests themselves.
+`PortedSums` does so for the sums of seconds and nanoseconds. `PortedRows` only brings each case to
+every row of the types over arrays. The calendar fields of `VChrono` and the calendar sums run their
+cases in the tests themselves.
 
 ## What the tests of `ZoneRules` become
 
@@ -71,7 +72,8 @@ themselves, so the cases of `factory_seconds_*`, of the two sums, of `factory_mi
   instant is the one that the source expects.
 - `ZonedDateTimeVector` has `withEarlierOffsetAtOverlap` and `withLaterOffsetAtOverlap` themselves,
   so their six tests run through it too.
-- A sum on a `ZonedDateTime` is three steps: to the instant, `plusNanos`, and back.
+- A sum of a duration or of a clock unit on a `ZonedDateTime` is three steps: to the instant,
+  `plusNanos`, and back.
 
 ## What is left out
 
@@ -144,9 +146,11 @@ From `TestLocalDate`:
 
 - The library has no such method: `now*`, the other factories (`factory_of_intsMonth*`,
   `factory_ofYearDay_*`, `test_factory_CalendricalObject*`), `test_getLong_*`, `test_query*`,
-  `test_isLeapYear`, `test_lengthOfYear`, `test_with*`, `test_plus*`, `test_minus*`, `test_until`,
-  `test_atTime_*`, text (`factory_parse_*`, `test_toString`, `test_format_*`) and comparisons
-  (`test_comparisons`, `test_compareTo_*`, `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
+  `test_isLeapYear`, `test_lengthOfYear`, `test_with*`, `test_until`, `test_atTime_*`, text
+  (`factory_parse_*`, `test_toString`, `test_format_*`) and comparisons (`test_comparisons`,
+  `test_compareTo_*`, `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
+- `LocalDateVector` has no such method, and the sum from its midnights is not ported: `test_plus*`
+  and `test_minus*`.
 - It asks a field of the test's own: `test_get_TemporalField_invalidField`. `CalendarGetTest` has
   such fields.
 - It expects an exception, and `atStartOfDay` takes no zone: `test_atStartOfDay_nullTimeZone`.

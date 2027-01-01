@@ -90,10 +90,10 @@ days in a `long[]`. `LocalDate.ofEpochDay(d)` is `LocalDateVector.ofEpochDay(epo
 `LocalDate.of(y, m, d)` is `LocalDateVector.of(year, month, dayOfMonth)` over three `long[]`s,
 `local.toLocalDate()` is `locals.toLocalDate()`, and `date.atStartOfDay()`, `toEpochDay()`,
 `getYear()`, `getMonthValue()`, `getDayOfMonth()`, `getDayOfYear()`, `lengthOfMonth()` and
-`get(field)` keep their names. The sums of days to years and `until` are on
-`LocalDateTimeVector`, as the table says, and on `VChrono`, for one vector of local times, without
-the sums of weeks and `minus`, and with `until` as `daysUntil`, `monthsUntil`, `secondsUntil` and
-`microsUntil`.
+`get(field)` keep their names. `date.plusDays(k)` is `dates.atStartOfDay().plusDays(k).toLocalDate()`.
+The sums of days to years and `until` are on `LocalDateTimeVector`, as the table says, and on
+`VChrono`, for one vector of local times, without the sums of weeks and `minus`, and with `until` as
+`daysUntil`, `monthsUntil`, `secondsUntil` and `microsUntil`.
 
 ## Recipe: the local hour and the start of the day
 
