@@ -200,11 +200,11 @@ for one long of nanoseconds.
 
 ## What it does not do yet
 
-- **Fields and calendar arithmetic:** no `plusDays`, `plusMonths` or `until` on the types over
-  arrays, and no methods that set a field, such as `withHour`. Of those types only `InstantVector`
-  has sums, `plusSeconds` and `plusNanos`. `VChrono` has sums of days, months and years, added
-  after 0.3.0. There is no `getDayOfWeek` or `getMonth`, since they return enums: use `get(field)`
-  or `getMonthValue`. `PLAN.md`, "Scope, in order", has what comes later.
+- **Fields and calendar arithmetic:** no `plusDays`, `plusMonths`, `plusYears` or `until` on the
+  types over arrays, and no methods that set a field, such as `withHour`. Of those types only
+  `InstantVector` has sums, `plusSeconds` and `plusNanos`. `VChrono` has sums of days, months and
+  years, added after 0.3.0. There is no `getDayOfWeek` or `getMonth`, since they return enums: use
+  `get(field)` or `getMonthValue`. `PLAN.md`, "Scope, in order", has what comes later.
 - **Dates:** `LocalDateVector` has no fields, no `of(year, month, dayOfMonth)` and no comparison
   yet. Its `atStartOfDay()` has the fields.
 - **Other types:** no arrays of `LocalTime`, `OffsetDateTime` or `Duration`.
