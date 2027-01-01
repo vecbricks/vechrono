@@ -112,9 +112,9 @@ final class ClockFields {
   private static final long NANOS_PER_DAY = 86_400_000_000_000L;
 
   /** {@code (D - 1) / 2} of the three units. */
-  private static final double SECONDS_HALF = BIAS_SHORT ? 336 : 337;
-  private static final double MICROS_HALF = 5_273_437;
-  private static final double NANOS_HALF = 659_179_687;
+  static final double SECONDS_HALF = BIAS_SHORT ? 336 : 337;
+  static final double MICROS_HALF = 5_273_437;
+  static final double NANOS_HALF = 659_179_687;
 
   /** {@code x * 9321 >>> 21} is {@code x / 225} for {@code x} under 5,400. */
   private static final int BY_225 = MAGIC_SHORT ? 9320 : 9321;
