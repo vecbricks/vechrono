@@ -128,6 +128,10 @@ several loops of 8 steps has no such promise. `toInstantKept` takes the most of 
   `LocalDateTime` holds.
 - `VChrono.dayOfWeek`, `quarterOfYear`, `weekOfWeekBasedYear` and `weekBasedYear`, with the same
   arms and masks, named for the fields that `get(TemporalField)` takes.
+- `VChrono.plusDays`, with the same two arms, each with a `long` for all lanes or a `LongVector` of
+  an amount for each. A calendar sum moves a local time by whole days, so it changes the first word alone. The level stays small, so there is no `plusWeeks` and no
+  `minus`, which are one operation more for the caller, and no `VectorMask` overload: these forms
+  check nothing, and a blend after them does the same.
 - `VChrono.truncatedTo` and `truncatedToNano`, the arms `truncatedToMicros`,
   `truncatedToMicrosNano` and `truncatedToNanos`, each with its `VectorMask` overload: a value
   truncated to a unit from nanoseconds to days. An instant and a local time take the same forms.
@@ -260,6 +264,7 @@ For a lane `(s, n)`, `instantOf(s, n)` is `Instant.ofEpochSecond(s, n)` and `loc
 | `plusNanos` | `instantOf(s, n).plusSeconds(ds).plusNanos(dn)`, for a delta of two words `(ds, dn)` |
 | `getHour`, `getMinute`, `getSecond` | `localOf(s, n).getHour()`, `.getMinute()`, `.getSecond()`; `n` is not read |
 | `epochDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear` | `localOf(s, n).toLocalDate().toEpochDay()`, and the method of `localOf(s, n)` of the same name; `n` is not read |
+| `plusDays` | the method of `localOf(s, n)` of the same name, with the lane's amount; `n` stays as it is |
 
 The later offset is that of `withLaterOffsetAtOverlap`, but for one case that no zone of the JDK
 has: a gap that moves the local time to or past the next change. The gap's end is a rule of Spark's,

@@ -1027,6 +1027,16 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-calendarSums.dayShort</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendarSums.dayShort</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-rows.invalidInRange</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>

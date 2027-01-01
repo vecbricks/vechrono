@@ -86,7 +86,8 @@ public method.
 days in a `long[]`. `LocalDate.ofEpochDay(d)` is `LocalDateVector.ofEpochDay(epochDay)`,
 `local.toLocalDate()` is `locals.toLocalDate()`, and `date.atStartOfDay()`, `toEpochDay()`,
 `getYear()`, `getMonthValue()`, `getDayOfMonth()`, `getDayOfYear()`, `lengthOfMonth()` and
-`get(field)` keep their names.
+`get(field)` keep their names. `VChrono.plusDays` adds days on one vector; the types over arrays
+have no such sum yet.
 
 ## Recipe: the local hour and the start of the day
 
