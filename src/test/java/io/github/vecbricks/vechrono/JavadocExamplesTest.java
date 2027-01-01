@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -66,6 +67,14 @@ class JavadocExamplesTest {
     InstantVector later = instants.plusSeconds(3_600);
     long[] laterMilli = later.toEpochMilli();
     return laterMilli;
+  }
+
+  static long[][] localDateVector() {
+    long[] epochDay = {0L, 19_675L};  // 1970-01-01 and 2023-11-14
+    LocalDateVector dates = LocalDateVector.ofEpochDay(epochDay);
+    long[] midnight = dates.atStartOfDay().toEpochSecond(ZoneOffset.UTC);
+    long[] back = dates.atStartOfDay().toLocalDate().toEpochDay();
+    return new long[][] {midnight, back};
   }
 
   static long[][] localDateTimeVector() {
@@ -229,7 +238,7 @@ class JavadocExamplesTest {
         pages++;
       }
     }
-    assertEquals(13, pages);
+    assertEquals(14, pages);
   }
 
   @Test
@@ -246,6 +255,9 @@ class JavadocExamplesTest {
     long[][] dates = localDateTimeVector();
     assertArrayEquals(new long[] {1970, local.getYear()}, dates[0]);
     assertEquals(local.atZone(paris).toEpochSecond(), dates[1][1]);
+    LocalDate date = LocalDate.of(2023, 11, 14);
+    assertArrayEquals(new long[][] {{0, date.atStartOfDay().toEpochSecond(ZoneOffset.UTC)},
+        {0, date.toEpochDay()}}, localDateVector());
     LocalDateTime twice = LocalDateTime.ofEpochSecond(1_699_147_800L, 0, ZoneOffset.UTC);
     ZonedDateTime later = twice.atZone(newYork).withLaterOffsetAtOverlap();
     assertArrayEquals(
