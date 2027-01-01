@@ -35,11 +35,12 @@ import jdk.incubator.vector.VectorOperators;
  * Schneider's is; the difference loses both.
  *
  * <p><b>For C2</b> the months are a chain of methods. It inlines no method of more than 325 bytes
- * of bytecode, and none of ours once the loop has about 50 operations on vectors: see {@link
- * CalendarFields}. A caller may have 18 before it calls, for an end with nanoseconds. So each
- * method of the chain first calls the one before it, and is its own steps after that, with {@code
- * marchDate} written out. A call returns one vector, so {@link #eras} packs three numbers in a
- * long.
+ * of bytecode, and none of ours once all that it compiles together has about 50 operations on
+ * vectors: see {@link CalendarFields}. The caller's other loops count too, so a method that runs
+ * two of these may allocate. In a method with one, 18 may come before the call, for an end with
+ * nanoseconds. So each method of the chain first calls the one before it, and is its own steps
+ * after that, with {@code marchDate} written out. A call returns one vector, so {@link #eras}
+ * packs three numbers in a long.
  *
  * <p>A C program with these operations gave the right count for every day of an era with the days
  * at every turn of a month of an era, with each day within 800 by seven pairs of times of the day,

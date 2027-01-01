@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** {@code pom.xml} runs this in a JVM of its own, as it does {@link CalendarSumsCallerTest}. */
-@DisplayName("CalendarUntilCallerTest: one method that calls the forms of until")
+@DisplayName("CalendarUntilCallerTest: the forms of until, one after the other")
 class CalendarUntilCallerTest {
 
   private static final int ROWS = 64;
@@ -27,32 +27,19 @@ class CalendarUntilCallerTest {
 
   @Test
   @Tag("alone")
-  @DisplayName("a method that calls the forms of until allocates nothing once warm")
+  @DisplayName("the forms of until, called in turn, allocate nothing once warm")
   void noCallAllocates() {
     Arrays.setAll(IN, i -> i * 1_000_003L);
     Arrays.setAll(END, i -> (40 - i) * 10_000_019L);
-    CalendarSumsCallerTest.allocatesNothing(() -> {
-      days();
-      months();
-      bothWords();
-    });
-  }
-
-  private static void days() {
-    Loops.days(IN, END, TO);
-    Loops.daysMicros(IN, END, TO);
-    Loops.daysNanos(IN, END, TO);
-  }
-
-  private static void months() {
-    Loops.months(IN, END, TO);
-    Loops.monthsMicros(IN, END, TO);
-    Loops.monthsNanos(IN, END, TO);
-  }
-
-  private static void bothWords() {
-    Loops.monthsOfBothWords(IN, NANO, END, TO);
-    Loops.monthsOfBothWordsMicros(IN, NANO, END, TO);
+    CalendarSumsCallerTest.allocatesNothing(
+        () -> Loops.days(IN, END, TO),
+        () -> Loops.daysMicros(IN, END, TO),
+        () -> Loops.daysNanos(IN, END, TO),
+        () -> Loops.months(IN, END, TO),
+        () -> Loops.monthsMicros(IN, END, TO),
+        () -> Loops.monthsNanos(IN, END, TO),
+        () -> Loops.monthsOfBothWords(IN, NANO, END, TO),
+        () -> Loops.monthsOfBothWordsMicros(IN, NANO, END, TO));
   }
 
   @SuppressWarnings("serial")
