@@ -238,16 +238,18 @@ the names of their rows:
 
 - *Before* (`Today`) is the form of `ClockFields` at the commit of these runs: the second of the day
   by one or two divisions of a double, and then the field.
-- *Turns* (`Doubles`) takes the field from the fraction of a day, an hour or a minute, and the day
-  from one product of doubles.
+- *Turns* (`Doubles`) takes the field from the fraction of a day, an hour or a minute. The day, and
+  the hour of a value within a day, are not made so: each is one product of doubles, rounded to the
+  nearest whole number, which is the quotient of `ClockFields` in fewer steps.
 - *Halves* (`Halves`) uses products of 32-bit numbers alone.
 - *Varka's* (`HalfFirst`) is the division that Varka compiles with `longDivide=HALF_FIRST`, written
   out here by hand.
 - The plain loop divides one long at a time, and `java.time` makes an object of each value and reads
   it.
 
-Nanoseconds a value, 1024 values a call. A star marks a mean whose error, as JMH gives it, is over a
-tenth of it:
+Nanoseconds a value, 1024 values a call, the mean of two starts of the JVM. A star marks a mean whose
+error, as JMH gives it, is over a tenth of it. Most of that error is a difference between the two
+starts:
 
 | values | field | CPU, vectors | before | turns | halves | Varka's | plain loop | `java.time` |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -296,7 +298,14 @@ tenth of it:
   loop for the hour, the minute and the second of microseconds since the epoch. Turns are 3.2 to 3.3
   times as fast as that loop.
 
-**There is one run a CPU**, of two JVMs, so a ratio under 1.3 is not confirmed by a second run.
+**The two starts of a row can differ much.** They do by more than a tenth in 26 of the 192 cells, 18
+of them on the EPYC 7763 at 256 bits, and by up to 1.7 times. By the faster start of each row turns
+are still ahead of the form before in every line, by 1.17 to 5.0 times, and of halves everywhere but
+for the hour of a microsecond of the day, by 1.05 to 2.1 times. Single ratios move: on the EPYC 7763
+the hour of a microsecond of the day gains 1.6 times at 128 bits and not 1.9, and turns are 1.2
+times as fast as halves for its minute at 256 bits and not 1.5.
+
+**There is one run a CPU**, so a ratio under 1.3 is not confirmed by a second run.
 Among those are the day by turns against the form before at 512 bits (1.12) and on the Neoverse N2
 (1.25), and the minute of a microsecond of the day by turns against halves on two of the CPUs
 (1.03). No run has a field of local seconds or of nanoseconds since the epoch, or the second of a
