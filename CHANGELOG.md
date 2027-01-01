@@ -15,9 +15,10 @@ lane's value is unspecified, and nothing is checked or thrown.
 
 ### Added
 
-- `LocalDateVector`, an array of `LocalDate`s held as epoch days: `ofEpochDay`, `toEpochDay`,
-  `atStartOfDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `lengthOfMonth` and
-  `get(TemporalField)`, and `wrap`, `length`, `epochDayArray` and `validArray`.
+- `LocalDateVector`, an array of `LocalDate`s held as epoch days: `of(year, month, dayOfMonth)`,
+  `ofEpochDay`, `toEpochDay`, `atStartOfDay`, `getYear`, `getMonthValue`, `getDayOfMonth`,
+  `getDayOfYear`, `lengthOfMonth` and `get(TemporalField)`, and `wrap`, `length`, `epochDayArray`
+  and `validArray`.
 - `LocalDateTimeVector.toLocalDate`.
 
 ### Changed

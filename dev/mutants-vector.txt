@@ -93,6 +93,13 @@ CalendarFields.lengthOfMonth LSHR>ASHR | .lanewise(VectorOperators.LSHR, MONTH_N
 CalendarFields.lengthOfMonth LSHR>ASHR | IntVector hash = date.lanewise(VectorOperators.LSHR, DAY_BITS).add(FEBRUARY_YEAR)
 CalendarFields.lengthOfMonth LSHR>ASHR | .lanewise(VectorOperators.LSHR, LONG_MONTH_K).and(1).add(30)
 
+# 1461 years of up to 2 * 10^9 are under 2^42, a century under 2^25 and the product for the month
+# under 2^14. A month with a sign bit is refused whatever the length of it is.
+DateOf.epochDay LSHR>ASHR | return y.mul(1461).lanewise(VectorOperators.LSHR, 2)
+DateOf.epochDay LSHR>ASHR | .sub(century).add(century.lanewise(VectorOperators.LSHR, 2))
+DateOf.epochDay LSHR>ASHR | .lanewise(VectorOperators.LSHR, 5).reinterpretAsLongs().and(LOW32);
+DateOf.refused LSHR>ASHR | LongVector length = m.lanewise(VectorOperators.LSHR, 3).lanewise(VectorOperators.XOR, m)
+
 # The day of an era plus 2 is from 2 to 146,098, the folded value at most 32,771 and its product
 # under 2^31; a month plus 2 is at most 14, and its product under 2^31; a day of the year less 1 is
 # not negative. So no int that is kept has a sign bit, and the two right shifts give the same.

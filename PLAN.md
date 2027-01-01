@@ -151,7 +151,7 @@ far as an int does.
 | :--- | :--- | :--- |
 | `InstantVector` | from the epoch | `ofEpochSecond(epochSecond, nanoAdjustment)`, `ofEpochMilli`, `ofEpochMicros`, `toEpochMilli`, `toEpochMicros`, `plusSeconds`, `plusNanos`, `truncatedTo`, `atZone`, `getEpochSecond`, `getNano` |
 | `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `toLocalDate`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `truncatedTo` |
-| `LocalDateVector` | none: its days count from 1970-01-01 | `ofEpochDay`, `toEpochDay`, `atStartOfDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `lengthOfMonth` |
+| `LocalDateVector` | none: its days count from 1970-01-01 | `of(year, month, dayOfMonth)`, `ofEpochDay`, `toEpochDay`, `atStartOfDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `lengthOfMonth` |
 | `ZonedDateTimeVector` | from the epoch, with an offset a row beside it, and one zone | `ofLocal(local, zone, preferredOffset)`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `getOffset`, `getZone`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `truncatedTo` |
 
 **Arguments a row.** `plusSeconds` and `plusNanos` take a `long` or a `long[]`. An offset is a

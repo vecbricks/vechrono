@@ -13,6 +13,7 @@ import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Year;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -451,7 +452,7 @@ final class FuzzArrays {
     }
   }
 
-  /** Days to dates, their fields and their midnights, and local times to dates. */
+  /** Days and fields to dates, their fields and their midnights, and local times to dates. */
   private void dates() {
     long[] d = seconds(DAY_MIN, DAY_MAX);
     hold("LocalDateVector.ofEpochDay", valid, null, dateResult(d),
@@ -487,6 +488,19 @@ final class FuzzArrays {
           to -> to == null ? dates.atStartOfDay() : dates.atStartOfDay(to),
           i -> words(LocalDate.ofEpochDay(d[i]).atStartOfDay()), d);
     }
+    long[] y = longs(valid, () -> signed(Year.MAX_VALUE), () -> random.nextInt(4) == 0 ? junk()
+        : (random.nextBoolean() ? 1 : -1) * (Year.MAX_VALUE + random.nextLong(-1, 2)));
+    long[] m = longs(valid, () -> random.nextInt(1, 13), () -> random.nextInt(8) > 0
+        ? random.nextInt(1, 13) : random.nextBoolean() ? random.nextInt(0, 14) : junk());
+    long[] o = longs(valid, () -> random.nextInt(1, 29), () -> random.nextInt(8) > 0
+        ? random.nextInt(28, 31) : random.nextBoolean() ? random.nextInt(0, 33) : junk());
+    // A year is another word than a day, so the result shares no array with it.
+    hold("LocalDateVector.of", valid, null, dateResult(new long[length]),
+        to -> valid == null
+            ? to == null ? LocalDateVector.of(y, m, o) : LocalDateVector.of(y, m, o, to)
+            : to == null ? LocalDateVector.of(y, m, o, valid)
+                : LocalDateVector.of(y, m, o, valid, to),
+        i -> new long[] {LocalDateOfTest.date(y[i], m[i], o[i]).toEpochDay()}, y, m, o);
     Lanes lanes = values(true);
     long[] s = lanes.first();
     long[] n = lanes.second();
