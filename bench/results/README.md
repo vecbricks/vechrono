@@ -229,6 +229,81 @@ With 64 values a call, the ready objects are as fast as the library or faster on
 128 bits the plain loop is about as fast. The files are `clock-fields-*`; those with a `2` have the
 row from seconds.
 
+## The forms of a clock field
+
+Issue #143 asks for clock fields that are fast with two lanes on x86. `ClockFormsBenchmark` times
+the day, the hour, the minute and the second of a count of microseconds since the epoch, and the
+hour and the minute of a microsecond and of a nanosecond of the day. The ways to make a field, with
+the names of their rows:
+
+- *Before* (`Today`) is the form of `ClockFields` at the commit of these runs: the second of the day
+  by one or two divisions of a double, and then the field.
+- *Turns* (`Doubles`) takes the field from the fraction of a day, an hour or a minute, and the day
+  from one product of doubles.
+- *Halves* (`Halves`) uses products of 32-bit numbers alone.
+- *Varka's* (`HalfFirst`) is the division that Varka compiles with `longDivide=HALF_FIRST`, written
+  out here by hand.
+- The plain loop divides one long at a time, and `java.time` makes an object of each value and reads
+  it.
+
+Nanoseconds a value, 1024 values a call. A star marks a mean whose error, as JMH gives it, is over a
+tenth of it:
+
+| values | field | CPU, vectors | before | turns | halves | Varka's | plain loop | `java.time` |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| microseconds since the epoch | day | EPYC 7763, 128 bits | 0.63 | 0.33 | 0.59 | 1.95 | 0.99 | 19.7 |
+|  |  | Neoverse N2, 128 bits | 0.74 | 0.59 | 1.03 | 1.72 | 0.90 | 18.6 |
+|  |  | EPYC 7763, 256 bits | 0.30 | 0.22 | 0.30 | 1.04 | 1.00 | 19.7 |
+|  |  | EPYC 9V74, 512 bits | 0.14 | 0.13 | 0.25 | 0.43 | 0.86 | 16.9 |
+|  | hour | EPYC 7763, 128 bits | 2.30 | 0.59 | 0.81 | 4.97 | 1.88 | 14.1 |
+|  |  | Neoverse N2, 128 bits | 2.03 | 1.07 | 1.60 | 3.93 | 1.47 | 13.5 |
+|  |  | EPYC 7763, 256 bits | 1.17 | 0.33* | 0.45* | 3.03* | 1.97 | 14.1 |
+|  |  | EPYC 9V74, 512 bits | 0.45 | 0.23 | 0.32 | 0.94 | 1.66 | 12.2 |
+|  | minute | EPYC 7763, 128 bits | 3.00 | 0.61 | 0.81 | 8.68 | 2.01 | 13.7 |
+|  |  | Neoverse N2, 128 bits | 2.74 | 1.07 | 1.61 | 7.81 | 1.58 | 13.4 |
+|  |  | EPYC 7763, 256 bits | 1.51 | 0.33* | 0.42 | 4.37 | 2.01 | 13.7 |
+|  |  | EPYC 9V74, 512 bits | 0.60 | 0.23 | 0.31 | 1.53 | 1.78 | 11.8 |
+|  | second | EPYC 7763, 128 bits | 2.58 | 0.59 | 0.80 | 8.69 | 1.94 | 13.9 |
+|  |  | Neoverse N2, 128 bits | 2.28 | 1.07 | 1.61 | 7.81 | 1.43 | 13.5 |
+|  |  | EPYC 7763, 256 bits | 1.32 | 0.36 | 0.42 | 4.39 | 2.02 | 13.9 |
+|  |  | EPYC 9V74, 512 bits | 0.49 | 0.23 | 0.31 | 1.54 | 1.68 | 12.0 |
+| microsecond of the day | hour | EPYC 7763, 128 bits | 0.63* | 0.33 | 0.20 | 1.02 | 0.90 | 4.38 |
+|  |  | Neoverse N2, 128 bits | 0.90 | 0.60 | 0.46 | 1.62 | 0.51 | 3.91 |
+|  |  | EPYC 7763, 256 bits | 0.28* | 0.19* | 0.12* | 0.53 | 0.90 | 4.82* |
+|  |  | EPYC 9V74, 512 bits | 0.20 | 0.13 | 0.08 | 0.33 | 0.87* | 4.02 |
+|  | minute | EPYC 7763, 128 bits | 1.07 | 0.39 | 0.41 | 3.88 | 1.96 | 4.60 |
+|  |  | Neoverse N2, 128 bits | 1.42 | 0.78 | 0.90 | 3.46 | 1.29 | 3.93 |
+|  |  | EPYC 7763, 256 bits | 0.53 | 0.22* | 0.34* | 1.99 | 1.70 | 4.81* |
+|  |  | EPYC 9V74, 512 bits | 0.31 | 0.15 | 0.15 | 0.78 | 1.64 | 4.07 |
+| nanosecond of the day | hour | EPYC 7763, 128 bits | 0.57 | 0.36* | 0.47* | 1.08 | 0.91 | 3.89 |
+|  |  | Neoverse N2, 128 bits | 0.90 | 0.60 | 0.72 | 1.61 | 0.52 | 3.67 |
+|  |  | EPYC 7763, 256 bits | 0.28 | 0.20* | 0.22* | 0.53 | 0.90 | 3.88 |
+|  |  | EPYC 9V74, 512 bits | 0.20 | 0.12 | 0.16 | 0.33 | 0.79 | 3.41 |
+|  | minute | EPYC 7763, 128 bits | 1.05 | 0.42* | 0.58 | 3.92 | 1.72 | 4.07 |
+|  |  | Neoverse N2, 128 bits | 1.43 | 0.78 | 1.12 | 3.48 | 1.19 | 3.65 |
+|  |  | EPYC 7763, 256 bits | 0.54 | 0.24 | 0.31* | 1.98 | 1.66 | 4.09 |
+|  |  | EPYC 9V74, 512 bits | 0.32 | 0.15 | 0.22 | 0.78 | 1.44 | 3.57 |
+
+- **Turns are faster than the form before in every line.** From microseconds since the epoch they
+  are 1.9 to 4.9 times as fast for the hour, the minute and the second, and 1.1 to 1.9 times for the
+  day. Within a day they are 1.4 to 2.7 times as fast.
+- **Halves are the fastest for one input, the hour of a microsecond of the day**: 1.3 to 1.7 times
+  as fast as turns. For every other input turns are ahead of them, by 1.03 to 2.0 times.
+- **The plain loop** is slower than turns in every line but two: on the Neoverse N2 it gives the
+  hour of a value within a day in 0.51 to 0.52, against 0.60 for turns. For the microsecond of the
+  day halves take 0.46 there.
+- **At 128 bits on the EPYC 7763**, the case of the issue, the form before is slower than the plain
+  loop for the hour, the minute and the second of microseconds since the epoch. Turns are 3.2 to 3.3
+  times as fast as that loop.
+
+**There is one run a CPU**, of two JVMs, so a ratio under 1.3 is not confirmed by a second run.
+Among those are the day by turns against the form before at 512 bits (1.12) and on the Neoverse N2
+(1.25), and the minute of a microsecond of the day by turns against halves on two of the CPUs
+(1.03). No run has a field of local seconds or of nanoseconds since the epoch, or the second of a
+value within a day. The library is forced inline. No row of vectors allocates. The files are
+`clock-forms-*`; those with `128bit` in the name are of the EPYC 7763 held to 128 bits and of the
+Neoverse N2, which has no more.
+
 ## The fields of the calendar
 
 The getters of issue #81: the year, the month, the day of the month and of the year, and the week of
