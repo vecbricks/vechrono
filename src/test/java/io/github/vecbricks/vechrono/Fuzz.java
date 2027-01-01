@@ -335,9 +335,9 @@ final class Fuzz {
     part.run(ARRAYS, own -> new FuzzArrays(own, name, rules, data, tamper, arrays)
         .run(FuzzArrays.TRUNCATED));
     part.run(FORMS, this::epochCounts);
-    part.run(FORMS, this::calendarSums);
     part.run(ARRAYS, own -> new FuzzArrays(own, name, rules, data, tamper, arrays)
         .run(FuzzArrays.DATES));
+    part.run(FORMS, this::calendarSums);
   }
 
   /** Runs what it is given with a split of the case's random. */
