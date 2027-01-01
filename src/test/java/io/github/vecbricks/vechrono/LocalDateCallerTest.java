@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.lang.management.ManagementFactory;
+import java.time.temporal.ChronoField;
+import java.time.temporal.IsoFields;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -66,6 +68,15 @@ class LocalDateCallerTest {
   private static void calls() {
     LocalDateVector.ofEpochDay(DAYS, VALID, DATES);
     DATES.toEpochDay(TO);
+    DATES.getYear(TO);
+    DATES.getMonthValue(TO);
+    DATES.getDayOfMonth(TO);
+    DATES.getDayOfYear(TO);
+    DATES.lengthOfMonth(TO);
+    DATES.get(ChronoField.DAY_OF_WEEK, TO);
+    DATES.get(IsoFields.QUARTER_OF_YEAR, TO);
+    DATES.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR, TO);
+    DATES.get(IsoFields.WEEK_BASED_YEAR, TO);
     DATES.atStartOfDay(TIMES);
     TIMES.toLocalDate(BACK);
   }
