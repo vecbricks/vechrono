@@ -65,10 +65,10 @@ import jdk.incubator.vector.VectorMask;
  *
  * <p><b>Use it</b> in a vector loop of your own, such as a kernel of a query engine, where you know
  * the least and the greatest value of the lanes. <b>Do not use it</b> for arrays: {@link
- * InstantVector}, {@link LocalDateTimeVector}, {@link LocalDateVector} and {@link
- * ZonedDateTimeVector} find the range, choose between {@link ZoneSteps}, {@link
- * ZoneTable} and a row at a time, check the values and throw as {@code java.time} does. Nothing
- * here checks the value of a lane.
+ * InstantVector}, {@link LocalDateTimeVector} and {@link ZonedDateTimeVector} find the range,
+ * choose between {@link ZoneSteps}, {@link ZoneTable} and a row at a time, check the values and
+ * throw as {@code java.time} does, and {@link LocalDateVector} checks its days. Nothing here checks
+ * the value of a lane.
  *
  * <p><b>Speed.</b> Over a few changes steps are faster than a table; with 128-bit vectors a table
  * can be faster than 8 steps. At 128 bits some forms from local time to instant allocate, the

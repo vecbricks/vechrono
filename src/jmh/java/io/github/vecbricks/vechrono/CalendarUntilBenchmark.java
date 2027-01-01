@@ -56,7 +56,7 @@ public class CalendarUntilBenchmark {
     return LocalDateTime.ofEpochSecond(second, 0, ZoneOffset.UTC);
   }
 
-  /** The months since March of year 0, by 32, and the day of the month less 1. */
+  /** The months since March of year 0 and 3 more, by 32, and the day of the month less 1. */
   private static long packed(long day) {
     long march = day + 719_468;
     long era = Math.floorDiv(march, 146_097L);

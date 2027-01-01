@@ -183,8 +183,8 @@ which makes an object over your arrays with no copy; and `secondArray`, `nanoArr
 
 Below these types is `VChrono`, for code that writes its own vector loop and knows the range of
 its values, such as the kernels of a query engine. Its methods take a `LongVector` and check no
-value. The conversions, the sums, the fields and `truncatedTo` also have forms for microseconds, and
-for one long of nanoseconds.
+value. The conversions, the sums, the fields, `truncatedTo`, `daysUntil` and `monthsUntil` also
+have forms for microseconds, and for one long of nanoseconds.
 
 | type | what it is | methods |
 | :--- | :--- | :--- |
@@ -202,10 +202,11 @@ for one long of nanoseconds.
 
 - **Fields and calendar arithmetic:** no `until` on the types over arrays, and no methods that set
   a field, such as `withHour`. `LocalDateTimeVector` has sums of days, weeks, months and years, and
-  `VChrono` of days, months and years, but none of hours or minutes. These and `VChrono`'s forms of
-  `until` were all added after 0.3.0. `InstantVector` has sums of seconds and nanoseconds, and the
-  other types over arrays have none. There is no `getDayOfWeek` or `getMonth`, since they return
-  enums: use `get(field)` or `getMonthValue`. `PLAN.md`, "Scope, in order", has what comes later.
+  `VChrono` of days, months and years, but none of hours or minutes. The sums of days to
+  years and `VChrono`'s forms of `until` were added after 0.3.0. `InstantVector` has sums of seconds
+  and nanoseconds, and the other types over arrays have none. There is no `getDayOfWeek` or
+  `getMonth`, since they return enums: use `get(field)` or `getMonthValue`. `PLAN.md`, "Scope, in
+  order", has what comes later.
 - **Dates:** `LocalDateVector` has no fields, no `of(year, month, dayOfMonth)` and no comparison
   yet. Its `atStartOfDay()` has the fields.
 - **Other types:** no arrays of `LocalTime`, `OffsetDateTime` or `Duration`.
