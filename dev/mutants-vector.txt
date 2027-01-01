@@ -134,11 +134,17 @@ CalendarSums.years LSHR>ASHR | .sub(year.mul(BY_100).lanewise(VectorOperators.LS
 
 # So it is in CalendarUntil, where the upper int lanes are those of the end and have the same bounds.
 # The month and the day packed of the end are positive too, so its long has no sign bit.
-CalendarUntil.months LSHR>ASHR | .lanewise(VectorOperators.LSHR, CalendarFields.DOM_K);
-CalendarUntil.months LSHR>ASHR | LongVector packed = date.lanewise(VectorOperators.LSHR, CalendarFields.DAY_BITS).mul(12)
-CalendarUntil.months LSHR>ASHR | .add(numerator.lanewise(VectorOperators.LSHR, CalendarFields.MONTH_NUM_K))
-CalendarUntil.months LSHR>ASHR | .add(packed.lanewise(VectorOperators.LSHR, 32)).sub(packed.and(LOW32));
-# The months between two days, by 32, are far below 2^62, so bits 62 and 63 are equal.
+CalendarUntil.packed LSHR>ASHR | .lanewise(VectorOperators.LSHR, CalendarFields.CENTURY_K);
+CalendarUntil.packed LSHR>ASHR | .lanewise(VectorOperators.LSHR, CalendarFields.YEAR_K);
+CalendarUntil.packed LSHR>ASHR | .lanewise(VectorOperators.LSHR, 2)
+CalendarUntil.packed LSHR>ASHR | .add(numerator.lanewise(VectorOperators.LSHR, CalendarFields.MONTH_NUM_K)).mul(32)
+CalendarUntil.packed LSHR>ASHR | .lanewise(VectorOperators.LSHR, CalendarFields.DOM_K)).reinterpretAsLongs();
+CalendarUntil.packed LSHR>ASHR | .add(packed.lanewise(VectorOperators.LSHR, 32)).sub(packed.and(LOW32));
+# The days between two local times, and what is left of a day, are far below 2^62, so bits 62 and 63
+# are equal.
+CalendarUntil.days , 63)>, 62) | LongVector past = days.neg().and(rest).lanewise(VectorOperators.ASHR, 63);
+CalendarUntil.days , 63)>, 62) | LongVector ahead = days.and(rest.neg()).lanewise(VectorOperators.ASHR, 63);
+# So are the months between two days, by 32.
 CalendarUntil.months , 63)>, 62) | return between.add(between.lanewise(VectorOperators.ASHR, 63).and(FLOORED ? 0 : 31))
 # So are those of a day, of a count of seconds, under 2^56, and of each dividend, under 2^40.
 CalendarUntil.towardZero , 63)>, 62) | LongVector sign = QUOTIENT_FLOORED ? v.and(0) : v.lanewise(VectorOperators.ASHR, 63);

@@ -1367,31 +1367,24 @@ public final class VChrono {
   public static LongVector daysUntil(LongVector localSecond, LongVector endSecond) {
     Objects.requireNonNull(localSecond, "localSecond");
     Objects.requireNonNull(endSecond, "endSecond");
-    LongVector day = ClockFields.day(localSecond);
-    LongVector days = ClockFields.day(endSecond).sub(day);
-    LongVector rest = endSecond.sub(localSecond).sub(days.mul(SECONDS_PER_DAY));
-    return CalendarUntil.whole(days, rest);
+    return CalendarUntil.days(localSecond, ClockFields.day(localSecond), endSecond,
+        7, ClockFields.SECONDS_HALF, 1.0 / 675, SECONDS_PER_DAY);
   }
 
   /** As {@link #daysUntil}, for whole microseconds, of any two longs. */
   public static LongVector daysUntilMicros(LongVector localMicro, LongVector endMicro) {
     Objects.requireNonNull(localMicro, "localMicro");
     Objects.requireNonNull(endMicro, "endMicro");
-    LongVector day = ClockFields.dayMicros(localMicro);
-    LongVector days = ClockFields.dayMicros(endMicro).sub(day);
-    // The difference may pass the ends of a long; less its days it is under a day again.
-    LongVector rest = endMicro.sub(localMicro).sub(days.mul(MICROS_PER_DAY));
-    return CalendarUntil.whole(days, rest);
+    return CalendarUntil.days(localMicro, ClockFields.dayMicros(localMicro), endMicro,
+        13, ClockFields.MICROS_HALF, 1.0 / 10_546_875, MICROS_PER_DAY);
   }
 
   /** As {@link #daysUntil}, for one long of nanoseconds, of any two longs. */
   public static LongVector daysUntilNanos(LongVector localNano, LongVector endNano) {
     Objects.requireNonNull(localNano, "localNano");
     Objects.requireNonNull(endNano, "endNano");
-    LongVector day = ClockFields.dayNanos(localNano);
-    LongVector days = ClockFields.dayNanos(endNano).sub(day);
-    LongVector rest = endNano.sub(localNano).sub(days.mul(NANOS_PER_DAY));
-    return CalendarUntil.whole(days, rest);
+    return CalendarUntil.days(localNano, ClockFields.dayNanos(localNano), endNano,
+        16, ClockFields.NANOS_HALF, 1.0 / 1_318_359_375, NANOS_PER_DAY);
   }
 
   /**
@@ -1402,30 +1395,24 @@ public final class VChrono {
   public static LongVector monthsUntil(LongVector localSecond, LongVector endSecond) {
     Objects.requireNonNull(localSecond, "localSecond");
     Objects.requireNonNull(endSecond, "endSecond");
-    LongVector day = ClockFields.day(localSecond);
-    LongVector days = ClockFields.day(endSecond).sub(day);
-    LongVector rest = endSecond.sub(localSecond).sub(days.mul(SECONDS_PER_DAY));
-    return CalendarUntil.months(day, day.add(CalendarUntil.whole(days, rest)));
+    return CalendarUntil.months(localSecond, endSecond,
+        7, ClockFields.SECONDS_HALF, 1.0 / 675, SECONDS_PER_DAY);
   }
 
   /** As {@link #monthsUntil}, for whole microseconds, of any two longs. */
   public static LongVector monthsUntilMicros(LongVector localMicro, LongVector endMicro) {
     Objects.requireNonNull(localMicro, "localMicro");
     Objects.requireNonNull(endMicro, "endMicro");
-    LongVector day = ClockFields.dayMicros(localMicro);
-    LongVector days = ClockFields.dayMicros(endMicro).sub(day);
-    LongVector rest = endMicro.sub(localMicro).sub(days.mul(MICROS_PER_DAY));
-    return CalendarUntil.months(day, day.add(CalendarUntil.whole(days, rest)));
+    return CalendarUntil.months(localMicro, endMicro,
+        13, ClockFields.MICROS_HALF, 1.0 / 10_546_875, MICROS_PER_DAY);
   }
 
   /** As {@link #monthsUntil}, for one long of nanoseconds, of any two longs. */
   public static LongVector monthsUntilNanos(LongVector localNano, LongVector endNano) {
     Objects.requireNonNull(localNano, "localNano");
     Objects.requireNonNull(endNano, "endNano");
-    LongVector day = ClockFields.dayNanos(localNano);
-    LongVector days = ClockFields.dayNanos(endNano).sub(day);
-    LongVector rest = endNano.sub(localNano).sub(days.mul(NANOS_PER_DAY));
-    return CalendarUntil.months(day, day.add(CalendarUntil.whole(days, rest)));
+    return CalendarUntil.months(localNano, endNano,
+        16, ClockFields.NANOS_HALF, 1.0 / 1_318_359_375, NANOS_PER_DAY);
   }
 
   // ---------------------------------------------------------------------------------------------
