@@ -11,6 +11,7 @@ package io.github.vecbricks.vechrono;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -36,7 +37,7 @@ enum CalendarSum {
   MINUS_MONTHS("minusMonths", ChronoUnit.MONTHS, LocalDateTime::minusMonths),
   MINUS_YEARS("minusYears", ChronoUnit.YEARS, LocalDateTime::minusYears);
 
-  /** The sums that {@link VChrono} has. {@link LocalDateTimeVector} has them all. */
+  /** The sums that {@link VChrono} has. The types over arrays that have sums have them all. */
   static final List<CalendarSum> OF_VECTORS = List.of(PLUS_DAYS, PLUS_MONTHS, PLUS_YEARS);
 
   /** Their forms, by the name and the type of the amount. */
@@ -78,9 +79,24 @@ enum CalendarSum {
     }
   }
 
+  /** {@code LocalDate}'s method of the same name. */
+  LocalDate of(LocalDate date, long amount) {
+    try {
+      return (LocalDate) invoke(LocalDate.class.getMethod(method, long.class), date, amount);
+    } catch (NoSuchMethodException e) {
+      throw new AssertionError(method, e);
+    }
+  }
+
   /** The amount that takes {@code from} to within a unit of {@code to}. */
   long between(Shape shape, long from, long to) {
     long amount = unit.between(local(shape, from), local(shape, to));
+    return method.startsWith("minus") ? -amount : amount;
+  }
+
+  /** As the other, between two epoch days. */
+  long between(long from, long to) {
+    long amount = unit.between(LocalDate.ofEpochDay(from), LocalDate.ofEpochDay(to));
     return method.startsWith("minus") ? -amount : amount;
   }
 
@@ -108,17 +124,25 @@ enum CalendarSum {
    */
   LocalDateTimeVector run(
       LocalDateTimeVector in, Object amount, long[] valid, LocalDateTimeVector to) {
+    return (LocalDateTimeVector) overArrays(in, amount, valid, to);
+  }
+
+  /** As the other, of the dates. */
+  LocalDateVector run(LocalDateVector in, Object amount, long[] valid, LocalDateVector to) {
+    return (LocalDateVector) overArrays(in, amount, valid, to);
+  }
+
+  private Object overArrays(Object in, Object amount, long[] valid, Object to) {
     var types = new ArrayList<Class<?>>();
     types.add(amount instanceof Long ? long.class : long[].class);
     if (valid != null) {
       types.add(long[].class);
     }
     if (to != null) {
-      types.add(LocalDateTimeVector.class);
+      types.add(to.getClass());
     }
     try {
-      return (LocalDateTimeVector) invoke(
-          LocalDateTimeVector.class.getMethod(method, types.toArray(Class<?>[]::new)), in,
+      return invoke(in.getClass().getMethod(method, types.toArray(Class<?>[]::new)), in,
           Stream.of(amount, valid, to).filter(Objects::nonNull).toArray());
     } catch (NoSuchMethodException e) {
       throw new AssertionError(method, e);

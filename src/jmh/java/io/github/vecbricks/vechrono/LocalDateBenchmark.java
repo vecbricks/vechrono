@@ -50,10 +50,12 @@ public class LocalDateBenchmark {
 
     long[] day;
     long[] second;
+    long[] amount;
     long[] to;
     long[] toNano;
     LocalDate[] dates;
     LocalDateVector[] in;
+    long[][] amounts;
     LocalDateTimeVector[] inLocal;
     long[][] out;
     LocalDateVector[] outDate;
@@ -75,6 +77,9 @@ public class LocalDateBenchmark {
       inLocal = new LocalDateTimeVector[calls];
       Arrays.setAll(inLocal, c -> LocalDateTimeVector.wrap(
           JavaTimeBenchmark.part(second, c, size), new long[size]));
+      amount = random.longs(VALUES, -40, 40).toArray();
+      amounts = new long[calls][];
+      Arrays.setAll(amounts, c -> JavaTimeBenchmark.part(amount, c, size));
       out = new long[calls][size];
       outDate = new LocalDateVector[calls];
       Arrays.setAll(outDate, c -> new LocalDateVector(size));
@@ -281,6 +286,99 @@ public class LocalDateBenchmark {
   public LocalDateVector[] vechronoToLocalDate(Dates s) {
     for (int c = 0; c < s.in.length; c++) {
       s.inLocal[c].toLocalDate(s.outDate[c]);
+    }
+    return s.outDate;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public LocalDate[] javaTimePlusDays(Dates s) {
+    var to = new LocalDate[VALUES];
+    for (int i = 0; i < VALUES; i++) {
+      to[i] = s.dates[i].plusDays(s.amount[i]);
+    }
+    return to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsPlusDays(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.day[i] + s.amount[i];
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public LocalDateVector[] vechronoPlusDays(Dates s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].plusDays(s.amounts[c], s.outDate[c]);
+    }
+    return s.outDate;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public LocalDate[] javaTimePlusMonths(Dates s) {
+    var to = new LocalDate[VALUES];
+    for (int i = 0; i < VALUES; i++) {
+      to[i] = s.dates[i].plusMonths(s.amount[i]);
+    }
+    return to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsPlusMonths(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = CalendarSumsBenchmark.monthsLater(s.day[i], s.amount[i]);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public LocalDateVector[] vechronoPlusMonths(Dates s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].plusMonths(s.amounts[c], s.outDate[c]);
+    }
+    return s.outDate;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public LocalDate[] javaTimePlusYears(Dates s) {
+    var to = new LocalDate[VALUES];
+    for (int i = 0; i < VALUES; i++) {
+      to[i] = s.dates[i].plusYears(s.amount[i]);
+    }
+    return to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsPlusYears(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = CalendarSumsBenchmark.monthsLater(s.day[i], 12 * s.amount[i]);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public LocalDateVector[] vechronoPlusYears(Dates s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].plusYears(s.amounts[c], s.outDate[c]);
     }
     return s.outDate;
   }

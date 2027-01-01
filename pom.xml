@@ -278,6 +278,7 @@
                 <exclude>**/CalendarCallerTest.java</exclude>
                 <exclude>**/CalendarWeekCallerTest.java</exclude>
                 <exclude>**/LocalDateCallerTest.java</exclude>
+                <exclude>**/LocalDateVectorSumsCallerTest.java</exclude>
                 <exclude>**/ZonedCallsTest.java</exclude>
                 <exclude>**/ZonedFieldsCallerTest.java</exclude>
               </excludes>
@@ -451,6 +452,18 @@
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/LocalDateCallerTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-localDateVectorSumsCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/LocalDateVectorSumsCallerTest.java</include>
               </includes>
             </configuration>
           </execution>
@@ -1191,6 +1204,26 @@
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=date.intWrapped</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-date.sumRoomSwapped</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=date.sumRoomSwapped</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-date.weekShort</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=date.weekShort</argLine>
             </configuration>
           </execution>
           <execution>
