@@ -21,7 +21,8 @@
  *     {@code ofInstant} and {@code atZone} convert, and it has the fields, such as {@code getYear},
  *     and the sums of days to years, such as {@code plusMonths}.
  * <li>{@link io.github.vecbricks.vechrono.LocalDateVector}: an array of {@code LocalDate}s, made
- *     from epoch days or by {@code toLocalDate}. {@code atStartOfDay} gives the local times.
+ *     from epoch days, from years, months and days, or by {@code toLocalDate}. It has the fields,
+ *     such as {@code getYear}, and {@code lengthOfMonth}.
  * <li>{@link io.github.vecbricks.vechrono.ZonedDateTimeVector}: an array of {@code ZonedDateTime}s
  * of one zone, made by {@code atZone} and {@code ofLocal}. For the instants of local times, call
  *     {@code atZone(zone).toInstant()}, or {@code toEpochSecond()} on the zoned array. As in
@@ -74,9 +75,10 @@
  * means that every row is valid. A bitmap needs at least {@code (rows + 63) / 64} longs: a shorter
  * one throws {@code IllegalArgumentException}. A row of a result is valid where it is in each
  * input. The values of a row that is not valid are unspecified, and such a row never makes a call
- * throw. A method that returns a {@code long[]}, such as a getter, returns no bitmap: take the
- * object's {@code validArray()}. For {@code toEpochSecond(offset, valid, result)} with an array of
- * offsets, the valid rows are those of both {@code validArray()} and the {@code valid} you passed.
+ * throw. A method that returns a {@code long[]} or an {@code int[]}, such as a getter, returns no
+ * bitmap: take the object's {@code validArray()}. For {@code toEpochSecond(offset, valid, result)}
+ * with an array of offsets, the valid rows are those of both {@code validArray()} and the
+ * {@code valid} you passed.
  *
  * <h2 id="results">Results you can reuse</h2>
  *
@@ -103,9 +105,9 @@
  * row's value, with that JVM's rules, to the nanosecond. A method that {@code java.time} does not
  * have says which call it stands for. A call throws the exception {@code java.time} throws for the
  * first valid row it throws for, such as {@code DateTimeException} past the least or the greatest
- * value of the type, and {@code ArithmeticException} where a long overflows; the arrays of the
- * result are then unspecified. The library holds no time-zone data: it reads the rules of the JVM
- * it runs in.
+ * value of the type, and {@code ArithmeticException} where a long or an int overflows; the
+ * arrays of the result are then unspecified. The library holds no time-zone data: it reads the
+ * rules of the JVM it runs in.
  *
  * <p>An object is as safe to share between threads as its arrays are: do not read a result in one
  * thread while a call in another writes it.

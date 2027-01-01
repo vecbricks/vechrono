@@ -56,6 +56,8 @@ class CalendarFieldsTest {
         "calendar.weekdayShort", () -> eraBody(species)));
     catchers.put("calendar.thursdayLate", () -> PlantedFaultTest.assertCaught(
         "calendar.thursdayLate", () -> eraBody(species)));
+    catchers.put("calendar.leapOfMarchYear", () -> PlantedFaultTest.assertCaught(
+        "calendar.leapOfMarchYear", () -> monthLengthBody(species)));
     catchers.put("calendar.maskedLaneTouched", () -> PlantedFaultTest.assertCaught(
         "calendar.maskedLaneTouched", () -> maskedBody(species)));
     return catchers;
@@ -210,6 +212,31 @@ class CalendarFieldsTest {
       assertEquals(year, dates[i] >>> 9, date.toString());
       assertEquals(day, dates[i] & 511, date.toString());
     }
+  }
+
+  /** Every day of the era of 2000, in the era itself and in the first and the last whole one. */
+  private static void monthLengthBody(VectorSpecies<Long> species) {
+    long first = Math.ceilDiv(LocalDate.MIN.toEpochDay() - MARCH_ZERO, ERA);
+    long last = Math.floorDiv(LocalDate.MAX.toEpochDay() - MARCH_ZERO, ERA) - 1;
+    for (long era : new long[] {5, first, last}) {
+      long[] day = new long[Math.ceilDiv(ERA, species.length()) * species.length()];
+      Arrays.setAll(day, i -> MARCH_ZERO + era * ERA + i % ERA);
+      long[] got = new long[day.length];
+      for (int i = 0; i < day.length; i += species.length()) {
+        CalendarFields.lengthOfMonth(LongVector.fromArray(species, day, i)).intoArray(got, i);
+      }
+      for (int i = 0; i < day.length; i++) {
+        LocalDate date = LocalDate.ofEpochDay(day[i]);
+        assertEquals(date.lengthOfMonth(), got[i], date.toString());
+      }
+    }
+  }
+
+  @ParameterizedTest
+  @DisplayName("lengthOfMonth matches java.time for every day of three eras")
+  @EnumSource(VectorWidth.class)
+  void monthLengths(VectorWidth width) {
+    monthLengthBody(width.species());
   }
 
   @ParameterizedTest

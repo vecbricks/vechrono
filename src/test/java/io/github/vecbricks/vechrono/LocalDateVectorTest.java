@@ -23,11 +23,17 @@ import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoField;
+import java.time.temporal.IsoFields;
+import java.time.temporal.JulianFields;
+import java.time.temporal.TemporalField;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -44,7 +50,11 @@ class LocalDateVectorTest {
     var catchers = new LinkedHashMap<String, Executable>();
     Map.<String, Executable>of(
         "date.endsUnchecked", () -> new LocalDateVectorTest().firstRowThatThrows(),
-        "date.nanoKept", () -> new LocalDateVectorTest().everyLength())
+        "date.nanoKept", () -> new LocalDateVectorTest().everyLength(),
+        "date.intWrapped", () -> new LocalDateIntTest().firstDayThatNoIntHolds(),
+        "dateOf.februaryKept", () -> new LocalDateOfTest().everyLength(),
+        "dateOf.leapEvery4", () -> new LocalDateOfTest().firstRowThatThrows(),
+        "dateOf.unchecked", () -> new LocalDateOfTest().firstRowThatThrows())
         .forEach((fault, check) ->
             catchers.put(fault, () -> PlantedFaultTest.assertCaught(fault, check)));
     return catchers;
@@ -104,9 +114,25 @@ class LocalDateVectorTest {
     }
   }
 
+  /** The getters of each valid row. */
+  private static void fields(LocalDateVector in) {
+    long[][] got = {in.getYear(), in.getMonthValue(), in.getDayOfMonth(), in.getDayOfYear(),
+        in.lengthOfMonth()};
+    for (int i = 0; i < in.length(); i++) {
+      if (on(in.validArray(), i)) {
+        LocalDate date = LocalDate.ofEpochDay(in.epochDayArray()[i]);
+        long[] want = {date.getYear(), date.getMonthValue(), date.getDayOfMonth(),
+            date.getDayOfYear(), date.lengthOfMonth()};
+        for (int f = 0; f < want.length; f++) {
+          assertEquals(want[f], got[f][i], "field " + f + " of " + date);
+        }
+      }
+    }
+  }
+
   /** Rows that are not valid hold any longs. */
   @Test
-  @DisplayName("ofEpochDay and atStartOfDay match java.time across lengths and bitmaps")
+  @DisplayName("the conversions and getters match java.time across lengths and bitmaps")
   void everyLength() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     for (int length : LENGTHS) {
@@ -125,6 +151,68 @@ class LocalDateVectorTest {
           holds(day, null, LocalDateVector.ofEpochDay(day));
         }
         midnights(LocalDateVector.wrap(day, valid));
+        fields(LocalDateVector.wrap(day, valid));
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("every day of an era, and the days beside both ends, have java.time's fields")
+  void everyDayOfAnEra() {
+    fields(LocalDateVector.wrap(LongStream.range(0, 146_097).toArray()));
+    fields(LocalDateVector.wrap(LongStream.range(0, 2 * 366)
+        .flatMap(i -> LongStream.of(MIN + i, MAX - i)).toArray()));
+  }
+
+  /** The first valid row is row 1, and a field that {@code LocalDate} refuses names it. */
+  @Test
+  @DisplayName("get gives java.time's value or exception class for each field and valid row")
+  void everyField() {
+    var fields = new ArrayList<TemporalField>(Arrays.asList(ChronoField.values()));
+    fields.addAll(List.of(IsoFields.DAY_OF_QUARTER, IsoFields.QUARTER_OF_YEAR,
+        IsoFields.WEEK_OF_WEEK_BASED_YEAR, IsoFields.WEEK_BASED_YEAR, JulianFields.JULIAN_DAY));
+    var random = new SplittableRandom(ZoneFixtures.SEED);
+    long[] valid = {0x6DB6_DB6D_B6DB_6DB6L, -1, 7};
+    long[] day = new long[131];
+    Arrays.setAll(day, i -> !on(valid, i) ? random.nextLong() : i == 1 ? MIN : i == 2 ? MAX
+        : random.nextLong(MIN, MAX + 1) >> random.nextInt(39));
+    var in = LocalDateVector.wrap(day, valid);
+    for (TemporalField field : fields) {
+      long[] result = new long[day.length];
+      try {
+        LocalDate.MIN.get(field);
+      } catch (DateTimeException e) {
+        var thrown = assertThrows(DateTimeException.class, () -> in.get(field, result));
+        assertEquals(e.getClass(), thrown.getClass(), field.toString());
+        assertEquals("row 1, epoch day " + MIN + ": " + e.getMessage(), thrown.getMessage());
+        continue;
+      }
+      assertSame(result, in.get(field, result), field.toString());
+      long[] made = in.get(field);
+      for (int i = 0; i < day.length; i++) {
+        if (on(valid, i)) {
+          LocalDate date = LocalDate.ofEpochDay(day[i]);
+          assertEquals(date.get(field), result[i], field + " of " + date);
+          assertEquals(result[i], made[i], field + " of " + date);
+        }
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("get asks nothing of dates with no valid row, and refuses a null field and lengths")
+  void getWithNoValidRow() {
+    var none = LocalDateVector.wrap(new long[] {Long.MIN_VALUE, Long.MAX_VALUE}, new long[1]);
+    long[] result = {7, 7};
+    assertSame(result, none.get(ChronoField.HOUR_OF_DAY, result));
+    assertArrayEquals(new long[] {7, 7}, result);
+    assertEquals("field", assertThrows(
+        NullPointerException.class, () -> none.get(null)).getMessage());
+    for (TemporalField field : List.of(ChronoField.DAY_OF_WEEK, IsoFields.QUARTER_OF_YEAR,
+        IsoFields.WEEK_OF_WEEK_BASED_YEAR, IsoFields.WEEK_BASED_YEAR, ChronoField.ERA)) {
+      for (int length : new int[] {1, 65}) {
+        refused("result has " + length, IllegalArgumentException.class,
+            () -> none.get(field, new long[length]));
       }
     }
   }
@@ -212,6 +300,20 @@ class LocalDateVectorTest {
   }
 
   @Test
+  @DisplayName("the getters fill and return the caller's array")
+  void gettersReturnTheCallersArray() {
+    for (int length : new int[] {0, 1, 65}) {
+      long[] result = new long[length];
+      var in = LocalDateVector.wrap(new long[length]);
+      assertSame(result, in.getYear(result));
+      assertSame(result, in.getMonthValue(result));
+      assertSame(result, in.getDayOfMonth(result));
+      assertSame(result, in.getDayOfYear(result));
+      assertSame(result, in.lengthOfMonth(result));
+    }
+  }
+
+  @Test
   @DisplayName("arrays, results and bitmaps of another length are refused")
   void lengthsMustAgree() {
     Class<IllegalArgumentException> e = IllegalArgumentException.class;
@@ -222,6 +324,14 @@ class LocalDateVectorTest {
     refused("result has 1", e, () -> LocalDateVector.ofEpochDay(new long[] {0, MIN - 1}, used(1)));
     refused("result has 1", e, () -> two.toEpochDay(one));
     refused("result has 65", e, () -> two.toEpochDay(many));
+    for (long[] other : List.of(one, many)) {
+      String start = "result has " + other.length;
+      refused(start, e, () -> two.getYear(other));
+      refused(start, e, () -> two.getMonthValue(other));
+      refused(start, e, () -> two.getDayOfMonth(other));
+      refused(start, e, () -> two.getDayOfYear(other));
+      refused(start, e, () -> two.lengthOfMonth(other));
+    }
     refused("result has 1", e, () -> two.atStartOfDay(usedTimes(1)));
     refused("result has 1", e, () -> usedTimes(2).toLocalDate(used(1)));
     refused("a bitmap of 1", e, () -> LocalDateVector.wrap(many, one));
@@ -236,6 +346,14 @@ class LocalDateVectorTest {
       var s = new LocalDateBenchmark.Dates();
       s.size = size;
       s.setUp();
+      same(s.out, benchmark.vechronoGetYear(s), benchmark.javaTimeGetYear(s).clone(),
+          benchmark.javaTimeGetYearOfDays(s).clone(), benchmark.scalarLongsGetYear(s).clone());
+      same(s.out, benchmark.vechronoGetDayOfMonth(s), benchmark.javaTimeGetDayOfMonth(s).clone(),
+          benchmark.javaTimeGetDayOfMonthOfDays(s).clone(),
+          benchmark.scalarLongsGetDayOfMonth(s).clone());
+      same(s.out, benchmark.vechronoLengthOfMonth(s), benchmark.javaTimeLengthOfMonth(s).clone(),
+          benchmark.javaTimeLengthOfMonthOfDays(s).clone(),
+          benchmark.scalarLongsLengthOfMonth(s).clone());
       long[] day = Arrays.stream(benchmark.vechronoToLocalDate(s))
           .flatMapToLong(d -> Arrays.stream(d.epochDayArray())).toArray();
       assertArrayEquals(s.day, day);
@@ -247,6 +365,14 @@ class LocalDateVectorTest {
       assertArrayEquals(start, Arrays.stream(benchmark.javaTimeAtStartOfDay(s))
           .mapToLong(at -> at.toEpochSecond(ZoneOffset.UTC)).toArray());
       assertArrayEquals(start, benchmark.scalarLongsAtStartOfDay(s));
+    }
+  }
+
+  private static void same(long[][] out, long[][] vechrono, long[]... scalar) {
+    assertSame(out, vechrono);
+    long[] values = Arrays.stream(vechrono).flatMapToLong(Arrays::stream).toArray();
+    for (long[] row : scalar) {
+      assertArrayEquals(row, values);
     }
   }
 }
