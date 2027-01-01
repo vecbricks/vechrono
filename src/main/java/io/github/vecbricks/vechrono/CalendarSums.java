@@ -41,16 +41,17 @@ import jdk.incubator.vector.VectorOperators;
  * <p><b>The steps.</b> The leap flag is {@link CalendarFields}' hash, asked of the year after the
  * March-based one, from 1 to 400, which has its February. The day of the era on which year {@code
  * y} starts is {@code 365 y + y / 4 - y / 100}. {@code y / 100} is {@code 41 y >>> 12}, right for
- * {@code y} under 1,100, and {@code m / 12} is {@code 43,691 m >>> 19}, right for every {@code m}
- * here. All products but the hash's are under 2^31. A C program with these operations gave the
- * right day for every day of an era with every month and every year of an era.
+ * {@code y} under 1,099, and {@code m / 12} is {@code 43,691 m >>> 19}, right for every {@code m}
+ * here. The products that a right shift follows are under 2^31. Those of the hash and of the eras
+ * are taken modulo 2^32, which is enough, since what is left of each is an int. The tests compare
+ * every day of an era, each with a random amount, with {@code java.time}.
  *
  * <p><b>The eras</b> of a sum {@code x} are found as the era of a day is, in doubles ({@link
  * ClockFields#quotient}, written out). {@code (x - (D - 1) / 2) / D} is at most {@code 1/2 - 1/(2
  * D)} from the quotient {@code q}, {@code D} being 4,800 or 400, and {@code 1/(2 D)} is over 2^-14.
- * The roundings of {@code 1 / D} and of the product are off by less than {@code |q| 2^-51}. A sum
- * that stays in {@code LocalDate}'s years has {@code |q|} under 2^24, so the nearest whole number
- * is {@code q}.
+ * The roundings of {@code 1 / D} and of the product are off by less than {@code (|q| + 1) 2^-51}.
+ * A sum that stays in {@code LocalDate}'s years has {@code |q|} under 2^24, so the nearest whole
+ * number is {@code q}.
  *
  * <p>A form calls no helper after {@code marchDate}, and neither a mask nor a branch is made: see
  * "What C2 inlines" in {@link CalendarFields}.
