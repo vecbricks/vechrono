@@ -276,6 +276,7 @@
                 <exclude>**/SumsCallerTest.java</exclude>
                 <exclude>**/EpochCallerTest.java</exclude>
                 <exclude>**/ClockCallerTest.java</exclude>
+                <exclude>**/TruncatedToCallerTest.java</exclude>
                 <exclude>**/CalendarCallerTest.java</exclude>
                 <exclude>**/CalendarWeekCallerTest.java</exclude>
                 <exclude>**/LocalDateCallerTest.java</exclude>
@@ -1059,6 +1060,16 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-calendar.leapOfMarchYear</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=calendar.leapOfMarchYear</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-calendar.maskedLaneTouched</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>
@@ -1246,6 +1257,46 @@
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=date.nanoKept</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-date.intWrapped</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=date.intWrapped</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-dateOf.februaryKept</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=dateOf.februaryKept</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-dateOf.leapEvery4</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=dateOf.leapEvery4</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-dateOf.unchecked</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=dateOf.unchecked</argLine>
             </configuration>
           </execution>
           <execution>

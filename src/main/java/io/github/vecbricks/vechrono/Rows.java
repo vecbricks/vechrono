@@ -33,7 +33,7 @@ final class Rows {
   static final int LANES = SPECIES.length();
 
   /** Shifts the bit of each lane, the lowest for the first, to the sign. */
-  private static final long[] TO_SIGN = new long[LANES];
+  static final long[] TO_SIGN = new long[LANES];
 
   static {
     Arrays.setAll(TO_SIGN, lane -> 63 - lane);
@@ -51,7 +51,7 @@ final class Rows {
     long greatest;
 
     /** Buffers of one vector: three words in and two out, or four in and one out. */
-    private final long[][] buffers = new long[5][LANES];
+    final long[][] buffers = new long[5][LANES];
 
     /** How the call finds the offsets of a zone, if it needs any. */
     final ZoneOffsets offsets = new ZoneOffsets();

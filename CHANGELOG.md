@@ -21,8 +21,11 @@ lane's value is unspecified, and nothing is checked or thrown.
 - `VChrono.daysUntil` and `monthsUntil`, what `LocalDateTime.until` gives for `DAYS` and `MONTHS`,
   with their forms for microseconds and for one long of nanoseconds, and `secondsUntil` and
   `microsUntil` for values of two words.
-- `LocalDateVector`, an array of `LocalDate`s held as epoch days: `ofEpochDay`, `toEpochDay`,
-  `atStartOfDay`, and `wrap`, `length`, `epochDayArray` and `validArray`.
+- `LocalDateVector`, an array of `LocalDate`s held as epoch days: `of(year, month, dayOfMonth)`,
+  `ofEpochDay`, `toEpochDay`, `atStartOfDay`, `getYear`, `getMonthValue`, `getDayOfMonth`,
+  `getDayOfYear`, `lengthOfMonth` and `get(TemporalField)`, and `wrap`, `length`, `epochDayArray`
+  and `validArray`. Days held as ints, as Spark and Arrow hold them, go in by `ofEpochDay(int[])`
+  and come out by `toEpochDayInt`.
 - `LocalDateTimeVector.toLocalDate`.
 - `LocalDateTimeVector.plusDays`, `plusWeeks`, `plusMonths`, `plusYears` and the same with `minus`,
   with one amount or one for each row.

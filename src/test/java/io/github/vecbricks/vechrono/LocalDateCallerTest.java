@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.lang.management.ManagementFactory;
+import java.time.temporal.ChronoField;
+import java.time.temporal.IsoFields;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -29,6 +31,10 @@ class LocalDateCallerTest {
 
   private static final long[] DAYS = new long[ROWS];
   private static final long[] VALID = {0x5555_5555_5555_5555L, 5};
+  private static final long[] YEARS = new long[ROWS];
+  private static final long[] MONTHS = new long[ROWS];
+  private static final long[] DAYS_OF_MONTH = new long[ROWS];
+  private static final int[] INTS = new int[ROWS];
   private static final long[] TO = new long[ROWS];
   private static final LocalDateVector DATES = new LocalDateVector(ROWS);
   private static final LocalDateVector BACK = new LocalDateVector(ROWS);
@@ -44,6 +50,10 @@ class LocalDateCallerTest {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     for (int i = 0; i < ROWS; i++) {
       DAYS[i] = random.nextLong(-100_000, 100_000);
+      // A row that is not valid is no date, and must not lead to the check that makes objects.
+      YEARS[i] = random.nextInt(1900, 2100);
+      MONTHS[i] = i % 2 == 0 ? random.nextInt(1, 13) : 0;
+      DAYS_OF_MONTH[i] = random.nextInt(1, 29);
     }
     calls();
     // As in CalendarCallerTest: until 300 rounds in a row allocate nothing, since the JIT may
@@ -65,7 +75,19 @@ class LocalDateCallerTest {
 
   private static void calls() {
     LocalDateVector.ofEpochDay(DAYS, VALID, DATES);
+    LocalDateVector.of(YEARS, MONTHS, DAYS_OF_MONTH, VALID, BACK);
     DATES.toEpochDay(TO);
+    DATES.toEpochDayInt(INTS);
+    LocalDateVector.ofEpochDay(INTS, VALID, BACK);
+    DATES.getYear(TO);
+    DATES.getMonthValue(TO);
+    DATES.getDayOfMonth(TO);
+    DATES.getDayOfYear(TO);
+    DATES.lengthOfMonth(TO);
+    DATES.get(ChronoField.DAY_OF_WEEK, TO);
+    DATES.get(IsoFields.QUARTER_OF_YEAR, TO);
+    DATES.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR, TO);
+    DATES.get(IsoFields.WEEK_BASED_YEAR, TO);
     DATES.atStartOfDay(TIMES);
     TIMES.toLocalDate(BACK);
   }
