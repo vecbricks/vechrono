@@ -278,6 +278,7 @@
                 <exclude>**/ClockCallerTest.java</exclude>
                 <exclude>**/CalendarCallerTest.java</exclude>
                 <exclude>**/CalendarWeekCallerTest.java</exclude>
+                <exclude>**/LocalDateCallerTest.java</exclude>
                 <exclude>**/ZonedCallsTest.java</exclude>
                 <exclude>**/ZonedFieldsCallerTest.java</exclude>
               </excludes>
@@ -463,6 +464,18 @@
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/ZonedFieldsCallerTest.java</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>alone-localDateCaller</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>alone</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/LocalDateCallerTest.java</include>
               </includes>
             </configuration>
           </execution>
@@ -1213,6 +1226,26 @@
               <groups>fault</groups>
               <failIfNoTests>true</failIfNoTests>
               <argLine>${vechrono.test.argLine} -Dvechrono.fault=local.endsUnchecked</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-date.endsUnchecked</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=date.endsUnchecked</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-date.nanoKept</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=date.nanoKept</argLine>
             </configuration>
           </execution>
           <execution>

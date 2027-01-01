@@ -170,15 +170,16 @@ See [all the results](bench/results/README.md) and their files.
 | type | what a row is | methods |
 | :--- | :--- | :--- |
 | `InstantVector` | an `Instant` | `ofEpochSecond`, `ofEpochMilli`, `ofEpochMicros`, `toEpochMilli`, `toEpochMicros`, `plusSeconds`, `plusNanos`, `truncatedTo`, `atZone`, `getEpochSecond`, `getNano` |
-| `LocalDateTimeVector` | a `LocalDateTime` | `ofEpochSecond`, `ofInstant`, `atZone`, `toEpochSecond`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `getHour`, `getMinute`, `getSecond`, `getNano`, `get`, `truncatedTo`, `plusDays`, `plusWeeks`, `plusMonths`, `plusYears`, `minusDays`, `minusWeeks`, `minusMonths`, `minusYears`, `until` |
+| `LocalDateVector`, after 0.3.0 | a `LocalDate` | `ofEpochDay`, `toEpochDay`, `atStartOfDay` |
+| `LocalDateTimeVector` | a `LocalDateTime` | `ofEpochSecond`, `ofInstant`, `atZone`, `toEpochSecond`, `toLocalDate` (after 0.3.0), `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `getHour`, `getMinute`, `getSecond`, `getNano`, `get`, `truncatedTo`, `plusDays`, `plusWeeks`, `plusMonths`, `plusYears`, `minusDays`, `minusWeeks`, `minusMonths`, `minusYears`, `until` (these nine after 0.3.0) |
 | `ZonedDateTimeVector` | a `ZonedDateTime`, with one zone for all rows | `ofLocal`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `getHour`, `getMinute`, `getSecond`, `getNano`, `get`, `truncatedTo`, `getOffset`, `getZone` |
 
 The getters return a `long[]`. `get` takes a `TemporalField`, for the fields that have no getter
 here, such as `local.get(ChronoField.DAY_OF_WEEK)`.
 
 A few methods have no twin in `java.time`: `ofEpochMicros` and `toEpochMicros`; `length`; `wrap`,
-which makes an object over your arrays with no copy; and `secondArray`, `nanoArray`, `offsetArray`
-and `validArray`, which give out the arrays themselves.
+which makes an object over your arrays with no copy; and `secondArray`, `nanoArray`, `offsetArray`,
+`epochDayArray` and `validArray`, which give out the arrays themselves.
 
 Below these types is `VChrono`, for code that writes its own vector loop and knows the range of
 its values, such as the kernels of a query engine. Its methods take a `LongVector` and check no
@@ -187,7 +188,7 @@ for one long of nanoseconds.
 
 | type | what it is | methods |
 | :--- | :--- | :--- |
-| `VChrono` | the conversions, sums, fields and truncation on one vector; some conversions also take one value | `toLocal`, `toLocalMicros`, `toLocalNanos`, `toInstant`, `toInstantMicros`, `toInstantNanos`, `toInstantGapEnd`, `toInstantGapEndMicros`, `toInstantGapEndNanos`, `insideGap`, `toInstantKept`, `toInstantKeptMicros`, `toInstantKeptNanos`, `plusNanos`, `plusNanosNano`, `plusNanosMicros`, `plusNanosMicrosNano`, `plusNanosOneLong`, `splitNanos`, `splitNanosNano`, `splitMillis`, `splitMillisNano`, `splitMicros`, `splitMicrosNano`, `joinMillis`, `joinMicros`, `truncatedTo`, `truncatedToNano`, `truncatedToMicros`, `truncatedToMicrosNano`, `truncatedToNanos`, `secondsUntil`, `microsUntil`; and, each also with `Micros` and `Nanos` at the end of the name, `getHour`, `getMinute`, `getSecond`, `epochDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `dayOfWeek`, `quarterOfYear`, `weekOfWeekBasedYear`, `weekBasedYear`, `plusDays`, `plusMonths`, `plusYears`, `daysUntil`, `monthsUntil` |
+| `VChrono` | the conversions, sums, fields and truncation on one vector; some conversions also take one value | `toLocal`, `toLocalMicros`, `toLocalNanos`, `toInstant`, `toInstantMicros`, `toInstantNanos`, `toInstantGapEnd`, `toInstantGapEndMicros`, `toInstantGapEndNanos`, `insideGap`, `toInstantKept`, `toInstantKeptMicros`, `toInstantKeptNanos`, `plusNanos`, `plusNanosNano`, `plusNanosMicros`, `plusNanosMicrosNano`, `plusNanosOneLong`, `splitNanos`, `splitNanosNano`, `splitMillis`, `splitMillisNano`, `splitMicros`, `splitMicrosNano`, `joinMillis`, `joinMicros`, `truncatedTo`, `truncatedToNano`, `truncatedToMicros`, `truncatedToMicrosNano`, `truncatedToNanos`, `secondsUntil`, `microsUntil`; and, each also with `Micros` and `Nanos` at the end of the name, `getHour`, `getMinute`, `getSecond`, `epochDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `dayOfWeek`, `quarterOfYear`, `weekOfWeekBasedYear`, `weekBasedYear`, `plusDays`, `plusMonths`, `plusYears`, `daysUntil`, `monthsUntil` (the sums of days to years and the four of `until` after 0.3.0) |
 | `Zones` | the cache of `ZoneData` | `of`, `cached` |
 | `ZoneData` | the offset changes of one zone | `build`, `fixed`, `served`, `check`, `size`, `bytes`, `offsetSecondsAt`, `changes`, `localChanges`, `changesAt`, `changeOffsets`, `toLocalArgs`, `toInstantArgs` |
 | `ZoneData.Check` | what the check of a `ZoneData` against `java.time` found | `stored`, `ruleChanges`, `gaps`, `overlaps`, `closestWindowsSeconds`, `compared`, `failure` |
@@ -202,10 +203,12 @@ for one long of nanoseconds.
 - **Fields and calendar arithmetic:** no methods that set a field, such as `withHour`.
   `LocalDateTimeVector` has sums of days, weeks, months and years, and `VChrono` of days, months
   and years, but none of hours or minutes. These, and `until` of both, were added after 0.3.0. The
-  other types have no `until`. `InstantVector` has sums of seconds and nanoseconds, and
-  `ZonedDateTimeVector` has none. There is no `getDayOfWeek` or `getMonth`, since they return enums:
+  other types have no `until`. `InstantVector` has sums of seconds and nanoseconds, and the other
+  types over arrays have none. There is no `getDayOfWeek` or `getMonth`, since they return enums:
   use `get(field)` or `getMonthValue`. `PLAN.md`, "Scope, in order", has what comes later.
-- **Other types:** no arrays of `LocalDate`, `LocalTime`, `OffsetDateTime` or `Duration`.
+- **Dates:** `LocalDateVector` has no fields, no `of(year, month, dayOfMonth)` and no comparison
+  yet. Its `atStartOfDay()` has the fields.
+- **Other types:** no arrays of `LocalTime`, `OffsetDateTime` or `Duration`.
 - **Parsing and formatting** are not planned.
 
 ## The contract

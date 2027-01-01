@@ -1099,6 +1099,26 @@ public final class LocalDateTimeVector {
   }
 
   // ---------------------------------------------------------------------------------------------
+  // To dates
+
+  /** {@code LocalDateTime.toLocalDate()} of each row. */
+  public LocalDateVector toLocalDate() {
+    return toLocalDate(new LocalDateVector(length()));
+  }
+
+  /** As {@link #toLocalDate()}, into {@code result}. */
+  public LocalDateVector toLocalDate(LocalDateVector result) {
+    Rows.requireLength("result", result.length(), length());
+    Rows.Workspace w = Rows.workspace();
+    w.start(second, null, null, result.epochDayArray(), null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.epochDay(w.words[0], w.words[3], w.end);
+    }
+    result.setValid(valid);
+    return result;
+  }
+
+  // ---------------------------------------------------------------------------------------------
   // To the seconds since the epoch
 
   /** {@code LocalDateTime.toEpochSecond(offset)} of each row, in a new array. */
@@ -1288,6 +1308,12 @@ public final class LocalDateTimeVector {
     static void second(long[] second, long[] result, int end) {
       for (int i = 0; i < end; i += Rows.LANES) {
         VChrono.getSecond(LongVector.fromArray(Rows.SPECIES, second, i)).intoArray(result, i);
+      }
+    }
+
+    static void epochDay(long[] second, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.epochDay(LongVector.fromArray(Rows.SPECIES, second, i)).intoArray(result, i);
       }
     }
 

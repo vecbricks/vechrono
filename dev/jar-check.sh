@@ -316,7 +316,9 @@ public final class Consumer {
           getMinute*2 getMonthValue*2 getNano*2 getSecond*2 getYear*2 length minusDays*6 \
           minusMonths*6 minusWeeks*6 minusYears*6 nanoArray ofEpochSecond*8 ofInstant*2 \
           plusDays*6 plusMonths*6 plusWeeks*6 plusYears*6 secondArray toEpochSecond*4 \
-          truncatedTo*2 until*2 validArray wrap*2
+          toLocalDate*2 truncatedTo*2 until*2 validArray wrap*2
+      LocalDateVector: atStartOfDay*2 epochDayArray length ofEpochDay*4 toEpochDay*2 validArray \
+          wrap*2
       LocalSteps: count greatest least of*2 ofMicros*2 ofNanos*2 rule unit
       Resolve:
       VChrono: dayOfWeek*2 dayOfWeekMicros*2 dayOfWeekNanos*2 daysUntil daysUntilMicros \

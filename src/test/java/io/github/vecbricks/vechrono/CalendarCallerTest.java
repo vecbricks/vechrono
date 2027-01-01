@@ -19,8 +19,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * One method that calls the date getters of the upper level, and each calendar form of the base
- * level but the week fields ({@link CalendarWeekCallerTest}), in each shape, in a loop of its own
- * that C2 does not take into it ({@link NotInlined}).
+ * level but the week fields ({@link CalendarWeekCallerTest}) and the sums ({@link
+ * CalendarSumsCallerTest}), in each shape, in a loop of its own that C2 does not take into it
+ * ({@link NotInlined}).
  * What C2 inlines depends on what has run before, so {@code pom.xml} runs this in a JVM of its own.
  */
 @DisplayName("CalendarCallerTest: one method that calls every year, month and day field")
