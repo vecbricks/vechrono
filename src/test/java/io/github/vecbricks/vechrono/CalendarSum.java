@@ -23,8 +23,8 @@ import java.util.stream.Stream;
 import jdk.incubator.vector.LongVector;
 
 /**
- * The calendar sums, each with its {@code java.time} definition and its forms in the shapes. The
- * forms are found by their names, since there are six for each sum.
+ * The calendar sums, each with its {@code java.time} definition and, for those of {@link
+ * #OF_VECTORS}, its forms in the shapes, found by their names, since there are six for each.
  */
 enum CalendarSum {
   PLUS_DAYS("plusDays", ChronoUnit.DAYS, LocalDateTime::plusDays),
