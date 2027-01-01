@@ -21,6 +21,8 @@ import java.time.temporal.UnsupportedTemporalTypeException;
 import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneRules;
 import java.util.Objects;
+import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
 import java.util.function.IntToLongFunction;
 import jdk.incubator.vector.LongVector;
 
@@ -35,7 +37,7 @@ import jdk.incubator.vector.LongVector;
  * {@linkplain io.github.vecbricks.vechrono##errors errors}.
  *
  * <p><b>Use it</b> for many local times, or instants to be shown in a zone, that you hold as longs:
- * for their fields, to truncate them, or to convert them.
+ * for their fields, to truncate them, to convert them, or to add days, weeks, months or years.
  *
  * <p>For local times held as microseconds or milliseconds since 1970-01-01T00:00, {@link
  * InstantVector#ofEpochMicros(long[])} or {@code ofEpochMilli} splits them, and {@link #wrap} takes
@@ -98,12 +100,20 @@ public final class LocalDateTimeVector {
 
   private static final boolean OFFSET_ADDED = Faults.is("local.offsetAdded");
   private static final boolean ENDS_UNCHECKED = Faults.is("local.endsUnchecked");
+  private static final boolean ROOM_SWAPPED = Faults.is("local.sumRoomSwapped");
+  private static final long DAYS_PER_WEEK = Faults.is("local.weekShort") ? 6 : 7;
 
   private static final long MIN_SECOND = LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC);
   private static final long MAX_SECOND = LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC);
   /** The days of a year, and one for the offset. */
   static final long LAST_YEAR = 367 * 86_400L;
   private static final int MOST_OFFSET = ZoneOffset.MAX.getTotalSeconds();
+
+  /** The most that one of a calendar unit moves a local time. */
+  private static final long SECONDS_PER_DAY = 86_400;
+  private static final long SECONDS_PER_WEEK = 7 * SECONDS_PER_DAY;
+  private static final long SECONDS_PER_MONTH = 31 * SECONDS_PER_DAY;
+  private static final long SECONDS_PER_YEAR = 366 * SECONDS_PER_DAY;
 
   private final long[] second;
   private final long[] nano;
@@ -557,6 +567,438 @@ public final class LocalDateTimeVector {
   }
 
   // ---------------------------------------------------------------------------------------------
+  // The calendar sums
+
+  /** {@code LocalDateTime.plusDays(days)} of each row. */
+  public LocalDateTimeVector plusDays(long days) {
+    return plusDays(days, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #plusDays(long)}, into {@code result}. */
+  public LocalDateTimeVector plusDays(long days, LocalDateTimeVector result) {
+    Rows.Workspace w = Rows.workspace();
+    if (leaves(days, SECONDS_PER_DAY, false, result, w)) {
+      check(null, i -> "plus " + days + " days", i -> local(i).plusDays(days));
+    }
+    w.start(second, null, null, result.second, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.plusDays(w.words[0], days, w.words[3], w.end);
+    }
+    return result.finish(nano, valid);
+  }
+
+  /** {@code LocalDateTime.plusDays(days[row])} of each row. */
+  public LocalDateTimeVector plusDays(long[] days) {
+    return plusDays(days, null, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #plusDays(long[])}, into {@code result}. */
+  public LocalDateTimeVector plusDays(long[] days, LocalDateTimeVector result) {
+    return plusDays(days, null, result);
+  }
+
+  /** As {@link #plusDays(long[])}, where {@code valid} is the bitmap of {@code days}. */
+  public LocalDateTimeVector plusDays(long[] days, long[] valid) {
+    return plusDays(days, valid, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #plusDays(long[], long[])}, into {@code result}. */
+  public LocalDateTimeVector plusDays(long[] days, long[] valid, LocalDateTimeVector result) {
+    Rows.Workspace w = Rows.workspace();
+    if (leaves(days, valid, SECONDS_PER_DAY, false, result, w)) {
+      check(valid, i -> "plus " + days[i] + " days", i -> local(i).plusDays(days[i]));
+    }
+    w.start(second, null, days, result.second, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.plusDays(w.words[0], w.words[2], w.words[3], w.end);
+    }
+    return finish(valid, result);
+  }
+
+  /** {@code LocalDateTime.plusWeeks(weeks)} of each row. */
+  public LocalDateTimeVector plusWeeks(long weeks) {
+    return plusWeeks(weeks, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #plusWeeks(long)}, into {@code result}. */
+  public LocalDateTimeVector plusWeeks(long weeks, LocalDateTimeVector result) {
+    Rows.Workspace w = Rows.workspace();
+    if (leaves(weeks, SECONDS_PER_WEEK, false, result, w)) {
+      check(null, i -> "plus " + weeks + " weeks", i -> local(i).plusWeeks(weeks));
+    }
+    w.start(second, null, null, result.second, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.plusDays(w.words[0], DAYS_PER_WEEK * weeks, w.words[3], w.end);
+    }
+    return result.finish(nano, valid);
+  }
+
+  /** {@code LocalDateTime.plusWeeks(weeks[row])} of each row. */
+  public LocalDateTimeVector plusWeeks(long[] weeks) {
+    return plusWeeks(weeks, null, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #plusWeeks(long[])}, into {@code result}. */
+  public LocalDateTimeVector plusWeeks(long[] weeks, LocalDateTimeVector result) {
+    return plusWeeks(weeks, null, result);
+  }
+
+  /** As {@link #plusWeeks(long[])}, where {@code valid} is the bitmap of {@code weeks}. */
+  public LocalDateTimeVector plusWeeks(long[] weeks, long[] valid) {
+    return plusWeeks(weeks, valid, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #plusWeeks(long[], long[])}, into {@code result}. */
+  public LocalDateTimeVector plusWeeks(long[] weeks, long[] valid, LocalDateTimeVector result) {
+    Rows.Workspace w = Rows.workspace();
+    if (leaves(weeks, valid, SECONDS_PER_WEEK, false, result, w)) {
+      check(valid, i -> "plus " + weeks[i] + " weeks", i -> local(i).plusWeeks(weeks[i]));
+    }
+    w.start(second, null, weeks, result.second, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.plusWeeks(w.words[0], w.words[2], w.words[3], w.end);
+    }
+    return finish(valid, result);
+  }
+
+  /**
+   * {@code LocalDateTime.plusMonths(months)} of each row. A day that the month it comes to does not
+   * have becomes the last day of that month.
+   */
+  public LocalDateTimeVector plusMonths(long months) {
+    return plusMonths(months, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #plusMonths(long)}, into {@code result}. */
+  public LocalDateTimeVector plusMonths(long months, LocalDateTimeVector result) {
+    Rows.Workspace w = Rows.workspace();
+    if (leaves(months, SECONDS_PER_MONTH, false, result, w)) {
+      check(null, i -> "plus " + months + " months", i -> local(i).plusMonths(months));
+    }
+    w.start(second, null, null, result.second, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.plusMonths(w.words[0], months, w.words[3], w.end);
+    }
+    return result.finish(nano, valid);
+  }
+
+  /** {@code LocalDateTime.plusMonths(months[row])} of each row. */
+  public LocalDateTimeVector plusMonths(long[] months) {
+    return plusMonths(months, null, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #plusMonths(long[])}, into {@code result}. */
+  public LocalDateTimeVector plusMonths(long[] months, LocalDateTimeVector result) {
+    return plusMonths(months, null, result);
+  }
+
+  /** As {@link #plusMonths(long[])}, where {@code valid} is the bitmap of {@code months}. */
+  public LocalDateTimeVector plusMonths(long[] months, long[] valid) {
+    return plusMonths(months, valid, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #plusMonths(long[], long[])}, into {@code result}. */
+  public LocalDateTimeVector plusMonths(long[] months, long[] valid, LocalDateTimeVector result) {
+    Rows.Workspace w = Rows.workspace();
+    if (leaves(months, valid, SECONDS_PER_MONTH, false, result, w)) {
+      check(valid, i -> "plus " + months[i] + " months", i -> local(i).plusMonths(months[i]));
+    }
+    w.start(second, null, months, result.second, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.plusMonths(w.words[0], w.words[2], w.words[3], w.end);
+    }
+    return finish(valid, result);
+  }
+
+  /**
+   * {@code LocalDateTime.plusYears(years)} of each row. 29 February becomes 28 February in a year
+   * without it.
+   */
+  public LocalDateTimeVector plusYears(long years) {
+    return plusYears(years, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #plusYears(long)}, into {@code result}. */
+  public LocalDateTimeVector plusYears(long years, LocalDateTimeVector result) {
+    Rows.Workspace w = Rows.workspace();
+    if (leaves(years, SECONDS_PER_YEAR, false, result, w)) {
+      check(null, i -> "plus " + years + " years", i -> local(i).plusYears(years));
+    }
+    w.start(second, null, null, result.second, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.plusYears(w.words[0], years, w.words[3], w.end);
+    }
+    return result.finish(nano, valid);
+  }
+
+  /** {@code LocalDateTime.plusYears(years[row])} of each row. */
+  public LocalDateTimeVector plusYears(long[] years) {
+    return plusYears(years, null, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #plusYears(long[])}, into {@code result}. */
+  public LocalDateTimeVector plusYears(long[] years, LocalDateTimeVector result) {
+    return plusYears(years, null, result);
+  }
+
+  /** As {@link #plusYears(long[])}, where {@code valid} is the bitmap of {@code years}. */
+  public LocalDateTimeVector plusYears(long[] years, long[] valid) {
+    return plusYears(years, valid, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #plusYears(long[], long[])}, into {@code result}. */
+  public LocalDateTimeVector plusYears(long[] years, long[] valid, LocalDateTimeVector result) {
+    Rows.Workspace w = Rows.workspace();
+    if (leaves(years, valid, SECONDS_PER_YEAR, false, result, w)) {
+      check(valid, i -> "plus " + years[i] + " years", i -> local(i).plusYears(years[i]));
+    }
+    w.start(second, null, years, result.second, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.plusYears(w.words[0], w.words[2], w.words[3], w.end);
+    }
+    return finish(valid, result);
+  }
+
+  /** {@code LocalDateTime.minusDays(days)} of each row. */
+  public LocalDateTimeVector minusDays(long days) {
+    return minusDays(days, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #minusDays(long)}, into {@code result}. */
+  public LocalDateTimeVector minusDays(long days, LocalDateTimeVector result) {
+    Rows.Workspace w = Rows.workspace();
+    if (leaves(days, SECONDS_PER_DAY, true, result, w)) {
+      check(null, i -> "minus " + days + " days", i -> local(i).minusDays(days));
+    }
+    w.start(second, null, null, result.second, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.plusDays(w.words[0], -days, w.words[3], w.end);
+    }
+    return result.finish(nano, valid);
+  }
+
+  /** {@code LocalDateTime.minusDays(days[row])} of each row. */
+  public LocalDateTimeVector minusDays(long[] days) {
+    return minusDays(days, null, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #minusDays(long[])}, into {@code result}. */
+  public LocalDateTimeVector minusDays(long[] days, LocalDateTimeVector result) {
+    return minusDays(days, null, result);
+  }
+
+  /** As {@link #minusDays(long[])}, where {@code valid} is the bitmap of {@code days}. */
+  public LocalDateTimeVector minusDays(long[] days, long[] valid) {
+    return minusDays(days, valid, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #minusDays(long[], long[])}, into {@code result}. */
+  public LocalDateTimeVector minusDays(long[] days, long[] valid, LocalDateTimeVector result) {
+    Rows.Workspace w = Rows.workspace();
+    if (leaves(days, valid, SECONDS_PER_DAY, true, result, w)) {
+      check(valid, i -> "minus " + days[i] + " days", i -> local(i).minusDays(days[i]));
+    }
+    w.start(second, null, days, result.second, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.minusDays(w.words[0], w.words[2], w.words[3], w.end);
+    }
+    return finish(valid, result);
+  }
+
+  /** {@code LocalDateTime.minusWeeks(weeks)} of each row. */
+  public LocalDateTimeVector minusWeeks(long weeks) {
+    return minusWeeks(weeks, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #minusWeeks(long)}, into {@code result}. */
+  public LocalDateTimeVector minusWeeks(long weeks, LocalDateTimeVector result) {
+    Rows.Workspace w = Rows.workspace();
+    if (leaves(weeks, SECONDS_PER_WEEK, true, result, w)) {
+      check(null, i -> "minus " + weeks + " weeks", i -> local(i).minusWeeks(weeks));
+    }
+    w.start(second, null, null, result.second, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.plusDays(w.words[0], -DAYS_PER_WEEK * weeks, w.words[3], w.end);
+    }
+    return result.finish(nano, valid);
+  }
+
+  /** {@code LocalDateTime.minusWeeks(weeks[row])} of each row. */
+  public LocalDateTimeVector minusWeeks(long[] weeks) {
+    return minusWeeks(weeks, null, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #minusWeeks(long[])}, into {@code result}. */
+  public LocalDateTimeVector minusWeeks(long[] weeks, LocalDateTimeVector result) {
+    return minusWeeks(weeks, null, result);
+  }
+
+  /** As {@link #minusWeeks(long[])}, where {@code valid} is the bitmap of {@code weeks}. */
+  public LocalDateTimeVector minusWeeks(long[] weeks, long[] valid) {
+    return minusWeeks(weeks, valid, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #minusWeeks(long[], long[])}, into {@code result}. */
+  public LocalDateTimeVector minusWeeks(long[] weeks, long[] valid, LocalDateTimeVector result) {
+    Rows.Workspace w = Rows.workspace();
+    if (leaves(weeks, valid, SECONDS_PER_WEEK, true, result, w)) {
+      check(valid, i -> "minus " + weeks[i] + " weeks", i -> local(i).minusWeeks(weeks[i]));
+    }
+    w.start(second, null, weeks, result.second, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.minusWeeks(w.words[0], w.words[2], w.words[3], w.end);
+    }
+    return finish(valid, result);
+  }
+
+  /** {@code LocalDateTime.minusMonths(months)} of each row. */
+  public LocalDateTimeVector minusMonths(long months) {
+    return minusMonths(months, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #minusMonths(long)}, into {@code result}. */
+  public LocalDateTimeVector minusMonths(long months, LocalDateTimeVector result) {
+    Rows.Workspace w = Rows.workspace();
+    if (leaves(months, SECONDS_PER_MONTH, true, result, w)) {
+      check(null, i -> "minus " + months + " months", i -> local(i).minusMonths(months));
+    }
+    w.start(second, null, null, result.second, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.plusMonths(w.words[0], -months, w.words[3], w.end);
+    }
+    return result.finish(nano, valid);
+  }
+
+  /** {@code LocalDateTime.minusMonths(months[row])} of each row. */
+  public LocalDateTimeVector minusMonths(long[] months) {
+    return minusMonths(months, null, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #minusMonths(long[])}, into {@code result}. */
+  public LocalDateTimeVector minusMonths(long[] months, LocalDateTimeVector result) {
+    return minusMonths(months, null, result);
+  }
+
+  /** As {@link #minusMonths(long[])}, where {@code valid} is the bitmap of {@code months}. */
+  public LocalDateTimeVector minusMonths(long[] months, long[] valid) {
+    return minusMonths(months, valid, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #minusMonths(long[], long[])}, into {@code result}. */
+  public LocalDateTimeVector minusMonths(long[] months, long[] valid, LocalDateTimeVector result) {
+    Rows.Workspace w = Rows.workspace();
+    if (leaves(months, valid, SECONDS_PER_MONTH, true, result, w)) {
+      check(valid, i -> "minus " + months[i] + " months", i -> local(i).minusMonths(months[i]));
+    }
+    w.start(second, null, months, result.second, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.minusMonths(w.words[0], w.words[2], w.words[3], w.end);
+    }
+    return finish(valid, result);
+  }
+
+  /** {@code LocalDateTime.minusYears(years)} of each row. */
+  public LocalDateTimeVector minusYears(long years) {
+    return minusYears(years, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #minusYears(long)}, into {@code result}. */
+  public LocalDateTimeVector minusYears(long years, LocalDateTimeVector result) {
+    Rows.Workspace w = Rows.workspace();
+    if (leaves(years, SECONDS_PER_YEAR, true, result, w)) {
+      check(null, i -> "minus " + years + " years", i -> local(i).minusYears(years));
+    }
+    w.start(second, null, null, result.second, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.plusYears(w.words[0], -years, w.words[3], w.end);
+    }
+    return result.finish(nano, valid);
+  }
+
+  /** {@code LocalDateTime.minusYears(years[row])} of each row. */
+  public LocalDateTimeVector minusYears(long[] years) {
+    return minusYears(years, null, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #minusYears(long[])}, into {@code result}. */
+  public LocalDateTimeVector minusYears(long[] years, LocalDateTimeVector result) {
+    return minusYears(years, null, result);
+  }
+
+  /** As {@link #minusYears(long[])}, where {@code valid} is the bitmap of {@code years}. */
+  public LocalDateTimeVector minusYears(long[] years, long[] valid) {
+    return minusYears(years, valid, new LocalDateTimeVector(length()));
+  }
+
+  /** As {@link #minusYears(long[], long[])}, into {@code result}. */
+  public LocalDateTimeVector minusYears(long[] years, long[] valid, LocalDateTimeVector result) {
+    Rows.Workspace w = Rows.workspace();
+    if (leaves(years, valid, SECONDS_PER_YEAR, true, result, w)) {
+      check(valid, i -> "minus " + years[i] + " years", i -> local(i).minusYears(years[i]));
+    }
+    w.start(second, null, years, result.second, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.minusYears(w.words[0], w.words[2], w.words[3], w.end);
+    }
+    return finish(valid, result);
+  }
+
+  /**
+   * Whether an amount, for which {@code unit} is the most seconds of one, may take a valid row past
+   * an end. So amounts far below that are checked a row at a time only beside the ends.
+   */
+  private boolean leaves(
+      long amount, long unit, boolean minus, LocalDateTimeVector result, Rows.Workspace w) {
+    Rows.requireLength("result", result.length(), length());
+    Rows.range(second, valid, null, w);
+    return leaves(w.least, w.greatest, amount, amount, unit, minus);
+  }
+
+  /** As the other, for an amount for each row, of which {@code amountValid} is the bitmap. */
+  private boolean leaves(long[] amount, long[] amountValid, long unit, boolean minus,
+      LocalDateTimeVector result, Rows.Workspace w) {
+    Rows.requireLength("the amount", amount.length, length());
+    Rows.requireValid(amountValid, length());
+    Rows.requireLength("result", result.length(), length());
+    Rows.range(second, valid, amountValid, w);
+    long least = w.least;
+    long greatest = w.greatest;
+    Rows.range(amount, valid, amountValid, w);
+    return leaves(least, greatest, w.least, w.greatest, unit, minus);
+  }
+
+  /**
+   * Nothing here overflows: no amount is negated or multiplied, and a valid second is in range. An
+   * amount that overflows in a loop below is of a row that is not valid.
+   */
+  private static boolean leaves(long least, long greatest, long leastAmount, long greatestAmount,
+      long unit, boolean minus) {
+    if (least > greatest) {
+      return false; // no row is valid
+    }
+    long below = (least - MIN_SECOND) / unit;
+    long above = (MAX_SECOND - greatest) / unit;
+    return minus && !ROOM_SWAPPED ? greatestAmount > below || leastAmount < -above
+        : greatestAmount > above || leastAmount < -below;
+  }
+
+  private void check(long[] amountValid, IntFunction<String> sum, IntConsumer scalar) {
+    Rows.check(length(), valid, amountValid,
+        i -> second[i] + " s and " + nano[i] + " ns, " + sum.apply(i), scalar);
+  }
+
+  private LocalDateTime local(int row) {
+    return LocalDateTime.ofEpochSecond(second[row], (int) nano[row], ZoneOffset.UTC);
+  }
+
+  /** The nanoseconds of a sum, and the rows that it and the amounts have. */
+  private LocalDateTimeVector finish(long[] amountValid, LocalDateTimeVector result) {
+    Rows.copy(nano, result.nano);
+    result.valid = Rows.and(valid, amountValid, result.valid, length());
+    return result;
+  }
+
+  // ---------------------------------------------------------------------------------------------
   // Truncating
 
   /**
@@ -824,6 +1266,82 @@ public final class LocalDateTimeVector {
     static void weekBasedYear(long[] second, long[] result, int end) {
       for (int i = 0; i < end; i += Rows.LANES) {
         VChrono.weekBasedYear(LongVector.fromArray(Rows.SPECIES, second, i)).intoArray(result, i);
+      }
+    }
+
+    static void plusDays(long[] second, long days, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.plusDays(LongVector.fromArray(Rows.SPECIES, second, i), days).intoArray(result, i);
+      }
+    }
+
+    static void plusDays(long[] second, long[] days, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.plusDays(LongVector.fromArray(Rows.SPECIES, second, i),
+            LongVector.fromArray(Rows.SPECIES, days, i)).intoArray(result, i);
+      }
+    }
+
+    static void minusDays(long[] second, long[] days, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.plusDays(LongVector.fromArray(Rows.SPECIES, second, i),
+            LongVector.fromArray(Rows.SPECIES, days, i).neg()).intoArray(result, i);
+      }
+    }
+
+    static void plusWeeks(long[] second, long[] weeks, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.plusDays(LongVector.fromArray(Rows.SPECIES, second, i),
+            LongVector.fromArray(Rows.SPECIES, weeks, i).mul(DAYS_PER_WEEK)).intoArray(result, i);
+      }
+    }
+
+    static void minusWeeks(long[] second, long[] weeks, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.plusDays(LongVector.fromArray(Rows.SPECIES, second, i),
+            LongVector.fromArray(Rows.SPECIES, weeks, i).mul(-DAYS_PER_WEEK)).intoArray(result, i);
+      }
+    }
+
+    static void plusMonths(long[] second, long months, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.plusMonths(LongVector.fromArray(Rows.SPECIES, second, i), months)
+            .intoArray(result, i);
+      }
+    }
+
+    static void plusMonths(long[] second, long[] months, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.plusMonths(LongVector.fromArray(Rows.SPECIES, second, i),
+            LongVector.fromArray(Rows.SPECIES, months, i)).intoArray(result, i);
+      }
+    }
+
+    static void minusMonths(long[] second, long[] months, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.plusMonths(LongVector.fromArray(Rows.SPECIES, second, i),
+            LongVector.fromArray(Rows.SPECIES, months, i).neg()).intoArray(result, i);
+      }
+    }
+
+    static void plusYears(long[] second, long years, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.plusYears(LongVector.fromArray(Rows.SPECIES, second, i), years)
+            .intoArray(result, i);
+      }
+    }
+
+    static void plusYears(long[] second, long[] years, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.plusYears(LongVector.fromArray(Rows.SPECIES, second, i),
+            LongVector.fromArray(Rows.SPECIES, years, i)).intoArray(result, i);
+      }
+    }
+
+    static void minusYears(long[] second, long[] years, long[] result, int end) {
+      for (int i = 0; i < end; i += Rows.LANES) {
+        VChrono.plusYears(LongVector.fromArray(Rows.SPECIES, second, i),
+            LongVector.fromArray(Rows.SPECIES, years, i).neg()).intoArray(result, i);
       }
     }
   }

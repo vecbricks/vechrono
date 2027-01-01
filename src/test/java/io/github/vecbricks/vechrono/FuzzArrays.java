@@ -96,8 +96,9 @@ final class FuzzArrays {
   /** The number of values that {@link #run} takes. */
   static final int METHODS = 10;
 
-  /** A further value of {@link #run}, which a case takes after its other parts. */
+  /** Further values of {@link #run}, which a case takes after its other parts. */
   static final int TRUNCATED = METHODS;
+  static final int CALENDAR_SUMS = METHODS + 1;
 
   void run(int method) {
     // The thread keeps its last zone. Another one first, so that what it leaves behind is a part of
@@ -131,7 +132,8 @@ final class FuzzArrays {
       case 7 -> toEpochSecond();
       case 8 -> ofLocal();
       case 9 -> epochCounts();
-      default -> truncated();
+      case TRUNCATED -> truncated();
+      default -> calendarSums();
     }
   }
 
@@ -464,6 +466,33 @@ final class FuzzArrays {
               : to == null ? in.plusSeconds(d, b) : in.plusSeconds(d, b, to);
         },
         i -> sum(s[i], n[i], d[i], nanos), s, n, d);
+  }
+
+  private void calendarSums() {
+    CalendarSum sum = CalendarSum.values()[random.nextInt(CalendarSum.values().length)];
+    long[] s = longs(valid,
+        () -> signed(LOCAL_MAX / 2), () -> nearEnd(LOCAL_MIN, LOCAL_MAX, false));
+    long[] n = longs(valid, this::nano, this::nano);
+    var in = LocalDateTimeVector.wrap(s, n, valid);
+    long most = LOCAL_MAX / 2 / sum.unit.getDuration().getSeconds() - 2;
+    String form = "LocalDateTimeVector." + sum.method;
+    long one = random.nextInt(8) == 0 ? junk() : signed(most);
+    hold(form + " " + one, in.validArray(), null, localSumResult(in, s, n),
+        to -> sum.run(in, one, null, to), i -> sum(sum, s[i], n[i], one), s, n);
+    // The receiver may now be the first sum.
+    long[] b = bitmap();
+    long[] amount = longs(b, () -> signed(most), this::junk);
+    hold(form + " of an array", in.validArray(), b, localSumResult(in, s, n),
+        to -> sum.run(in, amount, b, to), i -> sum(sum, s[i], n[i], amount[i]), s, n, amount);
+  }
+
+  private static long[] sum(CalendarSum sum, long second, long nano, long amount) {
+    return words(sum.definition.of(
+        LocalDateTime.ofEpochSecond(second, (int) nano, ZoneOffset.UTC), amount));
+  }
+
+  private LocalDateTimeVector localSumResult(LocalDateTimeVector receiver, long[] s, long[] n) {
+    return random.nextInt(4) == 0 ? receiver : localResult(s, n);
   }
 
   private static long[] sum(long second, long nano, long delta, boolean nanos) {

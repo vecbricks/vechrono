@@ -76,6 +76,7 @@ javaOptions += "--add-modules=jdk.incubator.vector"
 | `getHour()`, `getMinute()`, `getSecond()` | the same names, likewise |
 | `getDayOfWeek().getValue()`, and other fields | `get(ChronoField.DAY_OF_WEEK)`, `get(field)` |
 | `truncatedTo(unit)` | the same name, on instants, local and zoned date-times |
+| `plusDays(k)`, `plusWeeks(k)`, `plusMonths(k)`, `plusYears(k)`, and with `minus` | after 0.3.0 only: the same names, on local date-times, with one `long` or a `long[]` |
 
 **Not in 0.3.0:** `plusDays`, `plusMonths`, `until`, methods that set a field, such as `withHour`, `getDayOfWeek`
 and `getMonth` (they return enums: use `get(field)` or `getMonthValue`), `LocalDate`, `LocalTime`,

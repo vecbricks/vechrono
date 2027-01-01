@@ -8,9 +8,11 @@
  */
 package io.github.vecbricks.vechrono;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.lang.reflect.Method;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -19,6 +21,22 @@ import org.openjdk.jmh.annotations.Benchmark;
 
 /** Each row of {@link CalendarSumsBenchmark} computes the sum that its name starts with. */
 class CalendarSumsBenchmarkTest {
+
+  @Test
+  @DisplayName("the three rows of JavaTimeBenchmark add the same months")
+  void theArrayTypesRowsGiveTheSameValues() {
+    var benchmark = new JavaTimeBenchmark();
+    for (int size : new int[] {64, 1024, 4096}) {
+      var clock = new JavaTimeBenchmark.Clock();
+      clock.size = size;
+      clock.setUp();
+      long[] want = Arrays.stream(benchmark.javaTimePlusMonths(clock))
+          .mapToLong(local -> local.toEpochSecond(ZoneOffset.UTC)).toArray();
+      assertArrayEquals(want, benchmark.scalarLongsPlusMonths(clock));
+      assertArrayEquals(want, Arrays.stream(benchmark.vechronoPlusMonths(clock))
+          .flatMapToLong(part -> Arrays.stream(part.secondArray())).toArray());
+    }
+  }
 
   @Test
   @DisplayName("each benchmark row gives the calendar sums of java.time")
