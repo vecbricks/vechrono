@@ -33,6 +33,7 @@ package io.github.vecbricks.vechrono;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -62,7 +63,7 @@ class PortedLocalDateTimeSumsTest {
 
   private static final int MAX_YEAR = Year.MAX_VALUE;
   private static final int MIN_YEAR = Year.MIN_VALUE;
-  /** Each width that the host has, as {@link VectorWidth} has them, which would skip the test. */
+  /** Each width of the host. {@link VectorWidth} would skip a whole test, its arrays included. */
   private static final List<VectorSpecies<Long>> SPECIES =
       Stream.of(LongVector.SPECIES_128, LongVector.SPECIES_256, LongVector.SPECIES_512)
           .filter(s -> s.length() <= LongVector.SPECIES_PREFERRED.length()).toList();
@@ -81,14 +82,11 @@ class PortedLocalDateTimeSumsTest {
   private static void sum(CalendarSum sum, LocalDateTime from, long amount, LocalDateTime want) {
     assertEquals(want, sum.definition.of(from, amount), "java.time");
     for (Shape shape : Shape.values()) {
-      long first;
-      long wanted;
-      try {
-        first = shape.first(Pair.of(from));
-        wanted = shape.first(Pair.of(want));
-      } catch (ArithmeticException e) {
-        continue; // no long of the shape holds the case
+      if (shape != Shape.SECONDS && Math.abs(from.getYear()) == MAX_YEAR) {
+        continue; // only seconds reach the first and the last year
       }
+      long first = shape.first(Pair.of(from));
+      long wanted = shape.first(Pair.of(want));
       for (VectorSpecies<Long> species : SPECIES) {
         forms(sum, shape, species, first, amount, wanted);
       }
@@ -113,6 +111,7 @@ class PortedLocalDateTimeSumsTest {
   private static void same(LocalDateTimeVector want, LocalDateTimeVector got) {
     assertArrayEquals(want.secondArray(), got.secondArray());
     assertArrayEquals(want.nanoArray(), got.nanoArray());
+    assertNull(got.validArray(), "every row is valid");
   }
 
   /**
@@ -141,6 +140,9 @@ class PortedLocalDateTimeSumsTest {
       Class<? extends RuntimeException> thrown) {
     assertThrows(thrown, () -> sum.definition.of(from, amount), "java.time");
     int length = 2 * Rows.LANES - 1;
+    var every = PortedRows.locals(Collections.nCopies(length, from));
+    String first = assertThrows(thrown, () -> sum.run(every, amount, null, null)).getMessage();
+    assertTrue(first.startsWith("row 0, "), first);
     for (int row = 0; row < length; row++) {
       var in = PortedRows.locals(among(from, row, length));
       long[] amounts = new long[length];
@@ -151,7 +153,10 @@ class PortedLocalDateTimeSumsTest {
     }
   }
 
-  /** The days of the source's four tables, which are the same. Each loop is one call. */
+  /**
+   * The days of the source's four tables, which are the same. Each loop is one call. The way there
+   * is held to {@code java.time}, since there and back alone shows no wrong length of a week.
+   */
   private static void symmetry(CalendarSum sum) {
     long[] amounts = LongStream.range(0, 365 * 8).toArray();
     long[] negated = Arrays.stream(amounts).map(x -> -x).toArray();
@@ -162,9 +167,17 @@ class PortedLocalDateTimeSumsTest {
                 midnight(year, 12, 31))));
     days.forEach(day -> {
       var in = PortedRows.locals(Collections.nCopies(amounts.length, day));
-      same(in, sum.run(sum.run(in, amounts, null, null), negated, null, null));
-      same(in, sum.run(sum.run(in, negated, null, null), amounts, null, null));
+      same(in, sum.run(there(sum, day, in, amounts), negated, null, null));
+      same(in, sum.run(there(sum, day, in, negated), amounts, null, null));
     });
+  }
+
+  private static LocalDateTimeVector there(
+      CalendarSum sum, LocalDateTime day, LocalDateTimeVector in, long[] amounts) {
+    LocalDateTimeVector got = sum.run(in, amounts, null, null);
+    same(PortedRows.locals(
+        Arrays.stream(amounts).mapToObj(by -> sum.definition.of(day, by)).toList()), got);
+    return got;
   }
 
   @Test
@@ -194,6 +207,7 @@ class PortedLocalDateTimeSumsTest {
   @Test
   @DisplayName("plusYears(-1) from 01-01 of the first year is refused")
   void test_plusYears_int_invalidTooSmall() {
+    // The source calls plusYears of a LocalDate here, and of a LocalDateTime in every other test.
     refused(CalendarSum.PLUS_YEARS, midnight(MIN_YEAR, 1, 1), -1, DateTimeException.class);
   }
 

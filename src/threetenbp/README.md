@@ -48,7 +48,8 @@ themselves, so the cases of `factory_seconds_*`, of the two sums, of `factory_mi
 - `LocalDateTimeVector` has `plusYears`, `plusMonths`, `plusWeeks`, `plusDays` and the same with
   `minus` themselves. `VChrono` has no weeks and no `minus`, so there a week is 7 days and the
   amount of a `minus` is negated. The cases run through both in `PortedLocalDateTimeSumsTest`, but
-  the ones that expect an exception through `LocalDateTimeVector` alone.
+  the ones that expect an exception and the four `test_*_symmetry` through `LocalDateTimeVector`
+  alone.
 - A `ZonedDateTime` is a local time with an offset kept, so each test that ends in one becomes a
   case of `toInstantKept`: `ofStrict` with a valid offset, `with*OffsetAtOverlap`,
   `withZoneSameLocal` and `with(TemporalAdjuster)`, whose adjusted local time is the input.
@@ -109,7 +110,8 @@ From `TestInstant`:
 
 From `TestLocalDateTime`:
 
-- They expect an exception, and the forms have a domain instead: `test_plus_adjuster_null`;
+- They expect an exception, and the forms have a domain instead: `test_plus_adjuster_null`,
+  `test_minus_adjuster_null`;
   `factory_ofInstant_instantToo*`, `factory_ofInstant_null*` and `test_atZone_nullTimeZone` are
   ported for `LocalDateTimeVector` alone.
 - `test_get_times` is ported for `LocalDateTimeVector`, whose `getHour`, `getMinute`, `getSecond` and
@@ -120,8 +122,8 @@ From `TestLocalDateTime`:
   `PortedLocalDateTimeTest`, through `VChrono`, and in `PortedLocalDateTimeVectorTest`.
 - The library has no such method: the fields and factories (`factory_of_*`, the other `test_get*`,
   `test_with*`, `test_from_*`, `test_query*`), a period or a larger unit (`test_plus_Period_*`,
-  `test_plus_longPeriodUnit_*`, `test_minus_adjuster*`, `test_minus_Period_*`,
-  `test_minus_longPeriodUnit_*`), the other sums of a clock unit (`test_plusHours_*`,
+  `test_plus_longPeriodUnit_*`, `test_minus_Period_*`, `test_minus_longPeriodUnit_*`), the other
+  sums of a duration or a clock unit (`test_minus_adjuster`, `test_plusHours_*`,
   `test_plusMinutes_*`, `test_minusHours_*`, `test_minusMinutes_*`, `test_minusSeconds_*`,
   `test_minusNanos_*`), `test_until*`, `now*`, text (`test_parse*`, `factory_parse_*`,
   `test_format_*`, `test_toString`) and comparisons (`test_comparisons`, `test_compareTo_*`,
@@ -154,7 +156,7 @@ From `TestZonedDateTime`, besides the same kinds of test as from `TestLocalDateT
   `factory_of_LocalDateTime_nullDateTime`.
 - The library has no such method: `factory_from_*`, a period (`test_plus_adjuster`,
   `test_plus_adjuster_Period_days`, `test_plus_adjuster_Period_zero`), `test_plusYears*`,
-  `test_plusMonths*`, `test_plusWeeks*`, `test_plusDays`.
+  `test_plusMonths*`, `test_plusWeeks*`, `test_plusDays`, and every `test_minus*`.
 
 From `TestZoneId`:
 
