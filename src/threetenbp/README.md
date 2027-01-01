@@ -37,6 +37,9 @@ themselves, so the cases of `factory_seconds_*`, of the two sums, of `factory_mi
   `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth` and
   `getDayOfYear` and `get` themselves, so their cases, with the ones
   that expect an exception, run through it too, in `PortedLocalDateTimeVectorTest`.
+- `LocalDateVector` has `ofEpochDay` itself, so the cases of `TestLocalDate` that it refuses run
+  through it, in `PortedLocalDateVectorTest`. `atStartOfDay(ZoneId)` is its `atStartOfDay` and then
+  `atZone`, which give the same where no gap starts before midnight and ends after it.
 - `ZonedDateTime.ofInstant` is `InstantVector.atZone`, and `ZonedDateTime.of` is
   `LocalDateTimeVector.atZone`. Both make a `ZonedDateTimeVector`, which has `getNano`,
   `toEpochSecond`, `toInstant` and `toLocalDateTime` themselves. Their cases, with the ones that
@@ -129,6 +132,18 @@ From `TestLocalDateTime`:
   `test_format_*`, `test_toString`) and comparisons (`test_comparisons`, `test_compareTo_*`,
   `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
 - They test the object: `test_equals*`, `test_hashCode`, `test_immutable`, `test_serialization*`.
+
+From `TestLocalDate`:
+
+- The library has no such method: `now*`, the other factories (`factory_of_*`,
+  `factory_ofYearDay_*`, `test_factory_CalendricalObject*`), `test_toEpochDay`, whose dates
+  `of(year, month, dayOfMonth)` makes, `test_get*`, `test_query*`, `test_isLeapYear`,
+  `test_lengthOf*`, `test_with*`, `test_plus*`, `test_minus*`, `test_until`, `test_atTime_*`, text
+  (`factory_parse_*`, `test_toString`, `test_format_*`) and comparisons (`test_comparisons`,
+  `test_compareTo_*`, `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
+- It compares the fields of each date, which `LocalDateVector` has not yet: `factory_ofEpochDay`.
+- It expects an exception, and `atStartOfDay` takes no zone: `test_atStartOfDay_nullTimeZone`.
+- They test the object: `test_equals*`, `test_hashCode`, `test_immutable`, `test_serialization`.
 
 From `TestZonedDateTime`, besides the same kinds of test as from `TestLocalDateTime`:
 
