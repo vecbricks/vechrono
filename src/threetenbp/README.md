@@ -45,6 +45,10 @@ themselves, so the cases of `factory_seconds_*`, of the two sums, of `factory_mi
   row after it. A case in a zone comes with rows on both sides of the changes next to it, since a
   call whose rows are all one value takes no step. `java.time` alone says what those rows give. A
   loop of the source is one call, whose rows are the steps of the loop.
+- `LocalDateTimeVector` has `plusYears`, `plusMonths`, `plusWeeks`, `plusDays` and the same with
+  `minus` themselves. `VChrono` has no weeks and no `minus`, so there a week is 7 days and the
+  amount of a `minus` is negated. The cases run through both in `PortedLocalDateTimeSumsTest`, but
+  the ones that expect an exception through `LocalDateTimeVector` alone.
 - A `ZonedDateTime` is a local time with an offset kept, so each test that ends in one becomes a
   case of `toInstantKept`: `ofStrict` with a valid offset, `with*OffsetAtOverlap`,
   `withZoneSameLocal` and `with(TemporalAdjuster)`, whose adjusted local time is the input.
@@ -116,10 +120,12 @@ From `TestLocalDateTime`:
   `PortedLocalDateTimeTest`, through `VChrono`, and in `PortedLocalDateTimeVectorTest`.
 - The library has no such method: the fields and factories (`factory_of_*`, the other `test_get*`,
   `test_with*`, `test_from_*`, `test_query*`), a period or a larger unit (`test_plus_Period_*`,
-  `test_plus_longPeriodUnit_*`, `test_plusYears_*`, `test_plusMonths_*`, `test_plusWeeks_*`,
-  `test_plusDays_*`, `test_plusHours_*`, `test_plusMinutes_*`), `test_minus*`, `test_until*`,
-  `now*`, text (`test_parse*`, `factory_parse_*`, `test_format_*`, `test_toString`) and comparisons
-  (`test_comparisons`, `test_compareTo_*`, `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
+  `test_plus_longPeriodUnit_*`, `test_minus_adjuster*`, `test_minus_Period_*`,
+  `test_minus_longPeriodUnit_*`), the other sums of a clock unit (`test_plusHours_*`,
+  `test_plusMinutes_*`, `test_minusHours_*`, `test_minusMinutes_*`, `test_minusSeconds_*`,
+  `test_minusNanos_*`), `test_until*`, `now*`, text (`test_parse*`, `factory_parse_*`,
+  `test_format_*`, `test_toString`) and comparisons (`test_comparisons`, `test_compareTo_*`,
+  `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
 - They test the object: `test_equals*`, `test_hashCode`, `test_immutable`, `test_serialization*`.
 
 From `TestZonedDateTime`, besides the same kinds of test as from `TestLocalDateTime`:
