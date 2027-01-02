@@ -146,6 +146,9 @@ it where a gap starts before midnight and ends after it, as in America/Toronto o
   `truncatedTo` an hour or a day are about as fast as a plain loop over longs or faster, but not with
   64 values. For `truncatedTo` a minute a plain loop is faster there. With AVX2 it is faster too: a
   little with long arrays, 1.6 times with 64 values.
+- `LocalDateVector.until` in months or years is not faster than `java.time` on `LocalDate` objects
+  that you hold, and with 128-bit vectors it takes 4 to 5 times as long. Nor are its sums of months
+  and years faster there.
 - So call it once for each batch, not for a whole column, if the times of a batch are close
   together.
 - Use the forms with a result as the last argument, and pass the same objects for each batch. A
