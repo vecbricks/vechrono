@@ -181,22 +181,25 @@ these, and the plain loop is often as fast or faster. No row of vechrono allocat
   vechrono 6.23.
 - **`toEpochMicros` and `toEpochMilli` at 128 bits** (EPYC 9V45), when one value lies at the end of
   a long's range: a plain loop is faster.
-- **`until` of dates in months or years**, from `LocalDate` objects that you hold: `java.time` is 1.2
-  times as fast in months with 512-bit vectors and as fast in years, 2.1 to 2.5 times as fast with
-  AVX2, and 4 to 5 times with 128-bit vectors.
-- **Sums of months and years of dates with 128-bit vectors.** `java.time` is about as fast on the
-  EPYC 7763 and 1.4 to 1.8 times as fast on Arm.
+- **`until` of dates in months or years**, from `LocalDate` objects that you hold. With 4096 values
+  `java.time` is 1.2 times as fast in months with 512-bit vectors and as fast in years, 2.1 to 2.5
+  times as fast with AVX2, and 4 to 5 times with 128-bit vectors. With 64 values it is 1.4 times as
+  fast in both with 512-bit vectors.
+- **Sums of months and years of dates with 128-bit vectors.** With 4096 values
+  `java.time` is about as fast on the EPYC 7763 and 1.4 to 1.8 times as fast on Arm.
 - **Fields of dates with 128-bit vectors.** `getYear` is slower than `java.time` even where it makes
   each `LocalDate` from its day first, and on Arm so is `lengthOfMonth`.
 - **`plusDays` of dates.** A plain loop, which checks no range, is 1.7 times as fast with 512-bit
-  vectors and 4 to 7 times with narrower ones.
+  vectors and 4096 values, and 4.1 times with 64. With narrower vectors it is 4 to 7 times as fast
+  with both.
 - **Objects that you hold already.** A `LocalDate` or a `LocalDateTime` keeps its year, month and
-  day, so reading them from it is faster than computing them. For the hour, minute and second of local times, the
-  objects are about as fast or faster with AVX2, and faster at 128 bits. A program that holds
-  `ZonedDateTime` objects reads the year faster from them on each measured CPU, and the hour with
-  128-bit vectors.
+  day, so reading them from it is faster than computing them. For the hour, minute and second of
+  local times, the objects are about as fast or faster with AVX2, and faster at 128 bits. A program
+  that holds `ZonedDateTime` objects reads the year faster from them on each measured CPU, and the
+  hour with 128-bit vectors.
 - **Short arrays.** With 64 values, reading the hour, minute or second from `LocalDateTime` objects
-  that you hold is as fast or faster on every measured CPU.
+  that you hold is as fast or faster on every measured CPU. `LocalDateTimeVector.toLocalDate` is
+  then no faster than a plain loop with AVX2, and slower with 128-bit vectors.
 
 See [all the results](bench/results/README.md) and their files.
 

@@ -772,9 +772,12 @@ is: **under 1 it is slower**.
   7763 they are between even and 1.6 times as fast. On Arm the plain loop is faster for `of`, the
   fields and, by 1.06 to 1.09 times, `plusMonths` and `until` in months and years.
 
-**64 values a call** cost the library more a value at 512 bits, mostly in the cheap operations:
-`plusDays` takes 0.89 against 0.39, and `toLocalDate` 0.71 against 0.17. `until` in years is then
-slower than `java.time` there too, 3.98 against 2.92.
+**64 values a call** cost the library more a value than 4096 in nearly every row, at every width.
+The cheap operations slow down by the largest factor: `toLocalDate` takes 0.71 against 0.17 at 512
+bits, 0.96 against 0.35 at 256, and 1.21 against 0.63 and 1.14 against 0.75 at 128, on the EPYC 7763
+and on Arm. It is then even with the plain loop at 256 bits and slower at 128. `plusDays` takes 0.89
+against 0.39 at 512 bits. The calendar operations at 512 bits lose 0.4 to 1.2 ns: `plusMonths` takes
+4.26 against 3.08, and `until` in years 3.98 against 2.99, so there `java.time`, at 2.92, is faster.
 
 **Noise.** The medians of the two starts of a row differ by more than 1.15 times in two rows of
 these tables, both of `java.time` on the EPYC 7763: `lengthOfMonth` of objects at 256 bits (5.72 and
