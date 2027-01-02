@@ -59,6 +59,8 @@ themselves, so the cases of `factory_seconds_*`, of the two sums, of `factory_mi
   amount of a `minus` is negated. The cases run through both in `PortedLocalDateTimeSumsTest`, but
   the ones that expect an exception and the four `test_*_symmetry` through `LocalDateTimeVector`
   alone.
+- `LocalDateTimeVector` has `until` itself, and its cases run through it in `PortedUntilTest`, a call
+  for each unit.
 - A `ZonedDateTime` is a local time with an offset kept, so each test that ends in one becomes a
   case of `toInstantKept`: `ofStrict` with a valid offset, `with*OffsetAtOverlap`,
   `withZoneSameLocal` and `with(TemporalAdjuster)`, whose adjusted local time is the input.
@@ -136,10 +138,8 @@ From `TestLocalDateTime`:
   sums of a duration or a clock unit (`test_minus_adjuster`, `test_minus_adjuster_null`,
   `test_plusHours_*`, `test_plusMinutes_*`, `test_minusHours_*`, `test_minusMinutes_*`,
   `test_minusSeconds_*`, `test_minusNanos_*`), `now*`, text (`test_parse*`, `factory_parse_*`,
-  `test_format_*`, `test_toString`) and comparisons
-  (`test_comparisons`, `test_compareTo_*`, `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
-- The types over arrays have no `until` yet, and through the forms of `VChrono` its tests are not
-  ported: `test_until*`.
+  `test_format_*`, `test_toString`) and comparisons (`test_comparisons`, `test_compareTo_*`,
+  `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
 - They test the object: `test_equals*`, `test_hashCode`, `test_immutable`, `test_serialization*`.
 
 From `TestLocalDate`:

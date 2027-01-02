@@ -343,6 +343,8 @@ final class Fuzz {
         .run(FuzzArrays.CALENDAR_SUMS));
     part.run(FORMS, this::untilOfBothWords);
     part.run(FORMS, this::calendarUntil);
+    part.run(ARRAYS, own -> new FuzzArrays(own, name, rules, data, tamper, arrays)
+        .run(FuzzArrays.UNTIL));
   }
 
   /** Runs what it is given with a split of the case's random. */

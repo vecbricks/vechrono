@@ -166,7 +166,7 @@ far as an int does. Spark and Arrow hold a day in an int, so `ofEpochDay` also t
 | type | its seconds count | methods |
 | :--- | :--- | :--- |
 | `InstantVector` | from the epoch | `ofEpochSecond(epochSecond, nanoAdjustment)`, `ofEpochMilli`, `ofEpochMicros`, `toEpochMilli`, `toEpochMicros`, `plusSeconds`, `plusNanos`, `truncatedTo`, `atZone`, `getEpochSecond`, `getNano` |
-| `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `toLocalDate`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `truncatedTo`, `plusDays`, `plusWeeks`, `plusMonths`, `plusYears`, `minusDays`, `minusWeeks`, `minusMonths`, `minusYears` |
+| `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `toLocalDate`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `truncatedTo`, `plusDays`, `plusWeeks`, `plusMonths`, `plusYears`, `minusDays`, `minusWeeks`, `minusMonths`, `minusYears`, `until(end, unit)` |
 | `LocalDateVector` | none: its days count from 1970-01-01 | `of(year, month, dayOfMonth)`, `ofEpochDay`, of a `long[]` or an `int[]`, `toEpochDay`, `toEpochDayInt`, `atStartOfDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `lengthOfMonth` |
 | `ZonedDateTimeVector` | from the epoch, with an offset a row beside it, and one zone | `ofLocal(local, zone, preferredOffset)`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `getOffset`, `getZone`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `truncatedTo` |
 
@@ -193,7 +193,9 @@ and returns it.
   and for a zone other than the last call's, whose entry is looked up. A workspace for each thread holds the numbers of
   the steps, the table's scratch, the last zone with its entry, a copy of one block of rows where
   `ofInstant` takes blocks, and a buffer of one vector for each word. The rows after the last whole vector go through that buffer, so there is no scalar tail and
-  no mask. An object that gets its first bitmap allocates it once and keeps it.
+  no mask. An object that gets its first bitmap allocates it once and keeps it. Where a start and an
+  end of `until`, of any two rows, lie too far apart for a long, `java.time` counts each valid row
+  first, which may allocate.
 - C2 stops inlining at a limit on the size of all it compiles together, and a vector that meets a
   call past it is an object. So each loop over vectors is a method of a class that C2 does not inline
   into a caller (`NotInlined`), and has the whole limit to itself, however many calls the caller's

@@ -119,6 +119,10 @@ LocalDateVector.isNoDate ConditionalsBoundary | return year < Year.MIN_VALUE || 
 LocalDateVector.isNoDate ConditionalsBoundary | return year < Year.MIN_VALUE || year > Year.MAX_VALUE || month < 1 || month > 12
 LocalDateVector.isNoDate ConditionalsBoundary | || dayOfMonth < 1 || dayOfMonth > Month.of((int) month).length(Year.isLeap(year));
 LocalDateVector.isNoDate BooleanTrueReturnVals | return year < Year.MIN_VALUE || year > Year.MAX_VALUE || month < 1 || month > 12
+LocalDateTimeVector.mayPassALong BooleanTrueReturnVals | return false;
+LocalDateTimeVector.mayPassALong BooleanTrueReturnVals | return Math.max(w.greatest - least, greatest - w.least) >= Long.MAX_VALUE / perSecond;
+# In the next line the product in place of the quotient wraps to a number below 0.
+LocalDateTimeVector.mayPassALong Math | return Math.max(w.greatest - least, greatest - w.least) >= Long.MAX_VALUE / perSecond;
 InstantVector.leaves ConditionalsBoundary | return deltaSecond < MIN_SECOND - w.least || deltaSecond > MAX_SECOND - w.greatest - carry;
 InstantVector.leaves ConditionalsBoundary | return deltaSecond < MIN_SECOND - w.least || deltaSecond > MAX_SECOND - w.greatest - carry;
 InstantVector.leaves BooleanTrueReturnVals | return deltaSecond < MIN_SECOND - w.least || deltaSecond > MAX_SECOND - w.greatest - carry;
