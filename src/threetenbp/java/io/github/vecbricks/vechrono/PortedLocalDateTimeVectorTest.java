@@ -75,6 +75,120 @@ class PortedLocalDateTimeVectorTest {
     return PortedRows.locals(IntStream.range(0, COUNT).mapToObj(row).toList());
   }
 
+  private static LocalDateTimeVector of(List<int[]> rows) {
+    long[][] in = new long[7][];
+    for (int f = 0; f < 7; f++) {
+      int field = f;
+      in[f] = rows.stream().mapToLong(row -> row[field]).toArray();
+    }
+    return LocalDateTimeVector.of(in[0], in[1], in[2], in[3], in[4], in[5], in[6]);
+  }
+
+  private static LocalDateTime local(int... f) {
+    return LocalDateTime.of(f[0], f[1], f[2], f[3], f[4], f[5], f[6]);
+  }
+
+  @Test
+  @DisplayName("of gives the source's half past twelve of 15 July 2007")
+  void factory_of_7ints() {
+    PortedRows.everyRow(List.of(new int[] {2007, 7, 15, 12, 30, 40, 987654321},
+        new int[] {2007, 7, 16, 0, 0, 0, 0}), rows -> {
+          var got = of(rows);
+          List<long[]> fields = List.of(got.getYear(), got.getMonthValue(), got.getDayOfMonth(),
+              got.getHour(), got.getMinute(), got.getSecond(), got.getNano());
+          for (int f = 0; f < 7; f++) {
+            int field = f;
+            assertArrayEquals(
+                rows.stream().mapToLong(row -> row[field]).toArray(), fields.get(f));
+          }
+        });
+  }
+
+  private static void noLocalTime(int... fields) {
+    assertThrows(DateTimeException.class, () -> local(fields), "java.time");
+    PortedRows.everyRow(
+        List.of(fields, new int[] {2007, 7, 15, 12, 30, 40, 987654321}),
+        rows -> assertThrows(DateTimeException.class, () -> of(rows)));
+  }
+
+  @Test
+  @DisplayName("of refuses the least int as a year")
+  void factory_of_7ints_yearTooLow() {
+    noLocalTime(Integer.MIN_VALUE, 7, 15, 12, 30, 40, 987654321);
+  }
+
+  @Test
+  @DisplayName("of refuses month 0")
+  void factory_of_7ints_monthTooLow() {
+    noLocalTime(2007, 0, 15, 12, 30, 40, 987654321);
+  }
+
+  @Test
+  @DisplayName("of refuses month 13")
+  void factory_of_7ints_monthTooHigh() {
+    noLocalTime(2007, 13, 15, 12, 30, 40, 987654321);
+  }
+
+  @Test
+  @DisplayName("of refuses day -1")
+  void factory_of_7ints_dayTooLow() {
+    noLocalTime(2007, 7, -1, 12, 30, 40, 987654321);
+  }
+
+  @Test
+  @DisplayName("of refuses day 32 of July")
+  void factory_of_7ints_dayTooHigh() {
+    noLocalTime(2007, 7, 32, 12, 30, 40, 987654321);
+  }
+
+  @Test
+  @DisplayName("of refuses hour -1")
+  void factory_of_7ints_hourTooLow() {
+    noLocalTime(2007, 7, 15, -1, 30, 40, 987654321);
+  }
+
+  @Test
+  @DisplayName("of refuses hour 24")
+  void factory_of_7ints_hourTooHigh() {
+    noLocalTime(2007, 7, 15, 24, 30, 40, 987654321);
+  }
+
+  @Test
+  @DisplayName("of refuses minute -1")
+  void factory_of_7ints_minuteTooLow() {
+    noLocalTime(2007, 7, 15, 12, -1, 40, 987654321);
+  }
+
+  @Test
+  @DisplayName("of refuses minute 60")
+  void factory_of_7ints_minuteTooHigh() {
+    noLocalTime(2007, 7, 15, 12, 60, 40, 987654321);
+  }
+
+  @Test
+  @DisplayName("of refuses second -1")
+  void factory_of_7ints_secondTooLow() {
+    noLocalTime(2007, 7, 15, 12, 30, -1, 987654321);
+  }
+
+  @Test
+  @DisplayName("of refuses second 60")
+  void factory_of_7ints_secondTooHigh() {
+    noLocalTime(2007, 7, 15, 12, 30, 60, 987654321);
+  }
+
+  @Test
+  @DisplayName("of refuses nanosecond -1")
+  void factory_of_7ints_nanoTooLow() {
+    noLocalTime(2007, 7, 15, 12, 30, 40, -1);
+  }
+
+  @Test
+  @DisplayName("of refuses nanosecond 10^9")
+  void factory_of_7ints_nanoTooHigh() {
+    noLocalTime(2007, 7, 15, 12, 30, 40, 1000000000);
+  }
+
   private static void ofInstant(long second, int nano, ZoneId zone, LocalDateTime expected) {
     Instant instant = Instant.ofEpochSecond(second, nano);
     assertEquals(expected, LocalDateTime.ofInstant(instant, zone), "java.time");

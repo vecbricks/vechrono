@@ -84,7 +84,7 @@ public class LocalDateOfBenchmark {
     }
   }
 
-  private static long epochDay(long year, long month, long dayOfMonth) {
+  static long epochDay(long year, long month, long dayOfMonth) {
     if (year < Year.MIN_VALUE || year > Year.MAX_VALUE || month < 1 || month > 12
         || dayOfMonth < 1 || dayOfMonth > 31 || dayOfMonth > 28 && dayOfMonth > (month == 2
             ? Year.isLeap(year) ? 29 : 28 : 30 + ((month ^ month >>> 3) & 1))) {

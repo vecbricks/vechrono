@@ -35,6 +35,10 @@ class LocalDateCallerTest {
   private static final long[] MONTHS = new long[ROWS];
   private static final long[] DAYS_OF_MONTH = new long[ROWS];
   private static final int[] INTS = new int[ROWS];
+  private static final long[] HOURS = new long[ROWS];
+  private static final long[] MINUTES = new long[ROWS];
+  private static final long[] SECONDS = new long[ROWS];
+  private static final long[] NANOS = new long[ROWS];
   private static final long[] TO = new long[ROWS];
   private static final LocalDateVector DATES = new LocalDateVector(ROWS);
   private static final LocalDateVector BACK = new LocalDateVector(ROWS);
@@ -54,6 +58,10 @@ class LocalDateCallerTest {
       YEARS[i] = random.nextInt(1900, 2100);
       MONTHS[i] = i % 2 == 0 ? random.nextInt(1, 13) : 0;
       DAYS_OF_MONTH[i] = random.nextInt(1, 29);
+      HOURS[i] = i % 2 == 0 ? random.nextInt(24) : 24;
+      MINUTES[i] = random.nextInt(60);
+      SECONDS[i] = random.nextInt(60);
+      NANOS[i] = random.nextInt(1_000_000_000);
     }
     calls();
     // As in CalendarCallerTest: until 300 rounds in a row allocate nothing, since the JIT may
@@ -90,5 +98,7 @@ class LocalDateCallerTest {
     DATES.get(IsoFields.WEEK_BASED_YEAR, TO);
     DATES.atStartOfDay(TIMES);
     TIMES.toLocalDate(BACK);
+    LocalDateTimeVector.of(YEARS, MONTHS, DAYS_OF_MONTH, HOURS, MINUTES, SECONDS, NANOS, VALID,
+        TIMES);
   }
 }
