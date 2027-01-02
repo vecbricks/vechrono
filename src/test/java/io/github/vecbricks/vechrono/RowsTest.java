@@ -11,8 +11,10 @@ package io.github.vecbricks.vechrono;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Arrays;
 import java.util.SplittableRandom;
 import java.util.stream.IntStream;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -50,6 +52,37 @@ class RowsTest {
           }
         }
       }
+    }
+  }
+
+  /** The rows after the last whole vector come from four words, and none of them is written. */
+  @Test
+  @DisplayName("a loop over four words reads each row of each and writes the result alone")
+  void fourWordsIn() {
+    var workspace = new Rows.Workspace();
+    for (int length : new int[] {0, 1, 8, 9, 67}) {
+      long[][] in = new long[4][];
+      Arrays.setAll(in, k -> LongStream.range(0, length).map(i -> i << 8 * k).toArray());
+      long[] to = new long[length];
+      workspace.startOfFour(in[0], in[1], in[2], in[3], to);
+      for (boolean more = true; more; more = workspace.again()) {
+        long[][] words = workspace.words;
+        for (int i = 0; i < workspace.end; i++) {
+          words[3][i] = words[0][i] + words[1][i] + words[2][i] + words[4][i];
+        }
+        if (words[4] != in[3]) {
+          words[4][0] = -1; // the buffer, which is not to reach the fourth word
+        }
+      }
+      assertArrayEquals(LongStream.range(0, length).map(i -> i * 0x1010101).toArray(), to);
+      assertArrayEquals(LongStream.range(0, length).map(i -> i << 24).toArray(), in[3]);
+      // The next loop of two words out writes the second again.
+      long[] second = new long[length];
+      workspace.start(in[0], null, null, to, second);
+      for (boolean more = true; more; more = workspace.again()) {
+        Arrays.fill(workspace.words[4], 0, workspace.end, 7);
+      }
+      assertArrayEquals(LongStream.generate(() -> 7).limit(length).toArray(), second);
     }
   }
 

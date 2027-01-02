@@ -19,12 +19,12 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * One method that calls the calendar sums of {@link VChrono} in each shape with an amount for
- * each lane, and in seconds with one for all lanes too, in loops of their own ({@link NotInlined}).
- * Those of months and years are among the longest forms of the calendar. {@code pom.xml}
- * runs this in a JVM of its own, as it does {@link CalendarCallerTest}.
+ * Calls in turn the calendar sums of {@link VChrono} in each shape with an amount for each lane,
+ * and in seconds with one for all lanes too, in loops of their own ({@link NotInlined}). Those of
+ * months and years are among the longest forms of the calendar. {@code pom.xml} runs this in a JVM
+ * of its own, as it does {@link CalendarCallerTest}.
  */
-@DisplayName("CalendarSumsCallerTest: one method that calls the calendar sums")
+@DisplayName("CalendarSumsCallerTest: the calendar sums, one after the other")
 class CalendarSumsCallerTest {
 
   private static final int ROWS = 64;
@@ -37,7 +37,7 @@ class CalendarSumsCallerTest {
 
   @Test
   @Tag("alone")
-  @DisplayName("a method that calls the calendar sums allocates nothing once warm")
+  @DisplayName("the calendar sums, called in turn, allocate nothing once warm")
   void noCallAllocates() {
     var random = new SplittableRandom(ZoneFixtures.SEED);
     for (int i = 0; i < ROWS; i++) {
@@ -46,15 +46,35 @@ class CalendarSumsCallerTest {
       NANOS[i] = random.nextLong();
       BY[i] = random.nextLong(-40, 40);
     }
-    allocatesNothing(CalendarSumsCallerTest::calls);
+    allocatesNothing(
+        () -> Loops.days(SECONDS, BY, TO),
+        () -> Loops.daysMicros(MICROS, BY, TO),
+        () -> Loops.daysNanos(NANOS, BY, TO),
+        () -> Loops.daysOfOne(SECONDS, 7, TO),
+        () -> Loops.months(SECONDS, BY, TO),
+        () -> Loops.monthsMicros(MICROS, BY, TO),
+        () -> Loops.monthsNanos(NANOS, BY, TO),
+        () -> Loops.monthsOfOne(SECONDS, 7, TO),
+        () -> Loops.years(SECONDS, BY, TO),
+        () -> Loops.yearsMicros(MICROS, BY, TO),
+        () -> Loops.yearsNanos(NANOS, BY, TO),
+        () -> Loops.yearsOfOne(SECONDS, 7, TO));
   }
 
-  /** Runs the calls until they allocate nothing for long enough, or fails. */
-  static void allocatesNothing(Runnable calls) {
+  /**
+   * Runs the calls in turn until they allocate nothing for long enough, or fails. Each call is to
+   * run one loop. C2 inlines a method of a {@code Throwable} that the compiled method calls itself,
+   * and refuses one that an inlined method calls ({@link NotInlined}). So a call with several
+   * loops may take one of them into its own compile, where it may allocate: a loop of {@code
+   * CalendarUntil.days} did.
+   */
+  static void allocatesNothing(Runnable... calls) {
     var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
     assumeTrue(bean.isThreadAllocatedMemorySupported());
     long id = Thread.currentThread().threadId();
-    calls.run();
+    for (Runnable call : calls) {
+      call.run();
+    }
     // As in CalendarCallerTest: 300 rounds in a row with nothing allocated, before time is up.
     long until = System.nanoTime() + 20_000_000_000L;
     long allocated = 0;
@@ -62,42 +82,15 @@ class CalendarSumsCallerTest {
     while (calm < 300 && System.nanoTime() < until) {
       long before = bean.getThreadAllocatedBytes(id);
       for (int i = 0; i < 1000; i++) {
-        calls.run();
+        for (Runnable call : calls) {
+          call.run();
+        }
       }
       allocated = bean.getThreadAllocatedBytes(id) - before;
       calm = allocated > 8192 ? 0 : calm + 1;
     }
     assertTrue(calm == 300,
         allocated + " bytes in 1000 calls, " + calm + " rounds of 300 with none");
-  }
-
-  // A loop is reached through a method: C2 inlines a method of a Throwable that the compiled method
-  // calls itself, and refuses one that an inlined method calls (NotInlined).
-  private static void calls() {
-    days();
-    months();
-    years();
-  }
-
-  private static void days() {
-    Loops.days(SECONDS, BY, TO);
-    Loops.daysMicros(MICROS, BY, TO);
-    Loops.daysNanos(NANOS, BY, TO);
-    Loops.daysOfOne(SECONDS, 7, TO);
-  }
-
-  private static void months() {
-    Loops.months(SECONDS, BY, TO);
-    Loops.monthsMicros(MICROS, BY, TO);
-    Loops.monthsNanos(NANOS, BY, TO);
-    Loops.monthsOfOne(SECONDS, 7, TO);
-  }
-
-  private static void years() {
-    Loops.years(SECONDS, BY, TO);
-    Loops.yearsMicros(MICROS, BY, TO);
-    Loops.yearsNanos(NANOS, BY, TO);
-    Loops.yearsOfOne(SECONDS, 7, TO);
   }
 
   @SuppressWarnings("serial")

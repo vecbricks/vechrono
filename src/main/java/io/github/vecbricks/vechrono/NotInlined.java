@@ -20,6 +20,10 @@ package io.github.vecbricks.vechrono;
  *
  * <p>Java has no way to forbid it. But C2 takes no method of a {@code Throwable} into a method of
  * another class, so this is one. The cost is a call for each loop.
+ *
+ * <p>The method that calls a loop may still take it in, when it is itself what C2 compiles. C2 then
+ * leaves each call from the loop to a method of the loop's own class. So a helper that takes or
+ * returns a vector belongs outside that class, or its vectors are objects.
  */
 @SuppressWarnings("serial")
 abstract class NotInlined extends Throwable {

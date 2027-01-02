@@ -19,7 +19,7 @@
  *     epoch seconds, milliseconds or microseconds. {@code atZone} puts it in a zone.
  * <li>{@link io.github.vecbricks.vechrono.LocalDateTimeVector}: an array of {@code LocalDateTime}s.
  *     {@code ofInstant} and {@code atZone} convert, and it has the fields, such as {@code getYear},
- *     and the sums of days to years, such as {@code plusMonths}.
+ *     the sums of days to years, such as {@code plusMonths}, and {@code until}.
  * <li>{@link io.github.vecbricks.vechrono.LocalDateVector}: an array of {@code LocalDate}s, made
  *     from epoch days, from years, months and days, or by {@code toLocalDate}. It has the fields,
  *     such as {@code getYear}, {@code lengthOfMonth}, and the same sums.
@@ -78,7 +78,7 @@
  * throw. A method that returns a {@code long[]} or an {@code int[]}, such as a getter, returns no
  * bitmap: take the object's {@code validArray()}. For {@code toEpochSecond(offset, valid, result)}
  * with an array of offsets, the valid rows are those of both {@code validArray()} and the
- * {@code valid} you passed.
+ * {@code valid} you passed, and for {@code until} they are those of both objects.
  *
  * <h2 id="results">Results you can reuse</h2>
  *
@@ -95,7 +95,8 @@
  * <p>After warm-up the form with a result usually
  * allocates nothing. It does allocate for a bitmap that a result needs for the first time, for what
  * a zone or a thread needs at its first call, for a call in another zone than the last one, for
- * {@code get} of a field that {@code java.time} computes, and for a zone that
+ * {@code get} of a field that {@code java.time} computes, for a call that first runs {@code
+ * java.time} on each valid row, as {@code until} can in {@code NANOS}, and for a zone that
  * {@link io.github.vecbricks.vechrono.ZoneData#served} says is not served.
  *
  * <h2 id="errors">The contract and errors</h2>
