@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.DateTimeException;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -221,6 +222,16 @@ class LocalDateTimeVectorUntilTest {
     }
     // One unit past a long, each way in three units, which is twice among the 7 of NANOS.
     assertEquals(8, threw);
+  }
+
+  /** Case 15 of the fuzz's seed 1. */
+  @Test
+  @DisplayName("a count of microseconds over a billion years throws")
+  void farPastALong() {
+    var start = LocalDateTime.ofEpochSecond(-31_557_014_135_553_188L, 0, ZoneOffset.UTC);
+    var end = LocalDateTime.ofEpochSecond(-3_694_973_411L, 999_999_999, ZoneOffset.UTC);
+    assertThrows(ArithmeticException.class, () -> start.until(end, ChronoUnit.MICROS));
+    check(ChronoUnit.MICROS, of(List.of(start)), of(List.of(end)), null);
   }
 
   @Test

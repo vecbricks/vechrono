@@ -1260,6 +1260,8 @@ final class FuzzArrays {
       String form, int row, long[][] before, Object expected, Object got) {
     long[] input = Arrays.stream(before).mapToLong(word -> word[row]).toArray();
     return new Fuzz.Mismatch(form + ", row " + row + ": input " + Arrays.toString(input)
-        + " expected " + expected + " got " + got, row);
+        // The JVM leaves out the message once it throws this often enough, and a replay may not.
+        + " expected " + (expected instanceof ArithmeticException ? "an overflow" : expected)
+        + " got " + got, row);
   }
 }
