@@ -139,8 +139,10 @@ InstantVector.wrap ConditionalsBoundary | if (outside || w.least < 0 || w.greate
 InstantVector.wrap ConditionalsBoundary | if (outside || w.least < 0 || w.greatest > 999_999_999) {
 
 # leaves too decides only whether the exact check of each row runs: it says whether an amount may
-# take a valid row past an end. Each change makes it say yes more often. MIN_DAY is below 0, so
-# adding it makes the room before the end smaller. With no valid row the check refuses none.
+# take a valid row past an end. Each change makes it say yes more often. MIN_DAY and MIN_SECOND are
+# below 0, so adding one makes the room before the end smaller. "No row is valid" means none is in
+# both bitmaps, the row's and the amount's. The check reads the same two and calls java.time only for
+# a row that is valid in both, so after a yes there it looks at no row and refuses nothing.
 LocalDateVector.leaves ConditionalsBoundary | return minus && !ROOM_SWAPPED ? greatestAmount > below || leastAmount < -above
 LocalDateVector.leaves ConditionalsBoundary | return minus && !ROOM_SWAPPED ? greatestAmount > below || leastAmount < -above
 LocalDateVector.leaves ConditionalsBoundary | : greatestAmount > above || leastAmount < -below;
@@ -152,6 +154,17 @@ LocalDateVector.leaves BooleanTrueReturnVals | return false; // no row is valid
 LocalDateVector.leaves BooleanTrueReturnVals | return minus && !ROOM_SWAPPED ? greatestAmount > below || leastAmount < -above
 LocalDateVector.leaves BooleanTrueReturnVals | return leaves(w.least, w.greatest, amount, amount, unit, minus);
 LocalDateVector.leaves BooleanTrueReturnVals | return leaves(least, greatest, w.least, w.greatest, unit, minus);
+LocalDateTimeVector.leaves ConditionalsBoundary | return minus && !ROOM_SWAPPED ? greatestAmount > below || leastAmount < -above
+LocalDateTimeVector.leaves ConditionalsBoundary | return minus && !ROOM_SWAPPED ? greatestAmount > below || leastAmount < -above
+LocalDateTimeVector.leaves ConditionalsBoundary | : greatestAmount > above || leastAmount < -below;
+LocalDateTimeVector.leaves ConditionalsBoundary | : greatestAmount > above || leastAmount < -below;
+LocalDateTimeVector.leaves InvertNegs | return minus && !ROOM_SWAPPED ? greatestAmount > below || leastAmount < -above
+LocalDateTimeVector.leaves InvertNegs | : greatestAmount > above || leastAmount < -below;
+LocalDateTimeVector.leaves Math | long below = (least - MIN_SECOND) / unit;
+LocalDateTimeVector.leaves BooleanTrueReturnVals | return false; // no row is valid
+LocalDateTimeVector.leaves BooleanTrueReturnVals | return minus && !ROOM_SWAPPED ? greatestAmount > below || leastAmount < -above
+LocalDateTimeVector.leaves BooleanTrueReturnVals | return leaves(w.least, w.greatest, amount, amount, unit, minus);
+LocalDateTimeVector.leaves BooleanTrueReturnVals | return leaves(least, greatest, w.least, w.greatest, unit, minus);
 
 # The last run of a loop, over the rows after the last whole vector. With no such rows it copies
 # nothing and takes one vector more; and the third buffer it fills is one that the loop writes.
