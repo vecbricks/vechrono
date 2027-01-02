@@ -48,7 +48,7 @@ themselves, so the cases of `factory_seconds_*`, of the two sums, of `factory_mi
   same where no gap starts before midnight and ends after it.
 - `LocalDateVector` has `plusDays`, `plusWeeks`, `plusMonths`, `plusYears` and the same with `minus`
   themselves. Each case runs through the call with one amount and through the one with an amount for
-  each row, in `PortedLocalDateSumsTest`.
+  each row, in `PortedLocalDateSumsTest`. It has `until` too, in `PortedDateUntilTest`.
 - `ZonedDateTime.ofInstant` is `InstantVector.atZone`, and `ZonedDateTime.of` is
   `LocalDateTimeVector.atZone`. Both make a `ZonedDateTimeVector`, which has `getNano`,
   `toEpochSecond`, `toInstant` and `toLocalDateTime` themselves. Their cases, with the ones that
@@ -150,7 +150,7 @@ From `TestLocalDate`:
 
 - The library has no such method: `now*`, the other factories (`factory_of_intsMonth*`,
   `factory_ofYearDay_*`, `test_factory_CalendricalObject*`), `test_getLong_*`, `test_query*`,
-  `test_isLeapYear`, `test_lengthOfYear`, `test_with*`, `test_until`, `test_atTime_*`, text
+  `test_isLeapYear`, `test_lengthOfYear`, `test_with*`, `test_atTime_*`, text
   (`factory_parse_*`, `test_toString`, `test_format_*`) and comparisons (`test_comparisons`,
   `test_compareTo_*`, `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
 - The library has no sum of a period or of a unit: `test_plus_Period_*`,
