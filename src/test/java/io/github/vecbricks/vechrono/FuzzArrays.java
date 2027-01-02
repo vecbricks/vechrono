@@ -637,6 +637,24 @@ final class FuzzArrays {
         i -> new long[] {LocalDateTime.ofEpochSecond(s[i], (int) n[i], ZoneOffset.UTC)
             .until(LocalDateTime.ofEpochSecond(e[i], (int) m[i], ZoneOffset.UTC), unit)},
         s, n, e, m);
+    dateUntil(unit, b);
+  }
+
+  private void dateUntil(ChronoUnit unit, long[] b) {
+    long[] d = longs(valid, () -> signed(DAY_MAX), () -> nearEnd(DAY_MIN, DAY_MAX, false));
+    long[] e = longs(b, () -> signed(DAY_MAX), () -> nearEnd(DAY_MIN, DAY_MAX, false));
+    for (int i = 0; i < length; i++) {
+      if (Rows.isValid(valid, i) && Rows.isValid(b, i) && random.nextBoolean()) {
+        e[i] = Math.clamp(d[i] + signed(1000), DAY_MIN, DAY_MAX);
+      }
+    }
+    var in = LocalDateVector.wrap(d, valid);
+    var end = LocalDateVector.wrap(e, b);
+    long[][] results = {null, filled(new long[length]), d, e};
+    hold("LocalDateVector.until, " + unit, valid, b, results[random.nextInt(results.length)],
+        to -> to == null ? in.until(end, unit) : in.until(end, unit, to),
+        i -> new long[] {LocalDate.ofEpochDay(d[i]).until(LocalDate.ofEpochDay(e[i]), unit)},
+        d, e);
   }
 
   private static long[] sum(CalendarSum sum, long second, long nano, long amount) {

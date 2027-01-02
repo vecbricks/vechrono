@@ -371,6 +371,12 @@ class LocalDateVectorTest {
           benchmark.scalarLongsPlusMonths(s));
       sameDates(s.outDate, benchmark.vechronoPlusYears(s), benchmark.javaTimePlusYears(s),
           benchmark.scalarLongsPlusYears(s));
+      same(s.out, benchmark.vechronoUntilDays(s), benchmark.javaTimeUntilDays(s).clone(),
+          benchmark.scalarLongsUntilDays(s).clone());
+      same(s.out, benchmark.vechronoUntilMonths(s), benchmark.javaTimeUntilMonths(s).clone(),
+          benchmark.scalarLongsUntilMonths(s).clone());
+      same(s.out, benchmark.vechronoUntilYears(s), benchmark.javaTimeUntilYears(s).clone(),
+          benchmark.scalarLongsUntilYears(s).clone());
     }
   }
 

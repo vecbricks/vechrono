@@ -57,7 +57,7 @@ public class CalendarUntilBenchmark {
   }
 
   /** The months since March of year 0 and 3 more, by 32, and the day of the month less 1. */
-  private static long packed(long day) {
+  static long packed(long day) {
     long march = day + 719_468;
     long era = Math.floorDiv(march, 146_097L);
     long quad = 4 * (march - era * 146_097) + 3;

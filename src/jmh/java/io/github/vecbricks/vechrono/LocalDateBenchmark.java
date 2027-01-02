@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Year;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.SplittableRandom;
 import java.util.concurrent.TimeUnit;
@@ -51,11 +52,14 @@ public class LocalDateBenchmark {
     long[] day;
     long[] second;
     long[] amount;
+    long[] end;
     long[] to;
     long[] toNano;
     LocalDate[] dates;
+    LocalDate[] ends;
     LocalDateVector[] in;
     long[][] amounts;
+    LocalDateVector[] endIn;
     LocalDateTimeVector[] inLocal;
     long[][] out;
     LocalDateVector[] outDate;
@@ -80,6 +84,12 @@ public class LocalDateBenchmark {
       amount = random.longs(VALUES, -40, 40).toArray();
       amounts = new long[calls][];
       Arrays.setAll(amounts, c -> JavaTimeBenchmark.part(amount, c, size));
+      // Up to ten years away, either way.
+      end = Arrays.stream(day).map(d -> d + random.nextInt(-3650, 3651)).toArray();
+      ends = new LocalDate[VALUES];
+      Arrays.setAll(ends, i -> LocalDate.ofEpochDay(end[i]));
+      endIn = new LocalDateVector[calls];
+      Arrays.setAll(endIn, c -> LocalDateVector.wrap(JavaTimeBenchmark.part(end, c, size)));
       out = new long[calls][size];
       outDate = new LocalDateVector[calls];
       Arrays.setAll(outDate, c -> new LocalDateVector(size));
@@ -381,5 +391,99 @@ public class LocalDateBenchmark {
       s.in[c].plusYears(s.amounts[c], s.outDate[c]);
     }
     return s.outDate;
+  }
+
+  private static long monthsUntil(long day, long end) {
+    return (CalendarUntilBenchmark.packed(end) - CalendarUntilBenchmark.packed(day)) / 32;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeUntilDays(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.dates[i].until(s.ends[i], ChronoUnit.DAYS);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsUntilDays(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.end[i] - s.day[i];
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoUntilDays(Dates s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].until(s.endIn[c], ChronoUnit.DAYS, s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeUntilMonths(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.dates[i].until(s.ends[i], ChronoUnit.MONTHS);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsUntilMonths(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = monthsUntil(s.day[i], s.end[i]);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoUntilMonths(Dates s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].until(s.endIn[c], ChronoUnit.MONTHS, s.out[c]);
+    }
+    return s.out;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] javaTimeUntilYears(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = s.dates[i].until(s.ends[i], ChronoUnit.YEARS);
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[] scalarLongsUntilYears(Dates s) {
+    for (int i = 0; i < VALUES; i++) {
+      s.to[i] = monthsUntil(s.day[i], s.end[i]) / 12;
+    }
+    return s.to;
+  }
+
+  @Benchmark
+  @CompilerControl(CompilerControl.Mode.DONT_INLINE)
+  @OperationsPerInvocation(VALUES)
+  public long[][] vechronoUntilYears(Dates s) {
+    for (int c = 0; c < s.in.length; c++) {
+      s.in[c].until(s.endIn[c], ChronoUnit.YEARS, s.out[c]);
+    }
+    return s.out;
   }
 }
