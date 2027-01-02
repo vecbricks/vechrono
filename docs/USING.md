@@ -77,6 +77,7 @@ javaOptions += "--add-modules=jdk.incubator.vector"
 | `getDayOfWeek().getValue()`, and other fields | `get(ChronoField.DAY_OF_WEEK)`, `get(field)` |
 | `truncatedTo(unit)` | the same name, on instants, local and zoned date-times |
 | `plusDays(k)`, `plusWeeks(k)`, `plusMonths(k)`, `plusYears(k)`, and with `minus` | after 0.3.0 only: the same names, on local date-times, with one `long` or a `long[]` |
+| `start.until(end, unit)`, `unit.between(start, end)` | after 0.3.0 only: `starts.until(ends, unit)`, on local date-times; returns a `long[]` |
 
 **Not in 0.3.0:** the sums of days to years in the table above, `until`, methods that set a field, such as `withHour`, `getDayOfWeek`
 and `getMonth` (they return enums: use `get(field)` or `getMonthValue`), `LocalDate`, `LocalTime`,
@@ -91,8 +92,9 @@ days in a `long[]`. `LocalDate.ofEpochDay(d)` is `LocalDateVector.ofEpochDay(epo
 `local.toLocalDate()` is `locals.toLocalDate()`, and `date.atStartOfDay()`, `toEpochDay()`,
 `getYear()`, `getMonthValue()`, `getDayOfMonth()`, `getDayOfYear()`, `lengthOfMonth()` and
 `get(field)` keep their names. `date.plusDays(k)` is `dates.atStartOfDay().plusDays(k).toLocalDate()`.
-The sums of days to years are on `LocalDateTimeVector`, as the table says, and on `VChrono`, for one
-vector of local times, without the sums of weeks and `minus`.
+The sums of days to years and `until` are on `LocalDateTimeVector`, as the table says, and on
+`VChrono`, for one vector of local times, without the sums of weeks and `minus`, and with `until` as
+`daysUntil`, `monthsUntil`, `secondsUntil` and `microsUntil`.
 
 ## Recipe: the local hour and the start of the day
 
@@ -148,6 +150,12 @@ it where a gap starts before midnight and ends after it, as in America/Toronto o
   together.
 - Use the forms with a result as the last argument, and pass the same objects for each batch. A
   result must have as many rows as the input, so a shorter last batch needs a result of its own.
+- In your own loops over `VChrono`, give each large loop a method of its own, and do not call
+  several of them from one method. HotSpot can merge such loops into one compiled method, and that
+  can allocate; the results stay right. Our test of eight loops over `daysUntil` and `monthsUntil`,
+  called two or three to a method, found objects in 19 of 20 starts of the JVM with AVX2 and in 18
+  of 20 with 512-bit vectors; with one loop to a method, in none. That test also keeps HotSpot from
+  inlining the loops through a second caller, which a plain method does not, so measure yours.
 
 ## Trust, and how to check
 

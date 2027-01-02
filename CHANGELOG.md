@@ -18,6 +18,9 @@ lane's value is unspecified, and nothing is checked or thrown.
 - `VChrono.plusDays`, `plusMonths` and `plusYears`, a local time plus an amount for all lanes or one
   for each, and their forms in microseconds, such as `plusDaysMicros`, and in one long of
   nanoseconds, such as `plusDaysNanos`. A day that the new month does not have becomes its last.
+- `VChrono.daysUntil` and `monthsUntil`, what `LocalDateTime.until` gives for `DAYS` and `MONTHS`,
+  with their forms for microseconds and for one long of nanoseconds, and `secondsUntil` and
+  `microsUntil` for values of two words.
 - `LocalDateVector`, an array of `LocalDate`s held as epoch days: `of(year, month, dayOfMonth)`,
   `ofEpochDay`, `toEpochDay`, `atStartOfDay`, `getYear`, `getMonthValue`, `getDayOfMonth`,
   `getDayOfYear`, `lengthOfMonth` and `get(TemporalField)`, and `wrap`, `length`, `epochDayArray`
@@ -27,6 +30,7 @@ lane's value is unspecified, and nothing is checked or thrown.
   arrays, and `toLocalDate`.
 - `LocalDateTimeVector.plusDays`, `plusWeeks`, `plusMonths`, `plusYears` and the same with `minus`,
   with one amount or one for each row.
+- `LocalDateTimeVector.until(end, unit)`, for each `ChronoUnit` that `LocalDateTime.until` takes.
 
 ### Changed
 

@@ -104,6 +104,7 @@ final class FuzzArrays {
   static final int TRUNCATED = METHODS;
   static final int DATES = METHODS + 1;
   static final int CALENDAR_SUMS = METHODS + 2;
+  static final int UNTIL = METHODS + 3;
 
   void run(int method) {
     // The thread keeps its last zone. Another one first, so that what it leaves behind is a part of
@@ -139,7 +140,8 @@ final class FuzzArrays {
       case 9 -> epochCounts();
       case TRUNCATED -> truncated();
       case DATES -> dates();
-      default -> calendarSums();
+      case CALENDAR_SUMS -> calendarSums();
+      default -> until();
     }
   }
 
@@ -603,6 +605,32 @@ final class FuzzArrays {
     long[] amount = longs(b, () -> signed(most), this::junk);
     hold(form + " of an array", in.validArray(), b, localSumResult(in, s, n),
         to -> sum.run(in, amount, b, to), i -> sum(sum, s[i], n[i], amount[i]), s, n, amount);
+  }
+
+  private void until() {
+    ChronoUnit unit = ChronoUnit.values()[random.nextInt(ChronoUnit.values().length)];
+    long perSecond = CalendarUntil.perSecond(unit);
+    long most = perSecond == 1 ? LOCAL_MAX : Long.MAX_VALUE / perSecond / 2 - 1;
+    long[] b = bitmap();
+    long[] s = longs(valid, () -> signed(most), () -> nearEnd(LOCAL_MIN, LOCAL_MAX, false));
+    long[] e = longs(b, () -> signed(most), () -> nearEnd(LOCAL_MIN, LOCAL_MAX, false));
+    long[] n = longs(valid, this::nano, this::nano);
+    long[] m = longs(b, this::nano, this::nano);
+    for (int i = 0; i < length; i++) {
+      if (Rows.isValid(valid, i) && Rows.isValid(b, i) && random.nextBoolean()) {
+        // Near the start, or the same but for the nanosecond.
+        long near = s[i] + (random.nextInt(4) == 0 ? 0 : signed(100_000_000));
+        e[i] = near < LOCAL_MIN || near > LOCAL_MAX ? s[i] : near;
+      }
+    }
+    var in = LocalDateTimeVector.wrap(s, n, valid);
+    var end = LocalDateTimeVector.wrap(e, m, b);
+    long[][] results = {null, filled(new long[length]), s, n, e, m};
+    hold("LocalDateTimeVector.until, " + unit, valid, b, results[random.nextInt(results.length)],
+        to -> to == null ? in.until(end, unit) : in.until(end, unit, to),
+        i -> new long[] {LocalDateTime.ofEpochSecond(s[i], (int) n[i], ZoneOffset.UTC)
+            .until(LocalDateTime.ofEpochSecond(e[i], (int) m[i], ZoneOffset.UTC), unit)},
+        s, n, e, m);
   }
 
   private static long[] sum(CalendarSum sum, long second, long nano, long amount) {
@@ -1247,6 +1275,8 @@ final class FuzzArrays {
       String form, int row, long[][] before, Object expected, Object got) {
     long[] input = Arrays.stream(before).mapToLong(word -> word[row]).toArray();
     return new Fuzz.Mismatch(form + ", row " + row + ": input " + Arrays.toString(input)
-        + " expected " + expected + " got " + got, row);
+        // The JVM leaves out the message once it throws this often enough, and a replay may not.
+        + " expected " + (expected instanceof ArithmeticException ? "an overflow" : expected)
+        + " got " + got, row);
   }
 }

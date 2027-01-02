@@ -37,8 +37,9 @@ static long[] localSeconds(long[] second, long[] nano, ZoneId zone) {
 The loop is gone and the names stay. The imports are `java.time.*` and
 `io.github.vecbricks.vechrono.*`.
 
-**Writing into a result you have.** Each conversion, sum and getter also has a form that takes its
-result as the last argument, so a loop over batches of one length can use the same objects again:
+**Writing into a result you have.** Each conversion, sum and getter, and `until`, also has a form that
+takes its result as the last argument, so a loop over batches of one length can use the same objects
+again:
 
 ```java
 LocalDateTimeVector local = LocalDateTimeVector.ofInstant(monday, zone);
@@ -171,11 +172,11 @@ See [all the results](bench/results/README.md) and their files.
 | :--- | :--- | :--- |
 | `InstantVector` | an `Instant` | `ofEpochSecond`, `ofEpochMilli`, `ofEpochMicros`, `toEpochMilli`, `toEpochMicros`, `plusSeconds`, `plusNanos`, `truncatedTo`, `atZone`, `getEpochSecond`, `getNano` |
 | `LocalDateVector`, after 0.3.0 | a `LocalDate` | `of`, `ofEpochDay` (of a `long[]` or an `int[]`), `toEpochDay`, `toEpochDayInt`, `atStartOfDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get`, `lengthOfMonth` |
-| `LocalDateTimeVector` | a `LocalDateTime` | `of` (of seven fields, after 0.3.0), `ofEpochSecond`, `ofInstant`, `atZone`, `toEpochSecond`, `toLocalDate` (after 0.3.0), `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `getHour`, `getMinute`, `getSecond`, `getNano`, `get`, `truncatedTo`, `plusDays`, `plusWeeks`, `plusMonths`, `plusYears`, `minusDays`, `minusWeeks`, `minusMonths`, `minusYears` (these eight after 0.3.0) |
+| `LocalDateTimeVector` | a `LocalDateTime` | `of` (of seven fields, after 0.3.0), `ofEpochSecond`, `ofInstant`, `atZone`, `toEpochSecond`, `toLocalDate` (after 0.3.0), `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `getHour`, `getMinute`, `getSecond`, `getNano`, `get`, `truncatedTo`, `plusDays`, `plusWeeks`, `plusMonths`, `plusYears`, `minusDays`, `minusWeeks`, `minusMonths`, `minusYears`, `until` (these nine after 0.3.0) |
 | `ZonedDateTimeVector` | a `ZonedDateTime`, with one zone for all rows | `ofLocal`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `getHour`, `getMinute`, `getSecond`, `getNano`, `get`, `truncatedTo`, `getOffset`, `getZone` |
 
-The getters return a `long[]`. `get` takes a `TemporalField`, for the fields that have no getter
-here, such as `local.get(ChronoField.DAY_OF_WEEK)`.
+The getters and `until` return a `long[]`. `get` takes a `TemporalField`, for the fields that
+have no getter here, such as `local.get(ChronoField.DAY_OF_WEEK)`.
 
 A few methods have no twin in `java.time`: `ofEpochMicros` and `toEpochMicros`; `toEpochDayInt`,
 which returns an `int[]`; `length`; `wrap`, which makes an object over your arrays with no copy; and
@@ -184,12 +185,12 @@ arrays themselves.
 
 Below these types is `VChrono`, for code that writes its own vector loop and knows the range of
 its values, such as the kernels of a query engine. Its methods take a `LongVector` and check no
-value. The conversions, the sums, the fields and `truncatedTo` also have forms for microseconds, and
-for one long of nanoseconds.
+value. The conversions, the sums, the fields, `truncatedTo`, `daysUntil` and `monthsUntil` also
+have forms for microseconds, and for one long of nanoseconds.
 
 | type | what it is | methods |
 | :--- | :--- | :--- |
-| `VChrono` | the conversions, sums, fields and truncation on one vector; some conversions also take one value | `toLocal`, `toLocalMicros`, `toLocalNanos`, `toInstant`, `toInstantMicros`, `toInstantNanos`, `toInstantGapEnd`, `toInstantGapEndMicros`, `toInstantGapEndNanos`, `insideGap`, `toInstantKept`, `toInstantKeptMicros`, `toInstantKeptNanos`, `plusNanos`, `plusNanosNano`, `plusNanosMicros`, `plusNanosMicrosNano`, `plusNanosOneLong`, `splitNanos`, `splitNanosNano`, `splitMillis`, `splitMillisNano`, `splitMicros`, `splitMicrosNano`, `joinMillis`, `joinMicros`, `truncatedTo`, `truncatedToNano`, `truncatedToMicros`, `truncatedToMicrosNano`, `truncatedToNanos`; and, each also with `Micros` and `Nanos` at the end of the name, `getHour`, `getMinute`, `getSecond`, `epochDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `dayOfWeek`, `quarterOfYear`, `weekOfWeekBasedYear`, `weekBasedYear`, `plusDays`, `plusMonths`, `plusYears` (these three after 0.3.0) |
+| `VChrono` | the conversions, sums, differences, fields and truncation on one vector; some conversions also take one value | `toLocal`, `toLocalMicros`, `toLocalNanos`, `toInstant`, `toInstantMicros`, `toInstantNanos`, `toInstantGapEnd`, `toInstantGapEndMicros`, `toInstantGapEndNanos`, `insideGap`, `toInstantKept`, `toInstantKeptMicros`, `toInstantKeptNanos`, `plusNanos`, `plusNanosNano`, `plusNanosMicros`, `plusNanosMicrosNano`, `plusNanosOneLong`, `splitNanos`, `splitNanosNano`, `splitMillis`, `splitMillisNano`, `splitMicros`, `splitMicrosNano`, `joinMillis`, `joinMicros`, `truncatedTo`, `truncatedToNano`, `truncatedToMicros`, `truncatedToMicrosNano`, `truncatedToNanos`, `secondsUntil`, `microsUntil`; and, each also with `Micros` and `Nanos` at the end of the name, `getHour`, `getMinute`, `getSecond`, `epochDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `dayOfWeek`, `quarterOfYear`, `weekOfWeekBasedYear`, `weekBasedYear`, `plusDays`, `plusMonths`, `plusYears`, `daysUntil`, `monthsUntil` (the sums of days to years and the four of `until` after 0.3.0) |
 | `Zones` | the cache of `ZoneData` | `of`, `cached` |
 | `ZoneData` | the offset changes of one zone | `build`, `fixed`, `served`, `check`, `size`, `bytes`, `offsetSecondsAt`, `changes`, `localChanges`, `changesAt`, `changeOffsets`, `toLocalArgs`, `toInstantArgs` |
 | `ZoneData.Check` | what the check of a `ZoneData` against `java.time` found | `stored`, `ruleChanges`, `gaps`, `overlaps`, `closestWindowsSeconds`, `compared`, `failure` |
@@ -201,12 +202,13 @@ for one long of nanoseconds.
 
 ## What it does not do yet
 
-- **Fields and calendar arithmetic:** no `until`, and no methods that set a field, such as
-  `withHour`. `LocalDateTimeVector` has sums of days, weeks, months and years, and `VChrono` of
-  days, months and years, all added after 0.3.0, but none of hours or minutes. `InstantVector` has
-  sums of seconds and nanoseconds, and the other types over arrays have none. There is no
-  `getDayOfWeek` or `getMonth`, since they return enums: use `get(field)` or `getMonthValue`.
-  `PLAN.md`, "Scope, in order", has what comes later.
+- **Fields and calendar arithmetic:** no methods that set a field, such as `withHour`.
+  `LocalDateTimeVector` has sums of days, weeks, months and years, and `VChrono` of days, months
+  and years, but none of hours or minutes. The sums of days to years, `until` and `VChrono`'s
+  forms of it were added after 0.3.0. `InstantVector` has sums of seconds and nanoseconds and no
+  `until`, and the other types over arrays have neither. There is no `getDayOfWeek` or `getMonth`,
+  since they return enums: use `get(field)` or `getMonthValue`. `PLAN.md`, "Scope, in order", has
+  what comes later.
 - **Dates:** `LocalDateVector` has no comparison yet.
 - **Other types:** no arrays of `LocalTime`, `OffsetDateTime` or `Duration`.
 - **Parsing and formatting** are not planned.
