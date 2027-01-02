@@ -1253,6 +1253,36 @@
             </configuration>
           </execution>
           <execution>
+            <id>fault-local.timeUnchecked</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=local.timeUnchecked</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-local.hour24</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=local.hour24</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fault-local.minuteAsHour</id>
+            <phase>${vechrono.fault.phase}</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <groups>fault</groups>
+              <failIfNoTests>true</failIfNoTests>
+              <argLine>${vechrono.test.argLine} -Dvechrono.fault=local.minuteAsHour</argLine>
+            </configuration>
+          </execution>
+          <execution>
             <id>fault-date.endsUnchecked</id>
             <phase>${vechrono.fault.phase}</phase>
             <goals><goal>test</goal></goals>

@@ -180,6 +180,12 @@ final class FuzzArrays {
     return word;
   }
 
+  /** A field of the clock, up to {@code most}. */
+  private long[] clock(int most) {
+    return longs(valid, () -> random.nextInt(most + 1), () -> random.nextInt(4) > 0
+        ? random.nextInt(most + 1) : random.nextBoolean() ? random.nextInt(-1, most + 2) : junk());
+  }
+
   /** Each size of number as likely as the next. */
   private long signed(long most) {
     long bound = Fuzz.span(random, 2, most);
@@ -536,6 +542,15 @@ final class FuzzArrays {
             : to == null ? LocalDateVector.of(y, m, o, valid)
                 : LocalDateVector.of(y, m, o, valid, to),
         i -> new long[] {LocalDateOfTest.date(y[i], m[i], o[i]).toEpochDay()}, y, m, o);
+    long[] h = clock(23);
+    long[] min = clock(59);
+    long[] sec = clock(59);
+    long[] nano = longs(valid, this::nano, this::badNano);
+    hold("LocalDateTimeVector.of", valid, null,
+        localResult(new long[length], new long[length]),
+        to -> LocalDateTimeOfTest.of(new long[][] {y, m, o, h, min, sec, nano}, valid, to),
+        i -> words(LocalDateTimeOfTest.local(y[i], m[i], o[i], h[i], min[i], sec[i], nano[i])),
+        y, m, o, h, min, sec, nano);
     Lanes lanes = values(true);
     long[] s = lanes.first();
     long[] n = lanes.second();
