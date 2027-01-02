@@ -11,6 +11,7 @@ package io.github.vecbricks.vechrono;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoField;
@@ -25,6 +26,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntToLongFunction;
 import jdk.incubator.vector.LongVector;
+import jdk.incubator.vector.VectorOperators;
 
 /**
  * An array of {@code LocalDateTime}s: for each row the seconds since the epoch of the local time as
@@ -39,6 +41,8 @@ import jdk.incubator.vector.LongVector;
  * <p><b>Use it</b> for many local times, or instants to be shown in a zone, that you hold as longs:
  * for their fields, to truncate them, to convert them, to add days, weeks, months or years, or to
  * count the units from one to another.
+ * {@link #of(long[], long[], long[], long[], long[], long[], long[]) of} makes them from years,
+ * months, days and the clock's fields.
  *
  * <p>For local times held as microseconds or milliseconds since 1970-01-01T00:00, {@link
  * InstantVector#ofEpochMicros(long[])} or {@code ofEpochMilli} splits them, and {@link #wrap} takes
@@ -104,6 +108,9 @@ public final class LocalDateTimeVector {
   private static final boolean ROOM_SWAPPED = Faults.is("local.sumRoomSwapped");
   private static final boolean COUNT_UNCHECKED = Faults.is("local.countUnchecked");
   private static final long DAYS_PER_WEEK = Faults.is("local.weekShort") ? 6 : 7;
+  private static final boolean TIME_UNCHECKED = Faults.is("local.timeUnchecked");
+  private static final int MOST_HOUR = Faults.is("local.hour24") ? 24 : 23;
+  private static final int MINUTE = Faults.is("local.minuteAsHour") ? 3600 : 60;
 
   private static final long MIN_SECOND = LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC);
   private static final long MAX_SECOND = LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC);
@@ -135,6 +142,94 @@ public final class LocalDateTimeVector {
 
   // ---------------------------------------------------------------------------------------------
   // Making one
+
+  /**
+   * {@code LocalDateTime.of(year, month, dayOfMonth, hour, minute, second, nanoOfSecond)} for each
+   * row.
+   *
+   * @throws java.time.DateTimeException as {@code LocalDateTime.of}, for the first valid row that
+   *     holds no date or no time. A long that no int holds is a value past the end of its field
+   */
+  public static LocalDateTimeVector of(long[] year, long[] month, long[] dayOfMonth, long[] hour,
+      long[] minute, long[] second, long[] nanoOfSecond) {
+    return of(year, month, dayOfMonth, hour, minute, second, nanoOfSecond, (long[]) null);
+  }
+
+  /**
+   * As {@link #of(long[], long[], long[], long[], long[], long[], long[])}, into {@code result}.
+   */
+  public static LocalDateTimeVector of(long[] year, long[] month, long[] dayOfMonth, long[] hour,
+      long[] minute, long[] second, long[] nanoOfSecond, LocalDateTimeVector result) {
+    return of(year, month, dayOfMonth, hour, minute, second, nanoOfSecond, null, result);
+  }
+
+  /**
+   * As {@link #of(long[], long[], long[], long[], long[], long[], long[])}, where {@code valid} is
+   * the bitmap of the seven arrays.
+   */
+  public static LocalDateTimeVector of(long[] year, long[] month, long[] dayOfMonth, long[] hour,
+      long[] minute, long[] second, long[] nanoOfSecond, long[] valid) {
+    return of(year, month, dayOfMonth, hour, minute, second, nanoOfSecond, valid,
+        new LocalDateTimeVector(year.length));
+  }
+
+  /**
+   * As {@link #of(long[], long[], long[], long[], long[], long[], long[], long[])}, into {@code
+   * result}.
+   */
+  public static LocalDateTimeVector of(long[] year, long[] month, long[] dayOfMonth, long[] hour,
+      long[] minute, long[] second, long[] nanoOfSecond, long[] valid,
+      LocalDateTimeVector result) {
+    int length = year.length;
+    Rows.requireLength("month", month.length, length);
+    Rows.requireLength("dayOfMonth", dayOfMonth.length, length);
+    Rows.requireLength("hour", hour.length, length);
+    Rows.requireLength("minute", minute.length, length);
+    Rows.requireLength("second", second.length, length);
+    Rows.requireLength("nanoOfSecond", nanoOfSecond.length, length);
+    Rows.requireValid(valid, length);
+    Rows.requireLength("result", result.length(), length);
+    long[] lanes = Rows.workspace().buffers[0];
+    if (LocalDateVector.refuses(year, month, dayOfMonth, valid, lanes)
+        || refusesTime(hour, minute, second, nanoOfSecond, valid, lanes)) {
+      // Both parts of a row, so that the first bad row throws, whichever part is bad in it.
+      Rows.check(length, valid, null, i -> "year " + year[i] + ", month " + month[i]
+          + ", day of month " + dayOfMonth[i] + ", hour " + hour[i] + ", minute " + minute[i]
+          + ", second " + second[i] + ", nano " + nanoOfSecond[i], i -> {
+            LocalDateVector.requireDate(year[i], month[i], dayOfMonth[i]);
+            requireTime(hour[i], minute[i], second[i], nanoOfSecond[i]);
+          });
+    }
+    LocalDateVector.epochDays(year, month, dayOfMonth, result.second);
+    Loops.addTime(hour, minute, second, result.second);
+    return result.finish(nanoOfSecond, valid);
+  }
+
+  /** Throws what {@code LocalTime.of} throws, and for a long that no int holds as for any other. */
+  private static void requireTime(long hour, long minute, long second, long nanoOfSecond) {
+    LocalTime.of(ChronoField.HOUR_OF_DAY.checkValidIntValue(hour),
+        ChronoField.MINUTE_OF_HOUR.checkValidIntValue(minute),
+        ChronoField.SECOND_OF_MINUTE.checkValidIntValue(second),
+        ChronoField.NANO_OF_SECOND.checkValidIntValue(nanoOfSecond));
+  }
+
+  /** Whether {@code LocalTime.of} refuses a valid row; {@code lanes} is for one vector. */
+  private static boolean refusesTime(long[] hour, long[] minute, long[] second,
+      long[] nanoOfSecond, long[] valid, long[] lanes) {
+    int whole = Rows.SPECIES.loopBound(hour.length);
+    Loops.timeRefused(hour, minute, second, nanoOfSecond, valid, whole, lanes);
+    long signs = 0;
+    for (long lane : lanes) {
+      signs |= lane;
+    }
+    for (int i = whole; i < hour.length; i++) {
+      if (Rows.isValid(valid, i)) {
+        signs |= hour[i] | MOST_HOUR - hour[i] | minute[i] | 59 - minute[i]
+            | second[i] | 59 - second[i] | nanoOfSecond[i] | 999_999_999 - nanoOfSecond[i];
+      }
+    }
+    return signs < 0 && !TIME_UNCHECKED;
+  }
 
   /** {@code LocalDateTime.ofEpochSecond(epochSecond, nanoOfSecond, offset)} for each row. */
   public static LocalDateTimeVector ofEpochSecond(
@@ -1292,6 +1387,37 @@ public final class LocalDateTimeVector {
   /** A method for each field, so that no loop chooses a field a vector. */
   @SuppressWarnings("serial")
   static final class Loops extends NotInlined {
+
+    /**
+     * Leaves a negative lane where a valid row of that lane is no time. Whatever long a field
+     * holds, it or the difference to its greatest value is negative where it is outside.
+     */
+    static void timeRefused(long[] hour, long[] minute, long[] second, long[] nanoOfSecond,
+        long[] valid, int whole, long[] lanes) {
+      LongVector refused = LongVector.zero(Rows.SPECIES);
+      LongVector toSign = LongVector.fromArray(Rows.SPECIES, Rows.TO_SIGN, 0);
+      for (int i = 0; i < whole; i += Rows.LANES) {
+        // The bit of each row is the sign of its lane, which is all that is read in the end.
+        LongVector on = LongVector
+            .broadcast(Rows.SPECIES, valid == null ? -1 : valid[i >>> 6] >>> i)
+            .lanewise(VectorOperators.LSHL, toSign);
+        LongVector h = LongVector.fromArray(Rows.SPECIES, hour, i);
+        LongVector m = LongVector.fromArray(Rows.SPECIES, minute, i);
+        LongVector s = LongVector.fromArray(Rows.SPECIES, second, i);
+        LongVector n = LongVector.fromArray(Rows.SPECIES, nanoOfSecond, i);
+        refused = h.or(h.neg().add(MOST_HOUR)).or(m).or(m.neg().add(59))
+            .or(s).or(s.neg().add(59)).or(n).or(n.neg().add(999_999_999))
+            .and(on).or(refused);
+      }
+      refused.intoArray(lanes, 0);
+    }
+
+    /** Makes the epoch days in {@code result} the seconds of the local times. */
+    static void addTime(long[] hour, long[] minute, long[] second, long[] result) {
+      for (int i = 0; i < result.length; i++) {
+        result[i] = result[i] * 86_400 + hour[i] * 3600 + minute[i] * MINUTE + second[i];
+      }
+    }
 
     static void hour(long[] second, long[] result, int end) {
       for (int i = 0; i < end; i += Rows.LANES) {
