@@ -365,7 +365,22 @@ class LocalDateVectorTest {
       assertArrayEquals(start, Arrays.stream(benchmark.javaTimeAtStartOfDay(s))
           .mapToLong(at -> at.toEpochSecond(ZoneOffset.UTC)).toArray());
       assertArrayEquals(start, benchmark.scalarLongsAtStartOfDay(s));
+      sameDates(s.outDate, benchmark.vechronoPlusDays(s), benchmark.javaTimePlusDays(s),
+          benchmark.scalarLongsPlusDays(s));
+      sameDates(s.outDate, benchmark.vechronoPlusMonths(s), benchmark.javaTimePlusMonths(s),
+          benchmark.scalarLongsPlusMonths(s));
+      sameDates(s.outDate, benchmark.vechronoPlusYears(s), benchmark.javaTimePlusYears(s),
+          benchmark.scalarLongsPlusYears(s));
     }
+  }
+
+  private static void sameDates(
+      LocalDateVector[] out, LocalDateVector[] vechrono, LocalDate[] javaTime, long[] scalar) {
+    assertSame(out, vechrono);
+    long[] days = Arrays.stream(vechrono)
+        .flatMapToLong(d -> Arrays.stream(d.epochDayArray())).toArray();
+    assertArrayEquals(Arrays.stream(javaTime).mapToLong(LocalDate::toEpochDay).toArray(), days);
+    assertArrayEquals(scalar, days);
   }
 
   private static void same(long[][] out, long[][] vechrono, long[]... scalar) {

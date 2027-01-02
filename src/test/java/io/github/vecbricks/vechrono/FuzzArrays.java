@@ -605,6 +605,27 @@ final class FuzzArrays {
     long[] amount = longs(b, () -> signed(most), this::junk);
     hold(form + " of an array", in.validArray(), b, localSumResult(in, s, n),
         to -> sum.run(in, amount, b, to), i -> sum(sum, s[i], n[i], amount[i]), s, n, amount);
+    dateSums(sum);
+  }
+
+  private void dateSums(CalendarSum sum) {
+    String form = "LocalDateVector." + sum.method;
+    long[] d = longs(valid, () -> signed(DAY_MAX / 2), () -> nearEnd(DAY_MIN, DAY_MAX, false));
+    var in = LocalDateVector.wrap(d, valid);
+    long most = DAY_MAX / 2 / sum.unit.getDuration().toDays() - 2;
+    long one = random.nextInt(8) == 0 ? junk() : signed(most);
+    hold(form + " " + one, in.validArray(), null, random.nextInt(4) == 0 ? in : dateResult(d),
+        to -> sum.run(in, one, null, to), i -> dateSum(sum, d[i], one), d);
+    // The receiver may now be the first sum.
+    long[] b = bitmap();
+    long[] amount = longs(b, () -> signed(most), this::junk);
+    hold(form + " of an array", in.validArray(), b,
+        random.nextInt(4) == 0 ? in : dateResult(d),
+        to -> sum.run(in, amount, b, to), i -> dateSum(sum, d[i], amount[i]), d, amount);
+  }
+
+  private static long[] dateSum(CalendarSum sum, long day, long amount) {
+    return new long[] {sum.of(LocalDate.ofEpochDay(day), amount).toEpochDay()};
   }
 
   private void until() {

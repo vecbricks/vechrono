@@ -150,6 +150,7 @@ class FuzzTest {
       Map.entry("rows.tailBitsKept", "the bitmap is"),
       Map.entry("local.offsetAdded", "LocalDateTimeVector.toEpochSecond"),
       Map.entry("local.weekShort", "Weeks"),
+      Map.entry("date.weekShort", "LocalDateVector."),
       Map.entry("local.countUnchecked", "LocalDateTimeVector.until, "),
       Map.entry("calendarUntil.quotientFloored", "LocalDateTimeVector.until, "),
       Map.entry("calendarUntil.aheadLost", "Days until, "),

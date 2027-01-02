@@ -76,7 +76,7 @@ javaOptions += "--add-modules=jdk.incubator.vector"
 | `getHour()`, `getMinute()`, `getSecond()` | the same names, likewise |
 | `getDayOfWeek().getValue()`, and other fields | `get(ChronoField.DAY_OF_WEEK)`, `get(field)` |
 | `truncatedTo(unit)` | the same name, on instants, local and zoned date-times |
-| `plusDays(k)`, `plusWeeks(k)`, `plusMonths(k)`, `plusYears(k)`, and with `minus` | after 0.3.0 only: the same names, on local date-times, with one `long` or a `long[]` |
+| `plusDays(k)`, `plusWeeks(k)`, `plusMonths(k)`, `plusYears(k)`, and with `minus` | after 0.3.0 only: the same names, on dates and local date-times, with one `long` or a `long[]` |
 | `start.until(end, unit)`, `unit.between(start, end)` | after 0.3.0 only: `starts.until(ends, unit)`, on local date-times; returns a `long[]` |
 
 **Not in 0.3.0:** the sums of days to years in the table above, `until`, methods that set a field, such as `withHour`, `getDayOfWeek`
@@ -91,10 +91,10 @@ days in a `long[]`. `LocalDate.ofEpochDay(d)` is `LocalDateVector.ofEpochDay(epo
 `LocalDateTime.of(y, m, d, h, min, s, n)` is `LocalDateTimeVector.of` over seven `long[]`s,
 `local.toLocalDate()` is `locals.toLocalDate()`, and `date.atStartOfDay()`, `toEpochDay()`,
 `getYear()`, `getMonthValue()`, `getDayOfMonth()`, `getDayOfYear()`, `lengthOfMonth()` and
-`get(field)` keep their names. `date.plusDays(k)` is `dates.atStartOfDay().plusDays(k).toLocalDate()`.
-The sums of days to years and `until` are on `LocalDateTimeVector`, as the table says, and on
-`VChrono`, for one vector of local times, without the sums of weeks and `minus`, and with `until` as
-`daysUntil`, `monthsUntil`, `secondsUntil` and `microsUntil`.
+`get(field)` keep their names. The sums of days to years are on it and on `LocalDateTimeVector`, as
+the table says, and `until` on `LocalDateTimeVector`. `VChrono` has them for one vector of local
+times, not of epoch days, without the sums of weeks and `minus`, and with `until` as `daysUntil`,
+`monthsUntil`, `secondsUntil` and `microsUntil`.
 
 ## Recipe: the local hour and the start of the day
 
