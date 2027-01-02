@@ -138,6 +138,21 @@ InstantVector.wrap ConditionalsBoundary | boolean outside = w.least < MIN_SECOND
 InstantVector.wrap ConditionalsBoundary | if (outside || w.least < 0 || w.greatest > 999_999_999) {
 InstantVector.wrap ConditionalsBoundary | if (outside || w.least < 0 || w.greatest > 999_999_999) {
 
+# leaves too decides only whether the exact check of each row runs: it says whether an amount may
+# take a valid row past an end. Each change makes it say yes more often. MIN_DAY is below 0, so
+# adding it makes the room before the end smaller. With no valid row the check refuses none.
+LocalDateVector.leaves ConditionalsBoundary | return minus && !ROOM_SWAPPED ? greatestAmount > below || leastAmount < -above
+LocalDateVector.leaves ConditionalsBoundary | return minus && !ROOM_SWAPPED ? greatestAmount > below || leastAmount < -above
+LocalDateVector.leaves ConditionalsBoundary | : greatestAmount > above || leastAmount < -below;
+LocalDateVector.leaves ConditionalsBoundary | : greatestAmount > above || leastAmount < -below;
+LocalDateVector.leaves InvertNegs | return minus && !ROOM_SWAPPED ? greatestAmount > below || leastAmount < -above
+LocalDateVector.leaves InvertNegs | : greatestAmount > above || leastAmount < -below;
+LocalDateVector.leaves Math | long below = (least - MIN_DAY) / unit;
+LocalDateVector.leaves BooleanTrueReturnVals | return false; // no row is valid
+LocalDateVector.leaves BooleanTrueReturnVals | return minus && !ROOM_SWAPPED ? greatestAmount > below || leastAmount < -above
+LocalDateVector.leaves BooleanTrueReturnVals | return leaves(w.least, w.greatest, amount, amount, unit, minus);
+LocalDateVector.leaves BooleanTrueReturnVals | return leaves(least, greatest, w.least, w.greatest, unit, minus);
+
 # The last run of a loop, over the rows after the last whole vector. With no such rows it copies
 # nothing and takes one vector more; and the third buffer it fills is one that the loop writes.
 Rows.again ConditionalsBoundary | if (first && from < length) {
