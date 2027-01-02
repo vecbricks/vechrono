@@ -23,7 +23,7 @@
  *     {@code plusMonths}, and {@code until}.
  * <li>{@link io.github.vecbricks.vechrono.LocalDateVector}: an array of {@code LocalDate}s, made
  *     from epoch days, from years, months and days, or by {@code toLocalDate}. It has the fields,
- *     such as {@code getYear}, {@code lengthOfMonth}, and the same sums.
+ *     such as {@code getYear}, {@code lengthOfMonth}, the same sums, and {@code until}.
  * <li>{@link io.github.vecbricks.vechrono.ZonedDateTimeVector}: an array of {@code ZonedDateTime}s
  * of one zone, made by {@code atZone} and {@code ofLocal}. For the instants of local times, call
  *     {@code atZone(zone).toInstant()}, or {@code toEpochSecond()} on the zoned array. As in

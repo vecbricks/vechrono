@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.time.Month;
 import java.time.Year;
 import java.time.temporal.ChronoField;
+import java.time.temporal.ChronoUnit;
 import java.time.temporal.IsoFields;
 import java.time.temporal.TemporalField;
 import java.util.Arrays;
@@ -31,8 +32,8 @@ import jdk.incubator.vector.VectorOperators;
  * {@linkplain io.github.vecbricks.vechrono##errors errors}.
  *
  * <p><b>Use it</b> for many dates that you hold as counts of days, or as years, months and days:
- * for their fields, to add days, weeks, months or years to them, or to take them to local times and
- * back.
+ * for their fields, to add days, weeks, months or years to them, to count the units from one to
+ * another, or to take them to local times and back.
  *
  * <p>The days are longs, since an int does not hold every {@code LocalDate}: its days end in the
  * year 5,881,580. {@link #ofEpochDay(int[])} takes days that you hold as ints, as Spark and Arrow
@@ -56,6 +57,11 @@ public final class LocalDateVector {
   private static final boolean INT_WRAPPED = Faults.is("date.intWrapped");
   private static final boolean NANO_KEPT = Faults.is("date.nanoKept");
   private static final boolean ROOM_SWAPPED = Faults.is("date.sumRoomSwapped");
+
+  private static final boolean UNIT_UNCHECKED = Faults.is("date.unitUnchecked");
+  /** The day of 0001-01-01, the first of the later of the two eras of {@code ERAS}. */
+  private static final long YEAR_1 =
+      LocalDate.of(Faults.is("date.eraEarly") ? 0 : 1, 1, 1).toEpochDay();
 
   private static final long MIN_DAY = LocalDate.MIN.toEpochDay();
   private static final long MAX_DAY = LocalDate.MAX.toEpochDay();
@@ -888,6 +894,72 @@ public final class LocalDateVector {
   }
 
   // ---------------------------------------------------------------------------------------------
+  // The units until an end
+
+  /**
+   * {@code LocalDate.until(end, unit)} of each row and the same row of {@code end}, in a new array:
+   * the whole units between the two, below zero where the end is before. The unit is one of {@code
+   * ChronoUnit}'s, {@code DAYS} to {@code ERAS}. A row that is not valid in both has an unspecified
+   * value.
+   *
+   * @throws java.time.temporal.UnsupportedTemporalTypeException for a unit of the time and for
+   *     {@code FOREVER}, if a row is valid in both
+   */
+  public long[] until(LocalDateVector end, ChronoUnit unit) {
+    return until(end, unit, new long[length()]);
+  }
+
+  /**
+   * As {@link #until(LocalDateVector, ChronoUnit)}, into {@code result}, which is not written to if
+   * it throws.
+   */
+  public long[] until(LocalDateVector end, ChronoUnit unit, long[] result) {
+    Objects.requireNonNull(unit, "unit");
+    Rows.requireLength("end", end.length(), length());
+    Rows.requireLength("result", result.length, length());
+    if (!unit.isDateBased() && !UNIT_UNCHECKED) {
+      refuse(end, unit);
+      return result;
+    }
+    switch (unit) {
+      case DAYS, WEEKS -> Loops.daysUntil(epochDay, end.epochDay, result);
+      case ERAS -> Loops.erasUntil(epochDay, end.epochDay, result);
+      default -> monthsUntil(end, result);
+    }
+    // And then, in the result, the units that are quotients of these.
+    switch (unit) {
+      case WEEKS -> CalendarUntil.quotients(result, 7);
+      case YEARS -> CalendarUntil.quotients(result, 12);
+      case DECADES -> CalendarUntil.quotients(result, 120);
+      case CENTURIES -> CalendarUntil.quotients(result, 1200);
+      case MILLENNIA -> CalendarUntil.quotients(result, 12_000);
+      default -> { }
+    }
+    return result;
+  }
+
+  private void monthsUntil(LocalDateVector end, long[] result) {
+    Rows.Workspace w = Rows.workspace();
+    w.start(epochDay, null, end.epochDay, result, null);
+    for (boolean more = true; more; more = w.again()) {
+      Loops.monthsUntil(w.words[0], w.words[2], w.words[3], w.end);
+    }
+  }
+
+  /** Throws what {@code java.time} does for the unit, at the first row that both have. */
+  private void refuse(LocalDateVector end, ChronoUnit unit) {
+    for (int i = 0; i < length(); i++) {
+      if (Rows.isValid(valid, i) && Rows.isValid(end.valid, i)) {
+        try {
+          date(i).until(end.date(i), unit);
+        } catch (DateTimeException e) {
+          throw LocalDateTimeVector.named(e, "row " + i + ", " + unit + ": ");
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
   // To local times
 
   /** {@code LocalDate.atStartOfDay()} of each row: the local time at midnight. */
@@ -1089,6 +1161,27 @@ public final class LocalDateVector {
         LongVector day = LongVector.fromArray(Rows.SPECIES, epochDay, i);
         day.add(CalendarSums.years(day, LongVector.fromArray(Rows.SPECIES, years, i).neg()))
             .intoArray(result, i);
+      }
+    }
+
+    static void daysUntil(long[] epochDay, long[] end, long[] result) {
+      for (int i = 0; i < epochDay.length; i++) {
+        result[i] = end[i] - epochDay[i];
+      }
+    }
+
+    /** The sign is -1 for a day before the year 1, else 0. */
+    static void erasUntil(long[] epochDay, long[] end, long[] result) {
+      for (int i = 0; i < epochDay.length; i++) {
+        result[i] = (end[i] - YEAR_1 >> 63) - (epochDay[i] - YEAR_1 >> 63);
+      }
+    }
+
+    /** A day is a whole count of itself, so nothing is left of it that {@code months} would see. */
+    static void monthsUntil(long[] epochDay, long[] end, long[] result, int rows) {
+      for (int i = 0; i < rows; i += Rows.LANES) {
+        CalendarUntil.months(LongVector.fromArray(Rows.SPECIES, epochDay, i),
+            LongVector.fromArray(Rows.SPECIES, end, i), 0, 0, 1.0, 1).intoArray(result, i);
       }
     }
   }

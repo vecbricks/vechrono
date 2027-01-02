@@ -151,6 +151,7 @@ class FuzzTest {
       Map.entry("local.offsetAdded", "LocalDateTimeVector.toEpochSecond"),
       Map.entry("local.weekShort", "Weeks"),
       Map.entry("date.weekShort", "LocalDateVector."),
+      Map.entry("date.unitUnchecked", "LocalDateVector.until, "),
       Map.entry("local.countUnchecked", "LocalDateTimeVector.until, "),
       Map.entry("calendarUntil.quotientFloored", "LocalDateTimeVector.until, "),
       Map.entry("calendarUntil.aheadLost", "Days until, "),

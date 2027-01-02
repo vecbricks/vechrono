@@ -276,8 +276,8 @@ final class CalendarUntil {
     }
   }
 
-  /** Counts to quotients, in place. */
-  private static void quotients(long[] to, long unit) {
+  /** Counts to quotients toward zero, in place. Each count is under 2^40 either way. */
+  static void quotients(long[] to, long unit) {
     Rows.Workspace w = Rows.workspace();
     w.start(to, null, null, to, null);
     for (boolean more = true; more; more = w.again()) {
