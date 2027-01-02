@@ -98,7 +98,7 @@ jobs:
           # The array types alone, whose loops have no mask.
           - name: x86 128 bits
             jvm-args: -XX:MaxVectorSize=16
-            include: "'--include=(JavaTime|LocalDate(Of)?|TwoLanes)Benchmark.vechrono'"
+            include: "'--include=(JavaTime|LocalDate((Time)?Of)?|TwoLanes)Benchmark.vechrono'"
           # The forms of a nanosecond timestamp, and of the clock fields, inlined as in benchmark.yml.
           # Some are near C2's limit on a graph: a loop that passes it times the heap, not its form.
           - name: forms, x86 as drawn

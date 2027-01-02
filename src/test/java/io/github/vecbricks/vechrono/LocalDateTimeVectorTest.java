@@ -41,7 +41,10 @@ class LocalDateTimeVectorTest {
     var catchers = new LinkedHashMap<String, Executable>();
     Map.<String, Executable>of(
         "local.offsetAdded", () -> new LocalDateTimeVectorTest().everyLength(),
-        "local.endsUnchecked", () -> new LocalDateTimeVectorTest().firstRowThatThrows())
+        "local.endsUnchecked", () -> new LocalDateTimeVectorTest().firstRowThatThrows(),
+        "local.timeUnchecked", () -> new LocalDateTimeOfTest().firstRowThatThrows(),
+        "local.hour24", () -> new LocalDateTimeOfTest().firstRowThatThrows(),
+        "local.minuteAsHour", () -> new LocalDateTimeOfTest().everyLength())
         .forEach((fault, check) ->
             catchers.put(fault, () -> PlantedFaultTest.assertCaught(fault, check)));
     return catchers;
