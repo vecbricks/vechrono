@@ -46,6 +46,9 @@ themselves, so the cases of `factory_seconds_*`, of the two sums, of `factory_mi
   `test_getDayOfWeek` reads the day through `get`, and `test_get` the month through
   `getMonthValue`. `atStartOfDay(ZoneId)` is its `atStartOfDay` and then `atZone`, which give the
   same where no gap starts before midnight and ends after it.
+- `LocalDateVector` has `plusDays`, `plusWeeks`, `plusMonths`, `plusYears` and the same with `minus`
+  themselves. Each case runs through the call with one amount and through the one with an amount for
+  each row, in `PortedLocalDateSumsTest`.
 - `ZonedDateTime.ofInstant` is `InstantVector.atZone`, and `ZonedDateTime.of` is
   `LocalDateTimeVector.atZone`. Both make a `ZonedDateTimeVector`, which has `getNano`,
   `toEpochSecond`, `toInstant` and `toLocalDateTime` themselves. Their cases, with the ones that
@@ -150,8 +153,6 @@ From `TestLocalDate`:
   `test_isLeapYear`, `test_lengthOfYear`, `test_with*`, `test_until`, `test_atTime_*`, text
   (`factory_parse_*`, `test_toString`, `test_format_*`) and comparisons (`test_comparisons`,
   `test_compareTo_*`, `test_isBefore*`, `test_isAfter*`, `compareToNon*`).
-- `LocalDateVector` has the method, and its cases are not ported yet: `test_plusDays_*`,
-  `test_plusWeeks_*`, `test_plusMonths_*`, `test_plusYears_*` and the same with `minus`.
 - The library has no sum of a period or of a unit: `test_plus_Period_*`,
   `test_plus_longPeriodUnit_*`, `test_minus_Period_*` and `test_minus_longPeriodUnit_*`.
 - It asks a field of the test's own: `test_get_TemporalField_invalidField`. `CalendarGetTest` has
