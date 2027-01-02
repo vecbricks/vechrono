@@ -143,6 +143,31 @@ took 27.0 over ten years at 512 bits on the same CPU model, no faster than the p
 | EPYC 9V45, 256 bits | two centuries | 27.8 | 18.5 | 9.37 |
 | EPYC 9V74, 128 bits | two centuries | 42.4 | 22.8 | 11.1 |
 
+### Arrays of dates
+
+Dates of 1900 to 2099, 4096 values, one run on each CPU. The first three columns of numbers are
+nanoseconds a value on an EPYC 9V74 with 512-bit vectors. The others say how many times as fast as
+`java.time` vechrono is: under 1 it is slower. *Of days* means that `java.time` makes each
+`LocalDate` from its epoch day first. In all other rows but `of` and `toLocalDate` it reads
+`LocalDate` objects that are there.
+
+| | `java.time` | plain loop | vechrono | 512 bits, EPYC 9V74 | 256 bits, EPYC 7763 | 128 bits, EPYC 7763 | 128 bits, Neoverse N2 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `of(year, month, dayOfMonth)` | 4.16 | 3.29 | 1.41 | 3.0 | 2.6 | 1.33 | 1.43 |
+| `LocalDateTimeVector.toLocalDate` | 13.3 | 0.83 | 0.17 | 77 | 45 | 25 | 24 |
+| `getYear`, of days | 3.24 | 4.44 | 1.30 | 2.5 | 1.62 | 0.82 | 0.50 |
+| `getDayOfMonth`, of days | 5.52 | 4.81 | 1.26 | 4.4 | 2.9 | 1.48 | 1.02 |
+| `lengthOfMonth`, of days | 8.20 | 5.46 | 1.79 | 4.6 | 3.8 | 1.90 | 0.81 |
+| `plusDays` | 9.33 | 0.22 | 0.39 | 24 | 12 | 6.3 | 17 |
+| `plusMonths` | 10.2 | 13.8 | 3.08 | 3.3 | 1.80 | 0.95 | 0.55 |
+| `plusYears` | 7.71 | 13.6 | 2.38 | 3.2 | 1.71 | 0.92 | 0.69 |
+| `until` in `DAYS` | 10.3 | 0.22 | 0.22 | 48 | 43 | 43 | 35 |
+| `until` in `MONTHS` | 2.28 | 11.3 | 2.72 | 0.84 | 0.39 | 0.20 | 0.19 |
+| `until` in `YEARS` | 2.91 | 12.5 | 2.99 | 0.97 | 0.47 | 0.24 | 0.22 |
+
+`until` in months is slower than `java.time` on every CPU. With 128-bit vectors so are more of
+these, and the plain loop is often as fast or faster. No row of vechrono allocates.
+
 ### Where vechrono does not win
 
 - **`InstantVector.plusNanos` with 128-bit vectors.** With a delta for each value it is only about
@@ -156,8 +181,17 @@ took 27.0 over ten years at 512 bits on the same CPU model, no faster than the p
   vechrono 6.23.
 - **`toEpochMicros` and `toEpochMilli` at 128 bits** (EPYC 9V45), when one value lies at the end of
   a long's range: a plain loop is faster.
-- **Objects that you hold already.** A `LocalDateTime` keeps its year, month and day, so reading
-  them from it is faster than computing them. For the hour, minute and second of local times, the
+- **`until` of dates in months or years**, from `LocalDate` objects that you hold: `java.time` is 1.2
+  times as fast in months with 512-bit vectors and as fast in years, 2.1 to 2.5 times as fast with
+  AVX2, and 4 to 5 times with 128-bit vectors.
+- **Sums of months and years of dates with 128-bit vectors.** `java.time` is about as fast on the
+  EPYC 7763 and 1.4 to 1.8 times as fast on Arm.
+- **Fields of dates with 128-bit vectors.** `getYear` is slower than `java.time` even where it makes
+  each `LocalDate` from its day first, and on Arm so is `lengthOfMonth`.
+- **`plusDays` of dates.** A plain loop, which checks no range, is 1.7 times as fast with 512-bit
+  vectors and 4 to 7 times with narrower ones.
+- **Objects that you hold already.** A `LocalDate` or a `LocalDateTime` keeps its year, month and
+  day, so reading them from it is faster than computing them. For the hour, minute and second of local times, the
   objects are about as fast or faster with AVX2, and faster at 128 bits. A program that holds
   `ZonedDateTime` objects reads the year faster from them on each measured CPU, and the hour with
   128-bit vectors.

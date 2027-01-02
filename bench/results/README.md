@@ -653,3 +653,134 @@ for each.
 The files are `parse-*`, one run a CPU and a width, each of two JVMs, so a ratio under 1.3 here is
 not confirmed. The forms are forced inline. The EPYC 7763 was held to 128 bits in one run and had
 its own width, 256, in the other.
+
+## Arrays of dates (`LocalDateVector`)
+
+Issue #150: `LocalDateBenchmark` and `LocalDateOfBenchmark`, on dates of 1900 to 2099 in no order.
+Nanoseconds a value, 4096 values a call, one run on each CPU and width, each of two JVM starts. The
+library is not forced inline. The last column says how many times as fast as `java.time` the library
+is: **under 1 it is slower**.
+
+- *`java.time`* works on `LocalDate` objects that are there, except that `of`, `ofEpochDay` and
+  `toLocalDate` start from numbers, and the rows *of days* make each `LocalDate` from its epoch day
+  first. A sum makes an object for its result, and so do `of`, `ofEpochDay`, `toLocalDate` and
+  `atStartOfDay`, about 28 bytes a value.
+- *Plain loop* is over arrays of longs. That of `of` makes the same checks as the library, and the
+  others make none. For the two rows of ints it is a loop of vectors, which makes none either.
+- A sum takes an amount for each row, and the ends for `until` lie up to ten years away.
+
+| EPYC 9V74, 512 bits | `java.time` | plain loop | vechrono | `java.time` / vechrono |
+| :--- | ---: | ---: | ---: | ---: |
+| `of(year, month, dayOfMonth)` | 4.16 | 3.29 | 1.41 | 3.0 |
+| `ofEpochDay(int[])` | 7.90 | 0.12 | 0.11 | 75 |
+| `toEpochDayInt` | 5.42 | 0.11 | 0.18 | 30 |
+| `LocalDateTimeVector.toLocalDate` | 13.3 | 0.83 | 0.17 | 77 |
+| `atStartOfDay` | 1.94 | 0.23 | 0.22 | 9.0 |
+| `getYear`, of objects | 0.40 | 4.44 | 1.30 | 0.31 |
+| `getYear`, of days | 3.24 | 4.44 | 1.30 | 2.5 |
+| `getDayOfMonth`, of objects | 0.45 | 4.81 | 1.26 | 0.36 |
+| `getDayOfMonth`, of days | 5.52 | 4.81 | 1.26 | 4.4 |
+| `lengthOfMonth`, of objects | 3.35 | 5.46 | 1.79 | 1.88 |
+| `lengthOfMonth`, of days | 8.20 | 5.46 | 1.79 | 4.6 |
+| `plusDays` | 9.33 | 0.22 | 0.39 | 24 |
+| `plusMonths` | 10.2 | 13.8 | 3.08 | 3.3 |
+| `plusYears` | 7.71 | 13.6 | 2.38 | 3.2 |
+| `until` in `DAYS` | 10.3 | 0.22 | 0.22 | 48 |
+| `until` in `MONTHS` | 2.28 | 11.3 | 2.72 | 0.84 |
+| `until` in `YEARS` | 2.91 | 12.5 | 2.99 | 0.97 |
+
+| EPYC 7763, 256 bits | `java.time` | plain loop | vechrono | `java.time` / vechrono |
+| :--- | ---: | ---: | ---: | ---: |
+| `of(year, month, dayOfMonth)` | 5.14 | 3.94 | 1.96 | 2.6 |
+| `ofEpochDay(int[])` | 10.3 | 0.14 | 0.13 | 79 |
+| `toEpochDayInt` | 6.47 | 0.14 | 0.58 | 11 |
+| `LocalDateTimeVector.toLocalDate` | 15.7 | 0.95 | 0.35 | 45 |
+| `atStartOfDay` | 2.65 | 0.31 | 0.34 | 7.8 |
+| `getYear`, of objects | 0.47 | 5.14 | 2.49 | 0.19 |
+| `getYear`, of days | 4.03 | 5.14 | 2.49 | 1.62 |
+| `getDayOfMonth`, of objects | 0.53 | 5.48 | 2.33 | 0.23 |
+| `getDayOfMonth`, of days | 6.72 | 5.48 | 2.33 | 2.9 |
+| `lengthOfMonth`, of objects | 6.43 | 6.31 | 3.21 | 2.0 |
+| `lengthOfMonth`, of days | 12.1 | 6.31 | 3.21 | 3.8 |
+| `plusDays` | 11.6 | 0.24 | 0.98 | 12 |
+| `plusMonths` | 13.3 | 16.0 | 7.37 | 1.80 |
+| `plusYears` | 9.11 | 16.0 | 5.31 | 1.71 |
+| `until` in `DAYS` | 10.8 | 0.24 | 0.25 | 43 |
+| `until` in `MONTHS` | 2.58 | 13.1 | 6.57 | 0.39 |
+| `until` in `YEARS` | 3.31 | 14.3 | 7.02 | 0.47 |
+
+| EPYC 7763, held to 128 bits | `java.time` | plain loop | vechrono | `java.time` / vechrono |
+| :--- | ---: | ---: | ---: | ---: |
+| `of(year, month, dayOfMonth)` | 5.19 | 3.94 | 3.89 | 1.33 |
+| `ofEpochDay(int[])` | 10.6 | 0.18 | 0.17 | 63 |
+| `toEpochDayInt` | 6.49 | 0.16 | 0.95 | 6.8 |
+| `LocalDateTimeVector.toLocalDate` | 15.7 | 0.96 | 0.63 | 25 |
+| `atStartOfDay` | 2.66 | 0.37 | 0.51 | 5.2 |
+| `getYear`, of objects | 0.47 | 5.15 | 4.94 | 0.10 |
+| `getYear`, of days | 4.06 | 5.15 | 4.94 | 0.82 |
+| `getDayOfMonth`, of objects | 0.54 | 5.47 | 4.54 | 0.12 |
+| `getDayOfMonth`, of days | 6.72 | 5.47 | 4.54 | 1.48 |
+| `lengthOfMonth`, of objects | 5.69 | 6.31 | 6.42 | 0.89 |
+| `lengthOfMonth`, of days | 12.2 | 6.31 | 6.42 | 1.90 |
+| `plusDays` | 11.5 | 0.25 | 1.83 | 6.3 |
+| `plusMonths` | 13.2 | 16.0 | 13.9 | 0.95 |
+| `plusYears` | 9.35 | 16.0 | 10.2 | 0.92 |
+| `until` in `DAYS` | 10.9 | 0.26 | 0.26 | 43 |
+| `until` in `MONTHS` | 2.62 | 13.2 | 13.0 | 0.20 |
+| `until` in `YEARS` | 3.35 | 14.3 | 13.9 | 0.24 |
+
+| Neoverse N2, 128 bits | `java.time` | plain loop | vechrono | `java.time` / vechrono |
+| :--- | ---: | ---: | ---: | ---: |
+| `of(year, month, dayOfMonth)` | 7.82 | 4.21 | 5.48 | 1.43 |
+| `ofEpochDay(int[])` | 11.1 | 0.16 | 0.16 | 70 |
+| `toEpochDayInt` | 5.03 | 0.15 | 0.45 | 11 |
+| `LocalDateTimeVector.toLocalDate` | 18.2 | 0.87 | 0.75 | 24 |
+| `atStartOfDay` | 7.23 | 0.31 | 0.41 | 18 |
+| `getYear`, of objects | 0.49 | 4.54 | 5.84 | 0.08 |
+| `getYear`, of days | 2.94 | 4.54 | 5.84 | 0.50 |
+| `getDayOfMonth`, of objects | 0.49 | 4.68 | 5.29 | 0.09 |
+| `getDayOfMonth`, of days | 5.39 | 4.68 | 5.29 | 1.02 |
+| `lengthOfMonth`, of objects | 1.58 | 6.26 | 8.16 | 0.19 |
+| `lengthOfMonth`, of days | 6.60 | 6.26 | 8.16 | 0.81 |
+| `plusDays` | 13.1 | 0.20 | 0.78 | 17 |
+| `plusMonths` | 8.48 | 14.3 | 15.4 | 0.55 |
+| `plusYears` | 7.88 | 14.4 | 11.4 | 0.69 |
+| `until` in `DAYS` | 9.80 | 0.20 | 0.28 | 35 |
+| `until` in `MONTHS` | 2.36 | 11.5 | 12.2 | 0.19 |
+| `until` in `YEARS` | 2.97 | 12.3 | 13.3 | 0.22 |
+
+**Slower than `java.time`, or even with it:**
+
+- `until` in `MONTHS` is slower on every CPU: 2.72 against 2.28 at 512 bits, 6.57 against 2.58 at
+  256, and about 5 times as slow at 128 bits. In `YEARS` it is even at 512 bits and slower
+  elsewhere.
+- `getYear` and `getDayOfMonth` of `LocalDate` objects that are there are slower on every CPU, since
+  an object holds both: about 3 times at 512 bits and 8 to 12 times at 128. From days the library is
+  faster at 256 and 512 bits. At 128 bits `getYear` of days is slower on both CPUs, and
+  `getDayOfMonth` of days is even on Arm.
+- `plusMonths` and `plusYears` at 128 bits: even on the EPYC 7763, slower on Arm.
+- `lengthOfMonth` on Arm is slower, of objects and of days, and of objects at 128 bits on the EPYC
+  7763 by a little.
+
+**Against the plain loop:**
+
+- `plusDays` is slower on every CPU, 1.7 times at 512 bits and 4 to 7 elsewhere, and `toEpochDayInt`
+  1.6 times at 512 bits and 3 to 6 elsewhere: the library also reads the range of its rows.
+- `until` in `DAYS` and `atStartOfDay` are even at 256 and 512 bits. At 128 bits `atStartOfDay` is
+  slower on both CPUs, and `until` in `DAYS` on Arm.
+- The calendar operations are 2 to 5.7 times as fast at 256 and 512 bits. At 128 bits on the EPYC
+  7763 they are between even and 1.6 times as fast. On Arm the plain loop is faster for `of`, the
+  fields and, by 1.06 to 1.09 times, `plusMonths` and `until` in months and years.
+
+**64 values a call** cost the library more a value at 512 bits, mostly in the cheap operations:
+`plusDays` takes 0.89 against 0.39, and `toLocalDate` 0.71 against 0.17. `until` in years is then
+slower than `java.time` there too, 3.98 against 2.92.
+
+**Noise.** The medians of the two starts of a row differ by more than 1.15 times in two rows of
+these tables, both of `java.time` on the EPYC 7763: `lengthOfMonth` of objects at 256 bits (5.72 and
+7.16) and `plusMonths` at 128 bits (14.1 and 12.1). With the faster start the library is still
+faster at the first, and slower at the second. A ratio between 0.9 and 1.15 is called even here.
+
+No measured method of the library allocates, at any width or size. Not measured: `getMonthValue`,
+`getDayOfYear`, `get(field)`, `plusWeeks`, the sums with `minus`, and the other units of `until`.
+The files are `local-date-*`.
