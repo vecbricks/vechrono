@@ -108,7 +108,12 @@ of two lanes on x86. The lanes are right in every case.
 
 That is for a method with one loop, which calls one form, or `toInstantGapEnd` and `insideGap`. C2
 limits the size of all it compiles together, a caller's other loops included, so a method that runs
-several loops of 8 steps has no such promise. `toInstantKept` takes the most of that size.
+several loops of 8 steps has no such promise. `toInstantKept` takes the most of that size. C2 also
+leaves a call of a method that already has compiled code of more than `InlineSmallCode` bytes, 2500
+by default on x86, so the order of its compiles counts. A method that called three loops of
+`daysUntil` allocated in one of them, and did not with that limit raised. The promise is what the
+tests tagged `alone` measure, in a JVM with tiers. Without them (`-XX:-TieredCompilation`) the limit
+is 1000, and `monthsUntil` and some of the calendar sums allocate; at 2500 they do not.
 
 - `ZoneData`: one zone's offset changes in seconds, built at run time from the running JVM's
   `ZoneRules`, on the instant line and on the local line. `Zones`: the cache of `ZoneData`.
@@ -133,6 +138,11 @@ several loops of 8 steps has no such promise. `toInstantKept` takes the most of 
   days, so it changes the first word alone. The level stays small, so there is no `plusWeeks` and no
   `minus`, which are one operation more for the caller, and no `VectorMask` overload: these forms
   check nothing, and a blend after them does the same.
+- `VChrono.daysUntil` and `monthsUntil`, with the same two arms, for two local times of one word,
+  and `secondsUntil` and `microsUntil` for two of both words: what `until` counts, toward zero. They
+  have no mask, as the sums have none. Other units have no form. A longer one, but for an era, is a
+  quotient of one of these by a constant, which a plain loop over the counts makes with a
+  multiplication.
 - `VChrono.truncatedTo` and `truncatedToNano`, the arms `truncatedToMicros`,
   `truncatedToMicrosNano` and `truncatedToNanos`, each with its `VectorMask` overload: a value
   truncated to a unit from nanoseconds to days. An instant and a local time take the same forms.
@@ -156,7 +166,7 @@ far as an int does. Spark and Arrow hold a day in an int, so `ofEpochDay` also t
 | type | its seconds count | methods |
 | :--- | :--- | :--- |
 | `InstantVector` | from the epoch | `ofEpochSecond(epochSecond, nanoAdjustment)`, `ofEpochMilli`, `ofEpochMicros`, `toEpochMilli`, `toEpochMicros`, `plusSeconds`, `plusNanos`, `truncatedTo`, `atZone`, `getEpochSecond`, `getNano` |
-| `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `toLocalDate`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `truncatedTo`, `plusDays`, `plusWeeks`, `plusMonths`, `plusYears`, `minusDays`, `minusWeeks`, `minusMonths`, `minusYears` |
+| `LocalDateTimeVector` | as if at UTC | `ofEpochSecond(epochSecond, nanoOfSecond, offset)`, `ofInstant(instant, zone)`, `atZone`, `toEpochSecond(offset)`, `toLocalDate`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `truncatedTo`, `plusDays`, `plusWeeks`, `plusMonths`, `plusYears`, `minusDays`, `minusWeeks`, `minusMonths`, `minusYears`, `until(end, unit)` |
 | `LocalDateVector` | none: its days count from 1970-01-01 | `of(year, month, dayOfMonth)`, `ofEpochDay`, of a `long[]` or an `int[]`, `toEpochDay`, `toEpochDayInt`, `atStartOfDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `lengthOfMonth`, `plusDays`, `plusWeeks`, `plusMonths`, `plusYears`, `minusDays`, `minusWeeks`, `minusMonths`, `minusYears` |
 | `ZonedDateTimeVector` | from the epoch, with an offset a row beside it, and one zone | `ofLocal(local, zone, preferredOffset)`, `toInstant`, `toLocalDateTime`, `toEpochSecond`, `getHour`, `getMinute`, `getSecond`, `getNano`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear`, `get(field)`, `getOffset`, `getZone`, `withEarlierOffsetAtOverlap`, `withLaterOffsetAtOverlap`, `truncatedTo` |
 
@@ -183,7 +193,9 @@ and returns it.
   and for a zone other than the last call's, whose entry is looked up. A workspace for each thread holds the numbers of
   the steps, the table's scratch, the last zone with its entry, a copy of one block of rows where
   `ofInstant` takes blocks, and a buffer of one vector for each word. The rows after the last whole vector go through that buffer, so there is no scalar tail and
-  no mask. An object that gets its first bitmap allocates it once and keeps it.
+  no mask. An object that gets its first bitmap allocates it once and keeps it. Where a start and an
+  end of `until`, of any two rows, lie too far apart for a long, `java.time` counts each valid row
+  first, which may allocate.
 - C2 stops inlining at a limit on the size of all it compiles together, and a vector that meets a
   call past it is an object. So each loop over vectors is a method of a class that C2 does not inline
   into a caller (`NotInlined`), and has the whole limit to itself, however many calls the caller's
@@ -268,6 +280,8 @@ For a lane `(s, n)`, `instantOf(s, n)` is `Instant.ofEpochSecond(s, n)` and `loc
 | `getHour`, `getMinute`, `getSecond` | `localOf(s, n).getHour()`, `.getMinute()`, `.getSecond()`; `n` is not read |
 | `epochDay`, `getYear`, `getMonthValue`, `getDayOfMonth`, `getDayOfYear` | `localOf(s, n).toLocalDate().toEpochDay()`, and the method of `localOf(s, n)` of the same name; `n` is not read |
 | `plusDays`, `plusMonths`, `plusYears` | the method of `localOf(s, n)` of the same name, with the lane's amount; `n` stays as it is |
+| `daysUntil`, `monthsUntil` | `localOf(s, 0).until(localOf(t, 0), unit)` of that unit, for a start `(s, n)` and an end `(t, m)` |
+| `secondsUntil` | `localOf(s, n).until(localOf(t, m), SECONDS)`; `microsUntil` is the same with `MICROS`, of microseconds |
 
 The later offset is that of `withLaterOffsetAtOverlap`, but for one case that no zone of the JDK
 has: a gap that moves the local time to or past the next change. The gap's end is a rule of Spark's,
